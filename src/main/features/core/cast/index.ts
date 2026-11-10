@@ -20,8 +20,10 @@ import { getMainWindow } from '../../../index';
 
 import log from '/@/main/logger';
 
-// Every URL handed to the Cast device gets this hostname (port, path and query are kept).
-const CAST_MEDIA_HOST = '192.168.1.100';
+// Media URLs handed to the Cast device get this scheme, host and port (path and query are kept),
+// so the device reaches the music server directly instead of through the HTTPS proxy, whose
+// certificate does not cover an IP address.
+const CAST_MEDIA_ORIGIN = new URL('http://192.168.1.100:4747');
 
 interface CastDevice {
     controlUrl: string;
@@ -57,18 +59,31 @@ let lastAppVolumeAt = 0;
 let currentItemId: null | number = null;
 let nextItemId: null | number = null;
 let endedItemId: null | number = null;
+let playErrorUri = '';
 
 const castLog = (action: string, err?: unknown) => log.info(`[Cast] ${action}`, err);
 const send = (channel: string, ...args: unknown[]) =>
     getMainWindow()?.webContents.send(channel, ...args);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const call = <T>(fn: (cb: (err: Error | null, res: T) => void) => void) =>
-    new Promise<T>((resolve, reject) => fn((err, res) => (err ? reject(err) : resolve(res))));
+// Every Cast request is bounded: a device that never answers must not leave the app waiting.
+const CAST_TIMEOUT_MS = 8000;
+const call = <T>(fn: (cb: (err: Error | null, res: T) => void) => void, ms = CAST_TIMEOUT_MS) =>
+    new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms);
+        fn((err, res) => {
+            clearTimeout(timer);
+            if (err) reject(err);
+            else resolve(res);
+        });
+    });
 
 function toCastUrl(url: string): string {
     try {
         const parsed = new URL(url);
-        parsed.hostname = CAST_MEDIA_HOST;
+        // Speed-changed files are served by this computer, not the music server.
+        if (parsed.pathname === '/serve-temp') return url;
+        parsed.protocol = CAST_MEDIA_ORIGIN.protocol;
+        parsed.host = CAST_MEDIA_ORIGIN.host;
         return parsed.toString();
     } catch {
         return url;
@@ -100,26 +115,45 @@ function attachPlayer(p: DefaultMediaReceiver) {
     });
 }
 
+// Queries every LAN adapter separately. Without an explicit interface the OS sends the mDNS
+// query out whichever adapter it ranks first for multicast, which is often one with no network.
 function discoverDevices(timeoutMs = 4000): Promise<CastDevice[]> {
     return new Promise((resolve) => {
-        const bonjour = new Bonjour();
         const found = new Map<string, CastDevice>();
-        const browser = bonjour.find({ type: 'googlecast' }, (service) => {
-            const txt = (service.txt ?? {}) as Record<string, string>;
-            const host = service.addresses?.find((a) => a.includes('.')) ?? service.host;
-            const id = txt.id || service.name;
-            const url = `http://${host}:${service.port}`;
-            found.set(id, {
-                controlUrl: url,
-                id,
-                location: url,
-                name: txt.fn || service.name,
-                renderingControlUrl: '',
+        const ips = getLanInterfaceIps();
+        const instances = (ips.length ? ips : [undefined]).map((ip) => {
+            // The options go straight to multicast-dns, whose `interface` option is not in
+            // bonjour-service's typings.
+            const options = (ip ? { interface: ip } : {}) as ConstructorParameters<
+                typeof Bonjour
+            >[0];
+            const bonjour = new Bonjour(options, (err: Error) =>
+                castLog(`mDNS error on ${ip ?? 'default interface'}`, err),
+            );
+            const browser = bonjour.find({ type: 'googlecast' }, (service) => {
+                const txt = (service.txt ?? {}) as Record<string, string>;
+                const host = service.addresses?.find((a) => a.includes('.'));
+                if (!host) return;
+                const id = txt.id || service.name;
+                const url = `http://${host}:${service.port}`;
+                found.set(id, {
+                    controlUrl: url,
+                    id,
+                    location: url,
+                    name: txt.fn || service.name,
+                    renderingControlUrl: '',
+                });
             });
+            // Ask again shortly: a device can miss or answer late to the first query.
+            setTimeout(() => browser.update(), 1500);
+            return { bonjour, browser };
         });
         setTimeout(() => {
-            browser.stop();
-            bonjour.destroy();
+            for (const { bonjour, browser } of instances) {
+                browser.stop();
+                bonjour.destroy();
+            }
+            castLog(`Searched on ${ips.length ? ips.join(', ') : 'the default interface'}`);
             resolve([...found.values()]);
         }, timeoutMs);
     });
@@ -129,9 +163,18 @@ async function ensurePlayer(): Promise<DefaultMediaReceiver> {
     if (player) return player;
     if (!client) throw new Error('Not connected');
     const c = client;
-    const p = await call<DefaultMediaReceiver>((cb) => c.launch(DefaultMediaReceiver, cb));
+    const p = await call<DefaultMediaReceiver>((cb) => c.launch(DefaultMediaReceiver, cb), 20000);
     attachPlayer(p);
     return p;
+}
+
+// IPv4 addresses of the adapters that can reach a LAN. Link-local 169.254.x addresses belong
+// to adapters with no network (disconnected Wi-Fi, Wi-Fi Direct, Bluetooth).
+function getLanInterfaceIps(): string[] {
+    return Object.values(os.networkInterfaces())
+        .flat()
+        .filter((i) => i && i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.'))
+        .map((i) => i!.address);
 }
 
 function handleReceiverStatus(status: { volume?: CastVolume }) {
@@ -168,6 +211,28 @@ function handleStatus(status: CastMediaStatus | null) {
         endedItemId = currentItemId;
         send('renderer-dlna-track-ended', { gapless: false });
     }
+    // The device accepted the track but could not fetch or decode it. Report it once per track:
+    // otherwise playback just stops, and later commands fail because the media session ended.
+    if (
+        !loading &&
+        status.playerState === 'IDLE' &&
+        status.idleReason === 'ERROR' &&
+        lastCommandedUri &&
+        playErrorUri !== lastCommandedUri
+    ) {
+        playErrorUri = lastCommandedUri;
+        let origin = '';
+        try {
+            origin = new URL(toCastUrl(lastCommandedUri)).origin;
+        } catch {
+            // Not a URL
+        }
+        castLog(`The device could not play the track from ${origin}`);
+        send('renderer-dlna-toast', {
+            message: `The Cast device could not play the track from ${origin}. Check that the device can reach that address and, for HTTPS, that the server's certificate is valid for it.`,
+            type: 'error',
+        });
+    }
     if (status.playerState !== 'IDLE' && typeof status.currentTime === 'number') {
         const speed = getActiveProxyState(lastCommandedUri)?.speed ?? 1;
         lastPosition = status.currentTime * speed + positionOffset;
@@ -192,6 +257,7 @@ function resetPlaybackState() {
     currentItemId = null;
     nextItemId = null;
     endedItemId = null;
+    playErrorUri = '';
 }
 
 function startPolling() {
@@ -249,7 +315,9 @@ function toMedia(url: string, metadata: TrackMetadata) {
 async function withSession(): Promise<DefaultMediaReceiver | null> {
     const p = player;
     if (!p) return null;
-    if (!p.media.currentSession) handleStatus(await call((cb) => p.getStatus(cb)));
+    if (!p.media.currentSession) {
+        handleStatus(await call<CastMediaStatus | null>((cb) => p.getStatus(cb)));
+    }
     return p.media.currentSession ? p : null;
 }
 
@@ -266,14 +334,17 @@ ipcMain.handle('dlna-discover', async () => {
 
 ipcMain.handle('dlna-connect', async (_event, device: CastDevice) => {
     await teardown(false);
+    const c = new Client();
+    let stage = 'opening the connection';
     try {
         const { hostname, port } = new URL(device.controlUrl);
-        const c = new Client();
-        await new Promise<void>((resolve, reject) => {
-            c.once('error', reject);
+        castLog(`Connecting to ${device.name} at ${hostname}:${port}`);
+        await call<void>((cb) => {
+            const onError = (err: Error) => cb(err, undefined);
+            c.once('error', onError);
             c.connect({ host: hostname, port: Number(port) || 8009 }, () => {
-                c.removeListener('error', reject);
-                resolve();
+                c.removeListener('error', onError);
+                cb(null, undefined);
             });
         });
         client = c;
@@ -288,20 +359,25 @@ ipcMain.handle('dlna-connect', async (_event, device: CastDevice) => {
             const v = await call<CastVolume>((cb) => c.getVolume(cb));
             if (typeof v.level === 'number') volume = Math.round(v.level * 100);
             lastVolume = volume;
-        } catch {
-            // Use default
+        } catch (err) {
+            castLog('Could not read the device volume, using 50', err);
         }
 
         // Pick up a media session that is already playing on the device.
+        stage = 'listing running apps';
         let status: CastMediaStatus | null = null;
-        const sessions = await call<CastSession[]>((cb) => c.getSessions(cb)).catch(() => []);
+        const sessions = await call<CastSession[]>((cb) => c.getSessions(cb));
         const existing = sessions.find((s) => s.appId === DefaultMediaReceiver.APP_ID);
         if (existing) {
+            stage = 'joining the running media app';
             const p = await call<DefaultMediaReceiver>((cb) =>
                 c.join(existing, DefaultMediaReceiver, cb),
             );
             attachPlayer(p);
-            status = await call<CastMediaStatus | null>((cb) => p.getStatus(cb)).catch(() => null);
+            status = await call<CastMediaStatus | null>((cb) => p.getStatus(cb)).catch((err) => {
+                castLog('Could not read the running media status', err);
+                return null;
+            });
             handleStatus(status);
         }
         startPolling();
@@ -328,8 +404,13 @@ ipcMain.handle('dlna-connect', async (_event, device: CastDevice) => {
         }
         return result;
     } catch (err) {
-        castLog(`Failed to connect to ${device.name}`, err);
+        castLog(`Failed to connect to ${device.name} while ${stage}`, err);
         await teardown(false);
+        try {
+            c.close();
+        } catch {
+            // Never opened
+        }
         return { success: false, volume: 50 };
     }
 });
@@ -397,10 +478,12 @@ ipcMain.on(
 
 async function clearNext() {
     while (loading) await sleep(100);
-    const p = await withSession().catch(() => null);
-    if (!p || nextItemId === null) return;
+    if (nextItemId === null) return;
     const id = nextItemId;
     nextItemId = null;
+    const p = await withSession().catch(() => null);
+    // A load that started meanwhile replaces the whole queue, so there is nothing to remove.
+    if (!p || loading) return;
     await call((cb) => p.queueRemove([id], {}, cb)).catch((err) =>
         castLog('Failed to clear next track', err),
     );
@@ -408,7 +491,8 @@ async function clearNext() {
 
 ipcMain.on('dlna-set-next-url', async (_event, data: { metadata: TrackMetadata; url: string }) => {
     await clearNext();
-    if (!data.url) return;
+    // A track the device failed to play has no media session left to queue onto.
+    if (!data.url || (playErrorUri && playErrorUri === lastCommandedUri)) return;
     const p = await withSession().catch(() => null);
     if (!p) return;
     try {
@@ -684,7 +768,9 @@ ipcMain.handle(
         if (!servedTempFiles.has(filePath) || !existsSync(filePath) || !fileServerPort) {
             return null;
         }
-        return `http://${getLanIp() ?? CAST_MEDIA_HOST}:${fileServerPort}/serve-temp?path=${encodeURIComponent(filePath)}`;
+        const lanIp = getLanIp();
+        if (!lanIp) return null;
+        return `http://${lanIp}:${fileServerPort}/serve-temp?path=${encodeURIComponent(filePath)}`;
     },
 );
 
