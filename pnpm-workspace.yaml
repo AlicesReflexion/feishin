@@ -3,6 +3,7 @@ allowBuilds:
     electron: false
     electron-winstaller: true
     esbuild: true
+    protobufjs: false
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
     - 'taglib-wasm@1.5.1'

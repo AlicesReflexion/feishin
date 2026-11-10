@@ -136,7 +136,7 @@ export const AudioSettings = memo(() => {
     }
 
     if (isCasting) {
-        selectData.push({ disabled: true, label: 'DLNA', value: PlayerType.DLNA });
+        selectData.push({ disabled: true, label: 'Google Cast', value: PlayerType.DLNA });
     }
 
     const audioOptions: SettingOption[] = [
