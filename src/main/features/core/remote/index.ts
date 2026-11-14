@@ -42,6 +42,7 @@ interface MimeType {
     html: string;
     ico: string;
     js: string;
+    png: string;
 }
 
 interface RemoteConfig {
@@ -129,6 +130,7 @@ const MIME_TYPES: MimeType = {
     html: 'text/html; charset=UTF-8',
     ico: 'image/x-icon',
     js: 'application/javascript',
+    png: 'image/png',
 };
 
 const PING_TIMEOUT_MS = 10000;
@@ -475,6 +477,11 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                         }
                         case '/favicon.ico': {
                             await serveFile(req, 'favicon', 'ico', res);
+                            break;
+                        }
+                        case '/icon-256.png':
+                        case '/icon-512.png': {
+                            await serveFile(req, req.url.slice(1, -4), 'png', res);
                             break;
                         }
                         case '/manifest.json': {
