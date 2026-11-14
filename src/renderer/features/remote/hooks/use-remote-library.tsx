@@ -74,12 +74,20 @@ function getCachedTrack(id: string): Song | undefined {
     return song;
 }
 
+// Local build override: the phone can't reach the media server at the host
+// the desktop uses, so album artwork in the remote library is always pointed
+// at this LAN address instead (scheme, path and query are kept as-is).
+const REMOTE_LIBRARY_IMAGE_HOST = '192.168.1.100:4747';
+
+const withLibraryImageHost = (url: null | string | undefined): null | string =>
+    url ? url.replace(/^(https?:\/\/)[^/?#]+/, `$1${REMOTE_LIBRARY_IMAGE_HOST}`) : null;
+
 const toRemoteTrackItem = (song: Song): RemoteTrackItem => ({
     album: song.album,
     artistName: song.artistName,
     duration: song.duration,
     id: song.id,
-    imageUrl:
+    imageUrl: withLibraryImageHost(
         getItemImageUrl({
             id: song.imageId,
             imageUrl: song.imageUrl,
@@ -87,7 +95,8 @@ const toRemoteTrackItem = (song: Song): RemoteTrackItem => ({
             serverId: song._serverId,
             type: 'itemCard',
             useRemoteUrl: true,
-        }) ?? null,
+        }),
+    ),
     name: song.name,
 });
 
@@ -101,7 +110,7 @@ const toRemoteAlbumItem = (album: Album): RemoteAlbumItem => ({
     albumArtistName: album.albumArtistName,
     duration: album.duration,
     id: album.id,
-    imageUrl:
+    imageUrl: withLibraryImageHost(
         getItemImageUrl({
             id: album.imageId,
             imageUrl: album.imageUrl,
@@ -109,7 +118,8 @@ const toRemoteAlbumItem = (album: Album): RemoteAlbumItem => ({
             serverId: album._serverId,
             type: 'itemCard',
             useRemoteUrl: true,
-        }) ?? null,
+        }),
+    ),
     name: album.name,
     releaseYear: album.releaseYear,
     songCount: album.songCount,
