@@ -4,6 +4,7 @@ import { Fragment } from 'react/jsx-runtime';
 
 import styles from './shared-full-screen-player-metadata.module.css';
 
+import { useAudioFormat } from '/@/renderer/features/player/hooks/use-audio-format';
 import {
     useIsRadioActive,
     useRadioPlayer,
@@ -45,8 +46,14 @@ export const SharedFullscreenPlayerMetadata = ({
     const showArtist = isItemEnabled(PlayerItem.ARTIST);
     const showAlbum = isItemEnabled(PlayerItem.ALBUM);
 
+    const { bitDepth, sampleRate } = useAudioFormat(
+        currentSong,
+        !isRadioActive &&
+            (isItemEnabled(PlayerItem.BIT_DEPTH) || isItemEnabled(PlayerItem.SAMPLE_RATE)),
+    );
+
     const builtDataItems = {
-        bit_depth: currentSong?.bitDepth && <Badge>{currentSong?.bitDepth} bit</Badge>,
+        bit_depth: bitDepth && <Badge>{bitDepth} bit</Badge>,
         bit_rate: currentSong?.bitRate && <Badge>{currentSong?.bitRate} kbps</Badge>,
         bpm: currentSong?.bpm && (
             <Badge>
@@ -72,7 +79,7 @@ export const SharedFullscreenPlayerMetadata = ({
             <Badge>{currentSong?.tags?.releasetype[0]}</Badge>
         ),
         release_year: currentSong?.releaseYear && <Badge>{currentSong?.releaseYear}</Badge>,
-        sample_rate: currentSong?.sampleRate && <Badge>{currentSong?.sampleRate / 1000} kHz</Badge>,
+        sample_rate: sampleRate && <Badge>{sampleRate / 1000} kHz</Badge>,
         track_number: currentSong?.trackNumber && (
             <Badge>
                 {t('common.trackNumber')} {currentSong?.trackNumber}
