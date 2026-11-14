@@ -74,29 +74,23 @@ function getCachedTrack(id: string): Song | undefined {
     return song;
 }
 
-// Local build override: the phone can't reach the media server at the host
-// the desktop uses, so album artwork in the remote library is always pointed
-// at this LAN address instead (scheme, path and query are kept as-is).
-const REMOTE_LIBRARY_IMAGE_HOST = '192.168.1.100:4747';
-
-const withLibraryImageHost = (url: null | string | undefined): null | string =>
-    url ? url.replace(/^(https?:\/\/)[^/?#]+/, `$1${REMOTE_LIBRARY_IMAGE_HOST}`) : null;
-
+// Library image URLs use the desktop's own server URL, not `remoteUrl`: the
+// main process swaps them for `/image/<token>` links and fetches the real
+// image itself (see remote/index.ts), so the phone never contacts the media
+// server for these.
 const toRemoteTrackItem = (song: Song): RemoteTrackItem => ({
     album: song.album,
     artistName: song.artistName,
     duration: song.duration,
     id: song.id,
-    imageUrl: withLibraryImageHost(
+    imageUrl:
         getItemImageUrl({
             id: song.imageId,
             imageUrl: song.imageUrl,
             itemType: LibraryItem.SONG,
             serverId: song._serverId,
             type: 'itemCard',
-            useRemoteUrl: true,
-        }),
-    ),
+        }) ?? null,
     name: song.name,
 });
 
@@ -110,16 +104,14 @@ const toRemoteAlbumItem = (album: Album): RemoteAlbumItem => ({
     albumArtistName: album.albumArtistName,
     duration: album.duration,
     id: album.id,
-    imageUrl: withLibraryImageHost(
+    imageUrl:
         getItemImageUrl({
             id: album.imageId,
             imageUrl: album.imageUrl,
             itemType: LibraryItem.ALBUM,
             serverId: album._serverId,
             type: 'itemCard',
-            useRemoteUrl: true,
-        }),
-    ),
+        }) ?? null,
     name: album.name,
     releaseYear: album.releaseYear,
     songCount: album.songCount,
@@ -135,7 +127,6 @@ const toRemotePlaylistItem = (playlist: Playlist): RemotePlaylistItem => ({
             itemType: LibraryItem.PLAYLIST,
             serverId: playlist._serverId,
             type: 'itemCard',
-            useRemoteUrl: true,
         }) ?? null,
     name: playlist.name,
     songCount: playlist.songCount,

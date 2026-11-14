@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { createHash } from 'crypto';
 import { app, ipcMain } from 'electron';
 import { promises, Stats } from 'fs';
 import { readFile } from 'fs/promises';
@@ -211,6 +212,76 @@ function resolveRequestClient(requestId: string): StatefulWebSocket | undefined 
     return client;
 }
 
+// Library thumbnails are served through this process (`/image/<token>`)
+// instead of the phone hitting the media server directly - the phone may not
+// be able to reach it, and the raw URL carries the server credentials. Only
+// URLs the renderer itself produced are registered here, so the route can't
+// be used as an open proxy. Same URL -> same token, so the phone's HTTP cache
+// keeps working across pages; insertion order doubles as a simple LRU.
+const IMAGE_PROXY_PREFIX = '/image/';
+const IMAGE_PROXY_MAX_ENTRIES = 5000;
+const IMAGE_PROXY_TIMEOUT_MS = 15000;
+const imageProxyUrls = new Map<string, string>();
+
+async function serveProxyImage(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const token = req.url!.slice(IMAGE_PROXY_PREFIX.length);
+    const url = imageProxyUrls.get(token);
+
+    if (!url) {
+        res.statusCode = 404;
+        res.end();
+        return;
+    }
+
+    // The phone aborts thumbnails that scroll out of view - stop fetching too.
+    const controller = new AbortController();
+    res.on('close', () => controller.abort());
+
+    try {
+        const resp = await axios.get<ArrayBuffer>(url, {
+            responseType: 'arraybuffer',
+            signal: controller.signal,
+            timeout: IMAGE_PROXY_TIMEOUT_MS,
+        });
+        const contentType = String(resp.headers['content-type'] ?? '');
+
+        // Subsonic reports "no cover" as an XML/JSON body with HTTP 200.
+        if (!contentType.startsWith('image/')) {
+            res.statusCode = 404;
+            res.end();
+            return;
+        }
+
+        res.statusCode = 200;
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Cache-Control', 'private, max-age=86400');
+        res.end(Buffer.from(resp.data));
+    } catch (error) {
+        if (controller.signal.aborted) return;
+        log.warn('Remote image proxy fetch failed', { error: (error as Error).message });
+        res.statusCode = 502;
+        res.end();
+    }
+}
+
+function toProxyImageUrl(url: null | string): null | string {
+    if (!url) return null;
+
+    const token = createHash('sha1').update(url).digest('hex');
+    imageProxyUrls.delete(token);
+    imageProxyUrls.set(token, url);
+
+    if (imageProxyUrls.size > IMAGE_PROXY_MAX_ENTRIES) {
+        imageProxyUrls.delete(imageProxyUrls.keys().next().value!);
+    }
+
+    return `${IMAGE_PROXY_PREFIX}${token}`;
+}
+
+function withProxyImages<T extends { imageUrl: null | string }>(items: T[]): T[] {
+    return items.map((item) => ({ ...item, imageUrl: toProxyImageUrl(item.imageUrl) }));
+}
+
 const getEncoding = (encoding: string | string[]): Encoding => {
     const encodingArray = Array.isArray(encoding) ? encoding : [encoding];
 
@@ -421,7 +492,9 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                             break;
                         }
                         default: {
-                            if (req.url?.startsWith('/worker.js')) {
+                            if (req.url?.startsWith(IMAGE_PROXY_PREFIX) && req.method === 'GET') {
+                                await serveProxyImage(req, res);
+                            } else if (req.url?.startsWith('/worker.js')) {
                                 await serveFile(req, 'worker', 'js', res);
                             } else if (req.method === 'GET' || req.method === 'HEAD') {
                                 // SPA fallback, not a 404 — HashRouter keeps
@@ -928,7 +1001,13 @@ ipcMain.on(
     'respond-tracks',
     (_event, requestId: string, hasMore: boolean, items: RemoteTrackItem[]) => {
         const client = resolveRequestClient(requestId);
-        if (client) send({ client, data: { hasMore, items, requestId }, event: 'tracks-response' });
+        if (client) {
+            send({
+                client,
+                data: { hasMore, items: withProxyImages(items), requestId },
+                event: 'tracks-response',
+            });
+        }
     },
 );
 
@@ -936,7 +1015,13 @@ ipcMain.on(
     'respond-albums',
     (_event, requestId: string, hasMore: boolean, items: RemoteAlbumItem[]) => {
         const client = resolveRequestClient(requestId);
-        if (client) send({ client, data: { hasMore, items, requestId }, event: 'albums-response' });
+        if (client) {
+            send({
+                client,
+                data: { hasMore, items: withProxyImages(items), requestId },
+                event: 'albums-response',
+            });
+        }
     },
 );
 
@@ -945,7 +1030,11 @@ ipcMain.on(
     (_event, requestId: string, hasMore: boolean, items: RemotePlaylistItem[]) => {
         const client = resolveRequestClient(requestId);
         if (client) {
-            send({ client, data: { hasMore, items, requestId }, event: 'playlists-response' });
+            send({
+                client,
+                data: { hasMore, items: withProxyImages(items), requestId },
+                event: 'playlists-response',
+            });
         }
     },
 );
