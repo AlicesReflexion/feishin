@@ -21,7 +21,7 @@ const toRemoteQueueItem = (song: QueueSong): RemoteQueueItem => ({
     id: song.id,
     imageUrl:
         getItemImageUrl({
-            id: song.id,
+            id: song.imageId,
             imageUrl: song.imageUrl,
             itemType: LibraryItem.SONG,
             serverId: song._serverId,

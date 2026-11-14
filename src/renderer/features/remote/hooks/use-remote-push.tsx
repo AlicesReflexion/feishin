@@ -34,7 +34,7 @@ export const useRemotePush = () => {
                     const song = properties.song;
                     const imageUrl =
                         getItemImageUrl({
-                            id: song.id,
+                            id: song.imageId,
                             imageUrl: song.imageUrl,
                             itemType: LibraryItem.SONG,
                             serverId: song._serverId,

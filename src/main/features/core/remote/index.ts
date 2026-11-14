@@ -643,6 +643,17 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                                 axios
                                     .get(toFetch, { responseType: 'arraybuffer' })
                                     .then((resp) => {
+                                        // Subsonic servers report errors (e.g. "no cover
+                                        // found") as XML/JSON with HTTP 200 - relaying that
+                                        // as a data:image URI just fails to decode on the
+                                        // client and re-triggers its onError -> proxy loop.
+                                        const contentType = String(
+                                            resp.headers['content-type'] ?? '',
+                                        );
+                                        if (!contentType.startsWith('image/')) {
+                                            return null;
+                                        }
+
                                         if (ws.readyState === WebSocket.OPEN) {
                                             send({
                                                 client: ws,

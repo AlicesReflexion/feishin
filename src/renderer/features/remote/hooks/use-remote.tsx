@@ -134,7 +134,7 @@ export const useRemote = () => {
 
             const imageUrl =
                 getItemImageUrl({
-                    id: currentSong.id,
+                    id: currentSong.imageId,
                     imageUrl: currentSong.imageUrl,
                     itemType: LibraryItem.SONG,
                     serverId: currentSong._serverId,

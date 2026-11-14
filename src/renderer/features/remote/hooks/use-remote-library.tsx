@@ -81,7 +81,7 @@ const toRemoteTrackItem = (song: Song): RemoteTrackItem => ({
     id: song.id,
     imageUrl:
         getItemImageUrl({
-            id: song.id,
+            id: song.imageId,
             imageUrl: song.imageUrl,
             itemType: LibraryItem.SONG,
             serverId: song._serverId,
@@ -103,7 +103,7 @@ const toRemoteAlbumItem = (album: Album): RemoteAlbumItem => ({
     id: album.id,
     imageUrl:
         getItemImageUrl({
-            id: album.id,
+            id: album.imageId,
             imageUrl: album.imageUrl,
             itemType: LibraryItem.ALBUM,
             serverId: album._serverId,
@@ -120,7 +120,7 @@ const toRemotePlaylistItem = (playlist: Playlist): RemotePlaylistItem => ({
     id: playlist.id,
     imageUrl:
         getItemImageUrl({
-            id: playlist.id,
+            id: playlist.imageId,
             imageUrl: playlist.imageUrl,
             itemType: LibraryItem.PLAYLIST,
             serverId: playlist._serverId,
