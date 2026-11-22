@@ -8,7 +8,12 @@ import {
     useIsRadioActive,
     useRadioPlayer,
 } from '/@/renderer/features/radio/hooks/use-radio-player';
-import { usePlaybackSettings, usePlayerSong, usePlayerStore } from '/@/renderer/store';
+import {
+    usePlaybackSettings,
+    usePlayerData,
+    usePlayerSong,
+    usePlayerStore,
+} from '/@/renderer/store';
 import { LibraryItem, QueueSong } from '/@/shared/types/domain-types';
 import { PlayerShuffle, PlayerType, ServerType } from '/@/shared/types/types';
 
@@ -27,6 +32,20 @@ export const useMPRIS = () => {
     const imageUrl = useItemImageUrl({
         id: currentSong?.imageId || undefined,
         imageUrl: currentSong?.imageUrl,
+        itemType: LibraryItem.SONG,
+        type: 'itemCard',
+    });
+
+    const { nextSong, previousSong } = usePlayerData();
+    const previousImageUrl = useItemImageUrl({
+        id: previousSong?.imageId || undefined,
+        imageUrl: previousSong?.imageUrl,
+        itemType: LibraryItem.SONG,
+        type: 'itemCard',
+    });
+    const nextImageUrl = useItemImageUrl({
+        id: nextSong?.imageId || undefined,
+        imageUrl: nextSong?.imageUrl,
         itemType: LibraryItem.SONG,
         type: 'itemCard',
     });
@@ -175,6 +194,15 @@ export const useMPRIS = () => {
 
         mpris?.updateSong(songToUpdate, imageUrlToUpdate);
     }, [currentSong, imageUrl, isRadioActive, radioSong]);
+
+    // Windows serves artwork from memory, so have the previous/next covers ready before a skip
+    useEffect(() => {
+        if (!mpris || !isWindows || isRadioActive) {
+            return;
+        }
+
+        mpris.prefetchArtwork([previousImageUrl, nextImageUrl].filter((url) => !!url) as string[]);
+    }, [isRadioActive, nextImageUrl, previousImageUrl]);
 
     usePlayerEvents(
         {

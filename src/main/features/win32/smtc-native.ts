@@ -248,6 +248,7 @@ export type SmtcMetadata = {
     album?: string;
     albumArtist?: string;
     artist?: string;
+    thumbnail?: Buffer;
     title?: string;
     trackNumber?: number;
 };
@@ -353,6 +354,15 @@ export const createSmtc = (hwnd: Buffer, handlers: SmtcHandlers) => {
         }
     };
 
+    const putThumbnail = (image: Buffer) => {
+        const thumbnail = createThumbnail(image);
+        try {
+            check(call(updater, 11, P.inPtr, thumbnail), 'put_Thumbnail');
+        } finally {
+            release(thumbnail);
+        }
+    };
+
     return {
         clear: () => {
             check(call(updater, 16, P.noArgs), 'ClearAll');
@@ -382,6 +392,10 @@ export const createSmtc = (hwnd: Buffer, handlers: SmtcHandlers) => {
                 release(music);
             }
 
+            if (metadata.thumbnail) {
+                putThumbnail(metadata.thumbnail);
+            }
+
             check(call(updater, 17, P.noArgs), 'Update');
         },
 
@@ -389,14 +403,9 @@ export const createSmtc = (hwnd: Buffer, handlers: SmtcHandlers) => {
             check(call(smtc, 7, P.i32, status), 'put_PlaybackStatus');
         },
 
-        // Call after setMetadata, which clears the thumbnail.
+        // For artwork that arrives after setMetadata (which clears the thumbnail).
         setThumbnail: (image: Buffer) => {
-            const thumbnail = createThumbnail(image);
-            try {
-                check(call(updater, 11, P.inPtr, thumbnail), 'put_Thumbnail');
-            } finally {
-                release(thumbnail);
-            }
+            putThumbnail(image);
             check(call(updater, 17, P.noArgs), 'Update');
         },
 

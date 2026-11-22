@@ -35,6 +35,11 @@ const updateSong = (song: QueueSong | undefined, imageUrl?: null | string) => {
     ipcRenderer.send('update-song', song, imageUrl);
 };
 
+// Windows media controls only: artwork URLs of the queue neighbours, fetched ahead of a track change.
+const prefetchArtwork = (urls: string[]) => {
+    ipcRenderer.send('prefetch-artwork', urls);
+};
+
 const requestSeek = (cb: (data: { offset: number }) => void) => {
     ipcRenderer.on('request-seek', (_, data) => cb(data));
 };
@@ -56,6 +61,7 @@ const requestVolume = (cb: (data: { volume: number }) => void) => {
 };
 
 export const mpris = {
+    prefetchArtwork,
     requestPosition,
     requestSeek,
     requestToggleRepeat,

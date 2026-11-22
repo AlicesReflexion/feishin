@@ -30,8 +30,44 @@ let smtc: null | Smtc = null;
 let initFailed = false;
 let enabled = false;
 let durationSeconds = 0;
-// Artwork for the current song, kept so repeated updates for the same song don't refetch it.
-let artwork: null | { image: Buffer | null; url: string } = null;
+
+// Artwork is fetched here and handed to Windows from memory; otherwise Windows downloads it each
+// time the flyout opens. Cached by URL for the current song and its queue neighbours, so a skip
+// shows the cover at once. Tracks of one album share a URL, so its cover is fetched once.
+type Artwork = { image: Buffer | null; loaded: Promise<void> };
+const artworkCache = new Map<string, Artwork>();
+let currentArtworkUrl: null | string = null;
+
+const loadArtwork = (url: string): Artwork => {
+    const cached = artworkCache.get(url);
+    if (cached) {
+        return cached;
+    }
+
+    const entry: Artwork = {
+        image: null,
+        loaded: net
+            .fetch(url)
+            .then((res) => {
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                return res.arrayBuffer();
+            })
+            .then((data) => {
+                entry.image = Buffer.from(data);
+            })
+            .catch((error) => {
+                // Forget the failure so a later update retries. Image URLs carry auth tokens; don't log them.
+                if (artworkCache.get(url) === entry) {
+                    artworkCache.delete(url);
+                }
+                log.warn('Windows media controls: artwork fetch failed', String(error));
+            }),
+    };
+    artworkCache.set(url, entry);
+    return entry;
+};
 
 const send = (channel: string, ...args: unknown[]) => {
     getMainWindow()?.webContents.send(channel, ...args);
@@ -90,6 +126,10 @@ store.onDidChange('playbackType', () => withSmtc('toggle', () => {}));
 store.onDidChange('mediaSession', () => withSmtc('toggle', () => {}));
 
 ipcMain.on('update-song', (_event, song: QueueSong | undefined, imageUrl?: null | string) => {
+    currentArtworkUrl = song?.id && imageUrl ? imageUrl : null;
+    const url = currentArtworkUrl;
+    const art = url && isNativeMediaControlsEnabled() ? loadArtwork(url) : null;
+
     withSmtc('update song', (controls) => {
         if (!song?.id) {
             durationSeconds = 0;
@@ -103,44 +143,33 @@ ipcMain.on('update-song', (_event, song: QueueSong | undefined, imageUrl?: null 
             album: song.album || undefined,
             albumArtist: song.albumArtistName || undefined,
             artist: song.artistName || undefined,
+            thumbnail: art?.image ?? undefined,
             title: song.name || undefined,
             trackNumber: song.trackNumber || undefined,
         });
     });
 
-    if (!song?.id || !imageUrl) {
-        artwork = null;
-        return;
-    }
-
-    if (artwork?.url === imageUrl) {
-        const { image } = artwork;
-        if (image) {
-            withSmtc('update artwork', (controls) => controls.setThumbnail(image));
-        }
-        return;
-    }
-
-    // Fetched up front so the flyout shows it instantly instead of Windows downloading it on open.
-    const current = { image: null as Buffer | null, url: imageUrl };
-    artwork = current;
-    net.fetch(imageUrl)
-        .then((res) => {
-            if (!res.ok) {
-                throw new Error(`HTTP ${res.status}`);
+    if (art && !art.image) {
+        art.loaded.then(() => {
+            if (art.image && currentArtworkUrl === url) {
+                withSmtc('update artwork', (controls) => controls.setThumbnail(art.image!));
             }
-            return res.arrayBuffer();
-        })
-        .then((data) => {
-            current.image = Buffer.from(data);
-            if (artwork === current) {
-                withSmtc('update artwork', (controls) => controls.setThumbnail(current.image!));
-            }
-        })
-        .catch((error) => {
-            // Image URLs carry auth tokens; don't log them.
-            log.warn('Windows media controls: artwork fetch failed', String(error));
         });
+    }
+});
+
+// Sent after update-song, so pruning here keeps the current cover too.
+ipcMain.on('prefetch-artwork', (_event, urls: string[]) => {
+    const keep = new Set([currentArtworkUrl, ...urls]);
+    for (const url of artworkCache.keys()) {
+        if (!keep.has(url)) {
+            artworkCache.delete(url);
+        }
+    }
+
+    if (isNativeMediaControlsEnabled()) {
+        urls.forEach(loadArtwork);
+    }
 });
 
 ipcMain.on('update-playback', (_event, status: PlayerStatus) => {
