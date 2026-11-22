@@ -983,6 +983,7 @@ const AlbumArtistMetadataFavoriteSongs = ({
 };
 
 interface AlbumArtistMetadataExternalLinksProps {
+    albumOfTheYear: boolean;
     artistName?: string;
     externalLinks: boolean;
     lastFM: boolean;
@@ -992,8 +993,17 @@ interface AlbumArtistMetadataExternalLinksProps {
     nativeSpotify: boolean;
     order?: number;
     qobuz: boolean;
+    rateYourMusic: boolean;
     spotify: boolean;
 }
+
+const getAlbumOfTheYearUrl = (artistName?: string) => {
+    if (artistName) {
+        return `https://www.albumoftheyear.org/search/artists/?q=${encodeURIComponent(artistName)}`;
+    }
+
+    return null;
+};
 
 const getListenBrainzUrl = (mbzId: null | string, artistName?: string) => {
     if (mbzId) {
@@ -1015,7 +1025,16 @@ const getQobuzUrl = (artistName?: string) => {
     return null;
 };
 
+const getRateYourMusicUrl = (artistName?: string) => {
+    if (artistName) {
+        return `https://rateyourmusic.com/search?searchterm=${encodeURIComponent(artistName)}&searchtype=a`;
+    }
+
+    return null;
+};
+
 const AlbumArtistMetadataExternalLinks = ({
+    albumOfTheYear,
     artistName,
     externalLinks,
     lastFM,
@@ -1025,13 +1044,25 @@ const AlbumArtistMetadataExternalLinks = ({
     nativeSpotify,
     order,
     qobuz,
+    rateYourMusic,
     spotify,
 }: AlbumArtistMetadataExternalLinksProps) => {
     const { t } = useTranslation();
+    const albumOfTheYearUrl = getAlbumOfTheYearUrl(artistName);
     const listenBrainzUrl = getListenBrainzUrl(mbzId || null, artistName);
     const qobuzUrl = getQobuzUrl(artistName);
+    const rateYourMusicUrl = getRateYourMusicUrl(artistName);
 
-    if (!externalLinks || (!lastFM && !listenBrainz && !musicBrainz && !qobuz && !spotify)) {
+    if (
+        !externalLinks ||
+        (!albumOfTheYear &&
+            !lastFM &&
+            !listenBrainz &&
+            !musicBrainz &&
+            !qobuz &&
+            !rateYourMusic &&
+            !spotify)
+    ) {
         return null;
     }
 
@@ -1042,6 +1073,22 @@ const AlbumArtistMetadataExternalLinks = ({
                     {t('common.externalLinks')}
                 </Text>
                 <Group gap="xs">
+                    {albumOfTheYear && albumOfTheYearUrl && (
+                        <ActionIcon
+                            component="a"
+                            href={albumOfTheYearUrl}
+                            icon="brandAlbumOfTheYear"
+                            iconProps={{
+                                size: '2xl',
+                            }}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                            tooltip={{
+                                label: t('action.openIn.albumoftheyear'),
+                            }}
+                            variant="subtle"
+                        />
+                    )}
                     {lastFM && (
                         <ActionIcon
                             component="a"
@@ -1102,6 +1149,22 @@ const AlbumArtistMetadataExternalLinks = ({
                             target="_blank"
                             tooltip={{
                                 label: t('action.openIn.qobuz'),
+                            }}
+                            variant="subtle"
+                        />
+                    )}
+                    {rateYourMusic && rateYourMusicUrl && (
+                        <ActionIcon
+                            component="a"
+                            href={rateYourMusicUrl}
+                            icon="brandRateYourMusic"
+                            iconProps={{
+                                size: '2xl',
+                            }}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                            tooltip={{
+                                label: t('action.openIn.rateyourmusic'),
                             }}
                             variant="subtle"
                         />
@@ -1232,8 +1295,17 @@ export const AlbumArtistDetailContent = ({
 }: AlbumArtistDetailContentProps) => {
     const artistItems = useArtistItems();
     const artistRadioCount = useArtistRadioCount();
-    const { externalLinks, lastFM, listenBrainz, musicBrainz, nativeSpotify, qobuz, spotify } =
-        useExternalLinks();
+    const {
+        albumOfTheYear,
+        externalLinks,
+        lastFM,
+        listenBrainz,
+        musicBrainz,
+        nativeSpotify,
+        qobuz,
+        rateYourMusic,
+        spotify,
+    } = useExternalLinks();
     const { albumArtistId, artistId } = useParams() as {
         albumArtistId?: string;
         artistId?: string;
@@ -1320,8 +1392,15 @@ export const AlbumArtistDetailContent = ({
                         order={genresOrder}
                     />
                     {externalLinks &&
-                        (lastFM || listenBrainz || musicBrainz || qobuz || spotify) && (
+                        (albumOfTheYear ||
+                            lastFM ||
+                            listenBrainz ||
+                            musicBrainz ||
+                            qobuz ||
+                            rateYourMusic ||
+                            spotify) && (
                             <AlbumArtistMetadataExternalLinks
+                                albumOfTheYear={albumOfTheYear}
                                 artistName={detailQuery.data?.name}
                                 externalLinks={externalLinks}
                                 lastFM={lastFM}
@@ -1331,6 +1410,7 @@ export const AlbumArtistDetailContent = ({
                                 nativeSpotify={nativeSpotify}
                                 order={externalLinksOrder}
                                 qobuz={qobuz}
+                                rateYourMusic={rateYourMusic}
                                 spotify={spotify}
                             />
                         )}

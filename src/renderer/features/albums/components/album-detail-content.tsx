@@ -336,6 +336,7 @@ const AlbumMetadataGenres = ({ genres }: AlbumMetadataGenresProps) => {
 interface AlbumMetadataExternalLinksProps {
     albumArtist?: string;
     albumName?: string;
+    albumOfTheYear: boolean;
     externalLinks: boolean;
     lastFM: boolean;
     listenBrainz: boolean;
@@ -344,8 +345,17 @@ interface AlbumMetadataExternalLinksProps {
     musicBrainz: boolean;
     nativeSpotify: boolean;
     qobuz: boolean;
+    rateYourMusic: boolean;
     spotify: boolean;
 }
+
+const getAlbumOfTheYearUrl = (albumArtist?: string, albumName?: string) => {
+    if (albumArtist || albumName) {
+        return `https://www.albumoftheyear.org/search/albums/?q=${encodeURIComponent([albumArtist, albumName].filter(Boolean).join(' ').trim())}`;
+    }
+
+    return null;
+};
 
 const getListenBrainzUrl = (
     mbzReleaseGroupId: null | string,
@@ -371,9 +381,18 @@ const getQobuzUrl = (albumArtist?: string, albumName?: string) => {
     return null;
 };
 
+const getRateYourMusicUrl = (albumArtist?: string, albumName?: string) => {
+    if (albumArtist || albumName) {
+        return `https://rateyourmusic.com/search?searchterm=${encodeURIComponent([albumArtist, albumName].filter(Boolean).join(' ').trim())}&searchtype=l`;
+    }
+
+    return null;
+};
+
 const AlbumMetadataExternalLinks = ({
     albumArtist,
     albumName,
+    albumOfTheYear,
     externalLinks,
     lastFM,
     listenBrainz,
@@ -382,14 +401,26 @@ const AlbumMetadataExternalLinks = ({
     musicBrainz,
     nativeSpotify,
     qobuz,
+    rateYourMusic,
     spotify,
 }: AlbumMetadataExternalLinksProps) => {
     const { t } = useTranslation();
 
+    const albumOfTheYearUrl = getAlbumOfTheYearUrl(albumArtist, albumName);
     const listenBrainzUrl = getListenBrainzUrl(mbzReleaseGroupId || null, albumArtist, albumName);
     const qobuzUrl = getQobuzUrl(albumArtist, albumName);
+    const rateYourMusicUrl = getRateYourMusicUrl(albumArtist, albumName);
 
-    if (!externalLinks || (!lastFM && !listenBrainz && !musicBrainz && !qobuz && !spotify)) {
+    if (
+        !externalLinks ||
+        (!albumOfTheYear &&
+            !lastFM &&
+            !listenBrainz &&
+            !musicBrainz &&
+            !qobuz &&
+            !rateYourMusic &&
+            !spotify)
+    ) {
         return null;
     }
 
@@ -399,6 +430,23 @@ const AlbumMetadataExternalLinks = ({
                 {t('common.externalLinks')}
             </Text>
             <Group className={styles.externalLinksGroup} gap="xs">
+                {albumOfTheYear && albumOfTheYearUrl && (
+                    <ActionIcon
+                        component="a"
+                        href={albumOfTheYearUrl}
+                        icon="brandAlbumOfTheYear"
+                        iconProps={{
+                            size: '2xl',
+                        }}
+                        radius="md"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                        tooltip={{
+                            label: t('action.openIn.albumoftheyear'),
+                        }}
+                        variant="subtle"
+                    />
+                )}
                 {lastFM && (
                     <ActionIcon
                         component="a"
@@ -469,6 +517,23 @@ const AlbumMetadataExternalLinks = ({
                         variant="subtle"
                     />
                 )}
+                {rateYourMusic && rateYourMusicUrl && (
+                    <ActionIcon
+                        component="a"
+                        href={rateYourMusicUrl}
+                        icon="brandRateYourMusic"
+                        iconProps={{
+                            size: '2xl',
+                        }}
+                        radius="md"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                        tooltip={{
+                            label: t('action.openIn.rateyourmusic'),
+                        }}
+                        variant="subtle"
+                    />
+                )}
                 {spotify && (
                     <ActionIcon
                         component="a"
@@ -502,8 +567,17 @@ export const AlbumDetailContent = () => {
         albumQueries.detail({ query: { id: albumId }, serverId: server.id }),
     );
 
-    const { externalLinks, lastFM, listenBrainz, musicBrainz, nativeSpotify, qobuz, spotify } =
-        useExternalLinks();
+    const {
+        albumOfTheYear,
+        externalLinks,
+        lastFM,
+        listenBrainz,
+        musicBrainz,
+        nativeSpotify,
+        qobuz,
+        rateYourMusic,
+        spotify,
+    } = useExternalLinks();
 
     const comment = detailQuery?.data?.comment;
 
@@ -532,6 +606,7 @@ export const AlbumDetailContent = () => {
                         <AlbumMetadataExternalLinks
                             albumArtist={detailQuery?.data?.albumArtistName}
                             albumName={detailQuery?.data?.name}
+                            albumOfTheYear={albumOfTheYear}
                             externalLinks={externalLinks}
                             lastFM={lastFM}
                             listenBrainz={listenBrainz}
@@ -540,6 +615,7 @@ export const AlbumDetailContent = () => {
                             musicBrainz={musicBrainz}
                             nativeSpotify={nativeSpotify}
                             qobuz={qobuz}
+                            rateYourMusic={rateYourMusic}
                             spotify={spotify}
                         />
                     </div>

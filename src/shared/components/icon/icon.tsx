@@ -147,11 +147,13 @@ import { MdOutlineVisibility, MdOutlineVisibilityOff } from 'react-icons/md';
 import { PiMouseLeftClickFill, PiMouseRightClickFill } from 'react-icons/pi';
 import { RiPlayListAddLine, RiRepeat2Line, RiRepeatOneLine } from 'react-icons/ri';
 
+import albumoftheyearLogoIcon from './albumoftheyear_logo_icon.svg';
 import styles from './icon.module.css';
 import lastfmLogoIcon from './lastfm_logo_icon.png';
 import listenbrainzLogoIcon from './listenbrainz_logo_icon.svg';
 import musicbrainzLogoIcon from './musicbrainz_logo_icon.svg';
 import qobuzLogoIcon from './qobuz_logo_icon.png';
+import rateyourmusicLogoIcon from './rateyourmusic_logo_icon.svg';
 import spotifyLogoIcon from './spotify_logo_icon.svg';
 
 export type AppIconSelection = keyof typeof AppIcon;
@@ -229,6 +231,32 @@ const LastfmLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
     ),
 );
 
+const AlbumOfTheYearLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
+    ({ className, size, style, ...props }, ref) => (
+        <img
+            alt="Album of the Year"
+            className={className}
+            ref={ref}
+            src={albumoftheyearLogoIcon}
+            style={logoImgStyle(size) ?? style}
+            {...props}
+        />
+    ),
+);
+
+const RateYourMusicLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
+    ({ className, size, style, ...props }, ref) => (
+        <img
+            alt="RateYourMusic"
+            className={className}
+            ref={ref}
+            src={rateyourmusicLogoIcon}
+            style={logoImgStyle(size) ?? style}
+            {...props}
+        />
+    ),
+);
+
 export const AppIcon = {
     add: LuPlus,
     album: LuDisc3,
@@ -252,11 +280,13 @@ export const AppIcon = {
     arrowUpToLine: LuArrowUpToLine,
     artist: LuUserPen,
     audioLines: LuAudioLines,
+    brandAlbumOfTheYear: AlbumOfTheYearLogoIcon,
     brandGitHub: LuGithub,
     brandLastfm: LastfmLogoIcon,
     brandListenBrainz: ListenBrainzLogoIcon,
     brandMusicBrainz: MusicBrainzLogoIcon,
     brandQobuz: QobuzLogoIcon,
+    brandRateYourMusic: RateYourMusicLogoIcon,
     brandSpotify: SpotifyLogoIcon,
     cache: LuCloudDownload,
     cast: LuCast,

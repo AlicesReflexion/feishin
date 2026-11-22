@@ -517,6 +517,7 @@ export const GeneralSettingsSchema = z.object({
     albumGroupItems: z.array(SortableItemSchema(AlbumGroupItemSchema)),
     albumGroupShowFavoriteRating: z.boolean(),
     albumGroupVerticalLayout: z.boolean(),
+    albumOfTheYear: z.boolean(),
     artistBackground: z.boolean(),
     artistBackgroundBlur: z.number(),
     artistItems: z.array(SortableItemSchema(ArtistItemSchema)),
@@ -564,6 +565,7 @@ export const GeneralSettingsSchema = z.object({
     playlistTarget: PlaylistTargetSchema,
     primaryShade: z.number().min(0).max(9),
     qobuz: z.boolean(),
+    rateYourMusic: z.boolean(),
     resume: z.boolean(),
     shareExpiration: ShareExpirationSchema,
     showFavorites: z.boolean(),
@@ -1339,6 +1341,7 @@ const initialState: SettingsState = {
         albumGroupItems,
         albumGroupShowFavoriteRating: true,
         albumGroupVerticalLayout: true,
+        albumOfTheYear: true,
         artistBackground: true,
         artistBackgroundBlur: 6,
         artistItems,
@@ -1397,6 +1400,7 @@ const initialState: SettingsState = {
         playlistTarget: PlaylistTarget.TRACK,
         primaryShade: 6,
         qobuz: true,
+        rateYourMusic: true,
         resume: true,
         shareExpiration: {
             amount: 1,
@@ -3167,12 +3171,14 @@ export const useAlbumBackground = () =>
 export const useExternalLinks = () =>
     useSettingsStore(
         (state) => ({
+            albumOfTheYear: state.general.albumOfTheYear,
             externalLinks: state.general.externalLinks,
             lastFM: state.general.lastFM,
             listenBrainz: state.general.listenBrainz,
             musicBrainz: state.general.musicBrainz,
             nativeSpotify: state.general.nativeSpotify,
             qobuz: state.general.qobuz,
+            rateYourMusic: state.general.rateYourMusic,
             spotify: state.general.spotify,
         }),
         shallow,

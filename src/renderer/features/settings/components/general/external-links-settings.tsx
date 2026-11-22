@@ -36,6 +36,26 @@ export const ExternalLinksSettings = memo(() => {
         {
             control: (
                 <Switch
+                    defaultChecked={settings.albumOfTheYear}
+                    onChange={(e) => {
+                        setSettings({
+                            general: {
+                                ...settings,
+                                albumOfTheYear: e.currentTarget.checked,
+                            },
+                        });
+                    }}
+                />
+            ),
+            description: t('setting.albumoftheyear', {
+                context: 'description',
+            }),
+            isHidden: !settings.externalLinks,
+            title: t('setting.albumoftheyear'),
+        },
+        {
+            control: (
+                <Switch
                     defaultChecked={settings.lastFM}
                     onChange={(e) => {
                         setSettings({
@@ -112,6 +132,26 @@ export const ExternalLinksSettings = memo(() => {
             }),
             isHidden: !settings.externalLinks,
             title: t('setting.qobuz'),
+        },
+        {
+            control: (
+                <Switch
+                    defaultChecked={settings.rateYourMusic}
+                    onChange={(e) => {
+                        setSettings({
+                            general: {
+                                ...settings,
+                                rateYourMusic: e.currentTarget.checked,
+                            },
+                        });
+                    }}
+                />
+            ),
+            description: t('setting.rateyourmusic', {
+                context: 'description',
+            }),
+            isHidden: !settings.externalLinks,
+            title: t('setting.rateyourmusic'),
         },
         {
             control: (

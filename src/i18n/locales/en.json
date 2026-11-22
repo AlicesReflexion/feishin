@@ -38,10 +38,12 @@
         "viewMore": "View more",
         "openApplicationDirectory": "Open application directory",
         "openIn": {
+            "albumoftheyear": "Open in Album of the Year",
             "lastfm": "Open in Last.fm",
             "listenbrainz": "Open in ListenBrainz",
             "musicbrainz": "Open in MusicBrainz",
             "qobuz": "Open in Qobuz",
+            "rateyourmusic": "Open in RateYourMusic",
             "spotify": "Open in Spotify"
         }
     },
@@ -1091,8 +1093,12 @@
         "mpvExtraParameters_help": "One per line",
         "musicbrainz_description": "Show links to MusicBrainz on artist/album pages, where MusicBrainz ID exists",
         "musicbrainz": "Show MusicBrainz links",
+        "albumoftheyear_description": "Show links to Album of the Year on artist/album pages",
+        "albumoftheyear": "Show Album of the Year links",
         "qobuz_description": "Show links to Qobuz on artist/album pages",
         "qobuz": "Show Qobuz links",
+        "rateyourmusic_description": "Show links to RateYourMusic on artist/album pages",
+        "rateyourmusic": "Show RateYourMusic links",
         "spotify_description": "Show links to Spotify on artist/album pages",
         "spotify": "Show Spotify links",
         "nativeSpotify_description": "Open in the Spotify app instead of your browser",
