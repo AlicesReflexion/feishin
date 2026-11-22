@@ -907,7 +907,7 @@ async function createWindow(first = true): Promise<void> {
 
 // Only allow hardware media key handling if:
 // 1. The "Enable Media Session" setting is enabled
-// 2. The playback type is WEB (mpv not supported)
+// 2. The playback type is WEB (Windows + mpv uses its own session, see features/win32/smtc.ts)
 // 3. The platform is not Linux (because we are using mpris instead)
 const enableMediaSession = store.get('mediaSession', false) as boolean;
 const playbackType = store.get('playbackType', PlayerType.WEB) as PlayerType;

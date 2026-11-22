@@ -8,13 +8,15 @@ import {
     useIsRadioActive,
     useRadioPlayer,
 } from '/@/renderer/features/radio/hooks/use-radio-player';
-import { usePlayerSong, usePlayerStore } from '/@/renderer/store';
+import { usePlaybackSettings, usePlayerSong, usePlayerStore } from '/@/renderer/store';
 import { LibraryItem, QueueSong } from '/@/shared/types/domain-types';
-import { PlayerShuffle, ServerType } from '/@/shared/types/types';
+import { PlayerShuffle, PlayerType, ServerType } from '/@/shared/types/types';
 
 const ipc = isElectron() ? window.api.ipc : null;
 const utils = isElectron() ? window.api.utils : null;
-const mpris = isElectron() && (utils?.isLinux() || utils?.isMacOS()) ? window.api.mpris : null;
+const mpris = isElectron() ? window.api.mpris : null;
+const isMprisPlatform = Boolean(utils?.isLinux() || utils?.isMacOS());
+const isWindows = Boolean(utils?.isWindows());
 
 export const useMPRIS = () => {
     const player = usePlayerStore();
@@ -248,11 +250,11 @@ const MPRISHookInner = () => {
 };
 
 export const MPRISHook = () => {
-    const isElectronEnv = isElectron();
-    const utils = isElectronEnv ? window.api.utils : null;
-    const mpris = isElectronEnv && (utils?.isLinux() || utils?.isMacOS()) ? window.api.mpris : null;
+    const { mediaSession, type } = usePlaybackSettings();
+    // On Windows with mpv, the main process forwards these updates to the system media controls
+    const isWindowsMediaControls = isWindows && mediaSession && type === PlayerType.LOCAL;
 
-    if (mpris === null) {
+    if (!mpris || !(isMprisPlatform || isWindowsMediaControls)) {
         return null;
     }
 

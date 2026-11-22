@@ -123,6 +123,7 @@
         "idb-keyval": "^6.2.5",
         "immer": "^10.2.0",
         "is-electron": "^2.2.2",
+        "koffi": "3.3.8",
         "kuroshiro": "^1.2.0",
         "kuroshiro-analyzer-kuromoji": "^1.1.0",
         "lodash": "^4.18.1",
@@ -203,6 +204,10 @@
         "vite-plugin-dynamic-import": "^1.6.0",
         "vite-plugin-ejs": "^1.7.0",
         "vite-plugin-pwa": "^1.3.0"
+    },
+    "optionalDependencies": {
+        "@koromix/koffi-win32-arm64": "3.3.8",
+        "@koromix/koffi-win32-x64": "3.3.8"
     },
     "packageManager": "pnpm@11.5.2",
     "productName": "feishin"

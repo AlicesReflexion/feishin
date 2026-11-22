@@ -2,8 +2,15 @@ import { BrowserWindow, globalShortcut, systemPreferences } from 'electron';
 
 import { store } from '../settings';
 
-import { isLinux, isMacOS } from '/@/main/env';
+import { isLinux, isMacOS, isWindows } from '/@/main/env';
 import { PlayerType } from '/@/shared/types/types';
+
+// Windows + mpv: Feishin publishes its own media controls session (features/win32/smtc.ts),
+// since Chromium's media session only covers the web player.
+export const isNativeMediaControlsEnabled = () =>
+    isWindows() &&
+    (store.get('mediaSession', false) as boolean) &&
+    store.get('playbackType', PlayerType.WEB) === PlayerType.LOCAL;
 
 export const enableMediaKeys = (window: BrowserWindow | null) => {
     if (isMacOS()) {
@@ -28,7 +35,10 @@ export const enableMediaKeys = (window: BrowserWindow | null) => {
     const enableMediaSession = store.get('mediaSession', false) as boolean;
     const playbackType = store.get('playbackType', PlayerType.WEB) as PlayerType;
 
-    if (!enableMediaSession || isLinux() || playbackType !== PlayerType.WEB) {
+    if (
+        (!enableMediaSession || isLinux() || playbackType !== PlayerType.WEB) &&
+        !isNativeMediaControlsEnabled()
+    ) {
         globalShortcut.register('MediaStop', () => {
             window?.webContents.send('renderer-player-stop');
         });

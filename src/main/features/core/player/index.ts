@@ -8,6 +8,7 @@ import process from 'process';
 import { getMainWindow, sendToastToRenderer } from '../../../index';
 import log from '../../../logger';
 import { store } from '../settings';
+import { isNativeMediaControlsEnabled } from './media-keys';
 
 import { isMacOS, isWindows } from '/@/main/env';
 import { PlayerData } from '/@/shared/types/domain-types';
@@ -183,6 +184,11 @@ const createMpv = async (data: {
         log.error('mpv failed to start', error);
     } finally {
         await mpv.setMultipleProperties(properties || {});
+    }
+
+    if (isNativeMediaControlsEnabled()) {
+        // Feishin publishes its own session; hide mpv's (mpv >= 0.40) so Windows doesn't list two.
+        await mpv.setProperty('media-controls', 'no').catch(() => {});
     }
 
     let previousPlaylistPos: number | undefined;

@@ -12,6 +12,7 @@ import { Switch } from '/@/shared/components/switch/switch';
 import { PlayerType } from '/@/shared/types/types';
 
 const isLinux = isElectron() ? window.api.utils.isLinux() : false;
+const isWindows = isElectron() ? window.api.utils.isWindows() : false;
 const isDesktop = isElectron();
 const localSettings = isElectron() ? window.api.localSettings : null;
 
@@ -48,7 +49,14 @@ export const MediaSessionSettings = memo(() => {
                 <Switch
                     aria-label="Toggle media Session"
                     checked={mediaSession}
-                    disabled={isLinux || !isDesktop || playbackType !== PlayerType.WEB}
+                    disabled={
+                        isLinux ||
+                        !isDesktop ||
+                        !(
+                            playbackType === PlayerType.WEB ||
+                            (isWindows && playbackType === PlayerType.LOCAL)
+                        )
+                    }
                     onChange={(e) => handleMediaSessionChange(e.currentTarget.checked)}
                 />
             ),

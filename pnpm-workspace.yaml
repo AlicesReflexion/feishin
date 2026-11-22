@@ -3,9 +3,19 @@ allowBuilds:
     electron: false
     electron-winstaller: true
     esbuild: true
+    koffi: false
     protobufjs: false
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
     - 'taglib-wasm@1.5.1'
 overrides:
     'xml2js': '0.5.0'
+# koffi ships prebuilds as per-arch optional packages (listed directly in package.json
+# optionalDependencies so electron-builder packages them; keep them on koffi's exact version).
+# The Windows release job packages x64 and arm64 from one x64 runner, so install both.
+supportedArchitectures:
+    os:
+        - current
+    cpu:
+        - current
+        - arm64
