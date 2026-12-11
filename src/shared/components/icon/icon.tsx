@@ -148,6 +148,14 @@ import { PiMouseLeftClickFill, PiMouseRightClickFill } from 'react-icons/pi';
 import { RiPlayListAddLine, RiRepeat2Line, RiRepeatOneLine } from 'react-icons/ri';
 
 import albumoftheyearLogoIcon from './albumoftheyear_logo_icon.svg';
+import {
+    FileCueIcon,
+    FileGenericIcon,
+    FileImageIcon,
+    FileLogIcon,
+    FilePdfIcon,
+    FileTextIcon,
+} from './file-type-icons';
 import styles from './icon.module.css';
 import lastfmLogoIcon from './lastfm_logo_icon.png';
 import listenbrainzLogoIcon from './listenbrainz_logo_icon.svg';
@@ -317,7 +325,13 @@ export const AppIcon = {
     expandAll: LuChevronsUpDown,
     externalLink: LuExternalLink,
     favorite: LuHeart,
+    fileCue: FileCueIcon,
+    fileGeneric: FileGenericIcon,
+    fileImage: FileImageIcon,
     fileJson: LuFileJson,
+    fileLog: FileLogIcon,
+    filePdf: FilePdfIcon,
+    fileText: FileTextIcon,
     filter: LuListFilter,
     folder: LuFolderOpen,
     folderClosed: LuFolderClosed,
