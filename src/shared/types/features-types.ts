@@ -1,6 +1,7 @@
 // Should follow a strict naming convention: "<FEATURE GROUP>_<FEATURE NAME>"
 // For example: <FEATURE GROUP>: "Playlists", <FEATURE NAME>: "Smart" = "PLAYLISTS_SMART"
 export enum ServerFeature {
+    ALBUM_FILES = 'albumFiles',
     ALBUM_YES_NO_RATING_FILTER = 'albumYesNoRatingFilter',
     ARTIST_IMAGE_UPLOAD = 'artistImageUpload',
     BFR = 'bfr',

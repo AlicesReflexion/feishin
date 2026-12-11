@@ -75,6 +75,14 @@ export const contract = c.router({
             200: ssType._response.getAlbum,
         },
     },
+    getAlbumFiles: {
+        method: 'GET',
+        path: 'getAlbumFiles.view',
+        query: ssType._parameters.getAlbumFiles,
+        responses: {
+            200: ssType._response.getAlbumFiles,
+        },
+    },
     getAlbumInfo2: {
         method: 'GET',
         path: 'getAlbumInfo2.view',
@@ -485,14 +493,39 @@ const silentlyTransformResponse = (data: any) => {
     return jsonBody;
 };
 
+// Zeroes only the listed error codes, so the interceptor skips the toast while every
+// other error still toasts and sets the response status; the flag tells them apart
+// from a genuine code 0 error
+const createExpectedErrorTransform = (codes: readonly number[]) => (data: any) => {
+    const jsonBody = JSON.parse(data);
+    const response = jsonBody ? jsonBody['subsonic-response'] : undefined;
+
+    if (
+        response?.status &&
+        response.status !== 'ok' &&
+        codes.includes(Number(response.error?.code))
+    ) {
+        response.error.code = 0;
+        response.error.expected = true;
+    }
+
+    return jsonBody;
+};
+
+export const isExpectedSubsonicError = (body: unknown): boolean => {
+    return Boolean((body as undefined | { error?: { expected?: boolean } })?.error?.expected);
+};
+
 export const ssApiClient = (args: {
+    // Error codes treated as a normal outcome: no toast, status stays 200
+    expectedErrorCodes?: readonly number[];
     forceRemoteUrl?: boolean;
     server: null | ServerListItemWithCredential;
     signal?: AbortSignal;
     silent?: boolean;
     url?: string;
 }) => {
-    const { forceRemoteUrl, server, signal, silent, url } = args;
+    const { expectedErrorCodes, forceRemoteUrl, server, signal, silent, url } = args;
 
     return initClient(contract, {
         api: async ({ body, headers, method, path, rawQuery, route }) => {
@@ -526,7 +559,11 @@ export const ssApiClient = (args: {
                 headers,
                 signal,
                 // In cases where we have a fallback, don't notify the error
-                transformResponse: silent ? silentlyTransformResponse : undefined,
+                transformResponse: silent
+                    ? silentlyTransformResponse
+                    : expectedErrorCodes?.length
+                      ? createExpectedErrorTransform(expectedErrorCodes)
+                      : undefined,
                 url: `${baseUrl}/${api}`,
             };
 

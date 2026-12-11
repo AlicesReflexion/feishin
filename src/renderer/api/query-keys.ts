@@ -237,6 +237,8 @@ export const queryKeys: Record<
         root: (serverId: string) => [serverId, 'artists'] as const,
     },
     folders: {
+        albumFiles: (serverId: string, id: string) =>
+            [serverId, 'folders', 'albumFiles', id] as const,
         folder: (serverId: string, query?: FolderQuery) => {
             if (query) {
                 return [serverId, 'folders', 'folder', query] as const;

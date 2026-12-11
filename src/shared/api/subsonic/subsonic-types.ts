@@ -513,6 +513,7 @@ const similarSongs2 = z.object({
 });
 
 export enum SubsonicExtensions {
+    ALBUM_FILES = 'albumFiles',
     FORM_POST = 'formPost',
     INDEX_BASED_QUEUE = 'indexBasedQueue',
     PLAYBACK_REPORT = 'playbackReport',
@@ -775,6 +776,28 @@ const getIndexes = z.object({
     }),
 });
 
+const getAlbumFiles = z.object({
+    albumFiles: z
+        .object({
+            file: z
+                .array(
+                    z.object({
+                        contentType: z.string(),
+                        name: z.string(),
+                        size: z.number(),
+                        token: z.string(),
+                    }),
+                )
+                .optional(),
+        })
+        .optional(),
+    status: z.string(),
+});
+
+const getAlbumFilesParameters = z.object({
+    id: z.string(),
+});
+
 const getIndexesParameters = z.object({
     musicFolderId: z.string().optional(),
 });
@@ -929,6 +952,7 @@ export const ssType = {
         deleteInternetRadioStation: deleteInternetRadioStationParameters,
         deletePlaylist: deletePlaylistParameters,
         getAlbum: getAlbumParameters,
+        getAlbumFiles: getAlbumFilesParameters,
         getAlbumList2: getAlbumList2Parameters,
         getArtist: getArtistParameters,
         getArtists: getArtistsParameters,
@@ -981,6 +1005,7 @@ export const ssType = {
         directory,
         genre,
         getAlbum,
+        getAlbumFiles,
         getAlbumList2,
         getArtist,
         getArtists,

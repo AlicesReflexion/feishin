@@ -5,6 +5,7 @@ import { SubsonicController } from '/@/renderer/api/subsonic/subsonic-controller
 import { mergeMusicFolderId } from '/@/renderer/api/utils-music-folder';
 import { getServerById, useAuthStore, useSettingsStore } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
+import { hasFeature } from '/@/shared/api/utils';
 import { toast } from '/@/shared/components/toast/toast';
 import {
     ControllerEndpoint,
@@ -13,6 +14,7 @@ import {
     SetPlaylistSongsArgs,
     SetPlaylistSongsResponse,
 } from '/@/shared/types/domain-types';
+import { ServerFeature } from '/@/shared/types/features-types';
 
 type ApiController = {
     jellyfin: InternalControllerEndpoint;
@@ -109,6 +111,7 @@ const sanitizeControllerArgs = (endpoint: string, args: unknown[]): unknown => {
 };
 
 const OMITTED_CONTROLLER_LOG_ENDPOINTS = new Set<keyof ControllerEndpoint>([
+    'getAlbumFileDownloadUrl',
     'getDownloadUrl',
     'getImageRequest',
     'getImageUrl',
@@ -403,6 +406,35 @@ export const controller = {
 
         return apiController(
             'getAlbumDetail',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+    },
+    getAlbumFileDownloadUrl(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getAlbumFileDownloadUrl`);
+        }
+
+        return apiController(
+            'getAlbumFileDownloadUrl',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+    },
+    getAlbumFiles(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getAlbumFiles`);
+        }
+
+        // Servers without the albumFiles extension have no endpoint to call
+        if (!hasFeature(server, ServerFeature.ALBUM_FILES)) {
+            return Promise.resolve([]);
+        }
+
+        return apiController(
+            'getAlbumFiles',
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },

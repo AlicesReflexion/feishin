@@ -5,7 +5,7 @@ import orderBy from 'lodash/orderBy';
 import md5 from 'md5';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
-import { ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
+import { isExpectedSubsonicError, ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
 import { mapStructuredLyric } from '/@/renderer/api/subsonic/subsonic-structured-lyrics';
 import {
     getDefaultTranscodingProfiles,
@@ -40,6 +40,9 @@ import {
     SortOrder,
 } from '/@/shared/types/domain-types';
 import { ServerFeature, ServerFeatures } from '/@/shared/types/features-types';
+
+// 50: feature disabled, 70: not found / folder without tracks
+const ALBUM_FILES_EXPECTED_ERROR_CODES = [50, 70] as const;
 
 const getSubsonicImageRequest = ({
     apiClientProps: { server },
@@ -666,6 +669,50 @@ export const SubsonicController: InternalControllerEndpoint = {
         }
 
         return ssNormalize.album(res.body.album, apiClientProps.server);
+    },
+    getAlbumFileDownloadUrl: (args) => {
+        const { apiClientProps, query } = args;
+        const url = getServerUrl(apiClientProps.server);
+
+        if (!url || !apiClientProps.server?.credential) {
+            return '';
+        }
+
+        return (
+            `${url}/rest/downloadAlbumFile.view` +
+            `?token=${encodeURIComponent(query.token)}` +
+            `&${apiClientProps.server.credential}` +
+            '&v=1.13.0' +
+            '&c=Feishin'
+        );
+    },
+    getAlbumFiles: async (args) => {
+        const { apiClientProps, query } = args;
+
+        if (!hasFeature(apiClientProps.server, ServerFeature.ALBUM_FILES)) {
+            return [];
+        }
+
+        // gonic replies 50 when the feature is disabled and 70 for folders without tracks;
+        // those mean "no files", anything else is a real failure for React Query to surface
+        const res = await ssApiClient({
+            ...apiClientProps,
+            expectedErrorCodes: ALBUM_FILES_EXPECTED_ERROR_CODES,
+        }).getAlbumFiles({ query: { id: query.id } });
+
+        if (res.status !== 200) {
+            throw new Error(`Failed to get album files (status ${res.status})`);
+        }
+
+        if (res.body.status !== 'ok') {
+            if (isExpectedSubsonicError(res.body)) {
+                return [];
+            }
+
+            throw new Error('Failed to get album files');
+        }
+
+        return res.body.albumFiles?.file ?? [];
     },
     getAlbumList: async (args) => {
         const { apiClientProps, query } = args;
@@ -1558,6 +1605,10 @@ export const SubsonicController: InternalControllerEndpoint = {
 
         if (subsonicFeatures[SubsonicExtensions.TOP_SONGS_BY_ARTIST_ID]) {
             features.topSongsByArtistId = [1];
+        }
+
+        if (subsonicFeatures[SubsonicExtensions.ALBUM_FILES]) {
+            features.albumFiles = [1];
         }
         if (jukebox.status === 'rejected') {
             logger.warn('Jukebox is not supported by this server:', jukebox.reason);

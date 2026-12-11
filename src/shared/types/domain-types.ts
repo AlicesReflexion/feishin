@@ -1567,6 +1567,31 @@ export enum LyricSource {
     SIMPMUSIC = 'SimpMusic',
 }
 
+export type AlbumFileArgs = BaseEndpointArgs & {
+    query: AlbumFileQuery;
+};
+
+export type AlbumFileDownloadArgs = BaseEndpointArgs & {
+    query: AlbumFileDownloadQuery;
+};
+
+export type AlbumFileDownloadQuery = {
+    token: string;
+};
+
+export type AlbumFileEntry = {
+    contentType: string;
+    name: string;
+    size: number;
+    token: string;
+};
+
+export type AlbumFileQuery = {
+    id: string;
+};
+
+export type AlbumFilesResponse = AlbumFileEntry[];
+
 export type AlbumRadioArgs = BaseEndpointArgs & {
     query: AlbumRadioQuery;
 };
@@ -1608,6 +1633,8 @@ export type ControllerEndpoint = {
     getAlbumArtistList: (args: AlbumArtistListArgs) => Promise<AlbumArtistListResponse>;
     getAlbumArtistListCount: (args: AlbumArtistListCountArgs) => Promise<number>;
     getAlbumDetail: (args: AlbumDetailArgs) => Promise<AlbumDetailResponse>;
+    getAlbumFileDownloadUrl?: (args: AlbumFileDownloadArgs) => string;
+    getAlbumFiles?: (args: AlbumFileArgs) => Promise<AlbumFilesResponse>;
     getAlbumInfo?: (args: AlbumDetailArgs) => Promise<AlbumInfo>;
     getAlbumList: (args: AlbumListArgs) => Promise<AlbumListResponse>;
     getAlbumListCount: (args: AlbumListCountArgs) => Promise<number>;
@@ -1758,6 +1785,8 @@ export type InternalControllerEndpoint = {
         args: ReplaceApiClientProps<AlbumArtistListCountArgs>,
     ) => Promise<number>;
     getAlbumDetail: (args: ReplaceApiClientProps<AlbumDetailArgs>) => Promise<AlbumDetailResponse>;
+    getAlbumFileDownloadUrl?: (args: ReplaceApiClientProps<AlbumFileDownloadArgs>) => string;
+    getAlbumFiles?: (args: ReplaceApiClientProps<AlbumFileArgs>) => Promise<AlbumFilesResponse>;
     getAlbumInfo?: (args: ReplaceApiClientProps<AlbumDetailArgs>) => Promise<AlbumInfo>;
     getAlbumList: (args: ReplaceApiClientProps<AlbumListArgs>) => Promise<AlbumListResponse>;
     getAlbumListCount: (args: ReplaceApiClientProps<AlbumListCountArgs>) => Promise<number>;
