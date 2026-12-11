@@ -22,6 +22,7 @@ import {
     useHomeItems,
     useWindowSettings,
 } from '/@/renderer/store';
+import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Stack } from '/@/shared/components/stack/stack';
 import {
@@ -33,6 +34,10 @@ import {
 } from '/@/shared/types/domain-types';
 import { Platform } from '/@/shared/types/types';
 
+// Fixed-height placeholders so sections do not pop in and shift the layout
+const featureFallback = <Skeleton borderRadius="var(--theme-radius-md)" height={280} />;
+const genresFallback = <Skeleton borderRadius="var(--theme-radius-md)" height="12rem" />;
+
 const HomeRoute = () => {
     const { t } = useTranslation();
     const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -43,6 +48,7 @@ const HomeRoute = () => {
     const homeItems = useHomeItems();
     const containerQuery = useGridCarouselContainerQuery();
 
+    const serverId = server?.id;
     const isJellyfin = server?.type === ServerType.JELLYFIN;
 
     const carousels = {
@@ -118,15 +124,25 @@ const HomeRoute = () => {
                         px="2rem"
                         ref={containerQuery.ref}
                     >
+                        {/* Each section suspends on its own so a slow one never blocks the rest.
+                            Album, song and playlist carousels render their own skeleton fallback. */}
                         {homeFeature && homeFeatureStyle === HomeFeatureStyle.SINGLE && (
-                            <AlbumInfiniteSingleFeatureCarousel />
+                            <Suspense fallback={featureFallback}>
+                                <AlbumInfiniteSingleFeatureCarousel />
+                            </Suspense>
                         )}
                         {homeFeature && homeFeatureStyle === HomeFeatureStyle.MULTIPLE && (
-                            <AlbumInfiniteFeatureCarousel />
+                            <Suspense fallback={featureFallback}>
+                                <AlbumInfiniteFeatureCarousel />
+                            </Suspense>
                         )}
                         {sortedItems.map((item) => {
                             if (item.id === HomeItem.GENRES) {
-                                return <FeaturedGenres key="featured-genres" />;
+                                return (
+                                    <Suspense fallback={genresFallback} key="featured-genres">
+                                        <FeaturedGenres />
+                                    </Suspense>
+                                );
                             }
 
                             if (item.id === HomeItem.PLAYLISTS) {
@@ -151,7 +167,9 @@ const HomeRoute = () => {
                                         containerQuery={containerQuery}
                                         enableRefresh={carousel.enableRefresh}
                                         key={`carousel-${carousel.uniqueId}`}
-                                        queryKey={['home', 'album', carousel.uniqueId] as const}
+                                        queryKey={
+                                            [serverId, 'home', 'album', carousel.uniqueId] as const
+                                        }
                                         rowCount={1}
                                         sortBy={carousel.sortBy as AlbumListSort}
                                         sortOrder={carousel.sortOrder}
@@ -166,7 +184,9 @@ const HomeRoute = () => {
                                         containerQuery={containerQuery}
                                         enableRefresh={carousel.enableRefresh}
                                         key={`carousel-${carousel.uniqueId}`}
-                                        queryKey={['home', 'song', carousel.uniqueId] as const}
+                                        queryKey={
+                                            [serverId, 'home', 'song', carousel.uniqueId] as const
+                                        }
                                         rowCount={1}
                                         sortBy={carousel.sortBy as SongListSort}
                                         sortOrder={carousel.sortOrder}

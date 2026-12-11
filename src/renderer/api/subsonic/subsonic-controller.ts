@@ -1,27 +1,22 @@
-import type { ServerInferResponses } from '@ts-rest/core';
-
 import dayjs from 'dayjs';
 import { set } from 'idb-keyval';
 import filter from 'lodash/filter';
 import orderBy from 'lodash/orderBy';
 import md5 from 'md5';
-import { z } from 'zod';
 
-import { contract, ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
+import { queryKeys } from '/@/renderer/api/query-keys';
+import { ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
 import { mapStructuredLyric } from '/@/renderer/api/subsonic/subsonic-structured-lyrics';
 import {
     getDefaultTranscodingProfiles,
     getDirectPlayProfiles,
 } from '/@/renderer/features/player/components/audio-players';
+import { queryClient } from '/@/renderer/lib/react-query';
 import { randomString } from '/@/renderer/utils';
 import { logger } from '/@/renderer/utils/logger';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ssNormalize } from '/@/shared/api/subsonic/subsonic-normalize';
-import {
-    AlbumListSortType,
-    ssType,
-    SubsonicExtensions,
-} from '/@/shared/api/subsonic/subsonic-types';
+import { AlbumListSortType, SubsonicExtensions } from '/@/shared/api/subsonic/subsonic-types';
 import {
     hasFeature,
     hasFeatureWithVersion,
@@ -30,6 +25,7 @@ import {
     sortSongList,
 } from '/@/shared/api/utils';
 import {
+    Album,
     AlbumListSort,
     GenreListSort,
     ImageArgs,
@@ -51,7 +47,9 @@ const getSubsonicImageRequest = ({
     query,
 }: ReplaceApiClientProps<ImageArgs>): ImageRequest | null => {
     const { id, size } = query;
-    const imageSize = size;
+    // Share a cached URL only between near-identical small tiers (e.g. 80 and 96 -> 100,
+    // 200 -> 300). Larger sizes and full-res (0/undefined) are passed through unchanged.
+    const imageSize = size && size > 0 ? (size <= 100 ? 100 : size <= 300 ? 300 : size) : size;
     const url = baseUrl || getServerUrl(server);
 
     if (!url || !server?.credential) {
@@ -98,6 +96,88 @@ const ALBUM_LIST_SORT_MAPPING: Record<AlbumListSort, AlbumListSortType | undefin
 
 const MAX_SUBSONIC_ITEMS = 500;
 const SUBSONIC_FAST_BATCH_SIZE = MAX_SUBSONIC_ITEMS * 10;
+
+type SsClientArgs = Parameters<typeof ssApiClient>[0];
+
+// Coalesces identical concurrent artist / album reads, e.g. the artist page firing artist
+// detail, its album list and top songs at once. Shared requests are not bound to a single
+// caller's abort signal, so they are keyed by server, credential and URL, and dropped on any
+// favorite / rating mutation so a refetch never joins a pre-mutation request.
+const inFlightReads = new Map<string, Promise<unknown>>();
+
+const sharedRead = <T>(
+    apiClientProps: SsClientArgs,
+    key: string,
+    fetcher: (props: SsClientArgs) => Promise<T>,
+): Promise<T> => {
+    const { forceRemoteUrl, server, url } = apiClientProps;
+    const fullKey = [server?.id, server?.credential, url, forceRemoteUrl, key].join(':');
+    const existing = inFlightReads.get(fullKey) as Promise<T> | undefined;
+
+    if (existing) {
+        return existing;
+    }
+
+    const promise: Promise<T> = fetcher({ ...apiClientProps, signal: undefined }).finally(() => {
+        // A mutation may have cleared the map and a newer read taken this key meanwhile
+        if (inFlightReads.get(fullKey) === promise) inFlightReads.delete(fullKey);
+    });
+    inFlightReads.set(fullKey, promise);
+
+    return promise;
+};
+
+const fetchArtist = (apiClientProps: SsClientArgs, id: string) =>
+    sharedRead(apiClientProps, `getArtist:${id}`, (props) =>
+        ssApiClient(props).getArtist({ query: { id } }),
+    );
+
+const fetchAlbumSongs = async (apiClientProps: SsClientArgs, id: string): Promise<Song[]> => {
+    const serverId = apiClientProps.server?.id;
+
+    // Reuse album details already in the React Query cache (e.g. albums opened earlier)
+    const cached = serverId
+        ? queryClient.getQueryState<Album>(queryKeys.albums.detail(serverId, { id }))
+        : undefined;
+
+    // Only fresh entries: album details live in the cache for up to 30 minutes
+    if (
+        cached?.data?.songs &&
+        !cached.isInvalidated &&
+        Date.now() - cached.dataUpdatedAt < 5 * 60_000
+    ) {
+        return cached.data.songs;
+    }
+
+    const res = await sharedRead(apiClientProps, `getAlbum:${id}`, (props) =>
+        ssApiClient(props).getAlbum({ query: { id } }),
+    );
+
+    if (res.status !== 200) {
+        return [];
+    }
+
+    return ssNormalize.album(res.body.album, apiClientProps.server).songs ?? [];
+};
+
+// All songs of the given albums plus every album of the given artists
+const fetchSongsFromAlbumsOrArtists = async (
+    apiClientProps: SsClientArgs,
+    albumIds: string[] = [],
+    artistIds: string[] = [],
+): Promise<Song[]> => {
+    const artists = await Promise.all(artistIds.map((id) => fetchArtist(apiClientProps, id)));
+
+    const artistAlbumIds = artists.flatMap((artist) =>
+        artist.status === 200 ? (artist.body.artist.album ?? []).map((a) => a.id.toString()) : [],
+    );
+
+    const songs = await Promise.all(
+        [...albumIds, ...artistAlbumIds].map((id) => fetchAlbumSongs(apiClientProps, id)),
+    );
+
+    return songs.flat();
+};
 
 // const TRANSCODE_DIRECT_PLAY_PROFILES = [
 //     {
@@ -373,6 +453,7 @@ export const SubsonicController: InternalControllerEndpoint = {
     },
     createFavorite: async (args) => {
         const { apiClientProps, query } = args;
+        inFlightReads.clear();
 
         const res = await ssApiClient(apiClientProps).createFavorite({
             query: {
@@ -429,6 +510,7 @@ export const SubsonicController: InternalControllerEndpoint = {
     },
     deleteFavorite: async (args) => {
         const { apiClientProps, query } = args;
+        inFlightReads.clear();
 
         const res = await ssApiClient(apiClientProps).removeFavorite({
             query: {
@@ -483,11 +565,7 @@ export const SubsonicController: InternalControllerEndpoint = {
     getAlbumArtistDetail: async (args) => {
         const { apiClientProps, query } = args;
 
-        const res = await ssApiClient(apiClientProps).getArtist({
-            query: {
-                id: query.id,
-            },
-        });
+        const res = await fetchArtist(apiClientProps, query.id);
 
         if (res.status !== 200) {
             throw new Error('Failed to get album artist detail');
@@ -625,19 +703,9 @@ export const SubsonicController: InternalControllerEndpoint = {
         let type = ALBUM_LIST_SORT_MAPPING[query.sortBy] ?? AlbumListSortType.ALPHABETICAL_BY_NAME;
 
         if (query.artistIds) {
-            const promises: Promise<ServerInferResponses<typeof contract.getArtist>>[] = [];
-
-            for (const artistId of query.artistIds) {
-                promises.push(
-                    ssApiClient(apiClientProps).getArtist({
-                        query: {
-                            id: artistId,
-                        },
-                    }),
-                );
-            }
-
-            const artistResult = await Promise.all(promises);
+            const artistResult = await Promise.all(
+                query.artistIds.map((artistId) => fetchArtist(apiClientProps, artistId)),
+            );
 
             const albums = artistResult.flatMap((artist) => {
                 if (artist.status !== 200) {
@@ -778,30 +846,15 @@ export const SubsonicController: InternalControllerEndpoint = {
         }
 
         if (query.artistIds) {
-            const promises: Promise<ServerInferResponses<typeof contract.getArtist>>[] = [];
+            const artistResult = await Promise.all(
+                query.artistIds.map((artistId) => fetchArtist(apiClientProps, artistId)),
+            );
 
-            for (const artistId of query.artistIds) {
-                promises.push(
-                    ssApiClient(apiClientProps).getArtist({
-                        query: {
-                            id: artistId,
-                        },
-                    }),
-                );
-            }
-
-            const artistResult = await Promise.all(promises);
-
-            const albums = artistResult.reduce((total: number, artist) => {
-                if (artist.status !== 200) {
-                    return 0;
-                }
-
-                const length = artist.body.artist.album?.length ?? 0;
-                return length + total;
-            }, 0);
-
-            return albums;
+            return artistResult.reduce(
+                (total, artist) =>
+                    artist.status === 200 ? total + (artist.body.artist.album?.length ?? 0) : total,
+                0,
+            );
         }
 
         if (query.favorite) {
@@ -874,7 +927,7 @@ export const SubsonicController: InternalControllerEndpoint = {
                 throw new Error('Failed to get album list count');
             }
 
-            const albumCount = res.body.albumList2.album.length;
+            const albumCount = res.body.albumList2?.album?.length ?? 0;
 
             totalRecordCount += albumCount;
             startIndex += albumCount;
@@ -1012,18 +1065,32 @@ export const SubsonicController: InternalControllerEndpoint = {
             };
         }
 
-        // else if user selects 'favorites'
-        const res = await SubsonicController.getSongList({
-            apiClientProps,
-            query: {
-                artistIds: [query.artistId],
-                sortBy: SongListSort.FAVORITED,
-                sortOrder: SortOrder.DESC,
-                startIndex: 0,
-            },
-        });
+        // else if user selects 'favorites': starred songs on the artist's albums, from one
+        // getStarred call instead of fetching every album
+        const [res, artist] = await Promise.all([
+            ssApiClient(apiClientProps).getStarred({ query: {} }),
+            fetchArtist(apiClientProps, query.artistId),
+        ]);
+
+        if (res.status !== 200 || artist.status !== 200) {
+            throw new Error('Failed to get favorite songs');
+        }
+
+        const albumIdSet = new Set(
+            (artist.body.artist.album ?? []).map((album) => album.id.toString()),
+        );
+
+        const artistSongs = (res.body.starred?.song || [])
+            .map((song) => ssNormalize.song(song, apiClientProps.server))
+            .filter((song) =>
+                song.albumId
+                    ? albumIdSet.has(song.albumId)
+                    : song.artists.some((a) => a.id === query.artistId) ||
+                      song.albumArtists.some((a) => a.id === query.artistId),
+            );
+
         const songsWithFavorite = orderBy(
-            res.items.filter((song) => song.userFavorite),
+            artistSongs,
             ['userFavorite', 'userRating', 'playCount', 'albumId', 'trackNumber'],
             ['desc', 'desc', 'desc', 'asc', 'asc'],
         );
@@ -1031,7 +1098,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         return {
             items: songsWithFavorite,
             startIndex: 0,
-            totalRecordCount: res.totalRecordCount,
+            totalRecordCount: songsWithFavorite.length,
         };
     },
     getFolder: async ({ apiClientProps, query }) => {
@@ -1444,7 +1511,19 @@ export const SubsonicController: InternalControllerEndpoint = {
             return { features, version: ping.body.version };
         }
 
-        const res = await ssApiClient(apiClientProps).getServerInfo();
+        // Jukebox probe is silent: servers with jukebox disabled reply with an error payload
+        const [extensions, jukebox] = await Promise.allSettled([
+            ssApiClient(apiClientProps).getServerInfo(),
+            ssApiClient({ ...apiClientProps, silent: true }).jukeboxControl({
+                query: { action: 'status' },
+            }),
+        ]);
+
+        if (extensions.status === 'rejected') {
+            throw extensions.reason;
+        }
+
+        const res = extensions.value;
 
         if (res.status !== 200) {
             throw new Error('Failed to get server extensions');
@@ -1480,21 +1559,15 @@ export const SubsonicController: InternalControllerEndpoint = {
         if (subsonicFeatures[SubsonicExtensions.TOP_SONGS_BY_ARTIST_ID]) {
             features.topSongsByArtistId = [1];
         }
-        try {
-            const jukeboxStatus = await ssApiClient(apiClientProps).jukeboxControl({
-                query: { action: 'status' },
-            });
-
-            if (jukeboxStatus.status === 200 && !(jukeboxStatus.body as any)?.error) {
-                features[ServerFeature.JUKEBOX] = [1];
-            } else {
-                logger.warn(
-                    'Jukebox endpoint returned an error payload:',
-                    (jukeboxStatus.body as any)?.error,
-                );
-            }
-        } catch (error) {
-            logger.warn('Jukebox is not supported by this server:', error);
+        if (jukebox.status === 'rejected') {
+            logger.warn('Jukebox is not supported by this server:', jukebox.reason);
+        } else if (jukebox.value.status === 200 && !(jukebox.value.body as any)?.error) {
+            features[ServerFeature.JUKEBOX] = [1];
+        } else {
+            logger.warn(
+                'Jukebox endpoint returned an error payload:',
+                (jukebox.value.body as any)?.error,
+            );
         }
 
         return { features, id: apiClientProps.server?.id, version: ping.body.serverVersion };
@@ -1541,9 +1614,6 @@ export const SubsonicController: InternalControllerEndpoint = {
         return ssNormalize.song(res.body.song, apiClientProps.server);
     },
     getSongList: async ({ apiClientProps, query }) => {
-        const fromAlbumPromises: Promise<ServerInferResponses<typeof contract.getAlbum>>[] = [];
-        const artistDetailPromises: Promise<ServerInferResponses<typeof contract.getArtist>>[] = [];
-
         if (query.searchTerm) {
             const res = await ssApiClient(apiClientProps).search3({
                 query: {
@@ -1632,70 +1702,16 @@ export const SubsonicController: InternalControllerEndpoint = {
         const artistIds = query.albumArtistIds || query.artistIds;
 
         if (query.albumIds || artistIds) {
-            if (query.albumIds) {
-                for (const albumId of query.albumIds) {
-                    fromAlbumPromises.push(
-                        ssApiClient(apiClientProps).getAlbum({
-                            query: {
-                                id: albumId,
-                            },
-                        }),
-                    );
-                }
-            }
-
-            if (artistIds) {
-                for (const artistId of artistIds) {
-                    artistDetailPromises.push(
-                        ssApiClient(apiClientProps).getArtist({
-                            query: {
-                                id: artistId,
-                            },
-                        }),
-                    );
-                }
-
-                const artistResult = await Promise.all(artistDetailPromises);
-
-                const albums = artistResult.flatMap((artist) => {
-                    if (artist.status !== 200) {
-                        return [];
-                    }
-
-                    return artist.body.artist.album ?? [];
-                });
-
-                const albumIds = albums.map((album) => album.id);
-
-                for (const albumId of albumIds) {
-                    fromAlbumPromises.push(
-                        ssApiClient(apiClientProps).getAlbum({
-                            query: {
-                                id: albumId.toString(),
-                            },
-                        }),
-                    );
-                }
-            }
-
-            let results: z.infer<typeof ssType._response.song>[] = [];
-
-            if (fromAlbumPromises) {
-                const albumsResult = await Promise.all(fromAlbumPromises);
-
-                results = albumsResult.flatMap((album) => {
-                    if (album.status !== 200) {
-                        return [];
-                    }
-
-                    return album.body.album.song;
-                });
-            }
+            const items = await fetchSongsFromAlbumsOrArtists(
+                apiClientProps,
+                query.albumIds,
+                artistIds,
+            );
 
             return {
-                items: results.map((song) => ssNormalize.song(song, apiClientProps.server)) || [],
+                items,
                 startIndex: 0,
-                totalRecordCount: results.length,
+                totalRecordCount: items.length,
             };
         }
 
@@ -1841,71 +1857,13 @@ export const SubsonicController: InternalControllerEndpoint = {
         const artistIds = query.albumArtistIds || query.artistIds;
 
         if (query.albumIds || artistIds) {
-            const fromAlbumPromises: Promise<ServerInferResponses<typeof contract.getAlbum>>[] = [];
-            const artistDetailPromises: Promise<ServerInferResponses<typeof contract.getArtist>>[] =
-                [];
+            const songs = await fetchSongsFromAlbumsOrArtists(
+                apiClientProps,
+                query.albumIds,
+                artistIds,
+            );
 
-            if (query.albumIds) {
-                for (const albumId of query.albumIds) {
-                    fromAlbumPromises.push(
-                        ssApiClient(apiClientProps).getAlbum({
-                            query: {
-                                id: albumId,
-                            },
-                        }),
-                    );
-                }
-            }
-
-            if (artistIds) {
-                for (const artistId of artistIds) {
-                    artistDetailPromises.push(
-                        ssApiClient(apiClientProps).getArtist({
-                            query: {
-                                id: artistId,
-                            },
-                        }),
-                    );
-                }
-
-                const artistResult = await Promise.all(artistDetailPromises);
-
-                const albums = artistResult.flatMap((artist) => {
-                    if (artist.status !== 200) {
-                        return [];
-                    }
-
-                    return artist.body.artist.album ?? [];
-                });
-
-                const albumIds = albums.map((album) => album.id);
-
-                for (const albumId of albumIds) {
-                    fromAlbumPromises.push(
-                        ssApiClient(apiClientProps).getAlbum({
-                            query: {
-                                id: albumId.toString(),
-                            },
-                        }),
-                    );
-                }
-            }
-
-            let results: z.infer<typeof ssType._response.song>[] = [];
-
-            if (fromAlbumPromises.length > 0) {
-                const albumsResult = await Promise.all(fromAlbumPromises);
-
-                results = albumsResult.flatMap((album) => {
-                    if (album.status !== 200) {
-                        return [];
-                    }
-
-                    return album.body.album.song;
-                });
-            }
-
-            return results.length;
+            return songs.length;
         }
 
         let totalRecordCount = 0;
@@ -2438,6 +2396,7 @@ export const SubsonicController: InternalControllerEndpoint = {
     },
     setRating: async (args) => {
         const { apiClientProps, query } = args;
+        inFlightReads.clear();
 
         const itemIds = query.id;
 

@@ -10,6 +10,33 @@ const ignoredColors: FastAverageColorIgnoredColor = [
     [0, 0, 0, 0, 40], // Transparent
 ];
 
+type ColorResult = { background: string; isDark: boolean; isLight: boolean };
+
+// Bounded LRU of computed colors keyed by algorithm + image URL, so revisiting a page gets its
+// color synchronously instead of loading the image again just to sample it.
+const COLOR_CACHE_LIMIT = 500;
+const colorCache = new Map<string, ColorResult>();
+
+const readColorCache = (key: string) => {
+    const value = colorCache.get(key);
+
+    if (value) {
+        colorCache.delete(key);
+        colorCache.set(key, value);
+    }
+
+    return value;
+};
+
+const writeColorCache = (key: string, value: ColorResult) => {
+    colorCache.delete(key);
+    colorCache.set(key, value);
+
+    if (colorCache.size > COLOR_CACHE_LIMIT) {
+        colorCache.delete(colorCache.keys().next().value!);
+    }
+};
+
 export const getFastAverageColor = async (args: {
     algorithm?: 'dominant' | 'simple' | 'sqrt';
     src: string;
@@ -47,6 +74,9 @@ export const useFastAverageColor = (args: {
 
     const [isLoading, setIsLoading] = useState(false);
 
+    const cacheKey = src ? `${algorithm || 'dominant'}:${src}` : undefined;
+    const cached = srcLoaded && cacheKey ? readColorCache(cacheKey) : undefined;
+
     const [background, setBackground] = useState<{
         background: string | undefined;
         isDark: boolean;
@@ -68,7 +98,11 @@ export const useFastAverageColor = (args: {
             processingSrcRef.current = null;
         }
 
-        if (src && srcLoaded) {
+        if (src && srcLoaded && cacheKey && colorCache.has(cacheKey)) {
+            // Served from cache during render, nothing to compute
+            setIsLoading(false);
+            processingSrcRef.current = null;
+        } else if (src && srcLoaded) {
             processingSrcRef.current = src;
             setIsLoading(true);
 
@@ -86,13 +120,17 @@ export const useFastAverageColor = (args: {
                 })
                     .then((color) => {
                         // Only update if this is still the current src being processed
+                        const result = {
+                            background: color.rgb,
+                            isDark: color.isDark,
+                            isLight: color.isLight,
+                        };
+
+                        if (cacheKey) writeColorCache(cacheKey, result);
+
                         if (isMounted && processingSrcRef.current === src) {
                             idRef.current = id;
-                            setBackground({
-                                background: color.rgb,
-                                isDark: color.isDark,
-                                isLight: color.isLight,
-                            });
+                            setBackground(result);
                             setIsLoading(false);
                             processingSrcRef.current = null;
                         }
@@ -145,7 +183,11 @@ export const useFastAverageColor = (args: {
                 fac = null;
             }
         };
-    }, [algorithm, srcLoaded, src, id]);
+    }, [algorithm, cacheKey, srcLoaded, src, id]);
+
+    if (cached) {
+        return { ...cached, colorId: id, isLoading: false };
+    }
 
     return {
         background: background.background,

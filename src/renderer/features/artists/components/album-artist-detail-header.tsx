@@ -1,4 +1,4 @@
-import { useSuspenseQuery, UseSuspenseQueryResult } from '@tanstack/react-query';
+import { UseQueryResult } from '@tanstack/react-query';
 import { forwardRef, Fragment, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
@@ -6,7 +6,6 @@ import { useParams } from 'react-router';
 import styles from './album-artist-detail-header.module.css';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
-import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { getArtistAlbumsGrouped } from '/@/renderer/features/artists/hooks/use-artist-albums-grouped';
 import { useDeleteArtistImage } from '/@/renderer/features/artists/mutations/delete-artist-image-mutation';
 import { useUploadArtistImage } from '/@/renderer/features/artists/mutations/upload-artist-image-mutation';
@@ -39,7 +38,8 @@ import { ServerFeature } from '/@/shared/types/features-types';
 import { Play } from '/@/shared/types/types';
 
 interface AlbumArtistDetailHeaderProps {
-    albumsQuery: UseSuspenseQueryResult<AlbumListResponse, Error>;
+    albumsQuery: UseQueryResult<AlbumListResponse, Error>;
+    detailQuery: UseQueryResult<AlbumArtistDetailResponse, Error>;
 }
 
 function ArtistImageUploadOverlay({
@@ -98,7 +98,7 @@ function ArtistImageUploadOverlay({
 }
 
 export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDetailHeaderProps>(
-    ({ albumsQuery }, ref) => {
+    ({ albumsQuery, detailQuery }, ref) => {
         const { albumArtistId, artistId } = useParams() as {
             albumArtistId?: string;
             artistId?: string;
@@ -108,13 +108,6 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         const showRatings = useShowRatings();
         const showFavorites = useShowFavorites();
         const { t } = useTranslation();
-        const detailQuery = useSuspenseQuery(
-            artistsQueries.albumArtistDetail({
-                query: { id: routeId },
-                serverId: server?.id,
-            }),
-        );
-
         const albumCount = detailQuery.data?.albumCount;
         const songCount = detailQuery.data?.songCount;
         const duration = detailQuery.data?.duration;
@@ -153,9 +146,12 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
         const groupingType = albumArtistDetailSort.groupingType;
         const artistReleaseTypeItems = useArtistReleaseTypeItems();
 
+        // Play / shuffle need the artist's album list, so they stay disabled until it loads
+        const albumsLoaded = albumsQuery.isSuccess && !albumsQuery.isPlaceholderData;
+
         const handlePlay = useCallback(
             (type?: Play) => {
-                if (!server?.id || !routeId) return;
+                if (!server?.id || !routeId || !albumsLoaded) return;
 
                 const albums = albumsQuery.data?.items || [];
                 const sortedAlbums = sortAlbumList(albums, sortBy, sortOrder);
@@ -189,6 +185,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
             },
             [
                 addToQueueByFetch,
+                albumsLoaded,
                 playButtonBehavior,
                 routeId,
                 server.id,
@@ -314,6 +311,7 @@ export const AlbumArtistDetailHeader = forwardRef<HTMLDivElement, AlbumArtistDet
                     </Group>
                     <LibraryHeaderMenu
                         favorite={detailQuery.data?.userFavorite}
+                        isPlayDisabled={!albumsLoaded}
                         onFavorite={showFavorites ? handleFavorite : undefined}
                         onMore={handleMoreOptions}
                         onPlay={(type) => handlePlay(type)}

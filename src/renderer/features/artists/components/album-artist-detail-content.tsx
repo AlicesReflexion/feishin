@@ -1,9 +1,4 @@
-import {
-    useQuery,
-    useQueryClient,
-    useSuspenseQuery,
-    UseSuspenseQueryResult,
-} from '@tanstack/react-query';
+import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -307,7 +302,7 @@ const SongTableListContainer = ({
 };
 
 interface AlbumArtistMetadataTopSongsProps {
-    detailQuery: ReturnType<typeof useSuspenseQuery<AlbumArtistDetailResponse>>;
+    detailQuery: UseQueryResult<AlbumArtistDetailResponse, Error>;
     order?: number;
     routeId: string;
 }
@@ -332,32 +327,32 @@ const AlbumArtistMetadataTopSongsContent = ({
 
     const canStartQuery = server?.type === ServerType.JELLYFIN || !!detailQuery.data?.name;
 
-    const communityTopSongsQuery = useQuery({
-        ...artistsQueries.topSongs({
+    const getTopSongsOptions = (type: 'community' | 'personal') =>
+        artistsQueries.topSongs({
             query: {
                 artist: detailQuery.data?.name || '',
                 artistId: routeId,
-                type: 'community',
+                type,
             },
             serverId,
-        }),
+        });
+
+    // Only the active tab fetches. The other tab is checked only when the active one is
+    // empty or failed, so the section (and its tab selector) still shows the other tab's
+    // songs, and hides itself when both are empty.
+    const topSongsQuery = useQuery({
+        ...getTopSongsOptions(topSongsQueryType),
         enabled: canStartQuery,
     });
 
-    const personalTopSongsQuery = useQuery({
-        ...artistsQueries.topSongs({
-            query: {
-                artist: detailQuery.data?.name || '',
-                artistId: routeId,
-                type: 'personal',
-            },
-            serverId,
-        }),
-        enabled: canStartQuery,
-    });
+    const isActiveTopSongsUnusable =
+        topSongsQuery.isError ||
+        (topSongsQuery.isSuccess && (topSongsQuery.data?.items?.length ?? 0) === 0);
 
-    const topSongsQuery =
-        topSongsQueryType === 'personal' ? personalTopSongsQuery : communityTopSongsQuery;
+    const otherTopSongsQuery = useQuery({
+        ...getTopSongsOptions(topSongsQueryType === 'personal' ? 'community' : 'personal'),
+        enabled: canStartQuery && isActiveTopSongsUnusable,
+    });
 
     const songs = useMemo(() => topSongsQuery.data?.items || [], [topSongsQuery.data?.items]);
 
@@ -416,11 +411,11 @@ const AlbumArtistMetadataTopSongsContent = ({
         onLongPress: () => handlePlay(LONG_PRESS_PLAY_BEHAVIOR[Play.LAST]),
     });
 
-    const isChecking = communityTopSongsQuery.isLoading || personalTopSongsQuery.isLoading;
+    const isChecking = topSongsQuery.isLoading || otherTopSongsQuery.isLoading;
     const isLoading = topSongsQuery.isLoading || (!topSongsQuery.data && !topSongsQuery.isError);
     const hasAnyTopSongs =
-        (communityTopSongsQuery.data?.items?.length ?? 0) > 0 ||
-        (personalTopSongsQuery.data?.items?.length ?? 0) > 0;
+        (topSongsQuery.data?.items?.length ?? 0) > 0 ||
+        (otherTopSongsQuery.data?.items?.length ?? 0) > 0;
 
     if (!isLoading && !tableConfig) return null;
     if (!isChecking && !hasAnyTopSongs) return null;
@@ -677,30 +672,37 @@ const AlbumArtistMetadataFavoriteSongs = ({
         favoriteSongsQueryTypeFilter = 'favorite';
     }
 
-    const favoritesQuery = useQuery({
-        ...artistsQueries.favoriteSongs({
+    const isTypeEnabled = (type: 'favorite' | 'rating') =>
+        type === 'rating' ? canShowRatings : showFavorites;
+
+    const getFavoriteSongsOptions = (type: 'favorite' | 'rating') =>
+        artistsQueries.favoriteSongs({
             query: {
                 artistId: routeId,
-                type: 'favorite',
+                type,
             },
             serverId: serverId,
-        }),
-        enabled: showFavorites,
+        });
+
+    const otherFavoriteSongsQueryType =
+        favoriteSongsQueryTypeFilter === 'rating' ? 'favorite' : 'rating';
+
+    // Only the active tab fetches. The other tab is checked only when the active one is
+    // empty or failed, so the section (and its tab selector) still shows the other tab's
+    // songs, and hides itself when both are empty.
+    const activeSongsQuery = useQuery({
+        ...getFavoriteSongsOptions(favoriteSongsQueryTypeFilter),
+        enabled: isTypeEnabled(favoriteSongsQueryTypeFilter),
     });
 
-    const ratingsQuery = useQuery({
-        ...artistsQueries.favoriteSongs({
-            query: {
-                artistId: routeId,
-                type: 'rating',
-            },
-            serverId: serverId,
-        }),
-        enabled: canShowRatings,
-    });
+    const isActiveSongsUnusable =
+        activeSongsQuery.isError ||
+        (activeSongsQuery.isSuccess && (activeSongsQuery.data?.items?.length ?? 0) === 0);
 
-    const activeSongsQuery =
-        favoriteSongsQueryTypeFilter === 'rating' ? ratingsQuery : favoritesQuery;
+    const otherSongsQuery = useQuery({
+        ...getFavoriteSongsOptions(otherFavoriteSongsQueryType),
+        enabled: isTypeEnabled(otherFavoriteSongsQueryType) && isActiveSongsUnusable,
+    });
 
     const songs = useMemo(() => activeSongsQuery.data?.items || [], [activeSongsQuery.data?.items]);
 
@@ -763,13 +765,12 @@ const AlbumArtistMetadataFavoriteSongs = ({
         onLongPress: () => handlePlay(LONG_PRESS_PLAY_BEHAVIOR[Play.LAST]),
     });
 
-    const isChecking =
-        (showFavorites && favoritesQuery.isLoading) || (canShowRatings && ratingsQuery.isLoading);
+    const isChecking = activeSongsQuery.isLoading || otherSongsQuery.isLoading;
     const isLoading =
         activeSongsQuery.isLoading || (!activeSongsQuery.data && !activeSongsQuery.isError);
     const hasAnyFavoriteSongs =
-        (favoritesQuery.data?.items?.length ?? 0) > 0 ||
-        (ratingsQuery.data?.items?.length ?? 0) > 0;
+        (activeSongsQuery.data?.items?.length ?? 0) > 0 ||
+        (otherSongsQuery.data?.items?.length ?? 0) > 0;
 
     if (!isLoading && !tableConfig) return null;
     if (!isChecking && !hasAnyFavoriteSongs) return null;
@@ -1283,8 +1284,8 @@ const AlbumArtistMetadataSimilarArtists = ({
 };
 
 interface AlbumArtistDetailContentProps {
-    albumsQuery: UseSuspenseQueryResult<AlbumListResponse, Error>;
-    detailQuery: UseSuspenseQueryResult<AlbumArtistDetailResponse, Error>;
+    albumsQuery: UseQueryResult<AlbumListResponse, Error>;
+    detailQuery: UseQueryResult<AlbumArtistDetailResponse, Error>;
 }
 
 export const AlbumArtistDetailContent = ({
@@ -1621,7 +1622,7 @@ const AlbumSection = memo(function AlbumSection({
 import { useArtistAlbumsGrouped } from '/@/renderer/features/artists/hooks/use-artist-albums-grouped';
 
 interface ArtistAlbumsProps {
-    albumsQuery: UseSuspenseQueryResult<AlbumListResponse, Error>;
+    albumsQuery: UseQueryResult<AlbumListResponse, Error>;
     order?: number;
 }
 

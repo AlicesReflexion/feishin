@@ -1,8 +1,7 @@
 import { isAxiosError } from 'axios';
 import isElectron from 'is-electron';
-import debounce from 'lodash/debounce';
 import isEqual from 'lodash/isEqual';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { api } from '/@/renderer/api';
@@ -15,7 +14,6 @@ import { AuthState } from '/@/shared/types/types';
 
 const localSettings = isElectron() ? window.api.localSettings : null;
 
-const MIN_AUTH_DELAY_MS = 1000;
 const MAX_NETWORK_RETRIES = 1;
 const NETWORK_RETRY_DELAY_MS = 500;
 
@@ -37,8 +35,15 @@ const isNetworkError = (error: any): boolean => {
     );
 };
 
+type ServerWithAuth = NonNullable<ReturnType<typeof getServerById>>;
+
+const hasPersistedCredentials = (server: ServerWithAuth) =>
+    Boolean(server.url && server.credential && (server.userId || server.username));
+
 export const useServerAuthenticated = () => {
     const priorServerId = useRef<string | undefined>(undefined);
+    // Bumped on every new auth attempt so a superseded attempt never writes state or retries
+    const authAttemptIdRef = useRef(0);
     const serverId = useCurrentServerId();
     const [ready, setReady] = useState(AuthState.LOADING);
     const navigate = useNavigate();
@@ -51,12 +56,55 @@ export const useServerAuthenticated = () => {
         navigateRef.current = navigate;
     }, [navigate]);
 
+    const refreshServerInfo = useCallback(
+        async (serverWithAuth: ServerWithAuth, isCurrent: () => boolean) => {
+            try {
+                const serverInfo = await controller.getServerInfo({
+                    apiClientProps: {
+                        serverId: serverWithAuth.id,
+                    },
+                });
+
+                if (serverInfo && serverInfo.id === serverWithAuth.id) {
+                    const { features, version } = serverInfo;
+                    const currentServer = getServerById(serverWithAuth.id);
+
+                    if (
+                        isCurrent() &&
+                        currentServer &&
+                        (version !== currentServer.version ||
+                            !isEqual(features, currentServer.features))
+                    ) {
+                        updateServer(serverWithAuth.id, {
+                            features,
+                            version,
+                        });
+                    }
+                }
+            } catch (serverInfoError) {
+                // Log but don't fail authentication if server info fetch fails
+                logger.warn('Server info fetch failed after auth', {
+                    action: 'server_info_fetch_failed',
+                    error: (serverInfoError as Error).message,
+                    serverId: serverWithAuth.id,
+                    serverName: serverWithAuth.name,
+                });
+            }
+        },
+        [updateServer],
+    );
+
     const authenticateServer = useCallback(
-        async (serverWithAuth: NonNullable<ReturnType<typeof getServerById>>, retryAttempt = 0) => {
-            const authStartTime = Date.now();
+        async (serverWithAuth: ServerWithAuth, attemptId: number, retryAttempt = 0) => {
+            // Ignore results if the user switched servers (or re-logged in) while in flight
+            const isCurrent = () => authAttemptIdRef.current === attemptId;
 
             try {
-                setReady(AuthState.LOADING);
+                // With persisted credentials, show the app shell right away and validate in
+                // the background. A failure below still runs the re-auth / logout path.
+                setReady(
+                    hasPersistedCredentials(serverWithAuth) ? AuthState.VALID : AuthState.LOADING,
+                );
 
                 // Use userId if available, otherwise fall back to username (for Subsonic/Navidrome)
                 const userId = serverWithAuth.userId || serverWithAuth.username;
@@ -88,43 +136,14 @@ export const useServerAuthenticated = () => {
                         throw new Error('Failed to get user info');
                     }
 
+                    if (!isCurrent()) return;
+
                     // Update server with user info (in case isAdmin changed)
                     updateServer(serverWithAuth.id, {
                         isAdmin: userInfo.isAdmin,
                     });
 
-                    // Fetch and update server version and features
-                    try {
-                        const serverInfo = await controller.getServerInfo({
-                            apiClientProps: {
-                                serverId: serverWithAuth.id,
-                            },
-                        });
-
-                        if (serverInfo && serverInfo.id === serverWithAuth.id) {
-                            const { features, version } = serverInfo;
-                            const currentServer = getServerById(serverWithAuth.id);
-
-                            if (
-                                currentServer &&
-                                (version !== currentServer.version ||
-                                    !isEqual(features, currentServer.features))
-                            ) {
-                                updateServer(serverWithAuth.id, {
-                                    features,
-                                    version,
-                                });
-                            }
-                        }
-                    } catch (serverInfoError) {
-                        // Log but don't fail authentication if server info fetch fails
-                        logger.warn('Server info fetch failed after auth', {
-                            action: 'server_info_fetch_failed',
-                            error: (serverInfoError as Error).message,
-                            serverId: serverWithAuth.id,
-                            serverName: serverWithAuth.name,
-                        });
-                    }
+                    await refreshServerInfo(serverWithAuth, isCurrent);
 
                     logger.info('Server authentication successful', {
                         isAdmin: userInfo.isAdmin,
@@ -135,14 +154,7 @@ export const useServerAuthenticated = () => {
                         userId: userInfo.id,
                     });
 
-                    const elapsedTime = Date.now() - authStartTime;
-                    const remainingDelay = Math.max(0, MIN_AUTH_DELAY_MS - elapsedTime);
-
-                    if (remainingDelay > 0) {
-                        await new Promise((resolve) => setTimeout(resolve, remainingDelay));
-                    }
-
-                    setReady(AuthState.VALID);
+                    if (isCurrent()) setReady(AuthState.VALID);
                     return;
                 } catch (getUserInfoError: any) {
                     // Check if it's a forbidden/authentication error (401 or 403)
@@ -181,6 +193,8 @@ export const useServerAuthenticated = () => {
                                 throw new Error('Authentication failed: No data returned');
                             }
 
+                            if (!isCurrent()) return;
+
                             // Update server with new credentials
                             const updatedServer = {
                                 credential: authData.credential,
@@ -194,38 +208,7 @@ export const useServerAuthenticated = () => {
 
                             updateServer(serverWithAuth.id, updatedServer);
 
-                            // Fetch and update server version and features
-                            try {
-                                const serverInfo = await controller.getServerInfo({
-                                    apiClientProps: {
-                                        serverId: serverWithAuth.id,
-                                    },
-                                });
-
-                                if (serverInfo && serverInfo.id === serverWithAuth.id) {
-                                    const { features, version } = serverInfo;
-                                    const currentServer = getServerById(serverWithAuth.id);
-
-                                    if (
-                                        currentServer &&
-                                        (version !== currentServer.version ||
-                                            !isEqual(features, currentServer.features))
-                                    ) {
-                                        updateServer(serverWithAuth.id, {
-                                            features,
-                                            version,
-                                        });
-                                    }
-                                }
-                            } catch (serverInfoError) {
-                                // Log but don't fail authentication if server info fetch fails
-                                logger.warn('Server info fetch failed after auth', {
-                                    action: 'server_info_fetch_failed',
-                                    error: (serverInfoError as Error).message,
-                                    serverId: serverWithAuth.id,
-                                    serverName: serverWithAuth.name,
-                                });
-                            }
+                            await refreshServerInfo(serverWithAuth, isCurrent);
 
                             logger.info('Server authentication successful', {
                                 isAdmin: authData.isAdmin,
@@ -237,15 +220,7 @@ export const useServerAuthenticated = () => {
                                 username: authData.username,
                             });
 
-                            // Ensure minimum delay before completing authentication
-                            const elapsedTime = Date.now() - authStartTime;
-                            const remainingDelay = Math.max(0, MIN_AUTH_DELAY_MS - elapsedTime);
-
-                            if (remainingDelay > 0) {
-                                await new Promise((resolve) => setTimeout(resolve, remainingDelay));
-                            }
-
-                            setReady(AuthState.VALID);
+                            if (isCurrent()) setReady(AuthState.VALID);
                             return;
                         }
                     }
@@ -254,6 +229,8 @@ export const useServerAuthenticated = () => {
                     throw getUserInfoError;
                 }
             } catch (error) {
+                if (!isCurrent()) return;
+
                 const errorMessage = (error as Error).message || 'Authentication failed';
                 const isNetwork = isNetworkError(error);
 
@@ -275,9 +252,11 @@ export const useServerAuthenticated = () => {
                     // Wait before retrying
                     await new Promise((resolve) => setTimeout(resolve, NETWORK_RETRY_DELAY_MS));
 
+                    if (!isCurrent()) return;
+
                     // Retry authentication
                     // eslint-disable-next-line react-hooks/immutability
-                    return authenticateServer(serverWithAuth, nextRetry);
+                    return authenticateServer(serverWithAuth, attemptId, nextRetry);
                 }
 
                 // If network error and retries exhausted, redirect to no-network page
@@ -319,15 +298,7 @@ export const useServerAuthenticated = () => {
                 setReady(AuthState.INVALID);
             }
         },
-        [updateServer, setCurrentServer],
-    );
-
-    const debouncedAuth = useMemo(
-        () =>
-            debounce((serverWithAuth: NonNullable<ReturnType<typeof getServerById>>) => {
-                authenticateServer(serverWithAuth).catch(console.error);
-            }, 300),
-        [authenticateServer],
+        [refreshServerInfo, updateServer, setCurrentServer],
     );
 
     useEffect(() => {
@@ -336,12 +307,16 @@ export const useServerAuthenticated = () => {
                 reason: 'No server selected',
             });
             setReady(AuthState.INVALID);
+            // Logging back into the same server must re-validate
+            priorServerId.current = undefined;
+            authAttemptIdRef.current += 1;
             return;
         }
 
         if (priorServerId.current !== serverId) {
             const serverWithAuth = getServerById(serverId);
             priorServerId.current = serverId;
+            authAttemptIdRef.current += 1;
             retryCountRef.current = 0; // Reset retry count when server changes
 
             if (!serverWithAuth) {
@@ -353,13 +328,9 @@ export const useServerAuthenticated = () => {
                 return;
             }
 
-            setReady(AuthState.LOADING);
-            debouncedAuth(serverWithAuth);
+            authenticateServer(serverWithAuth, authAttemptIdRef.current).catch(console.error);
         }
-        return () => {
-            debouncedAuth.cancel();
-        };
-    }, [debouncedAuth, serverId]);
+    }, [authenticateServer, serverId]);
 
     return ready;
 };

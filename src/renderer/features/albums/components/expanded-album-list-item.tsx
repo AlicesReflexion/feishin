@@ -244,10 +244,7 @@ const ExpandedAlbumListItemContent = ({ albumData }: ExpandedAlbumListItemConten
         [albumData.songs, player],
     );
 
-    if (color.isLoading) {
-        return <Spinner container />;
-    }
-
+    // The tracklist renders right away; the background color fades in once sampled
     const songs = albumData.songs ?? null;
 
     return (

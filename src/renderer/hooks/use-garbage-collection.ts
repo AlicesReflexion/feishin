@@ -1,6 +1,5 @@
 import isElectron from 'is-electron';
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router';
 
 const GARBAGE_COLLECTION_INTERVAL = 1000 * 60 * 5;
 
@@ -17,7 +16,7 @@ export const useGarbageCollection = () => {
         }, GARBAGE_COLLECTION_INTERVAL);
     };
 
-    // Clear the cache on an interval
+    // Run GC on an interval (never on navigation, which would drop warm caches)
     useEffect(() => {
         if (!isElectron()) {
             return;
@@ -31,21 +30,4 @@ export const useGarbageCollection = () => {
             }
         };
     }, []);
-
-    const location = useLocation();
-
-    // Clear the cache when the location changes
-    useEffect(() => {
-        if (!isElectron()) {
-            return;
-        }
-
-        // Clear the interval when the location changes
-        if (intervalIdRef.current) {
-            clearInterval(intervalIdRef.current);
-        }
-
-        window.api?.utils?.forceGarbageCollection?.();
-        startInterval();
-    }, [location]);
 };

@@ -153,7 +153,7 @@ export const applyRatingOptimisticUpdates = (
 
             const homeQueries = queryClient.getQueriesData({
                 exact: false,
-                queryKey: ['home', 'album'],
+                queryKey: [variables.apiClientProps.serverId, 'home', 'album'],
             });
 
             infiniteListQueries.concat(homeQueries).forEach(([queryKey, data]) => {

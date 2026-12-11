@@ -1,6 +1,15 @@
 import clsx from 'clsx';
 import { AnimatePresence } from 'motion/react';
-import { Fragment, memo, ReactNode, useCallback, useMemo, useState } from 'react';
+import {
+    Fragment,
+    memo,
+    ReactNode,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { generatePath, Link } from 'react-router';
 
 import styles from './item-card.module.css';
@@ -16,8 +25,11 @@ import {
     useItemSelectionState,
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { ItemControls } from '/@/renderer/components/item-list/types';
+import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
+import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
+import { queryClient } from '/@/renderer/lib/react-query';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useShowFavorites, useShowRatings } from '/@/renderer/store';
 import {
@@ -61,6 +73,8 @@ export interface ItemCardProps {
     data: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined;
     enableDrag?: boolean;
     enableExpansion?: boolean;
+    // Grids virtualize already, so per-card IntersectionObservers only delay images
+    enableImageViewport?: boolean;
     enableMultiSelect?: boolean;
     enableNavigation?: boolean;
     imageAsLink?: boolean;
@@ -78,6 +92,7 @@ export const ItemCard = ({
     data,
     enableDrag,
     enableExpansion,
+    enableImageViewport,
     enableMultiSelect,
     enableNavigation = true,
     imageAsLink,
@@ -102,6 +117,7 @@ export const ItemCard = ({
                     data={data}
                     enableDrag={enableDrag}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableMultiSelect={enableMultiSelect}
                     enableNavigation={enableNavigation}
                     imageAsLink={imageAsLink}
@@ -123,6 +139,7 @@ export const ItemCard = ({
                     data={data}
                     enableDrag={enableDrag}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableMultiSelect={enableMultiSelect}
                     enableNavigation={enableNavigation}
                     imageAsLink={imageAsLink}
@@ -145,6 +162,7 @@ export const ItemCard = ({
                     data={data}
                     enableDrag={enableDrag}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableNavigation={enableNavigation}
                     imageAsLink={imageAsLink}
                     imageFetchPriority={imageFetchPriority}
@@ -175,6 +193,67 @@ export interface ItemCardDerivativeProps extends Omit<ItemCardProps, 'type'> {
 }
 
 type ItemCardData = NonNullable<ItemCardProps['data']>;
+
+const PREFETCH_HOVER_DELAY_MS = 80;
+const ARTIST_PREFETCH_HOVER_DELAY_MS = 150;
+
+// Warms the detail page query on hover (debounced) or pointer-down so navigation renders
+// from cache. prefetchQuery is a no-op while the cached data is still fresh.
+const usePrefetchDetailOnIntent = (itemType: LibraryItem, data: ItemCardData) => {
+    const timerRef = useRef<null | ReturnType<typeof setTimeout>>(null);
+
+    const cancel = useCallback(() => {
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = null;
+    }, []);
+
+    const prefetchWithOptions = useCallback(
+        (includeArtistAlbums: boolean) => {
+            cancel();
+
+            const serverId = '_serverId' in data ? data._serverId : undefined;
+            if (!serverId || !('id' in data)) return;
+
+            const effectiveItemType =
+                '_itemType' in data && data._itemType ? data._itemType : itemType;
+
+            if (effectiveItemType === LibraryItem.ALBUM) {
+                queryClient.prefetchQuery({
+                    ...albumQueries.detail({ query: { id: data.id }, serverId }),
+                    retry: false,
+                });
+            } else if (effectiveItemType === LibraryItem.ALBUM_ARTIST) {
+                queryClient.prefetchQuery({
+                    ...artistsQueries.albumArtistDetail({ query: { id: data.id }, serverId }),
+                    retry: false,
+                });
+                if (includeArtistAlbums) {
+                    queryClient.prefetchQuery({
+                        ...artistsQueries.albumArtistAlbums({ id: data.id, serverId }),
+                        retry: false,
+                    });
+                }
+            }
+        },
+        [cancel, data, itemType],
+    );
+
+    const prefetch = useCallback(() => prefetchWithOptions(true), [prefetchWithOptions]);
+
+    const schedule = useCallback(() => {
+        cancel();
+        const effectiveItemType = '_itemType' in data && data._itemType ? data._itemType : itemType;
+        const delay =
+            effectiveItemType === LibraryItem.ALBUM_ARTIST
+                ? ARTIST_PREFETCH_HOVER_DELAY_MS
+                : PREFETCH_HOVER_DELAY_MS;
+        timerRef.current = setTimeout(() => prefetchWithOptions(false), delay);
+    }, [cancel, data, itemType, prefetchWithOptions]);
+
+    useEffect(() => cancel, [cancel]);
+
+    return { cancel, prefetch, schedule };
+};
 
 const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
     controls,
@@ -216,14 +295,17 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
     withControls?: boolean;
 }) {
     const [showControls, setShowControls] = useState(false);
+    const prefetchIntent = usePrefetchDetailOnIntent(itemType, data);
 
     const handleMouseEnter = () => {
+        prefetchIntent.schedule();
         if (withControls) {
             setShowControls(true);
         }
     };
 
     const handleMouseLeave = () => {
+        prefetchIntent.cancel();
         if (withControls) {
             setShowControls(false);
         }
@@ -259,7 +341,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
                     className={clsx(styles.image, { [styles.isRound]: isRound })}
                     dominantColor={(data as Album | AlbumArtist | Playlist)?.dominantColor}
                     enableDebounce={false}
-                    {...(variant === 'poster' ? { enableViewport: enableImageViewport } : {})}
+                    enableViewport={enableImageViewport}
                     explicitStatus={'explicitStatus' in data && data ? data.explicitStatus : null}
                     fetchPriority={imageFetchPriority}
                     id={(data as { imageId?: string })?.imageId}
@@ -297,6 +379,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
             onDragStart={handleLinkDragStart}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onPointerDown={prefetchIntent.prefetch}
             state={{ item: data }}
             to={navigationPath}
         >
@@ -321,6 +404,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
     controls,
     data,
     enableExpansion,
+    enableImageViewport,
     enableNavigation,
     handleContextMenu,
     handleImageClick,
@@ -339,6 +423,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
     controls?: ItemControls;
     data: ItemCardData;
     enableExpansion?: boolean;
+    enableImageViewport?: boolean;
     enableNavigation?: boolean;
     handleContextMenu: (e: React.MouseEvent<HTMLElement>) => void;
     handleImageClick: (e: React.MouseEvent<HTMLElement>) => void;
@@ -355,14 +440,17 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
     withControls?: boolean;
 }) {
     const [showControls, setShowControls] = useState(false);
+    const prefetchIntent = usePrefetchDetailOnIntent(itemType, data);
 
     const handleMouseEnter = () => {
+        prefetchIntent.schedule();
         if (withControls) {
             setShowControls(true);
         }
     };
 
     const handleMouseLeave = () => {
+        prefetchIntent.cancel();
         if (withControls) {
             setShowControls(false);
         }
@@ -400,6 +488,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
                     })}
                     dominantColor={(data as Album | AlbumArtist | Playlist)?.dominantColor}
                     enableDebounce={false}
+                    enableViewport={enableImageViewport}
                     explicitStatus={'explicitStatus' in data && data ? data.explicitStatus : null}
                     fetchPriority={imageFetchPriority}
                     id={data?.imageId}
@@ -452,6 +541,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
             onDragStart={handleLinkDragStart}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onPointerDown={prefetchIntent.prefetch}
             state={{ item: data }}
             to={navigationPath}
         >
@@ -477,6 +567,7 @@ const CompactItemCard = ({
     data,
     enableDrag,
     enableExpansion,
+    enableImageViewport,
     enableMultiSelect,
     enableNavigation,
     imageAsLink,
@@ -641,6 +732,7 @@ const CompactItemCard = ({
                     controls={controls}
                     data={data}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableNavigation={enableNavigation}
                     handleContextMenu={handleContextMenu}
                     handleImageClick={handleImageClick}
@@ -691,6 +783,7 @@ const DefaultItemCard = ({
     controls,
     data,
     enableExpansion,
+    enableImageViewport,
     enableNavigation,
     imageAsLink,
     imageFetchPriority,
@@ -787,6 +880,7 @@ const DefaultItemCard = ({
                     controls={controls}
                     data={data}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableNavigation={enableNavigation}
                     handleContextMenu={handleContextMenu}
                     handleImageClick={handleImageClick}
@@ -853,6 +947,7 @@ const PosterItemCard = ({
     data,
     enableDrag,
     enableExpansion,
+    enableImageViewport,
     enableMultiSelect,
     enableNavigation,
     imageAsLink,
@@ -1017,6 +1112,7 @@ const PosterItemCard = ({
                     controls={controls}
                     data={data}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableNavigation={enableNavigation}
                     handleContextMenu={handleContextMenu}
                     handleImageClick={handleImageClick}

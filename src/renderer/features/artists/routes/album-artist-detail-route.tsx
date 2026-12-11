@@ -1,11 +1,10 @@
-import { useSuspenseQueries } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Suspense, useRef } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { useNativeScrollPersist } from '/@/renderer/components/native-scroll-area/use-native-scroll-persist';
-import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { AlbumArtistDetailContent } from '/@/renderer/features/artists/components/album-artist-detail-content';
 import { AlbumArtistDetailHeader } from '/@/renderer/features/artists/components/album-artist-detail-header';
@@ -20,7 +19,7 @@ import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-e
 import { useFastAverageColor } from '/@/renderer/hooks';
 import { useArtistBackground, useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { AlbumListSort, LibraryItem, SortOrder } from '/@/shared/types/domain-types';
+import { AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
 
 const AlbumArtistDetailRouteContent = () => {
     const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -38,21 +37,21 @@ const AlbumArtistDetailRouteContent = () => {
 
     const routeId = (artistId || albumArtistId) as string;
 
-    const [detailQuery, albumsQuery] = useSuspenseQueries({
-        queries: [
-            artistsQueries.albumArtistDetail({ query: { id: routeId }, serverId: server?.id }),
-            albumQueries.list({
-                query: {
-                    artistIds: [routeId],
-                    limit: -1,
-                    sortBy: AlbumListSort.RELEASE_DATE,
-                    sortOrder: SortOrder.DESC,
-                    startIndex: 0,
-                },
-                serverId,
-            }),
-        ],
+    // The clicked artist card (router state) is placeholder data so the header renders on the
+    // first frame. On Subsonic both queries share one getArtist.view request in the controller.
+    const item = useLocation().state?.item as AlbumArtist | undefined;
+
+    const detailQuery = useQuery({
+        ...artistsQueries.albumArtistDetail({ query: { id: routeId }, serverId: server?.id }),
+        placeholderData:
+            item?._itemType === LibraryItem.ALBUM_ARTIST &&
+            item.id === routeId &&
+            item._serverId === serverId
+                ? item
+                : undefined,
     });
+
+    const albumsQuery = useQuery(artistsQueries.albumArtistAlbums({ id: routeId, serverId }));
 
     const imageUrl = useItemImageUrl({
         id: detailQuery.data?.imageId || undefined,
@@ -71,7 +70,7 @@ const AlbumArtistDetailRouteContent = () => {
     const selectedImageUrl = imageUrl || detailQuery.data?.imageUrl;
 
     const { background: backgroundColor } = useFastAverageColor({
-        id: artistId,
+        id: routeId,
         src: selectedImageUrl,
         srcLoaded: true,
     });
@@ -80,9 +79,15 @@ const AlbumArtistDetailRouteContent = () => {
 
     const showBlurredImage = artistBackground;
 
-    // if (isColorLoading) {
-    //     return <Spinner container />;
-    // }
+    for (const query of [detailQuery, albumsQuery]) {
+        if (query.isError && !query.data) throw query.error;
+    }
+
+    if (!detailQuery.data) {
+        return <Spinner container />;
+    }
+
+    const isBodyReady = !detailQuery.isPlaceholderData && Boolean(albumsQuery.data);
 
     return (
         <AnimatedPage key={`album-artist-detail-${routeId}`}>
@@ -118,9 +123,17 @@ const AlbumArtistDetailRouteContent = () => {
                 <LibraryContainer>
                     <AlbumArtistDetailHeader
                         albumsQuery={albumsQuery}
+                        detailQuery={detailQuery}
                         ref={headerRef as React.Ref<HTMLDivElement>}
                     />
-                    <AlbumArtistDetailContent albumsQuery={albumsQuery} detailQuery={detailQuery} />
+                    {isBodyReady ? (
+                        <AlbumArtistDetailContent
+                            albumsQuery={albumsQuery}
+                            detailQuery={detailQuery}
+                        />
+                    ) : (
+                        <Spinner />
+                    )}
                 </LibraryContainer>
             </NativeScrollArea>
         </AnimatedPage>

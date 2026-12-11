@@ -159,7 +159,7 @@ export const applyFavoriteOptimisticUpdates = (
 
             const homeQueries = queryClient.getQueriesData({
                 exact: false,
-                queryKey: ['home', 'album'],
+                queryKey: [variables.apiClientProps.serverId, 'home', 'album'],
             });
 
             infiniteListQueries.concat(homeQueries).forEach(([queryKey, data]) => {
@@ -583,7 +583,7 @@ export const applyFavoriteOptimisticUpdates = (
 
             const homeQueries = queryClient.getQueriesData({
                 exact: false,
-                queryKey: ['home', 'song'],
+                queryKey: [variables.apiClientProps.serverId, 'home', 'song'],
             });
 
             homeQueries.concat(homeQueries).forEach(([queryKey, data]) => {

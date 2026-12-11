@@ -8,6 +8,8 @@ import { animationProps } from '/@/shared/components/animations/animation-props'
 import { Portal } from '/@/shared/components/portal/portal';
 
 interface ListWithSidebarContainerContextValue {
+    // Sidebars stay unmounted until opened once so closed filters do not fetch (artists, genres, ...)
+    shouldMount: boolean;
     sidebarElement: HTMLDivElement | null;
 }
 
@@ -36,7 +38,7 @@ function Sidebar({ children }: SidebarProps) {
         throw new Error('Sidebar must be used within ListWithSidebarContainer');
     }
 
-    if (!context.sidebarElement) {
+    if (!context.sidebarElement || !context.shouldMount) {
         return null;
     }
 
@@ -56,7 +58,7 @@ function SidebarPortal({ children }: SidebarPortalProps) {
         throw new Error('SidebarPortal must be used within ListWithSidebarContainer');
     }
 
-    if (!context.sidebarElement) {
+    if (!context.sidebarElement || !context.shouldMount) {
         return null;
     }
 
@@ -70,11 +72,23 @@ export const ListWithSidebarContainer = ({
     const [sidebarElement, setSidebarElement] = useState<HTMLDivElement | null>(null);
     const { isSidebarOpen = false } = useListContext();
 
+    // Breakpoint mode shows the sidebar via CSS regardless of the toggle.
+    // Once opened, keep mounted so toggling preserves local UI state (e.g. expanded folder tree).
+    const isOpen = useBreakpoint || isSidebarOpen;
+    const [hasOpened, setHasOpened] = useState(isOpen);
+
+    if (isOpen && !hasOpened) {
+        setHasOpened(true);
+    }
+
+    const shouldMount = isOpen || hasOpened;
+
     const contextValue = useMemo(
         () => ({
+            shouldMount,
             sidebarElement,
         }),
-        [sidebarElement],
+        [shouldMount, sidebarElement],
     );
 
     return (

@@ -38,6 +38,8 @@ type InfiniteLoaderCacheData = {
     dataMap: Map<number, unknown>;
     idToIndexMap: Map<string, number>;
     pagesLoaded: Record<string, boolean>;
+    // dataUpdatedAt of each page query when its rows were copied in, to detect newer cached data
+    pageUpdatedAt: Record<number, number>;
     version: number;
 };
 
@@ -52,11 +54,16 @@ interface UseItemListInfiniteLoaderProps {
     serverId: string;
 }
 
+const LIST_STALE_TIME = 1000 * 60 * 5;
+const LIST_GC_TIME = 1000 * 60 * 30;
+const RANDOM_LIST_CACHE_TIME = 1000 * 60 * 10;
+
 function getInitialData(): InfiniteLoaderCacheData {
     return {
         dataMap: new Map(),
         idToIndexMap: new Map(),
         pagesLoaded: {},
+        pageUpdatedAt: {},
         version: 0,
     };
 }
@@ -109,6 +116,54 @@ export const useItemListInfiniteLoader = ({
 
     const isRandomSort = query?.sortBy === SortKeyRandom;
 
+    const getPageQueryKey = useCallback(
+        (pageNumber: number) =>
+            queryKeys[getListQueryKeyName(itemType)].list(serverId, {
+                limit: itemsPerPage,
+                startIndex: pageNumber * itemsPerPage,
+                ...query,
+            }),
+        [itemType, itemsPerPage, query, serverId],
+    );
+
+    const isPageStale = useCallback(
+        (pageNumber: number) =>
+            queryClient
+                .getQueryCache()
+                .find({ exact: true, queryKey: getPageQueryKey(pageNumber) })
+                ?.isStaleByTime(LIST_STALE_TIME) ?? true,
+        [getPageQueryKey, queryClient],
+    );
+
+    // Rebuild the loader state from page queries still in the React Query cache, so remounting
+    // a list (e.g. navigating back to All Albums) renders cached pages without refetching.
+    // Stale pages other than the first are skipped so they refetch when scrolled into view.
+    const hydrateFromPageCache = useCallback((): InfiniteLoaderCacheData => {
+        const hydrated = getInitialData();
+        const pageCount = Math.ceil((totalItemCount ?? 0) / itemsPerPage);
+
+        for (let pageNumber = 0; pageNumber < pageCount; pageNumber++) {
+            const page = queryClient.getQueryData<{ items: unknown[] }>(
+                getPageQueryKey(pageNumber),
+            );
+
+            if (!page?.items || (pageNumber > 0 && isPageStale(pageNumber))) continue;
+
+            page.items.forEach((item, offset) => {
+                const index = pageNumber * itemsPerPage + offset;
+                hydrated.dataMap.set(index, item);
+                if (item && typeof item === 'object' && 'id' in (item as any)) {
+                    hydrated.idToIndexMap.set(String((item as any).id), index);
+                }
+            });
+            hydrated.pagesLoaded[pageNumber] = true;
+            hydrated.pageUpdatedAt[pageNumber] =
+                queryClient.getQueryState(getPageQueryKey(pageNumber))?.dataUpdatedAt ?? 0;
+        }
+
+        return hydrated;
+    }, [getPageQueryKey, isPageStale, itemsPerPage, queryClient, totalItemCount]);
+
     const fetchPage = useCallback(
         async (pageNumber: number) => {
             if (isRandomSort) {
@@ -127,8 +182,13 @@ export const useItemListInfiniteLoader = ({
                 ...query,
             };
 
+            const pageQueryKey = queryKeys[getListQueryKeyName(itemType)].list(
+                serverId,
+                queryParams,
+            );
+
             const result = await queryClient.fetchQuery({
-                gcTime: isRandomSort ? 1000 * 60 * 10 : 1000 * 15,
+                gcTime: isRandomSort ? RANDOM_LIST_CACHE_TIME : LIST_GC_TIME,
                 queryFn: async ({ signal }) => {
                     const result = await listQueryFn({
                         apiClientProps: { serverId, signal },
@@ -137,9 +197,11 @@ export const useItemListInfiniteLoader = ({
 
                     return result;
                 },
-                queryKey: queryKeys[getListQueryKeyName(itemType)].list(serverId, queryParams),
-                staleTime: isRandomSort ? 1000 * 60 * 10 : 1000 * 15,
+                queryKey: pageQueryKey,
+                staleTime: isRandomSort ? RANDOM_LIST_CACHE_TIME : LIST_STALE_TIME,
             });
+
+            const pageUpdatedAt = queryClient.getQueryState(pageQueryKey)?.dataUpdatedAt ?? 0;
 
             // Update the query data with the fetched page
             queryClient.setQueryData(dataQueryKey, (oldData: InfiniteLoaderCacheData) => {
@@ -159,6 +221,7 @@ export const useItemListInfiniteLoader = ({
                     dataMap: nextDataMap,
                     idToIndexMap: nextIdToIndexMap,
                     pagesLoaded: { ...oldData.pagesLoaded, [pageNumber]: true },
+                    pageUpdatedAt: { ...oldData.pageUpdatedAt, [pageNumber]: pageUpdatedAt },
                     version: oldData.version + 1,
                 };
             });
@@ -196,9 +259,6 @@ export const useItemListInfiniteLoader = ({
             return;
         }
 
-        previousDataQueryKeyRef.current = currentDataQueryKey;
-        isRefetchingRef.current = true;
-
         // Capture the current visible range before resetting
         const visibleRange = currentVisibleRangeRef.current;
 
@@ -207,6 +267,41 @@ export const useItemListInfiniteLoader = ({
         if (visibleRange) {
             pageToFetch = Math.floor(visibleRange.startIndex / itemsPerPage);
         }
+
+        // Cached pages render immediately; only refetch the visible page if it is stale
+        if (!isRandomSort) {
+            const hydrated = hydrateFromPageCache();
+
+            if (hydrated.pagesLoaded[pageToFetch]) {
+                previousDataQueryKeyRef.current = currentDataQueryKey;
+                lastFetchedPageRef.current = Math.max(
+                    -1,
+                    ...Object.keys(hydrated.pagesLoaded).map(Number),
+                );
+
+                // Keep the existing rows only if every page matches the cached page data;
+                // a page refreshed since (hover prefetch, background refetch) is re-copied
+                const pagesKey = (data?: InfiniteLoaderCacheData) =>
+                    JSON.stringify(data?.pageUpdatedAt ?? {});
+
+                queryClient.setQueryData(
+                    dataQueryKey,
+                    (oldData: InfiniteLoaderCacheData | undefined) =>
+                        oldData && pagesKey(oldData) === pagesKey(hydrated)
+                            ? oldData
+                            : { ...hydrated, version: (oldData?.version ?? 0) + 1 },
+                );
+
+                if (isPageStale(pageToFetch)) {
+                    fetchPage(pageToFetch).catch(() => {});
+                }
+
+                return;
+            }
+        }
+
+        previousDataQueryKeyRef.current = currentDataQueryKey;
+        isRefetchingRef.current = true;
 
         // Invalidate and refetch the count query to trigger Suspense
         const countQueryKey = listCountQuery.queryKey;
@@ -222,6 +317,7 @@ export const useItemListInfiniteLoader = ({
                         dataMap: new Map(),
                         idToIndexMap: new Map(),
                         pagesLoaded: {},
+                        pageUpdatedAt: {},
                         version: (oldData?.version ?? 0) + 1,
                     };
                 });
@@ -254,7 +350,8 @@ export const useItemListInfiniteLoader = ({
 
     const { data } = useQuery<InfiniteLoaderCacheData>({
         enabled: false,
-        initialData: getInitialData(),
+        // Hydrate synchronously on first render so cached pages never flash as skeletons
+        initialData: isRandomSort ? getInitialData : hydrateFromPageCache,
         queryFn: () => {
             return getInitialData();
         },
@@ -288,8 +385,9 @@ export const useItemListInfiniteLoader = ({
 
             const isCurrentPageLoaded = currentData?.pagesLoaded[pageNumber] ?? false;
 
-            // Fetch current page if not loaded
-            if (!isCurrentPageLoaded) {
+            // Fetch current page if not loaded, or refetch it if its cached query went stale or
+            // was invalidated (e.g. after a favorite, rating or scan) so rows never stay outdated
+            if (!isCurrentPageLoaded || (!isRandomSort && isPageStale(pageNumber))) {
                 await fetchPage(pageNumber);
             }
 
@@ -311,7 +409,15 @@ export const useItemListInfiniteLoader = ({
                 }
             }
         },
-        [itemsPerPage, fetchThreshold, queryClient, dataQueryKey, fetchPage],
+        [
+            itemsPerPage,
+            fetchThreshold,
+            queryClient,
+            dataQueryKey,
+            fetchPage,
+            isPageStale,
+            isRandomSort,
+        ],
     );
 
     const onRangeChanged = useMemo(
@@ -343,6 +449,7 @@ export const useItemListInfiniteLoader = ({
                         dataMap: new Map(),
                         idToIndexMap: new Map(),
                         pagesLoaded: {},
+                        pageUpdatedAt: {},
                         version: (oldData?.version ?? 0) + 1,
                     };
                 });

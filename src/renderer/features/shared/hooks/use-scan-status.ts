@@ -75,7 +75,6 @@ const invalidateLibraryQueriesAfterScan = (queryClient: QueryClient, serverId: s
         queryClient.invalidateQueries({ queryKey: queryKeys.roles.list(serverId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.playlists.root(serverId) }),
         queryClient.invalidateQueries({ queryKey: [serverId, 'home'] }),
-        queryClient.invalidateQueries({ queryKey: ['home'] }),
     ]);
 };
 

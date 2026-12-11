@@ -72,9 +72,10 @@ export const AlbumInfiniteSingleFeatureCarousel = ({
         }
     };
 
+    // Only fetch ahead on mount when page 1 had nothing to show; otherwise onNearEnd handles it
     useEffect(() => {
         if (
-            albumsWithImages.length < itemLimit * 2 &&
+            albumsWithImages.length === 0 &&
             hasNextPage &&
             !isFetchingNextPage &&
             !loadMoreTriggeredRef.current
@@ -84,7 +85,7 @@ export const AlbumInfiniteSingleFeatureCarousel = ({
                 loadMoreTriggeredRef.current = false;
             });
         }
-    }, [albumsWithImages.length, hasNextPage, isFetchingNextPage, fetchNextPage, itemLimit]);
+    }, [albumsWithImages.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
     if (albumsWithImages.length === 0) {
         return null;

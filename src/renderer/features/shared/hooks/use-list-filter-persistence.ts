@@ -11,6 +11,16 @@ const getPersistenceKey = (serverId: string) => {
     return `${serverId}-filters`;
 };
 
+// Non-hook read of the same storage, for code outside React (e.g. prefetching a list)
+export const getPersistedListFilters = (serverId: string, listKey: ItemListKey) => {
+    try {
+        const stored = JSON.parse(localStorage.getItem(getPersistenceKey(serverId)) || '{}');
+        return (stored as ListFilterPersistence)?.[listKey] ?? {};
+    } catch {
+        return {};
+    }
+};
+
 export const useListFilterPersistence = (serverId: string, listKey: ItemListKey) => {
     const [persistedFilters, setPersistedFilters] = useLocalStorage<ListFilterPersistence>({
         defaultValue: {},

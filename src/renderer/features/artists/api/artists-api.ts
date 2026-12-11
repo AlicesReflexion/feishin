@@ -4,18 +4,34 @@ import { api } from '/@/renderer/api';
 import { controller } from '/@/renderer/api/controller';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { getOptimizedListCount } from '/@/renderer/api/utils-list-count';
+import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { QueryHookArgs } from '/@/renderer/lib/react-query';
 import {
     AlbumArtistDetailQuery,
     AlbumArtistInfoQuery,
     AlbumArtistListQuery,
+    AlbumListSort,
     ArtistListQuery,
     FavoriteSongListQuery,
     ListCountQuery,
+    SortOrder,
     TopSongListQuery,
 } from '/@/shared/types/domain-types';
 
 export const artistsQueries = {
+    // All albums of an artist, as shown on the artist detail page
+    albumArtistAlbums: (args: { id: string; serverId: string }) => {
+        return albumQueries.list({
+            query: {
+                artistIds: [args.id],
+                limit: -1,
+                sortBy: AlbumListSort.RELEASE_DATE,
+                sortOrder: SortOrder.DESC,
+                startIndex: 0,
+            },
+            serverId: args.serverId,
+        });
+    },
     albumArtistDetail: (args: QueryHookArgs<AlbumArtistDetailQuery>) => {
         return queryOptions({
             queryFn: ({ signal }) => {

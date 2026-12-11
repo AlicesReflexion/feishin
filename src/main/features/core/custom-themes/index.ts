@@ -93,6 +93,7 @@ interface RawCustomTheme {
 let watcher: FSWatcher | null = null;
 let debounceTimer: NodeJS.Timeout | null = null;
 let cache: CustomTheme[] = [];
+let initialized = false;
 
 const idFromFilename = (filename: string) => path.basename(filename, JSON_EXTENSION);
 
@@ -321,6 +322,8 @@ const reloadThemes = async () => {
     try {
         cache = await loadThemesFromDisk();
         broadcastThemes(cache);
+        // Only after success, so a transient startup error is retried on the next request
+        initialized = true;
     } catch (error) {
         log.error('Failed to load custom themes', error);
     }
@@ -362,7 +365,7 @@ const startWatcher = async () => {
 };
 
 ipcMain.handle('custom-themes-get', async () => {
-    if (cache.length === 0) {
+    if (!initialized) {
         await reloadThemes();
     }
     return cache;

@@ -62,7 +62,12 @@ export function useNativeImage({
         if (!request || !requestSignature) {
             abortCurrentRequest();
             revokeObjectUrl();
-            setState({ status: 'idle' });
+            // Keep the same object when already idle to avoid a re-render per image mount
+            setState((currentState) =>
+                currentState.status === 'idle' && !currentState.displaySrc
+                    ? currentState
+                    : { status: 'idle' },
+            );
             return;
         }
 

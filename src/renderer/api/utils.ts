@@ -1,6 +1,7 @@
 import isElectron from 'is-electron';
 
 import i18n from '/@/i18n/i18n';
+import { queryClient } from '/@/renderer/lib/react-query';
 import { useAuthStore } from '/@/renderer/store';
 import { toast } from '/@/shared/components/toast/toast';
 import { ServerListItem } from '/@/shared/types/types';
@@ -26,6 +27,8 @@ export const authenticationFailure = (currentServer: null | ServerListItem, mess
         `token is expired: ${currentServer?.ndCredential ?? store.currentServer?.ndCredential}`,
     );
     localSettings?.passwordRemove(serverId);
+    void queryClient.cancelQueries({ queryKey: [serverId] });
+    queryClient.removeQueries({ queryKey: [serverId] });
 
     // logout() clears credentials on the server list entry and sets currentServer to null.
     // If there is no current server, still clear the matching server list entry.

@@ -414,9 +414,8 @@ axiosClient.interceptors.response.use(
                 const numericCode = Number(errorCode);
                 const isAuthError = numericCode === SUBSONIC_AUTH_ERROR_CODE;
 
-                if (isAuthenticated && isAuthError) {
-                    authenticationFailure(currentServer, errorMessage);
-                } else if (isAuthenticated) {
+                // Auth errors are handled in ssApiClient, which knows the originating server
+                if (isAuthenticated && !isAuthError) {
                     toast.error({
                         message: errorMessage,
                         title: i18n.t('error.genericError') as string,
@@ -578,6 +577,22 @@ export const ssApiClient = (args: {
                     await axiosClient.request<z.infer<typeof ssType._response.baseResponse>>(
                         request,
                     );
+
+                if (server && Number(result.status) === SUBSONIC_AUTH_ERROR_CODE) {
+                    // Only log out when the error belongs to the current server and credential,
+                    // so a late response from a previous server or session is ignored
+                    const currentServer = useAuthStore.getState().currentServer;
+
+                    if (
+                        currentServer?.id === server.id &&
+                        currentServer.credential === server.credential
+                    ) {
+                        authenticationFailure(
+                            currentServer,
+                            (result.data['subsonic-response'] as any)?.error?.message,
+                        );
+                    }
+                }
                 validateResponse({
                     controller: 'Subsonic',
                     method,

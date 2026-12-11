@@ -122,15 +122,8 @@ export const queryKeys: Record<
     },
     albums: {
         count: (serverId: string, query?: AlbumListQuery, artistId?: string) => {
-            const { filter, pagination } = splitPaginatedQuery(query);
-
-            if (query && pagination && artistId) {
-                return [serverId, 'albums', 'count', artistId, filter, pagination] as const;
-            }
-
-            if (query && pagination) {
-                return [serverId, 'albums', 'count', filter, pagination] as const;
-            }
+            // The count does not depend on pagination, so page size never splits the cache
+            const { filter } = splitPaginatedQuery(query);
 
             if (query && artistId) {
                 return [serverId, 'albums', 'count', artistId, filter] as const;

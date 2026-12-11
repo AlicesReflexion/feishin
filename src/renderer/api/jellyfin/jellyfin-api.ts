@@ -461,26 +461,22 @@ axiosClient.defaults.paramsSerializer = (params) => {
     return qs.stringify(params, { arrayFormat: 'repeat' });
 };
 
-axiosClient.interceptors.response.use(
-    (response) => {
-        return response;
-    },
-    (error) => {
-        if (error.response && error.response.status === 401) {
-            const currentServer = useAuthStore.getState().currentServer;
+// Only log out when the 401 belongs to the current server and credential, so a late
+// response from a previous server or session can never log out the active one
+const handleUnauthorized = (server: null | ServerListItemWithCredential) => {
+    const currentServer = useAuthStore.getState().currentServer;
 
-            if (currentServer) {
-                useAuthStore
-                    .getState()
-                    .actions.updateServer(currentServer.id, { credential: undefined });
-            }
+    if (
+        !server ||
+        currentServer?.id !== server.id ||
+        currentServer.credential !== server.credential
+    ) {
+        return;
+    }
 
-            authenticationFailure(currentServer);
-        }
-
-        return Promise.reject(error);
-    },
-);
+    useAuthStore.getState().actions.updateServer(currentServer.id, { credential: undefined });
+    authenticationFailure(currentServer);
+};
 
 const parsePath = (fullPath: string) => {
     const [path, params] = fullPath.split('?');
@@ -558,6 +554,11 @@ export const jfApiClient = (args: {
 
                     const error = e as AxiosError;
                     const response = error.response as AxiosResponse;
+
+                    if (response?.status === 401) {
+                        handleUnauthorized(server);
+                    }
+
                     validateResponse({
                         controller: 'Jellyfin',
                         method,

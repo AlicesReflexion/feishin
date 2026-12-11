@@ -4,6 +4,7 @@ import { AxiosError } from 'axios';
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { MutationOptions } from '/@/renderer/lib/react-query';
+import { HomeItem } from '/@/renderer/store';
 import { incrementQueuePlayCount } from '/@/renderer/store/player.store';
 import { ScrobbleArgs, ScrobbleResponse } from '/@/shared/types/domain-types';
 
@@ -32,15 +33,15 @@ export const useSendScrobble = (options?: MutationOptions) => {
                     });
                 }
 
-                // Invalidate recently played carousel on home route
-                queryClient.invalidateQueries({
-                    queryKey: ['home', 'recentlyPlayed'],
-                });
-
-                // Invalidate most played carousel on home route
-                queryClient.invalidateQueries({
-                    queryKey: ['home', 'mostPlayed'],
-                });
+                // Refresh the recently / most played carousels on the next visit to home
+                for (const type of ['album', 'song']) {
+                    for (const item of [HomeItem.RECENTLY_PLAYED, HomeItem.MOST_PLAYED]) {
+                        queryClient.invalidateQueries({
+                            queryKey: [serverId, 'home', type, item],
+                            refetchType: 'none',
+                        });
+                    }
+                }
 
                 // Invalidate album artist top songs
                 queryClient.invalidateQueries({

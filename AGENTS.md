@@ -44,3 +44,11 @@ Conventional Commits + allowed scopes: read `docs/agents/commits.md` when writin
 ## Working mode
 
 Ponytail (lazy senior / YAGNI ladder) on coding tasks. See the `ponytail` skill.
+
+## Local Windows build
+
+- Package manager: use `pnpm` (or `corepack pnpm` if `pnpm` is not on `PATH`).
+- Building `app.asar`: run `pnpm run package:dev` (`pnpm run build && electron-builder --dir`) to produce `dist/win-unpacked/resources/app.asar` instead of an installer `.exe`.
+- Desktop install target: the installed Feishin app reads `C:\Program Files\Feishin\resources\app.asar`. Only overwrite it when explicitly asked to install or deploy a build.
+- Typechecking: run `pnpm run typecheck` (or `pnpm run typecheck:node` / `pnpm run typecheck:web`) when verifying TypeScript changes locally; keep `pnpm lint:staged` for explicit commit requests only.
+- Module resolution: `node_modules` uses strict pnpm layout, so run ad-hoc Node/tooling scripts from the repo root with `pnpm exec` rather than from a temp directory.

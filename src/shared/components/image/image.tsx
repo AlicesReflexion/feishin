@@ -20,7 +20,19 @@ import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useInViewport } from '/@/shared/hooks/use-in-viewport';
 import { ImageRequest } from '/@/shared/types/domain-types';
 
+// Keys of images loaded this session, so remounts skip the viewport / debounce wait. Bounded
+// (FIFO, Set keeps insertion order) so long sessions cannot grow it without limit.
+const MAX_LOADED_IMAGE_CACHE_KEYS = 2000;
 const loadedImageCacheKeys = new Set<string>();
+
+const rememberLoadedImage = (cacheKey: string) => {
+    loadedImageCacheKeys.delete(cacheKey);
+    loadedImageCacheKeys.add(cacheKey);
+
+    if (loadedImageCacheKeys.size > MAX_LOADED_IMAGE_CACHE_KEYS) {
+        loadedImageCacheKeys.delete(loadedImageCacheKeys.values().next().value as string);
+    }
+};
 
 export interface ImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
     containerClassName?: string;
@@ -62,7 +74,7 @@ export function BaseImage({
     enableAnimation = false,
     enableDebounce = false,
     enableViewport = true,
-    fetchPriority = 'low',
+    fetchPriority = 'auto',
     hashUrl,
     imageContainerProps,
     imageRequest,
@@ -103,23 +115,60 @@ export function BaseImage({
         (!enableViewport || isInSessionCache || inViewport || hasLoadedInInstance),
     );
 
+    // Only requests that need custom headers (e.g. Jellyfin auth) go through fetch() + blob URL.
+    // Everything else binds the URL directly, so Blink's HTTP and decoded image caches serve
+    // repeat views (e.g. scrolling back in a virtualized list) without a blob or a skeleton.
+    const needsNativeFetch = Boolean(
+        effectiveImageRequest &&
+        (effectiveImageRequest.credentials ||
+            Object.keys(effectiveImageRequest.headers ?? {}).length > 0),
+    );
+
     const nativeImage = useNativeImage({
-        enabled: shouldLoadImage,
+        enabled: shouldLoadImage && needsNativeFetch,
         fetchPriority,
         onFetchError: src
             ? () => {
                   (onError as ((event: undefined) => void) | undefined)?.(undefined);
               }
             : undefined,
-        request: effectiveImageRequest,
+        request: needsNativeFetch ? effectiveImageRequest : undefined,
     });
+
+    // Tracked by URL, not cacheKey: the cacheKey omits credentials, so a rotated credential
+    // (new URL, same key) must retry instead of staying in the failed state
+    const [directErrorUrl, setDirectErrorUrl] = useState<null | string>(null);
+    const isDirectError = directErrorUrl !== null && directErrorUrl === effectiveImageRequest?.url;
+
+    const displaySrc = needsNativeFetch
+        ? nativeImage.displaySrc
+        : shouldLoadImage && !isDirectError
+          ? effectiveImageRequest?.url
+          : undefined;
+    const isError = needsNativeFetch ? nativeImage.isError : isDirectError;
+
+    const handleLoad: ImgHTMLAttributes<HTMLImageElement>['onLoad'] = (event) => {
+        if (!needsNativeFetch && effectiveImageRequest?.cacheKey) {
+            rememberLoadedImage(effectiveImageRequest.cacheKey);
+            setHasLoadedInInstance(true);
+            setDirectErrorUrl(null);
+        }
+        onLoad?.(event);
+    };
+
+    const handleError: ImgHTMLAttributes<HTMLImageElement>['onError'] = (event) => {
+        if (!needsNativeFetch && effectiveImageRequest?.url) {
+            setDirectErrorUrl(effectiveImageRequest.url);
+        }
+        onError?.(event);
+    };
 
     useEffect(() => {
         if (!nativeImage.isLoaded || !effectiveImageRequest?.cacheKey) {
             return;
         }
 
-        loadedImageCacheKeys.add(effectiveImageRequest.cacheKey);
+        rememberLoadedImage(effectiveImageRequest.cacheKey);
         setHasLoadedInInstance(true);
     }, [effectiveImageRequest?.cacheKey, nativeImage.isLoaded]);
 
@@ -131,21 +180,21 @@ export function BaseImage({
             isExplicit={isExplicit}
             ref={ref}
         >
-            {nativeImage.displaySrc ? (
+            {displaySrc ? (
                 <img
                     className={clsx(styles.image, className, {
                         [styles.animated]: enableAnimation || Boolean(hashUrl),
                     })}
                     decoding="async"
                     fetchPriority={fetchPriority}
-                    onError={onError}
-                    onLoad={onLoad}
-                    src={nativeImage.displaySrc}
+                    onError={handleError}
+                    onLoad={handleLoad}
+                    src={displaySrc}
                     {...props}
                 />
             ) : !src ? (
                 <ImageUnloader className={className} icon={unloaderIcon} />
-            ) : nativeImage.isError ? (
+            ) : isError ? (
                 includeUnloader ? (
                     <ImageUnloader className={className} icon={unloaderIcon} />
                 ) : null

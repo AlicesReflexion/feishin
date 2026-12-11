@@ -21,11 +21,13 @@ import {
     useCssSettings,
     useHotkeySettings,
     useLanguage,
+    useSettingsStore,
     useSettingsStoreActions,
 } from '/@/renderer/store';
 import { initCustomThemes } from '/@/renderer/store/custom-themes.store';
 import { useAppTheme } from '/@/renderer/themes/use-app-theme';
 import { sanitizeCss } from '/@/renderer/utils/sanitize';
+import { AppTheme } from '/@/shared/themes/app-theme-types';
 import { WebAudio } from '/@/shared/types/types';
 import '/@/shared/styles/global.css';
 import { PlayerProvider } from '/@/renderer/features/player/context/player-context';
@@ -41,11 +43,22 @@ const UpdateAvailableDialog = lazy(() =>
 const ipc = isElectron() ? window.api.ipc : null;
 const utils = isElectron() ? window.api.utils : null;
 
+const builtInThemes = new Set<string>(Object.values(AppTheme));
+
+const usesCustomTheme = () => {
+    const { followSystemTheme, theme, themeDark, themeLight } = useSettingsStore.getState().general;
+    const selected = followSystemTheme ? [themeDark, themeLight] : [theme];
+    return selected.some((id) => !builtInThemes.has(id));
+};
+
 export const App = () => {
     // Custom themes must be loaded (and registered into the shared theme
     // registry) before the first render of ThemedApp, otherwise a user whose
     // selected theme is a custom one would flash the default theme first.
-    const [customThemesReady, setCustomThemesReady] = useState(!isElectron());
+    // Built-in themes need no wait, so only block when a custom one is selected.
+    const [customThemesReady, setCustomThemesReady] = useState(
+        () => !isElectron() || !usesCustomTheme(),
+    );
 
     useEffect(() => {
         if (!isElectron()) return;

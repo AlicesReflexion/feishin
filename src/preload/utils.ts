@@ -1,4 +1,4 @@
-import { ipcRenderer, type IpcRendererEvent, webFrame } from 'electron';
+import { ipcRenderer, type IpcRendererEvent } from 'electron';
 
 import type {
     ArtworkOp,
@@ -120,12 +120,10 @@ const forceGarbageCollection = (): boolean => {
     try {
         if (typeof global.gc === 'function') {
             global.gc();
-            webFrame.clearCache();
             return true;
         }
         if (typeof window.gc === 'function') {
             window.gc();
-            webFrame.clearCache();
             return true;
         }
         return false;

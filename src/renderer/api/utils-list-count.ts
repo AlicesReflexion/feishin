@@ -51,22 +51,31 @@ export const getOptimizedListCount = async <
     } as unknown as TListQuery;
 
     const pageQueryKey = listQueryKeyFn(serverId, pageQuery);
-    const cachedPage = client.getQueryData(pageQueryKey);
-
-    if (cachedPage && typeof cachedPage === 'object' && 'totalRecordCount' in cachedPage) {
-        return (cachedPage as TResponse).totalRecordCount ?? 0;
-    }
-
-    const pageResult = await listQueryFn({
-        apiClientProps: { serverId, signal },
-        query: pageQuery,
-    });
-
     const keyContainsRandom = JSON.stringify(pageQueryKey).toLowerCase().includes('random');
 
-    if (!keyContainsRandom) {
-        client.setQueryData(pageQueryKey, pageResult);
+    if (keyContainsRandom) {
+        const pageResult = await listQueryFn({
+            apiClientProps: { serverId, signal },
+            query: pageQuery,
+        });
+
+        return pageResult.totalRecordCount ?? 0;
     }
+
+    // Shares the first page query with the list loader (same key and cache times): a fresh
+    // cached page is reused, a stale or invalidated one (e.g. after a scan) is refetched, and
+    // an in-flight fetch of the same page is joined instead of duplicated
+    const pageResult = await client.fetchQuery({
+        gcTime: 1000 * 60 * 30,
+        queryFn: ({ signal }) =>
+            listQueryFn({
+                apiClientProps: { serverId, signal },
+                query: pageQuery,
+            }),
+        queryKey: pageQueryKey,
+        retry: false,
+        staleTime: 1000 * 60 * 5,
+    });
 
     return pageResult.totalRecordCount ?? 0;
 };

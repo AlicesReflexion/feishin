@@ -7,7 +7,6 @@ import {
     getServerById,
     useAuthStore,
     useCurrentServerId,
-    useGeneralSettings,
     useImagePlaceholderPriority,
     useImageRes,
     useSettingsStore,
@@ -51,18 +50,9 @@ const BaseItemImage = (
 ) => {
     const { blurHash, dominantColor, explicitStatus, serverId, size, src, thumbHash, ...rest } =
         props;
-    const { blurExplicitImages } = useGeneralSettings();
+    const blurExplicitImages = useSettingsStore((state) => state.general.blurExplicitImages);
     const imagePlaceholderPriority = useImagePlaceholderPriority();
     const hashUrl = useImageHashUrl(thumbHash, blurHash, dominantColor, imagePlaceholderPriority);
-
-    const imageUrl = useItemImageUrl({
-        id: props.id,
-        imageUrl: src,
-        itemType: props.itemType,
-        serverId: serverId || undefined,
-        size,
-        type: props.type,
-    });
 
     const imageRequest = useItemImageRequest({
         id: props.id,
@@ -80,7 +70,7 @@ const BaseItemImage = (
             hashUrl={hashUrl}
             imageRequest={imageRequest}
             isExplicit={isExplicit}
-            src={imageUrl}
+            src={imageRequest?.url}
             unloaderIcon={getUnloaderIcon(props.itemType)}
             {...rest}
             id={props.id || undefined}
@@ -103,6 +93,10 @@ interface UseItemImageUrlProps {
 export const useItemImageUrl = (args: UseItemImageUrlProps) => {
     const { id, imageUrl, itemType, size, type, useRemoteUrl } = args;
     const serverId = useCurrentServerId();
+    // Subsonic image URLs embed the credential, so rebuild them when it is refreshed
+    const credential = useAuthStore(
+        (state) => state.serverList[args.serverId || serverId]?.credential,
+    );
 
     const imageRes = useImageRes();
     const sizeByType: number | undefined = type ? imageRes[type] : undefined;
@@ -131,12 +125,27 @@ export const useItemImageUrl = (args: UseItemImageUrlProps) => {
                 query: { id, itemType, size: size ?? sizeByType },
             }) || undefined
         );
-    }, [args.serverId, id, imageUrl, itemType, serverId, size, sizeByType, useRemoteUrl]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        args.serverId,
+        credential,
+        id,
+        imageUrl,
+        itemType,
+        serverId,
+        size,
+        sizeByType,
+        useRemoteUrl,
+    ]);
 };
 
 export const useItemImageRequest = (args: UseItemImageUrlProps) => {
     const { id, imageUrl, itemType, size, type, useRemoteUrl } = args;
     const serverId = useCurrentServerId();
+    // Subsonic image URLs embed the credential, so rebuild them when it is refreshed
+    const credential = useAuthStore(
+        (state) => state.serverList[args.serverId || serverId]?.credential,
+    );
 
     const imageRes = useImageRes();
     const sizeByType: number | undefined = type ? imageRes[type] : undefined;
@@ -168,7 +177,18 @@ export const useItemImageRequest = (args: UseItemImageUrlProps) => {
                 query: { id, itemType, size: size ?? sizeByType },
             }) || undefined
         );
-    }, [args.serverId, id, imageUrl, itemType, serverId, size, sizeByType, useRemoteUrl]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        args.serverId,
+        credential,
+        id,
+        imageUrl,
+        itemType,
+        serverId,
+        size,
+        sizeByType,
+        useRemoteUrl,
+    ]);
 };
 
 export function getItemImageRequest(args: UseItemImageUrlProps) {
