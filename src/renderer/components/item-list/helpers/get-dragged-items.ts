@@ -8,6 +8,7 @@ import {
     Artist,
     Folder,
     Genre,
+    LibraryItem,
     Playlist,
     Song,
 } from '/@/shared/types/domain-types';
@@ -25,6 +26,8 @@ const hasRequiredDragProperties = (
         typeof (item as any).id === 'string' &&
         '_itemType' in item &&
         typeof (item as any)._itemType === 'string' &&
+        // Album files are download-only, never queue/playlist items
+        (item as any)._itemType !== LibraryItem.ALBUM_FILE &&
         '_serverId' in item &&
         typeof (item as any)._serverId === 'string'
     );

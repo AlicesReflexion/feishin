@@ -60,6 +60,13 @@ export const useListHotkeys = ({
         );
     };
 
+    // Album files are download-only, so play hotkeys skip them in mixed selections
+    const isPlayableStateItem = (
+        item: unknown,
+    ): item is ItemListStateItemWithRequiredProperties => {
+        return hasRequiredStateItemProperties(item) && item._itemType !== LibraryItem.ALBUM_FILE;
+    };
+
     useHotkeys([
         [
             'mod+a',
@@ -79,7 +86,7 @@ export const useListHotkeys = ({
             () => {
                 if (!isListFocused()) return;
                 const selected = internalState.getSelected();
-                const validSelected = selected.filter(hasRequiredStateItemProperties);
+                const validSelected = selected.filter(isPlayableStateItem);
                 if (validSelected.length === 0) return;
 
                 const item = validSelected[0];
@@ -92,7 +99,7 @@ export const useListHotkeys = ({
             () => {
                 if (!isListFocused()) return;
                 const selected = internalState.getSelected();
-                const validSelected = selected.filter(hasRequiredStateItemProperties);
+                const validSelected = selected.filter(isPlayableStateItem);
                 if (validSelected.length === 0) return;
 
                 const item = validSelected[0];
@@ -104,7 +111,7 @@ export const useListHotkeys = ({
             () => {
                 if (!isListFocused()) return;
                 const selected = internalState.getSelected();
-                const validSelected = selected.filter(hasRequiredStateItemProperties);
+                const validSelected = selected.filter(isPlayableStateItem);
                 if (validSelected.length === 0) return;
 
                 const item = validSelected[0];
@@ -116,7 +123,7 @@ export const useListHotkeys = ({
             () => {
                 if (!isListFocused()) return;
                 const selected = internalState.getSelected();
-                const validSelected = selected.filter(hasRequiredStateItemProperties);
+                const validSelected = selected.filter(isPlayableStateItem);
                 if (validSelected.length === 0) return;
 
                 const item = validSelected[0];

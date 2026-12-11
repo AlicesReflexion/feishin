@@ -88,6 +88,17 @@ export interface ItemTableListInnerColumn extends ItemTableListColumn {
     type: TableColumn;
 }
 
+const ALBUM_FILE_BLANK_COLUMNS = new Set<TableColumn>([
+    TableColumn.ALBUM_ARTIST,
+    TableColumn.BIT_RATE,
+    TableColumn.DATE_ADDED,
+    TableColumn.DISC_NUMBER,
+    TableColumn.PLAY_COUNT,
+    TableColumn.RELEASE_DATE,
+    TableColumn.USER_FAVORITE,
+    TableColumn.USER_RATING,
+]);
+
 const ItemTableListColumnBase = (props: ItemTableListColumn) => {
     const type = props.columnType ?? (props.columns[props.columnIndex].id as TableColumn);
 
@@ -96,8 +107,9 @@ const ItemTableListColumnBase = (props: ItemTableListColumn) => {
     const item = isDataRow
         ? (props.getRowItem?.(props.rowIndex) ?? props.data[props.rowIndex])
         : null;
-    const shouldEnableDrag = !!props.enableDrag && isDataRow && !!item;
     const itemType = (item as unknown as { _itemType?: LibraryItem })?._itemType || props.itemType;
+    const shouldEnableDrag =
+        !!props.enableDrag && isDataRow && !!item && itemType !== LibraryItem.ALBUM_FILE;
 
     // Check if this row should render a group header (must be before conditional returns)
     // Group headers need to be rendered consistently across all grids (pinned left, main, pinned right)
@@ -208,6 +220,11 @@ const ItemTableListColumnBase = (props: ItemTableListColumn) => {
                 {null}
             </TableColumnContainer>
         );
+    }
+
+    // Album files are not library songs: hide interactive and song-only stats
+    if (itemType === LibraryItem.ALBUM_FILE && ALBUM_FILE_BLANK_COLUMNS.has(type)) {
+        return <ColumnNullFallback {...props} {...dragProps} controls={controls} type={type} />;
     }
 
     if (itemType !== LibraryItem.FOLDER) {

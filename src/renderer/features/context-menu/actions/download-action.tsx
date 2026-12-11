@@ -1,16 +1,15 @@
-import isElectron from 'is-electron';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '/@/renderer/api';
 import { useCurrentServer } from '/@/renderer/store';
+import { downloadUrl } from '/@/renderer/utils/download-url';
+import { logger } from '/@/renderer/utils/logger';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 
 interface DownloadActionProps {
     ids: string[];
 }
-
-const utils = isElectron() ? window.api.utils : null;
 
 export const DownloadAction = ({ ids }: DownloadActionProps) => {
     const { t } = useTranslation();
@@ -19,19 +18,15 @@ export const DownloadAction = ({ ids }: DownloadActionProps) => {
     const onSelect = useCallback(async () => {
         try {
             for (const id of ids) {
-                const downloadUrl = api.controller.getDownloadUrl({
-                    apiClientProps: { serverId: server.id },
-                    query: { id },
-                });
-
-                if (isElectron()) {
-                    utils?.download(downloadUrl);
-                } else {
-                    window.open(downloadUrl, '_blank');
-                }
+                downloadUrl(
+                    api.controller.getDownloadUrl({
+                        apiClientProps: { serverId: server.id },
+                        query: { id },
+                    }),
+                );
             }
         } catch (error) {
-            console.error('Failed to download items:', error);
+            logger.error('Failed to download items', { error });
         }
     }, [ids, server]);
 

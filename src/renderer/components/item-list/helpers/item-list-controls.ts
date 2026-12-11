@@ -375,7 +375,13 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                     });
                 }
 
-                const selectedItems = internalState.getSelected();
+                // Keep only the clicked item's _itemType so mixed selections never pass foreign ids to type-specific menus
+                const targetItemType = (item as any)?._itemType;
+                const allSelectedItems = internalState.getSelected();
+                const selectedItems = allSelectedItems.filter(
+                    (selected) =>
+                        !targetItemType || (selected as any)?._itemType === targetItemType,
+                );
 
                 // For multiple selected items, prioritize the itemType prop for PLAYLIST_SONG/QUEUE_SONG
                 // Otherwise use the first item's _itemType or the mapped type
@@ -386,8 +392,13 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                           ? (selectedItems[0] as any)._itemType
                           : itemTypeMapping[itemType] || itemType;
 
+                // selectedCount lets single-item menus (album files) see the full mixed selection
                 return ContextMenuController.call({
-                    cmd: { items: selectedItems as any[], type: selectedItemType as any },
+                    cmd: {
+                        items: selectedItems as any[],
+                        selectedCount: allSelectedItems.length,
+                        type: selectedItemType as any,
+                    },
                     event,
                 });
             },
@@ -397,7 +408,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                 itemType,
                 playType,
             }: DefaultItemControlProps & { playType: Play }) => {
-                if (!item) {
+                if (!item || (item as any)._itemType === LibraryItem.ALBUM_FILE) {
                     return;
                 }
 

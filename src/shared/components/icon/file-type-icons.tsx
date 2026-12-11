@@ -122,12 +122,16 @@ const EXTENSION_ICON = new Map<string, AlbumFileIconKey>(
     } satisfies Record<string, AlbumFileIconKey>),
 );
 
-// Maps a relative path like `Scans/01.jpg` to an AppIcon key. Only the last path
-// segment is inspected, so dotted directories (`Dir.v1/README`) and dotfiles
-// (`.htaccess`) fall back to the generic icon.
+// Maps a relative path to an AppIcon key, falling back to the generic icon.
 export function getAlbumFileIcon(path: string): AlbumFileIconKey {
+    return EXTENSION_ICON.get(getFileExtension(path)) ?? 'fileGeneric';
+}
+
+// Lowercase extension of the last path segment of `Scans/01.jpg` (no dot), or ''
+// for none. Dotted directories (`Dir.v1/README`), dotfiles (`.htaccess`) and
+// trailing dots (`file.`) have no extension.
+export function getFileExtension(path: string): string {
     const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
     const dot = name.lastIndexOf('.');
-    if (dot <= 0) return 'fileGeneric';
-    return EXTENSION_ICON.get(name.slice(dot + 1).toLowerCase()) ?? 'fileGeneric';
+    return dot <= 0 ? '' : name.slice(dot + 1).toLowerCase();
 }
