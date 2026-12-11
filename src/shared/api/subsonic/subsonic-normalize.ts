@@ -216,7 +216,7 @@ const normalizeSong = (
                 : item.explicitStatus === 'clean'
                   ? ExplicitStatus.CLEAN
                   : null,
-        folderId: null,
+        folderId: item.parent?.toString() || null,
         gain:
             item.replayGain && (item.replayGain.albumGain || item.replayGain.trackGain)
                 ? {

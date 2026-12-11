@@ -273,7 +273,7 @@ const PlaylistPropertyMapping: ItemDetailRow<Playlist>[] = [
 
 const SongPropertyMapping: ItemDetailRow<Song>[] = [
     { key: 'name', label: 'common.title' },
-    { key: 'path', label: 'common.path', render: SongPath },
+    { key: 'path', label: 'common.path', render: (song) => song.path && <SongPath song={song} /> },
     { count: 1, label: 'entity.albumArtist', render: (item) => formatArtists(item.albumArtists) },
     {
         count: 2,
