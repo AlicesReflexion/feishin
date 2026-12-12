@@ -1,0 +1,15 @@
+/* Offscreen tiles skip layout and paint, so large artist grids scroll smoothly.
+   Paint containment clips at the padding box, so pad it to keep the avatar shadow and hover lift.
+   The padding overlaps neighbours, so only the tile itself takes the pointer */
+.item {
+    min-width: 0;
+    contain-intrinsic-size: auto 300px;
+    padding: 8px 24px 0;
+    margin: -8px -24px 0;
+    content-visibility: auto;
+    pointer-events: none;
+}
+
+.item > * {
+    pointer-events: auto;
+}

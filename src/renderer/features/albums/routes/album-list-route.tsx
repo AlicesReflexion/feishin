@@ -113,10 +113,10 @@ const AlbumGrid = ({ filters, scrollRef, serverId, sort }: AlbumGridProps) => {
             </div>
             <div ref={sentinelRef} />
             {paged.retry ? (
-                <div className={styles.more}>
-                    <span className={styles.error}>{t('error.genericError')}</span>
+                <div className={walnut.more}>
+                    <span className={walnut.error}>{t('error.genericError')}</span>
                     <button
-                        className={styles.moreButton}
+                        className={walnut.moreButton}
                         onClick={() => paged.retry?.()}
                         type="button"
                     >
@@ -125,9 +125,9 @@ const AlbumGrid = ({ filters, scrollRef, serverId, sort }: AlbumGridProps) => {
                 </div>
             ) : (
                 paged.hasMore && (
-                    <div className={styles.more}>
+                    <div className={walnut.more}>
                         <button
-                            className={styles.moreButton}
+                            className={walnut.moreButton}
                             disabled={paged.isFetching}
                             onClick={() => setPages((p) => p + 1)}
                             type="button"
@@ -218,7 +218,11 @@ const AlbumListRoute = () => {
                         <h1 className={walnut.title}>{t('page.albumList.title')}</h1>
                         <DropdownMenu position="bottom-end">
                             <DropdownMenu.Target>
-                                <button className={styles.sort} type="button">
+                                <button
+                                    aria-label={`${t('common.sort')}: ${t(ALBUM_SORTS[sort].label)}`}
+                                    className={walnut.sort}
+                                    type="button"
+                                >
                                     {t(ALBUM_SORTS[sort].label)}
                                     <Icon icon="arrowDownS" size={17} />
                                 </button>

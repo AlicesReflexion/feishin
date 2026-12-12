@@ -487,6 +487,10 @@
     "page": {
         "albumArtistDetail": {
             "about": "About {{artist}}",
+            "noAlbums": "No albums for this artist yet.",
+            "playArtist": "Play artist",
+            "readMore": "Read more",
+            "showLess": "Show less",
             "appearsOn": "Appears on",
             "favoriteSongs": "Favorite songs",
             "groupingTypeAll": "All release types",
@@ -503,6 +507,9 @@
             "viewAllTracks": "View all $t(entity.track, {\"count\": 2})"
         },
         "albumArtistList": {
+            "empty": "No artists here yet.",
+            "loadMore": "Load more",
+            "mostAlbums": "Most albums",
             "title": "$t(entity.albumArtist, {\"count\": 2})"
         },
         "albumDetail": {

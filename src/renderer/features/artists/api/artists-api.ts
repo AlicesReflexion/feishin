@@ -10,10 +10,12 @@ import {
     AlbumArtistDetailQuery,
     AlbumArtistInfoQuery,
     AlbumArtistListQuery,
+    AlbumArtistListSort,
     AlbumListSort,
     ArtistListQuery,
     FavoriteSongListQuery,
     ListCountQuery,
+    ServerType,
     SortOrder,
     TopSongListQuery,
 } from '/@/shared/types/domain-types';
@@ -177,3 +179,70 @@ export const artistsQueries = {
         });
     },
 };
+
+// Walnut Artists sorts: one dropdown, each with its natural order
+export const ARTIST_SORTS = {
+    albumCount: {
+        label: 'page.albumArtistList.mostAlbums',
+        sortBy: AlbumArtistListSort.ALBUM_COUNT,
+        sortOrder: SortOrder.DESC,
+    },
+    mostPlayed: {
+        label: 'filter.mostPlayed',
+        sortBy: AlbumArtistListSort.PLAY_COUNT,
+        sortOrder: SortOrder.DESC,
+    },
+    name: { label: 'filter.name', sortBy: AlbumArtistListSort.NAME, sortOrder: SortOrder.ASC },
+    recentlyAdded: {
+        label: 'filter.recentlyAdded',
+        sortBy: AlbumArtistListSort.RECENTLY_ADDED,
+        sortOrder: SortOrder.DESC,
+    },
+} as const;
+
+export type ArtistSortKey = keyof typeof ARTIST_SORTS;
+
+// Only sorts each server really applies (albumArtistListSortMap, and sortAlbumArtistList for
+// Subsonic, which sorts the full getArtists list client-side)
+const ARTIST_SORT_KEYS: Record<ServerType, ArtistSortKey[]> = {
+    [ServerType.JELLYFIN]: ['name', 'recentlyAdded'],
+    [ServerType.NAVIDROME]: ['name', 'albumCount', 'mostPlayed'],
+    [ServerType.SUBSONIC]: ['name', 'albumCount'],
+};
+
+export const artistSortKeys = (serverType?: ServerType): ArtistSortKey[] =>
+    serverType ? ARTIST_SORT_KEYS[serverType] : ['name'];
+
+export const ARTIST_PAGE_SIZE = 60;
+
+const ARTIST_SORT_STORAGE_KEY = 'walnut-artist-sort';
+
+export const getArtistSort = (serverType?: ServerType): ArtistSortKey => {
+    try {
+        const stored = localStorage.getItem(ARTIST_SORT_STORAGE_KEY) as ArtistSortKey;
+        if (artistSortKeys(serverType).includes(stored)) return stored;
+    } catch {
+        // Storage unavailable, use the default
+    }
+    return 'name';
+};
+
+export const setArtistSort = (sort: ArtistSortKey) => {
+    try {
+        localStorage.setItem(ARTIST_SORT_STORAGE_KEY, sort);
+    } catch {
+        // Not persisting is fine
+    }
+};
+
+export const artistPageQuery = (
+    sort: ArtistSortKey,
+    page: number,
+    searchTerm?: string,
+): AlbumArtistListQuery => ({
+    limit: ARTIST_PAGE_SIZE,
+    searchTerm,
+    sortBy: ARTIST_SORTS[sort].sortBy,
+    sortOrder: ARTIST_SORTS[sort].sortOrder,
+    startIndex: page * ARTIST_PAGE_SIZE,
+});
