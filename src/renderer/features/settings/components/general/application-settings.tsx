@@ -12,14 +12,12 @@ import {
     ArtistSettings,
 } from '/@/renderer/features/settings/components/general/artist-settings';
 import { FullscreenPlayerSettings } from '/@/renderer/features/settings/components/general/fullscreen-player-settings';
-import { HomeSettings } from '/@/renderer/features/settings/components/general/home-settings';
 import { PathSettings } from '/@/renderer/features/settings/components/general/path-settings';
 import {
     SettingOption,
     SettingsSection,
 } from '/@/renderer/features/settings/components/settings-section';
 import {
-    HomeFeatureStyle,
     useFontSettings,
     useGeneralSettings,
     useSettingsStoreActions,
@@ -27,7 +25,6 @@ import {
 import { type Font, FONT_OPTIONS } from '/@/renderer/types/fonts';
 import { FileInput } from '/@/shared/components/file-input/file-input';
 import { NumberInput } from '/@/shared/components/number-input/number-input';
-import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Select } from '/@/shared/components/select/select';
 import { Slider } from '/@/shared/components/slider/slider';
 import { Switch } from '/@/shared/components/switch/switch';
@@ -39,21 +36,6 @@ const ipc = isElectron() ? window.api.ipc : null;
 const utils = isElectron() ? window.api.utils : null;
 // Electron 32+ removed file.path, use this which is exposed in preload to get real path
 const getPathForFile = isElectron() ? window.api.getPathForFile : null;
-
-const HOME_FEATURE_STYLE_OPTIONS = [
-    {
-        label: t('setting.homeFeatureStyle', {
-            context: 'optionSingle',
-        }),
-        value: HomeFeatureStyle.SINGLE,
-    },
-    {
-        label: t('setting.homeFeatureStyle', {
-            context: 'optionMultiple',
-        }),
-        value: HomeFeatureStyle.MULTIPLE,
-    },
-];
 
 const IMAGE_PLACEHOLDER_PRIORITY_OPTIONS = [
     {
@@ -381,49 +363,6 @@ export const ApplicationSettings = memo(() => {
         {
             control: (
                 <Switch
-                    aria-label={t('setting.homeFeature')}
-                    defaultChecked={settings.homeFeature}
-                    onChange={(e) =>
-                        setSettings({
-                            general: {
-                                ...settings,
-                                homeFeature: e.currentTarget.checked,
-                            },
-                        })
-                    }
-                />
-            ),
-            description: t('setting.homeFeature', {
-                context: 'description',
-            }),
-            isHidden: false,
-            title: t('setting.homeFeature'),
-        },
-        {
-            control: (
-                <SegmentedControl
-                    aria-label={t('setting.homeFeatureStyle')}
-                    data={HOME_FEATURE_STYLE_OPTIONS}
-                    defaultValue={settings.homeFeatureStyle}
-                    onChange={(e) =>
-                        setSettings({
-                            general: {
-                                ...settings,
-                                homeFeatureStyle: e as HomeFeatureStyle,
-                            },
-                        })
-                    }
-                />
-            ),
-            description: t('setting.homeFeatureStyle', {
-                context: 'description',
-            }),
-            isHidden: false,
-            title: t('setting.homeFeatureStyle'),
-        },
-        {
-            control: (
-                <Switch
                     aria-label={t('setting.albumBackground')}
                     defaultChecked={settings.albumBackground}
                     onChange={(e) =>
@@ -744,7 +683,6 @@ export const ApplicationSettings = memo(() => {
             extra={
                 <>
                     <ImageResolutionSettings />
-                    <HomeSettings />
                     <ArtistSettings />
                     <ArtistReleaseTypeSettings />
                     <FullscreenPlayerSettings />

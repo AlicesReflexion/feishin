@@ -20,6 +20,9 @@ import {
     TopSongListResponse,
 } from '/@/shared/types/domain-types';
 
+// Infinite list queries cache `{ pages }`, while Home's list queries cache a flat `{ items }` response
+type PagedOrFlat<P> = P | { pageParams: unknown[]; pages: (P | undefined)[] };
+
 interface PendingUpdate {
     previousData: unknown;
     queryKey: readonly unknown[];
@@ -75,6 +78,28 @@ function updateItemsInPages<T extends { id: string }, P extends { items: T[] }>(
     });
 
     return hasChanges ? updatedPages : null;
+}
+
+function updatePagedOrFlat<T extends { id: string }, P extends { items: T[] }>(
+    current: PagedOrFlat<P> | undefined,
+    itemIdSet: Set<string>,
+    updater: (item: T) => T,
+): PagedOrFlat<P> | undefined {
+    if (current && 'pages' in current && Array.isArray(current.pages)) {
+        const updatedPages = updateItemsInPages<T, P>(
+            current.pages.filter((p): p is P => !!p),
+            itemIdSet,
+            updater,
+        );
+        return updatedPages ? { ...current, pages: updatedPages } : current;
+    }
+
+    if (current && 'items' in current && Array.isArray(current.items)) {
+        const updatedItems = updateItemInArray(current.items, itemIdSet, updater);
+        return updatedItems ? { ...current, items: updatedItems } : current;
+    }
+
+    return current;
 }
 
 export const applyRatingOptimisticUpdates = (
@@ -161,17 +186,12 @@ export const applyRatingOptimisticUpdates = (
                     pendingUpdates.push({
                         previousData: data,
                         queryKey,
-                        updater: (
-                            prev: undefined | { pageParams: string[]; pages: AlbumListResponse[] },
-                        ) => {
-                            if (!prev) return prev;
-                            const updatedPages = updateItemsInPages<Album, AlbumListResponse>(
-                                prev.pages.filter((p): p is AlbumListResponse => !!p),
+                        updater: (current: PagedOrFlat<AlbumListResponse> | undefined) =>
+                            updatePagedOrFlat<Album, AlbumListResponse>(
+                                current,
                                 itemIdSet,
                                 (item) => createRatingUpdater<Album>(item),
-                            );
-                            return updatedPages ? { ...prev, pages: updatedPages } : prev;
-                        },
+                            ),
                     });
                 }
             });

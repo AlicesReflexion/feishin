@@ -1,217 +1,220 @@
-import { Suspense, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
-import { useGridCarouselContainerQuery } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
+import styles from './home-route.module.css';
+
+import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
-import { AlbumInfiniteCarousel } from '/@/renderer/features/albums/components/album-infinite-carousel';
-import { AlbumInfiniteFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-feature-carousel';
-import { AlbumInfiniteSingleFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-single-feature-carousel';
-import { FeaturedGenres } from '/@/renderer/features/home/components/featured-genres';
-import { PlaylistInfiniteCarousel } from '/@/renderer/features/home/components/playlist-infinite-carousel';
+import { albumQueries } from '/@/renderer/features/albums/api/album-api';
+import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
-import { LibraryContainer } from '/@/renderer/features/shared/components/library-container';
-import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
-import { SongInfiniteCarousel } from '/@/renderer/features/songs/components/song-infinite-carousel';
 import {
-    HomeFeatureStyle,
-    HomeItem,
-    useCurrentServer,
-    useHomeFeature,
-    useHomeFeatureStyle,
-    useHomeItems,
-    useWindowSettings,
-} from '/@/renderer/store';
+    albumPath,
+    WalnutAlbumTile,
+    WalnutTileSkeleton,
+} from '/@/renderer/features/shared/components/walnut/walnut-components';
+import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
+import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
+import { useCurrentServer } from '/@/renderer/store';
+import { HomeItem } from '/@/renderer/store/settings.store';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
-import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Stack } from '/@/shared/components/stack/stack';
 import {
+    Album,
     AlbumListSort,
     LibraryItem,
     ServerType,
     SongListSort,
     SortOrder,
 } from '/@/shared/types/domain-types';
-import { Platform } from '/@/shared/types/types';
 
-// Fixed-height placeholders so sections do not pop in and shift the layout
-const featureFallback = <Skeleton borderRadius="var(--theme-radius-md)" height={280} />;
-const genresFallback = <Skeleton borderRadius="var(--theme-radius-md)" height="12rem" />;
+const RECENT_COUNT = 4;
+
+// Jellyfin cannot sort albums by play date, so derive them from recently played songs
+const useRecentlyPlayedAlbums = (serverId: string, serverType?: ServerType) => {
+    const isJellyfin = serverType === ServerType.JELLYFIN;
+
+    const albums = useQuery({
+        ...albumQueries.list({
+            query: {
+                // Navidrome otherwise mixes never played albums into this sort
+                isRecentlyPlayed: serverType === ServerType.NAVIDROME || undefined,
+                limit: RECENT_COUNT,
+                sortBy: AlbumListSort.RECENTLY_PLAYED,
+                sortOrder: SortOrder.DESC,
+                startIndex: 0,
+            },
+            serverId,
+        }),
+        enabled: !isJellyfin,
+        // Matches the key scrobble-mutation.ts invalidates
+        queryKey: [serverId, 'home', 'album', HomeItem.RECENTLY_PLAYED],
+    });
+
+    const songs = useQuery({
+        ...songsQueries.list({
+            query: {
+                _custom: { IsPlayed: true },
+                limit: 50,
+                sortBy: SongListSort.RECENTLY_PLAYED,
+                sortOrder: SortOrder.DESC,
+                startIndex: 0,
+            },
+            serverId,
+        }),
+        enabled: isJellyfin,
+        queryKey: [serverId, 'home', 'song', HomeItem.RECENTLY_PLAYED],
+    });
+
+    const albumIds = [...new Set(songs.data?.items.map((song) => song.albumId))]
+        .filter(Boolean)
+        .slice(0, RECENT_COUNT);
+
+    const jellyfinAlbums = useQuery({
+        ...albumQueries.list({
+            query: {
+                _custom: { Ids: albumIds.join(',') },
+                limit: RECENT_COUNT,
+                sortBy: AlbumListSort.NAME,
+                sortOrder: SortOrder.ASC,
+                startIndex: 0,
+            },
+            serverId,
+        }),
+        enabled: isJellyfin && albumIds.length > 0,
+    });
+
+    if (!isJellyfin) {
+        return {
+            isError: albums.isError,
+            isLoading: albums.isLoading,
+            isSuccess: albums.isSuccess,
+            items: albums.data?.items ?? [],
+        };
+    }
+
+    const byId = new Map(jellyfinAlbums.data?.items.map((album) => [album.id, album]));
+
+    return {
+        isError: songs.isError || jellyfinAlbums.isError,
+        isLoading: songs.isLoading || (albumIds.length > 0 && jellyfinAlbums.isLoading),
+        isSuccess: songs.isSuccess && (albumIds.length === 0 || jellyfinAlbums.isSuccess),
+        items: albumIds.map((id) => byId.get(id)).filter((album): album is Album => !!album),
+    };
+};
+
+const CompactAlbum = ({ album }: { album: Album }) => (
+    <Link
+        className={styles.compact}
+        onContextMenu={(event) => {
+            event.preventDefault();
+            ContextMenuController.call({
+                cmd: { items: [album], type: LibraryItem.ALBUM },
+                event,
+            });
+        }}
+        state={{ item: album }}
+        to={albumPath(album.id)}
+    >
+        <span className={styles.compactCover}>
+            <ItemImage
+                explicitStatus={album.explicitStatus}
+                id={album.imageId}
+                itemType={LibraryItem.ALBUM}
+                serverId={album._serverId}
+                src={album.imageUrl}
+                thumbHash={album.thumbHash}
+                type="table"
+            />
+        </span>
+        <span className={styles.compactText}>
+            <span className={styles.compactTitle}>{album.name}</span>
+            <span className={styles.compactArtist}>{album.albumArtistName}</span>
+        </span>
+    </Link>
+);
 
 const HomeRoute = () => {
     const { t } = useTranslation();
-    const scrollAreaRef = useRef<HTMLDivElement>(null);
     const server = useCurrentServer();
-    const { windowBarStyle } = useWindowSettings();
-    const homeFeature = useHomeFeature();
-    const homeFeatureStyle = useHomeFeatureStyle();
-    const homeItems = useHomeItems();
-    const containerQuery = useGridCarouselContainerQuery();
+    const serverId = server?.id ?? '';
 
-    const serverId = server?.id;
-    const isJellyfin = server?.type === ServerType.JELLYFIN;
+    const recentlyPlayed = useRecentlyPlayedAlbums(serverId, server?.type);
 
-    const carousels = {
-        [HomeItem.MOST_PLAYED]: {
-            enableRefresh: true,
-            itemType: isJellyfin ? LibraryItem.SONG : LibraryItem.ALBUM,
-            sortBy: isJellyfin ? SongListSort.PLAY_COUNT : AlbumListSort.PLAY_COUNT,
-            sortOrder: SortOrder.DESC,
-            title: t('page.home.mostPlayed'),
-        },
-        [HomeItem.PLAYLISTS]: {
-            enableRefresh: true,
-            title: t('page.home.playlists'),
-        },
-        [HomeItem.RANDOM]: {
-            enableRefresh: true,
-            itemType: LibraryItem.ALBUM,
-            sortBy: AlbumListSort.RANDOM,
-            sortOrder: SortOrder.ASC,
-            title: t('page.home.explore'),
-        },
-        [HomeItem.RECENTLY_ADDED]: {
-            enableRefresh: true,
-            itemType: LibraryItem.ALBUM,
-            sortBy: AlbumListSort.RECENTLY_ADDED,
-            sortOrder: SortOrder.DESC,
-            title: t('page.home.newlyAdded'),
-        },
-        [HomeItem.RECENTLY_PLAYED]: {
-            enableRefresh: true,
-            itemType: isJellyfin ? LibraryItem.SONG : LibraryItem.ALBUM,
-            sortBy: isJellyfin ? SongListSort.RECENTLY_PLAYED : AlbumListSort.RECENTLY_PLAYED,
-            sortOrder: SortOrder.DESC,
-            title: t('page.home.recentlyPlayed'),
-        },
-        [HomeItem.RECENTLY_RELEASED]: {
-            enableRefresh: true,
-            itemType: LibraryItem.ALBUM,
-            sortBy: AlbumListSort.RELEASE_DATE,
-            sortOrder: SortOrder.DESC,
-            title: t('page.home.recentlyReleased'),
-        },
-    };
+    const recentlyAdded = useQuery(
+        albumQueries.list({
+            query: {
+                limit: 6,
+                sortBy: AlbumListSort.RECENTLY_ADDED,
+                sortOrder: SortOrder.DESC,
+                startIndex: 0,
+            },
+            serverId,
+        }),
+    );
 
-    const sortedItems = homeItems.filter((item) => !item.disabled);
-
-    const sortedCarousel = sortedItems
-        .filter((item) => item.id !== HomeItem.GENRES && item.id !== HomeItem.PLAYLISTS)
-        .map((item) => ({
-            ...carousels[item.id],
-            uniqueId: item.id,
-        }));
+    const isEmpty =
+        recentlyAdded.isSuccess &&
+        recentlyAdded.data.items.length === 0 &&
+        !recentlyPlayed.isLoading &&
+        !recentlyPlayed.isError &&
+        recentlyPlayed.items.length === 0;
 
     return (
         <AnimatedPage>
-            <NativeScrollArea
-                pageHeaderProps={{
-                    backgroundColor: 'var(--theme-colors-background)',
-                    children: (
-                        <LibraryHeaderBar>
-                            <LibraryHeaderBar.Title>{t('page.home.title')}</LibraryHeaderBar.Title>
-                        </LibraryHeaderBar>
-                    ),
-                    offset: 200,
-                }}
-                ref={scrollAreaRef}
-            >
-                <LibraryContainer>
-                    <Stack
-                        gap="2xl"
-                        mb="5rem"
-                        pt={windowBarStyle === Platform.WEB ? '5rem' : '3rem'}
-                        px="2rem"
-                        ref={containerQuery.ref}
-                    >
-                        {/* Each section suspends on its own so a slow one never blocks the rest.
-                            Album, song and playlist carousels render their own skeleton fallback. */}
-                        {homeFeature && homeFeatureStyle === HomeFeatureStyle.SINGLE && (
-                            <Suspense fallback={featureFallback}>
-                                <AlbumInfiniteSingleFeatureCarousel />
-                            </Suspense>
-                        )}
-                        {homeFeature && homeFeatureStyle === HomeFeatureStyle.MULTIPLE && (
-                            <Suspense fallback={featureFallback}>
-                                <AlbumInfiniteFeatureCarousel />
-                            </Suspense>
-                        )}
-                        {sortedItems.map((item) => {
-                            if (item.id === HomeItem.GENRES) {
-                                return (
-                                    <Suspense fallback={genresFallback} key="featured-genres">
-                                        <FeaturedGenres />
-                                    </Suspense>
-                                );
-                            }
-
-                            if (item.id === HomeItem.PLAYLISTS) {
-                                return (
-                                    <PlaylistInfiniteCarousel
-                                        containerQuery={containerQuery}
-                                        enableRefresh={carousels[item.id].enableRefresh}
-                                        key="home-playlists"
-                                        title={t('page.home.playlists')}
-                                    />
-                                );
-                            }
-
-                            const carousel = sortedCarousel.find((c) => c.uniqueId === item.id);
-                            if (!carousel) {
-                                return null;
-                            }
-
-                            if (carousel.itemType === LibraryItem.ALBUM) {
-                                return (
-                                    <AlbumInfiniteCarousel
-                                        containerQuery={containerQuery}
-                                        enableRefresh={carousel.enableRefresh}
-                                        key={`carousel-${carousel.uniqueId}`}
-                                        queryKey={
-                                            [serverId, 'home', 'album', carousel.uniqueId] as const
-                                        }
-                                        rowCount={1}
-                                        sortBy={carousel.sortBy as AlbumListSort}
-                                        sortOrder={carousel.sortOrder}
-                                        title={carousel.title}
-                                    />
-                                );
-                            }
-
-                            if (carousel.itemType === LibraryItem.SONG) {
-                                return (
-                                    <SongInfiniteCarousel
-                                        containerQuery={containerQuery}
-                                        enableRefresh={carousel.enableRefresh}
-                                        key={`carousel-${carousel.uniqueId}`}
-                                        queryKey={
-                                            [serverId, 'home', 'song', carousel.uniqueId] as const
-                                        }
-                                        rowCount={1}
-                                        sortBy={carousel.sortBy as SongListSort}
-                                        sortOrder={carousel.sortOrder}
-                                        title={carousel.title}
-                                    />
-                                );
-                            }
-
-                            return null;
-                        })}
-                    </Stack>
-                </LibraryContainer>
+            <NativeScrollArea noHeader>
+                <div className={walnut.page}>
+                    <div className={walnut.pagehead}>
+                        <h1 className={walnut.title}>{t('page.home.recentlyPlayed')}</h1>
+                    </div>
+                    {isEmpty ? (
+                        <p className={walnut.empty}>{t('page.home.empty')}</p>
+                    ) : (
+                        <>
+                            {recentlyPlayed.isError ? (
+                                <p className={walnut.empty}>{t('error.genericError')}</p>
+                            ) : recentlyPlayed.isSuccess && !recentlyPlayed.items.length ? (
+                                <p className={walnut.empty}>{t('page.home.emptyRecentlyPlayed')}</p>
+                            ) : (
+                                <div className={walnut.albumGrid}>
+                                    {recentlyPlayed.isLoading
+                                        ? Array.from({ length: RECENT_COUNT }, (_, i) => (
+                                              <WalnutTileSkeleton key={i} />
+                                          ))
+                                        : recentlyPlayed.items.map((album) => (
+                                              <WalnutAlbumTile album={album} key={album.id} />
+                                          ))}
+                                </div>
+                            )}
+                            <h2 className={`${walnut.heading} ${styles.recentlyAdded}`}>
+                                {t('page.home.recentlyAdded')}
+                            </h2>
+                            {recentlyAdded.isError ? (
+                                <p className={walnut.empty}>{t('error.genericError')}</p>
+                            ) : (
+                                <div className={styles.recent}>
+                                    {recentlyAdded.isLoading
+                                        ? Array.from({ length: 6 }, (_, i) => (
+                                              <Skeleton borderRadius="5px" height={60} key={i} />
+                                          ))
+                                        : recentlyAdded.data?.items.map((album) => (
+                                              <CompactAlbum album={album} key={album.id} />
+                                          ))}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
             </NativeScrollArea>
         </AnimatedPage>
     );
 };
 
-const HomeRouteWithBoundary = () => {
-    return (
-        <PageErrorBoundary>
-            <Suspense fallback={<Spinner container />}>
-                <HomeRoute />
-            </Suspense>
-        </PageErrorBoundary>
-    );
-};
+const HomeRouteWithBoundary = () => (
+    <PageErrorBoundary>
+        <HomeRoute />
+    </PageErrorBoundary>
+);
 
 export default HomeRouteWithBoundary;

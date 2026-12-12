@@ -25,6 +25,9 @@ export interface PreviousQueryData {
     queryKey: readonly unknown[];
 }
 
+// Infinite list queries cache `{ pages }`, while Home's list queries cache a flat `{ items }` response
+type PagedOrFlat<P> = P | { pageParams: unknown[]; pages: (P | undefined)[] };
+
 interface PendingUpdate {
     previousData: unknown;
     queryKey: readonly unknown[];
@@ -79,6 +82,28 @@ function updateItemsInPages<T extends { id: string }, P extends { items: T[] }>(
     });
 
     return hasChanges ? updatedPages : null;
+}
+
+function updatePagedOrFlat<T extends { id: string }, P extends { items: T[] }>(
+    current: PagedOrFlat<P> | undefined,
+    itemIdSet: Set<string>,
+    updater: (item: T) => T,
+): PagedOrFlat<P> | undefined {
+    if (current && 'pages' in current && Array.isArray(current.pages)) {
+        const updatedPages = updateItemsInPages<T, P>(
+            current.pages.filter((p): p is P => !!p),
+            itemIdSet,
+            updater,
+        );
+        return updatedPages ? { ...current, pages: updatedPages } : current;
+    }
+
+    if (current && 'items' in current && Array.isArray(current.items)) {
+        const updatedItems = updateItemInArray(current.items, itemIdSet, updater);
+        return updatedItems ? { ...current, items: updatedItems } : current;
+    }
+
+    return current;
 }
 
 export const applyFavoriteOptimisticUpdates = (
@@ -167,18 +192,12 @@ export const applyFavoriteOptimisticUpdates = (
                     pendingUpdates.push({
                         previousData: data,
                         queryKey,
-                        updater: (
-                            current:
-                                undefined | { pageParams: string[]; pages: AlbumListResponse[] },
-                        ) => {
-                            if (!current) return current;
-                            const updatedPages = updateItemsInPages<Album, AlbumListResponse>(
-                                current.pages.filter((p): p is AlbumListResponse => !!p),
+                        updater: (current: PagedOrFlat<AlbumListResponse> | undefined) =>
+                            updatePagedOrFlat<Album, AlbumListResponse>(
+                                current,
                                 itemIdSet,
                                 (item) => createFavoriteUpdater<Album>(item),
-                            );
-                            return updatedPages ? { ...current, pages: updatedPages } : current;
-                        },
+                            ),
                     });
                 }
             });
@@ -586,23 +605,15 @@ export const applyFavoriteOptimisticUpdates = (
                 queryKey: [variables.apiClientProps.serverId, 'home', 'song'],
             });
 
-            homeQueries.concat(homeQueries).forEach(([queryKey, data]) => {
+            homeQueries.forEach(([queryKey, data]) => {
                 if (data) {
                     pendingUpdates.push({
                         previousData: data,
                         queryKey,
-                        updater: (
-                            current:
-                                undefined | { pageParams: string[]; pages: SongListResponse[] },
-                        ) => {
-                            if (!current) return current;
-                            const updatedPages = updateItemsInPages<Song, SongListResponse>(
-                                current.pages.filter((p): p is SongListResponse => !!p),
-                                itemIdSet,
-                                (item) => createFavoriteUpdater<Song>(item),
-                            );
-                            return updatedPages ? { ...current, pages: updatedPages } : current;
-                        },
+                        updater: (current: PagedOrFlat<SongListResponse> | undefined) =>
+                            updatePagedOrFlat<Song, SongListResponse>(current, itemIdSet, (item) =>
+                                createFavoriteUpdater<Song>(item),
+                            ),
                     });
                 }
             });
@@ -809,4 +820,31 @@ export const restoreFavoriteQueryData = (
     previousQueries.forEach(({ data, queryKey }) => {
         queryClient.setQueryData(queryKey, data);
     });
+};
+
+const FAVORITE_ENTITY: Partial<Record<LibraryItem, string>> = {
+    [LibraryItem.ALBUM]: 'albums',
+    [LibraryItem.ALBUM_ARTIST]: 'albumArtists',
+    [LibraryItem.ARTIST]: 'albumArtists',
+    [LibraryItem.PLAYLIST_SONG]: 'songs',
+    [LibraryItem.QUEUE_SONG]: 'songs',
+    [LibraryItem.SONG]: 'songs',
+};
+
+// Marks favorite-filtered lists stale, then counts, since list counts read the cached first list page
+export const invalidateFavoriteLists = (queryClient: QueryClient, variables: FavoriteArgs) => {
+    const entity = FAVORITE_ENTITY[variables.query.type];
+    if (!entity) return;
+
+    const serverId = variables.apiClientProps.serverId;
+    for (const kind of ['list', 'count']) {
+        queryClient.invalidateQueries({
+            predicate: ({ queryKey }) =>
+                queryKey
+                    .slice(3)
+                    .some((part) => (part as { favorite?: boolean })?.favorite === true),
+            queryKey: [serverId, entity, kind],
+            refetchType: 'none',
+        });
+    }
 };

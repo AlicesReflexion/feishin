@@ -524,6 +524,11 @@
             "noStableReleaseToCompare": "No stable release available to compare with"
         },
         "favorites": {
+            "emptyAlbums": "Use the heart on an album to save it here.",
+            "emptyArtists": "Use the heart on an artist's page to save them here.",
+            "emptyTracks": "Use the heart on a track to save it here.",
+            "loadMore": "Load more",
+            "playAll": "Play all",
             "title": "$t(entity.favorite, {\"count\": 2})"
         },
         "windowBar": {
@@ -659,6 +664,9 @@
             "genres": "$t(entity.genre, {\"count\": 2})",
             "mostPlayed": "Most Played",
             "newlyAdded": "Newly added releases",
+            "empty": "Your library is empty. Albums appear here once your server has scanned some music.",
+            "emptyRecentlyPlayed": "Albums you play will show up here.",
+            "recentlyAdded": "Recently added",
             "recentlyPlayed": "Recently played",
             "recentlyReleased": "Recently released",
             "title": "$t(common.home)",

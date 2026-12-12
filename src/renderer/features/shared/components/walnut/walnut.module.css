@@ -1,0 +1,369 @@
+/* Shared Walnut presentation primitives: page chrome, grids, tiles and song rows */
+
+.page {
+    max-width: 1320px;
+    padding: clamp(28px, 3.5vw, 44px) clamp(24px, 4.5vw, 60px) 48px;
+}
+
+.title,
+.heading {
+    margin: 0;
+    font-family: var(--theme-font-serif);
+    font-weight: 400;
+    color: var(--theme-colors-foreground);
+}
+
+.title {
+    font-size: clamp(34px, 3.8vw, 48px);
+    line-height: 1.12;
+    letter-spacing: -0.032em;
+}
+
+.heading {
+    font-size: clamp(24px, 2.5vw, 32px);
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+}
+
+.pagehead {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+}
+
+.primary-button {
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+    height: 42px;
+    padding: 0 22px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--theme-colors-black);
+    cursor: pointer;
+    background: var(--theme-colors-primary);
+    border: 0;
+    border-radius: 30px;
+    transition: filter 0.15s;
+}
+
+.primary-button:hover {
+    filter: brightness(1.09);
+}
+
+.crumb {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 22px;
+    margin-bottom: 18px;
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.crumb a,
+.crumb button {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.crumb a:hover,
+.crumb button:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.album-grid,
+.artist-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.album-grid {
+    gap: 30px 26px;
+}
+
+.artist-grid {
+    gap: 36px 24px;
+}
+
+@media (width < 900px) {
+    .album-grid,
+    .artist-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (width < 600px) {
+    .album-grid,
+    .artist-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.empty {
+    padding-top: 24px;
+    margin: 0;
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+/* Album and artist tiles */
+
+.tile,
+.artist {
+    display: block;
+    min-width: 0;
+    color: var(--theme-colors-foreground);
+    text-decoration: none;
+    outline: none;
+    border-radius: 8px;
+}
+
+.tile:focus-visible,
+.artist:focus-visible,
+.song-row button:focus-visible,
+.song-row a:focus-visible,
+.primary-button:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 3px;
+}
+
+.cover,
+.avatar {
+    display: block;
+    aspect-ratio: 1;
+    overflow: hidden;
+    transition: translate 0.2s;
+}
+
+.cover {
+    border-radius: 8px;
+    box-shadow: 0 9px 23px rgb(16 9 0 / 25%);
+}
+
+.avatar {
+    border-radius: 50%;
+    box-shadow: 0 6px 18px rgb(21 13 9 / 24%);
+}
+
+.cover img,
+.avatar img {
+    border-radius: 0;
+}
+
+.tile:hover .cover,
+.artist:hover .avatar {
+    translate: 0 -4px;
+}
+
+.tile-title,
+.tile-subtitle,
+.artist-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tile-title {
+    margin: 13px 0 3px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+}
+
+.tile-subtitle {
+    font-size: 15px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.artist-name {
+    margin-top: 14px;
+    font-size: 17px;
+    font-weight: 500;
+    text-align: center;
+}
+
+/* Song rows */
+
+.song-row {
+    display: flex;
+    gap: 19px;
+    align-items: center;
+    min-height: 68px;
+    padding: 0 4px;
+    border-radius: 7px;
+}
+
+.song-row.album-variant {
+    gap: 16px;
+    min-height: 37px;
+}
+
+.song-row button {
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.play-song {
+    display: flex;
+    flex: 1;
+    gap: 19px;
+    align-items: center;
+    align-self: stretch;
+    min-width: 0;
+    text-align: left;
+}
+
+.album-variant .play-song {
+    gap: 16px;
+}
+
+.song-cover {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    border-radius: 5px;
+}
+
+.song-cover img {
+    border-radius: 0;
+}
+
+.song-text {
+    min-width: 0;
+}
+
+.song-title,
+.song-artist,
+.song-album {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.song-title {
+    font-size: 17px;
+    font-weight: 550;
+}
+
+.album-variant .song-title {
+    font-weight: 400;
+}
+
+.song-artist {
+    margin-top: 3px;
+    font-size: 15px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.track-number {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    width: 30px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.song-album {
+    flex: none;
+    width: clamp(120px, 22%, 268px);
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+    text-decoration: none;
+}
+
+.song-album:hover {
+    color: var(--theme-colors-foreground);
+    text-decoration: underline;
+}
+
+.duration {
+    flex: none;
+    width: 53px;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    color: var(--theme-colors-foreground-muted);
+    text-align: right;
+}
+
+.album-variant .duration {
+    order: 2;
+}
+
+.like {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 32px;
+    color: var(--theme-colors-foreground-muted);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.album-variant .like {
+    order: 1;
+}
+
+.like.liked {
+    color: var(--theme-colors-primary);
+    opacity: 1;
+}
+
+.song-row:hover .like,
+.like:focus-visible {
+    opacity: 1;
+}
+
+/* The Favorites list is all liked songs, so hearts only show on hover / focus */
+.hover-heart .like.liked {
+    opacity: 0;
+}
+
+.hover-heart:hover .like.liked,
+.hover-heart .like.liked:focus-visible {
+    opacity: 1;
+}
+
+/* An optimistically unliked track keeps its outline heart visible until the list refreshes */
+.hover-heart .like:not(.liked) {
+    opacity: 1;
+}
+
+/* Narrow windows drop the album column so titles stay readable */
+@media (width < 820px) {
+    .song-row,
+    .play-song {
+        gap: 12px;
+    }
+
+    .song-album {
+        display: none;
+    }
+}
+
+.song-row.current .song-title,
+.song-row.current .track-number {
+    color: var(--theme-colors-primary);
+}
