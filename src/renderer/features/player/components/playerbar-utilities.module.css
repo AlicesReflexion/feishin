@@ -1,0 +1,83 @@
+.utilities {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+    align-items: center;
+}
+
+.overflow {
+    border-radius: 50%;
+}
+
+.menu {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.menu-item {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding: 9px 12px;
+    font: inherit;
+    color: var(--theme-colors-foreground);
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: none;
+    border-radius: 8px;
+
+    &:hover,
+    &:focus-visible {
+        outline: none;
+        background: color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent);
+    }
+
+    &[data-active] {
+        color: var(--theme-colors-primary);
+    }
+
+    &:disabled {
+        cursor: default;
+        background: none;
+        opacity: 0.45;
+    }
+}
+
+.divider {
+    width: 100%;
+    margin: 4px 0;
+    border: none;
+    border-top: 1px solid color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent);
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+}
+
+.panel-header {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-weight: 600;
+}
+
+.panel-body {
+    flex: 1;
+    min-height: 0;
+}
+
+.queue-dropdown {
+    width: 560px;
+    height: 600px;
+    max-height: 80dvh;
+}
+
+.scroll-dropdown {
+    overflow-y: auto;
+}

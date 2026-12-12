@@ -17,13 +17,11 @@ import {
     useSleepTimerRemaining,
     useSleepTimerStore,
 } from '/@/renderer/store/sleep-timer.store';
-import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { Grid } from '/@/shared/components/grid/grid';
 import { Group } from '/@/shared/components/group/group';
 import { NumberInput } from '/@/shared/components/number-input/number-input';
 import { Paper } from '/@/shared/components/paper/paper';
-import { Popover } from '/@/shared/components/popover/popover';
 import { Stack } from '/@/shared/components/stack/stack';
 import { TextTitle } from '/@/shared/components/text-title/text-title';
 import { Text } from '/@/shared/components/text/text';
@@ -191,7 +189,7 @@ export const SleepTimerHook = () => {
     return React.createElement(SleepTimerHookInner);
 };
 
-export const SleepTimerButton = () => {
+export const SleepTimerPanel = ({ onDone }: { onDone?: () => void }) => {
     const { t } = useTranslation();
     const active = useSleepTimerActive();
     const mode = useSleepTimerMode();
@@ -208,7 +206,6 @@ export const SleepTimerButton = () => {
     const [customHours, setCustomHours] = useState<number>(0);
     const [customMinutes, setCustomMinutes] = useState<number>(20);
     const [customSeconds, setCustomSeconds] = useState<number>(0);
-    const [opened, setOpened] = useState(false);
 
     const handlePreset = useCallback(
         (option: (typeof PRESET_OPTIONS)[number]) => {
@@ -220,9 +217,9 @@ export const SleepTimerButton = () => {
                 startTimedTimer(option.minutes * 60);
             }
             setShowCustom(false);
-            setOpened(false);
+            onDone?.();
         },
-        [startEndOfAlbumTimer, startEndOfSongTimer, startTimedTimer],
+        [onDone, startEndOfAlbumTimer, startEndOfSongTimer, startTimedTimer],
     );
 
     const handleCustomStart = useCallback(() => {
@@ -230,9 +227,9 @@ export const SleepTimerButton = () => {
         if (totalSeconds > 0) {
             startTimedTimer(totalSeconds);
             setShowCustom(false);
-            setOpened(false);
+            onDone?.();
         }
-    }, [customHours, customMinutes, customSeconds, startTimedTimer]);
+    }, [customHours, customMinutes, customSeconds, onDone, startTimedTimer]);
 
     const handleCancel = useCallback(() => {
         cancelTimer();
@@ -251,198 +248,174 @@ export const SleepTimerButton = () => {
     };
 
     return (
-        <Popover onChange={setOpened} opened={opened} position="top" withArrow>
-            <Popover.Target>
-                <ActionIcon
-                    icon={active ? 'sleepTimer' : 'sleepTimerOff'}
-                    iconProps={{
-                        color: active ? 'primary' : undefined,
-                        size: 'lg',
-                    }}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        setOpened((prev) => !prev);
-                    }}
-                    size="sm"
-                    tooltip={{
-                        label: t('player.sleepTimer'),
-                        openDelay: 0,
-                    }}
-                    variant="subtle"
-                />
-            </Popover.Target>
-            <Popover.Dropdown maw={480} miw={320} onClick={(e) => e.stopPropagation()} p="sm">
-                <Stack gap="sm">
-                    <Paper className={styles.activeStatus} p="md" radius="md">
-                        <Text fw={600} size="sm" ta="center">
-                            {t('player.sleepTimer')}
-                        </Text>
+        <Stack gap="sm">
+            <Paper className={styles.activeStatus} p="md" radius="md">
+                <Text fw={600} size="sm" ta="center">
+                    {t('player.sleepTimer')}
+                </Text>
 
-                        {active && (
-                            <>
-                                {mode === 'endOfSong' ? (
-                                    <Text c="primary" size="xl">
-                                        {t('player.sleepTimer_endOfSong')}
-                                    </Text>
-                                ) : mode === 'endOfAlbum' ? (
-                                    <Text c="primary" size="xl">
-                                        {t('player.sleepTimer_endOfAlbum')}
-                                    </Text>
-                                ) : (
-                                    <TextTitle c="primary" order={3}>
-                                        {formatRemaining(remaining)}
-                                    </TextTitle>
-                                )}
-                                <Button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleCancel();
-                                    }}
-                                    size="compact-xs"
-                                    variant="subtle"
-                                >
-                                    {t('player.sleepTimer_cancel')}
-                                </Button>
-                            </>
+                {active && (
+                    <>
+                        {mode === 'endOfSong' ? (
+                            <Text c="primary" size="xl">
+                                {t('player.sleepTimer_endOfSong')}
+                            </Text>
+                        ) : mode === 'endOfAlbum' ? (
+                            <Text c="primary" size="xl">
+                                {t('player.sleepTimer_endOfAlbum')}
+                            </Text>
+                        ) : (
+                            <TextTitle c="primary" order={3}>
+                                {formatRemaining(remaining)}
+                            </TextTitle>
                         )}
-                    </Paper>
+                        <Button
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                handleCancel();
+                            }}
+                            size="compact-xs"
+                            variant="subtle"
+                        >
+                            {t('player.sleepTimer_cancel')}
+                        </Button>
+                    </>
+                )}
+            </Paper>
 
-                    <Paper p="md" radius="md">
-                        <Stack gap="xs">
-                            {PRESET_OPTIONS.filter(
-                                (option) =>
-                                    option.mode === 'endOfSong' || option.mode === 'endOfAlbum',
-                            ).map((option) => {
-                                const disabled = option.mode === 'endOfAlbum' && isTrackShuffle;
+            <Paper p="md" radius="md">
+                <Stack gap="xs">
+                    {PRESET_OPTIONS.filter(
+                        (option) => option.mode === 'endOfSong' || option.mode === 'endOfAlbum',
+                    ).map((option) => {
+                        const disabled = option.mode === 'endOfAlbum' && isTrackShuffle;
 
-                                return (
-                                    <Button
-                                        disabled={disabled}
-                                        fullWidth
-                                        justify="center"
-                                        key={option.mode}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handlePreset(option);
-                                        }}
-                                        variant="outline"
-                                    >
-                                        {getPresetLabel(option)}
-                                    </Button>
-                                );
-                            })}
-                        </Stack>
-                    </Paper>
-
-                    <Paper p="md" radius="md">
-                        <Grid gap="xs">
-                            {PRESET_OPTIONS.filter((option) => option.mode === 'timed').map(
-                                (option, index) => (
-                                    <Grid.Col key={index} span={4}>
-                                        <Button
-                                            fullWidth
-                                            justify="center"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handlePreset(option);
-                                            }}
-                                            size="md"
-                                            variant="outline"
-                                        >
-                                            {getPresetLabel(option)}
-                                        </Button>
-                                    </Grid.Col>
-                                ),
-                            )}
-                        </Grid>
-                    </Paper>
-
-                    <Paper p="md" radius="md">
-                        {!showCustom ? (
+                        return (
                             <Button
+                                disabled={disabled}
                                 fullWidth
                                 justify="center"
+                                key={option.mode}
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    setShowCustom(true);
+                                    handlePreset(option);
+                                }}
+                                variant="outline"
+                            >
+                                {getPresetLabel(option)}
+                            </Button>
+                        );
+                    })}
+                </Stack>
+            </Paper>
+
+            <Paper p="md" radius="md">
+                <Grid gap="xs">
+                    {PRESET_OPTIONS.filter((option) => option.mode === 'timed').map(
+                        (option, index) => (
+                            <Grid.Col key={index} span={4}>
+                                <Button
+                                    fullWidth
+                                    justify="center"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handlePreset(option);
+                                    }}
+                                    size="md"
+                                    variant="outline"
+                                >
+                                    {getPresetLabel(option)}
+                                </Button>
+                            </Grid.Col>
+                        ),
+                    )}
+                </Grid>
+            </Paper>
+
+            <Paper p="md" radius="md">
+                {!showCustom ? (
+                    <Button
+                        fullWidth
+                        justify="center"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setShowCustom(true);
+                        }}
+                        size="xs"
+                        ta="center"
+                    >
+                        {t('player.sleepTimer_custom')}
+                    </Button>
+                ) : (
+                    <Stack gap="sm">
+                        <Group gap={4} wrap="nowrap">
+                            <NumberInput
+                                max={23}
+                                min={0}
+                                onChange={(val) => setCustomHours(Number(val) || 0)}
+                                rightSection={
+                                    <Text pr="md" size="xs">
+                                        hr
+                                    </Text>
+                                }
+                                size="sm"
+                                value={customHours}
+                                variant="filled"
+                            />
+                            <Text>:</Text>
+                            <NumberInput
+                                max={59}
+                                min={0}
+                                onChange={(val) => setCustomMinutes(Number(val) || 0)}
+                                rightSection={
+                                    <Text pr="md" size="xs">
+                                        min
+                                    </Text>
+                                }
+                                size="sm"
+                                value={customMinutes}
+                                variant="filled"
+                            />
+                            <Text>:</Text>
+                            <NumberInput
+                                max={59}
+                                min={0}
+                                onChange={(val) => setCustomSeconds(Number(val) || 0)}
+                                rightSection={
+                                    <Text pr="md" size="xs">
+                                        sec
+                                    </Text>
+                                }
+                                size="sm"
+                                value={customSeconds}
+                                variant="filled"
+                            />
+                        </Group>
+                        <Group gap="xs" grow>
+                            <Button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleCustomStart();
                                 }}
                                 size="xs"
-                                ta="center"
+                                variant="filled"
                             >
-                                {t('player.sleepTimer_custom')}
+                                {t('player.sleepTimer_setCustom')}
                             </Button>
-                        ) : (
-                            <Stack gap="sm">
-                                <Group gap={4} wrap="nowrap">
-                                    <NumberInput
-                                        max={23}
-                                        min={0}
-                                        onChange={(val) => setCustomHours(Number(val) || 0)}
-                                        rightSection={
-                                            <Text pr="md" size="xs">
-                                                hr
-                                            </Text>
-                                        }
-                                        size="sm"
-                                        value={customHours}
-                                        variant="filled"
-                                    />
-                                    <Text>:</Text>
-                                    <NumberInput
-                                        max={59}
-                                        min={0}
-                                        onChange={(val) => setCustomMinutes(Number(val) || 0)}
-                                        rightSection={
-                                            <Text pr="md" size="xs">
-                                                min
-                                            </Text>
-                                        }
-                                        size="sm"
-                                        value={customMinutes}
-                                        variant="filled"
-                                    />
-                                    <Text>:</Text>
-                                    <NumberInput
-                                        max={59}
-                                        min={0}
-                                        onChange={(val) => setCustomSeconds(Number(val) || 0)}
-                                        rightSection={
-                                            <Text pr="md" size="xs">
-                                                sec
-                                            </Text>
-                                        }
-                                        size="sm"
-                                        value={customSeconds}
-                                        variant="filled"
-                                    />
-                                </Group>
-                                <Group gap="xs" grow>
-                                    <Button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleCustomStart();
-                                        }}
-                                        size="xs"
-                                        variant="filled"
-                                    >
-                                        {t('player.sleepTimer_setCustom')}
-                                    </Button>
-                                    <Button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setShowCustom(false);
-                                        }}
-                                        size="xs"
-                                        variant="default"
-                                    >
-                                        {t('common.cancel')}
-                                    </Button>
-                                </Group>
-                            </Stack>
-                        )}
-                    </Paper>
-                </Stack>
-            </Popover.Dropdown>
-        </Popover>
+                            <Button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowCustom(false);
+                                }}
+                                size="xs"
+                                variant="default"
+                            >
+                                {t('common.cancel')}
+                            </Button>
+                        </Group>
+                    </Stack>
+                )}
+            </Paper>
+        </Stack>
     );
 };

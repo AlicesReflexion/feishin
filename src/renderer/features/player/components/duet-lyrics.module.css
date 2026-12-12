@@ -1,0 +1,124 @@
+.duet {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 0 0 28px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    user-select: none;
+    background: none;
+    border: none;
+
+    &::before {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        left: 0;
+        width: 2px;
+        content: '';
+        background: linear-gradient(
+            var(--theme-colors-primary) 30%,
+            color-mix(in srgb, var(--theme-colors-primary) 12%, transparent)
+        );
+        border-radius: 9px;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-colors-primary);
+        outline-offset: 4px;
+        border-radius: 5px;
+    }
+}
+
+.clickable {
+    cursor: pointer;
+}
+
+.current,
+.next,
+.album,
+.time {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.current {
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--theme-colors-foreground);
+    animation: soft 0.24s ease-out;
+}
+
+.next,
+.album,
+.time {
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.time {
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes soft {
+    from {
+        opacity: 0.55;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* Lyrics modal */
+
+.sheet {
+    max-height: 60vh;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.entry {
+    padding: 8px 0;
+    margin: 0;
+    font:
+        22px/1.35 Georgia,
+        'Times New Roman',
+        serif;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.line {
+    display: block;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: none;
+    transition: color 0.2s;
+
+    &:hover {
+        color: var(--theme-colors-foreground);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-colors-primary);
+        outline-offset: 2px;
+        border-radius: 5px;
+    }
+}
+
+.entry.active {
+    color: var(--theme-colors-primary);
+}
+
+.sheet-empty {
+    color: var(--theme-colors-foreground-muted);
+}

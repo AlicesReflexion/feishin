@@ -790,6 +790,10 @@
         "saveQueueToServer": "Save queue to server",
         "shuffle": "Play (shuffled)",
         "shuffle_off": "Shuffle disabled",
+        "shuffle_on": "Shuffle enabled",
+        "more": "More",
+        "liveRadio": "Live radio",
+        "seek": "Seek",
         "skip": "Skip",
         "skip_back": "Skip backwards",
         "skip_forward": "Skip forwards",
@@ -1480,12 +1484,14 @@
             "failedToAddMessage": "Cannot add {{name}}. It might not be in the same Sonos system.",
             "failedToAddTitle": "Failed to Add Speaker",
             "firstSelectedIsCoordinator": "First selected = coordinator",
+            "label": "Group",
             "noSonosFound": "No Sonos devices found",
             "refresh": "Refresh",
             "remove": "Remove",
             "searching": "Searching…",
             "selectSpeakers": "Select Group Speakers",
-            "title": "Group ({{count}} speakers)"
+            "title": "Group ({{count}} speakers)",
+            "volume": "Group volume"
         },
         "speakerProperties": {
             "bass": "Bass",
@@ -1499,8 +1505,7 @@
             "treble": "Treble"
         },
         "volume": {
-            "groupControl": "Hold Shift to modify individual speaker volumes",
-            "individualControl": "Release Shift to modify all speaker volumes"
+            "label": "{{name}} volume"
         }
     },
     "dragDropZone": {
