@@ -1,0 +1,207 @@
+.crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    align-items: center;
+    min-height: 22px;
+    margin: -12px 0 15px;
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.crumb button {
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+}
+
+.crumb button:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.here {
+    color: var(--theme-colors-foreground);
+}
+
+.folder-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+    margin-bottom: 28px;
+}
+
+@media (width < 820px) {
+    .folder-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.skeleton {
+    padding: 11px 0;
+}
+
+.folder-item {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 82px;
+    contain-intrinsic-size: auto 82px;
+    padding: 0;
+    content-visibility: auto;
+    font: inherit;
+    color: var(--theme-colors-foreground);
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--theme-colors-border);
+}
+
+.folder-item:focus-visible,
+.crumb button:focus-visible,
+.open-album:focus-visible,
+.file:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
+/* A warm folder: back panel, tab (before), and a front flap (after) that covers a peeking cover */
+.folder-art {
+    position: relative;
+    flex: none;
+    width: 56px;
+    height: 41px;
+    margin-left: 2px;
+    background: linear-gradient(140deg, #bf845d, #865338);
+    border-radius: 5px;
+    isolation: isolate;
+}
+
+.folder-art::before {
+    position: absolute;
+    top: -5px;
+    left: 0;
+    width: 45%;
+    height: 8px;
+    content: '';
+    background: #c88c64;
+    border-radius: 5px 5px 0 0;
+}
+
+.folder-art::after {
+    position: absolute;
+    inset: 13px -1px 0;
+    content: '';
+    background: linear-gradient(155deg, #efb783, #c58659);
+    border-radius: 4px 4px 6px 6px;
+    box-shadow:
+        0 -1px 0 #ffcda7,
+        inset 0 1px 1px rgb(255 255 255 / 33%);
+    transform: perspective(60px) rotateX(-9deg);
+    transform-origin: bottom;
+}
+
+.peek {
+    position: absolute;
+    top: -2px;
+    left: 9px;
+    width: 38px;
+    height: 38px;
+    overflow: hidden;
+    border-radius: 2px;
+    rotate: -7deg;
+    transition: translate 0.23s;
+}
+
+.peek img {
+    border-radius: 0;
+}
+
+.folder-item:hover .peek {
+    translate: 0 -6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .peek {
+        transition: none;
+    }
+}
+
+.folder-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 17.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.chevron {
+    flex: none;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.songlist {
+    margin-bottom: 25px;
+}
+
+.open-album {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+    text-decoration: none;
+    border-radius: 4px;
+}
+
+.open-album:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.files {
+    padding: 0;
+    margin: 28px 0 0;
+    list-style: none;
+}
+
+.file {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 4px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--theme-colors-foreground-muted);
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 7px;
+}
+
+.file:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.file-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-size {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}

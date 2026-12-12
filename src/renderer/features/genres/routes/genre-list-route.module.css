@@ -1,0 +1,99 @@
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+}
+
+@media (width < 860px) {
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (width < 540px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Offscreen tiles skip layout and paint, so long genre lists scroll smoothly */
+.tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-start;
+    justify-content: flex-end;
+    height: 152px;
+    contain-intrinsic-size: auto 152px;
+    padding: 0 22px 22px;
+    content-visibility: auto;
+    overflow: hidden;
+    text-decoration: none;
+    outline: none;
+    background: var(--tone);
+    border-radius: 13px;
+    isolation: isolate;
+}
+
+.tile::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    content: '';
+    background: linear-gradient(62deg, rgb(20 8 4 / 35%), transparent 85%);
+}
+
+.tile:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 3px;
+}
+
+.engrave {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: -2;
+    transition: transform 0.32s;
+}
+
+.engrave svg {
+    width: auto;
+    height: 100%;
+}
+
+.tile:hover .engrave {
+    transform: scale(1.075);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .engrave {
+        transition: none;
+    }
+
+    .tile:hover .engrave {
+        transform: none;
+    }
+}
+
+.name,
+.count {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.name {
+    font-family: var(--theme-font-serif);
+    font-size: 27px;
+    font-weight: 400;
+    line-height: 1.14;
+    color: #fff3dd;
+    letter-spacing: -0.03em;
+}
+
+.count {
+    font-size: 15px;
+    color: rgb(249 230 211 / 81%);
+}

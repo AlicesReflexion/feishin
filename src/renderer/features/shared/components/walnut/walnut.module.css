@@ -203,13 +203,22 @@
     gap: 19px;
     align-items: center;
     min-height: 68px;
+    contain-intrinsic-size: auto 68px;
     padding: 0 4px;
+    content-visibility: auto;
     border-radius: 7px;
 }
 
 .song-row.album-variant {
     gap: 16px;
     min-height: 37px;
+    contain-intrinsic-size: auto 37px;
+}
+
+/* Rows paint-contain, so inner focus rings sit inside the row edge */
+.song-row button:focus-visible,
+.song-row a:focus-visible {
+    outline-offset: -2px;
 }
 
 .song-row button {

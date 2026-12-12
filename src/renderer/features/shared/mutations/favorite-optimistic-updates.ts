@@ -12,6 +12,7 @@ import {
     AlbumListResponse,
     ArtistListResponse,
     FavoriteArgs,
+    FolderResponse,
     LibraryItem,
     PlaylistSongListResponse,
     Song,
@@ -595,6 +596,32 @@ export const applyFavoriteOptimisticUpdates = (
                                 createFavoriteUpdater<Song>(item),
                             );
                             return updatedItems ? { ...prev, items: updatedItems } : prev;
+                        },
+                    });
+                }
+            });
+
+            const folderQueries = queryClient.getQueriesData({
+                exact: false,
+                queryKey: queryKeys.folders.folder(variables.apiClientProps.serverId),
+            });
+
+            folderQueries.forEach(([queryKey, data]) => {
+                const folder = data as FolderResponse | undefined;
+                if (folder?.children?.songs?.some((song) => itemIdSet.has(song.id))) {
+                    pendingUpdates.push({
+                        previousData: data,
+                        queryKey,
+                        updater: (prev: FolderResponse | undefined) => {
+                            if (!prev?.children) return prev;
+                            const updatedSongs = updateItemInArray(
+                                prev.children.songs,
+                                itemIdSet,
+                                (item) => createFavoriteUpdater<Song>(item),
+                            );
+                            return updatedSongs
+                                ? { ...prev, children: { ...prev.children, songs: updatedSongs } }
+                                : prev;
                         },
                     });
                 }
