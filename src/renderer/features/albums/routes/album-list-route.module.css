@@ -1,0 +1,77 @@
+/* Offscreen tiles skip layout and paint, so 1,000+ album grids scroll smoothly.
+   Paint containment clips at the padding box, so pad it to keep the cover shadow and hover lift.
+   The padding overlaps neighbours, so only the tile itself takes the pointer */
+.item {
+    min-width: 0;
+    contain-intrinsic-size: auto 260px;
+    padding: 8px 24px 0;
+    margin: -8px -24px 0;
+    content-visibility: auto;
+    pointer-events: none;
+}
+
+.item > * {
+    pointer-events: auto;
+}
+
+.sort {
+    display: inline-flex;
+    gap: 9px;
+    align-items: center;
+    padding: 0;
+    font: inherit;
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+}
+
+.sort:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.sort:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 3px;
+}
+
+.more {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 28px;
+}
+
+.error {
+    font-size: 15px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.more-button {
+    height: 38px;
+    padding: 0 20px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 1px solid var(--theme-colors-border);
+    border-radius: 30px;
+}
+
+.more-button:hover:not(:disabled) {
+    color: var(--theme-colors-foreground);
+}
+
+.more-button:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.more-button:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}

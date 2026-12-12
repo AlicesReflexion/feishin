@@ -24,62 +24,73 @@ interface WalnutAlbumTileProps {
     showYear?: boolean;
 }
 
-export const WalnutAlbumTile = ({ album, showYear }: WalnutAlbumTileProps) => (
-    <Link
-        className={styles.tile}
-        onContextMenu={(event) => {
-            event.preventDefault();
-            ContextMenuController.call({
-                cmd: { items: [album], type: LibraryItem.ALBUM },
-                event,
-            });
-        }}
-        state={{ item: album }}
-        to={albumPath(album.id)}
-    >
-        <span className={styles.cover}>
-            <ItemImage
-                explicitStatus={album.explicitStatus}
-                id={album.imageId}
-                itemType={LibraryItem.ALBUM}
-                serverId={album._serverId}
-                src={album.imageUrl}
-                thumbHash={album.thumbHash}
-                type="itemCard"
-            />
-        </span>
-        <span className={styles.tileTitle}>{album.name}</span>
-        <span className={styles.tileSubtitle}>
-            {showYear ? album.releaseYear : album.albumArtistName}
-        </span>
-    </Link>
-);
+export const WalnutAlbumTile = memo(function WalnutAlbumTile({
+    album,
+    showYear,
+}: WalnutAlbumTileProps) {
+    return (
+        <Link
+            className={styles.tile}
+            onContextMenu={(event) => {
+                event.preventDefault();
+                ContextMenuController.call({
+                    cmd: { items: [album], type: LibraryItem.ALBUM },
+                    event,
+                });
+            }}
+            state={{ item: album }}
+            to={albumPath(album.id)}
+        >
+            <span className={styles.cover}>
+                <ItemImage
+                    explicitStatus={album.explicitStatus}
+                    id={album.imageId}
+                    itemType={LibraryItem.ALBUM}
+                    serverId={album._serverId}
+                    src={album.imageUrl}
+                    thumbHash={album.thumbHash}
+                    type="itemCard"
+                />
+            </span>
+            <span className={styles.tileTitle}>{album.name}</span>
+            <span className={styles.tileSubtitle}>
+                {showYear ? album.releaseYear : album.albumArtistName}
+            </span>
+        </Link>
+    );
+});
 
-export const WalnutArtistTile = ({ artist }: { artist: AlbumArtist }) => (
-    <Link
-        className={styles.artist}
-        onContextMenu={(event) => {
-            event.preventDefault();
-            ContextMenuController.call({
-                cmd: { items: [artist], type: LibraryItem.ALBUM_ARTIST },
-                event,
-            });
-        }}
-        state={{ item: artist }}
-        to={artistPath(artist.id)}
-    >
-        <span className={styles.avatar}>
-            <ItemImage
-                id={artist.imageId}
-                itemType={LibraryItem.ALBUM_ARTIST}
-                serverId={artist._serverId}
-                src={artist.imageUrl}
-                type="itemCard"
-            />
-        </span>
-        <span className={styles.artistName}>{artist.name}</span>
-    </Link>
-);
+export const WalnutArtistTile = memo(function WalnutArtistTile({
+    artist,
+}: {
+    artist: AlbumArtist;
+}) {
+    return (
+        <Link
+            className={styles.artist}
+            onContextMenu={(event) => {
+                event.preventDefault();
+                ContextMenuController.call({
+                    cmd: { items: [artist], type: LibraryItem.ALBUM_ARTIST },
+                    event,
+                });
+            }}
+            state={{ item: artist }}
+            to={artistPath(artist.id)}
+        >
+            <span className={styles.avatar}>
+                <ItemImage
+                    id={artist.imageId}
+                    itemType={LibraryItem.ALBUM_ARTIST}
+                    serverId={artist._serverId}
+                    src={artist.imageUrl}
+                    type="itemCard"
+                />
+            </span>
+            <span className={styles.artistName}>{artist.name}</span>
+        </Link>
+    );
+});
 
 // Same footprint as the real tiles so loading never shifts the layout
 export const WalnutTileSkeleton = ({ round }: { round?: boolean }) => (
@@ -150,7 +161,12 @@ export const WalnutSongRow = memo(function WalnutSongRow({
                     </span>
                 )}
                 <span className={styles.songText}>
-                    <span className={styles.songTitle}>{song.name}</span>
+                    <span className={styles.songTitle}>
+                        {song.name}
+                        {variant === 'album' && song.trackSubtitle && (
+                            <span className={styles.trackSubtitle}>{song.trackSubtitle}</span>
+                        )}
+                    </span>
                     {variant === 'full' && (
                         <span className={styles.songArtist}>{song.artistName}</span>
                     )}

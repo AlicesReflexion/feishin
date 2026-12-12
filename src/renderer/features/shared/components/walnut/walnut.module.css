@@ -367,3 +367,39 @@
 .song-row.current .track-number {
     color: var(--theme-colors-primary);
 }
+
+.track-subtitle {
+    margin-left: 8px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+/* External links: a quiet row of service icons under a hero */
+
+.outlinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 12px 0 0 -6px;
+}
+
+.outlink {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    color: var(--theme-colors-foreground-muted);
+    border-radius: 7px;
+    transition: background 0.15s;
+}
+
+.outlink:hover,
+.outlink:focus-visible {
+    color: var(--theme-colors-foreground);
+    background: var(--theme-colors-border);
+}
+
+.outlink:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}

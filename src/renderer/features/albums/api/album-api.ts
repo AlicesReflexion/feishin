@@ -4,18 +4,16 @@ import { api } from '/@/renderer/api';
 import { controller } from '/@/renderer/api/controller';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { getOptimizedListCount } from '/@/renderer/api/utils-list-count';
-import { getPersistedListFilters } from '/@/renderer/features/shared/hooks/use-list-filter-persistence';
-import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { queryClient, QueryHookArgs } from '/@/renderer/lib/react-query';
-import { ItemListSettings, useSettingsStore } from '/@/renderer/store/settings.store';
+import { getServerById } from '/@/renderer/store';
 import {
     AlbumDetailQuery,
     AlbumListQuery,
     AlbumListSort,
     ListCountQuery,
+    ServerType,
     SortOrder,
 } from '/@/shared/types/domain-types';
-import { ItemListKey } from '/@/shared/types/types';
 
 export const albumQueries = {
     detail: (args: QueryHookArgs<AlbumDetailQuery>) => {
@@ -83,35 +81,96 @@ export const albumQueries = {
     },
 };
 
-// Warms All Albums (count + first page) for the default URL state and the persisted sort, so
-// e.g. hovering the sidebar link makes the list render from cache. Keys match the list loaders.
+// Walnut Albums sorts: one dropdown, each with its natural order
+export const ALBUM_SORTS = {
+    artist: {
+        label: 'filter.artist',
+        sortBy: AlbumListSort.ALBUM_ARTIST,
+        sortOrder: SortOrder.ASC,
+    },
+    mostPlayed: {
+        label: 'filter.mostPlayed',
+        sortBy: AlbumListSort.PLAY_COUNT,
+        sortOrder: SortOrder.DESC,
+    },
+    recentlyAdded: {
+        label: 'filter.recentlyAdded',
+        sortBy: AlbumListSort.RECENTLY_ADDED,
+        sortOrder: SortOrder.DESC,
+    },
+    recentlyPlayed: {
+        label: 'filter.recentlyPlayed',
+        sortBy: AlbumListSort.RECENTLY_PLAYED,
+        sortOrder: SortOrder.DESC,
+    },
+    releaseYear: {
+        label: 'filter.releaseYear',
+        sortBy: AlbumListSort.RELEASE_DATE,
+        sortOrder: SortOrder.DESC,
+    },
+    title: { label: 'filter.title', sortBy: AlbumListSort.NAME, sortOrder: SortOrder.ASC },
+} as const;
+
+export type AlbumSortKey = keyof typeof ALBUM_SORTS;
+
+// Menu order, from the mockup
+export const ALBUM_SORT_KEYS: AlbumSortKey[] = [
+    'recentlyAdded',
+    'title',
+    'artist',
+    'releaseYear',
+    'recentlyPlayed',
+    'mostPlayed',
+];
+
+// Jellyfin has no recently played album sort
+export const albumSortKeys = (serverType?: ServerType) =>
+    serverType === ServerType.JELLYFIN
+        ? ALBUM_SORT_KEYS.filter((key) => key !== 'recentlyPlayed')
+        : ALBUM_SORT_KEYS;
+
+export const ALBUM_PAGE_SIZE = 60;
+
+const ALBUM_SORT_STORAGE_KEY = 'walnut-album-sort';
+
+export const getAlbumSort = (serverType?: ServerType): AlbumSortKey => {
+    try {
+        const stored = localStorage.getItem(ALBUM_SORT_STORAGE_KEY) as AlbumSortKey;
+        if (albumSortKeys(serverType).includes(stored)) return stored;
+    } catch {
+        // Storage unavailable, use the default
+    }
+    return 'recentlyAdded';
+};
+
+export const setAlbumSort = (sort: AlbumSortKey) => {
+    try {
+        localStorage.setItem(ALBUM_SORT_STORAGE_KEY, sort);
+    } catch {
+        // Not persisting is fine
+    }
+};
+
+export const albumPageQuery = (
+    sort: AlbumSortKey,
+    page: number,
+    filters: Partial<AlbumListQuery> = {},
+): AlbumListQuery => ({
+    ...filters,
+    limit: ALBUM_PAGE_SIZE,
+    sortBy: ALBUM_SORTS[sort].sortBy,
+    sortOrder: ALBUM_SORTS[sort].sortOrder,
+    startIndex: page * ALBUM_PAGE_SIZE,
+});
+
+// Warms the first All Albums page for the persisted sort, so pointer-down on the sidebar link
+// makes the list render from cache. The key matches the list route's first page.
 export const prefetchAlbumList = (serverId: string) => {
-    const persisted = getPersistedListFilters(serverId, ItemListKey.ALBUM);
-    const query = {
-        sortBy: (persisted[FILTER_KEYS.SHARED.SORT_BY] ?? AlbumListSort.NAME) as AlbumListSort,
-        sortOrder: (persisted[FILTER_KEYS.SHARED.SORT_ORDER] ?? SortOrder.ASC) as SortOrder,
-    };
-
-    // Random order is cached per session by the loader, a prefetch would only be thrown away
-    if (query.sortBy === AlbumListSort.RANDOM) return;
-
-    const { itemsPerPage } = useSettingsStore.getState().lists[
-        ItemListKey.ALBUM
-    ] as ItemListSettings;
-    const pageQuery = { limit: itemsPerPage, startIndex: 0, ...query };
-
-    // Page 0 first: on Navidrome / Jellyfin the count reads the same page query, so it joins
-    // this in-flight fetch instead of firing a duplicate request
     queryClient.prefetchQuery({
-        gcTime: 1000 * 60 * 30,
-        queryFn: ({ signal }) =>
-            api.controller.getAlbumList({ apiClientProps: { serverId, signal }, query: pageQuery }),
-        queryKey: queryKeys.albums.list(serverId, pageQuery),
-        retry: false,
-        staleTime: 1000 * 60 * 5,
-    });
-    queryClient.prefetchQuery({
-        ...albumQueries.listCount({ query: { ...query, limit: itemsPerPage }, serverId }),
+        ...albumQueries.list({
+            query: albumPageQuery(getAlbumSort(getServerById(serverId)?.type), 0),
+            serverId,
+        }),
         retry: false,
     });
 };

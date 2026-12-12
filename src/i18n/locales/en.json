@@ -512,6 +512,8 @@
         },
         "albumList": {
             "artistAlbums": "Albums by {{artist}}",
+            "empty": "No albums here yet.",
+            "loadMore": "Load more",
             "genreAlbums": "\"{{genre}}\" $t(entity.album, {\"count\": 2})",
             "title": "$t(entity.album, {\"count\": 2})"
         },
