@@ -26,8 +26,7 @@ const ipc = isElectron() ? window.api.ipc : null;
 export const useNativeMenuSync = () => {
     const { t } = useTranslation();
     const privateMode = useAppStore((state) => state.privateMode);
-    const sidebar = useAppStore((state) => state.sidebar);
-    const { setPrivateMode, setSideBar } = useAppStoreActions();
+    const { setPrivateMode } = useAppStoreActions();
     const { open: openCommandPalette } = useCommandPalette();
     const server = useCurrentServer();
     const playerHydrated = usePlayerHydrated();
@@ -110,20 +109,6 @@ export const useNativeMenuSync = () => {
 
     useEffect(() => {
         if (!isElectron()) {
-            return undefined;
-        }
-
-        window.api.utils.rendererToggleSidebar(() => {
-            setSideBar({ collapsed: !sidebar.collapsed });
-        });
-
-        return () => {
-            ipc?.removeAllListeners('renderer-toggle-sidebar');
-        };
-    }, [setSideBar, sidebar.collapsed]);
-
-    useEffect(() => {
-        if (!isElectron()) {
             return;
         }
 
@@ -143,14 +128,6 @@ export const useNativeMenuSync = () => {
 
         ipc?.send('update-private-mode', privateMode);
     }, [privateMode]);
-
-    useEffect(() => {
-        if (!isElectron()) {
-            return;
-        }
-
-        ipc?.send('update-sidebar-collapsed', sidebar.collapsed);
-    }, [sidebar.collapsed]);
 
     useEffect(() => {
         if (!isElectron()) {

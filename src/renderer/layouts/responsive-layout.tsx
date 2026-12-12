@@ -12,6 +12,7 @@ import { MobileLayout } from '/@/renderer/layouts/mobile-layout/mobile-layout';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useCommandPaletteState,
+    useHotkeyBindings,
     useLayoutHotkeyBindings,
     useSettingsStoreActions,
     useZoomFactor,
@@ -50,6 +51,8 @@ const LayoutHotkeys = () => {
     const zoomFactor = useZoomFactor();
     const { setSettings } = useSettingsStoreActions();
     const bindings = useLayoutHotkeyBindings();
+    // Fallback '/' search key, unless the user already bound '/' to something
+    const slashBound = Object.values(useHotkeyBindings()).some((binding) => binding.hotkey === '/');
     const { close, open, opened, toggle } = useCommandPaletteState();
 
     const handlers = useMemo(
@@ -85,6 +88,7 @@ const LayoutHotkeys = () => {
     const hotkeys = useMemo<HotkeyItem[]>(
         () => [
             [bindings.globalSearch.hotkey, open],
+            ...(slashBound ? [] : ([['/', open]] as HotkeyItem[])),
             [bindings.browserBack.hotkey, () => navigate(-1)],
             [bindings.browserForward.hotkey, () => navigate(1)],
             [bindings.navigateHome.hotkey, () => navigate(AppRoute.HOME)],
@@ -95,7 +99,7 @@ const LayoutHotkeys = () => {
                   ] as HotkeyItem[])
                 : []),
         ],
-        [bindings, navigate, open, updateZoom],
+        [bindings, navigate, open, slashBound, updateZoom],
     );
 
     const modalProps = useMemo(

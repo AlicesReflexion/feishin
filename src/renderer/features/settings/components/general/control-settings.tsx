@@ -222,27 +222,6 @@ export const ControlSettings = memo(() => {
         },
         {
             control: (
-                <Switch
-                    aria-label="Toggle sidebar image enabled"
-                    defaultChecked={settings.sidebarImageEnabled}
-                    onChange={(e) =>
-                        setSettings({
-                            general: {
-                                ...settings,
-                                sidebarImageEnabled: e.currentTarget.checked,
-                            },
-                        })
-                    }
-                />
-            ),
-            description: t('setting.sidebarImageEnabled', {
-                context: 'description',
-            }),
-            isHidden: false,
-            title: t('setting.sidebarImageEnabled'),
-        },
-        {
-            control: (
                 <NumberInput
                     defaultValue={settings.artistRadioCount}
                     max={200}

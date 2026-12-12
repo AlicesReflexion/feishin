@@ -368,7 +368,6 @@ let menuBuilder: MenuBuilder | null = null;
 let currentPlaybackStatus: PlayerStatus = PlayerStatus.PAUSED;
 let currentPrivateMode = false;
 let currentRepeatMode: PlayerRepeat = PlayerRepeat.NONE;
-let currentSidebarCollapsed = false;
 let currentShuffleEnabled = false;
 
 app.on('before-quit', () => {
@@ -473,7 +472,6 @@ const getMainMenuState = (): MenuPlaybackState => ({
     privateMode: currentPrivateMode,
     repeatMode: currentRepeatMode,
     shuffleEnabled: currentShuffleEnabled,
-    sidebarCollapsed: currentSidebarCollapsed,
 });
 
 const rebuildMainMenu = () => {
@@ -1276,14 +1274,6 @@ ipcMain.on('update-shuffle', (_event, shuffle: boolean) => {
 
 ipcMain.on('update-private-mode', (_event, privateMode: boolean) => {
     currentPrivateMode = privateMode;
-
-    if (!isMacOS()) return;
-
-    updateMainMenu();
-});
-
-ipcMain.on('update-sidebar-collapsed', (_event, collapsedSidebar: boolean) => {
-    currentSidebarCollapsed = collapsedSidebar;
 
     if (!isMacOS()) return;
 

@@ -25,7 +25,6 @@ export type MenuPlaybackState = {
     privateMode?: boolean;
     repeatMode?: PlayerRepeat;
     shuffleEnabled?: boolean;
-    sidebarCollapsed?: boolean;
 };
 
 const MENU_ITEM_IDS = {
@@ -38,7 +37,6 @@ const MENU_ITEM_IDS = {
     seekBackward: 'playback-seek-backward',
     seekForward: 'playback-seek-forward',
     shuffle: 'playback-shuffle',
-    sidebarCollapsed: 'view-sidebar-collapsed',
     stop: 'playback-stop',
     volumeDown: 'playback-volume-down',
     volumeUp: 'playback-volume-up',
@@ -91,7 +89,6 @@ export default class MenuBuilder {
         privateMode = false,
         repeatMode = PlayerRepeat.NONE,
         shuffleEnabled = false,
-        sidebarCollapsed = false,
     }: MenuPlaybackState = {}): MenuItemConstructorOptions[] {
         const isPlaying = playbackStatus === PlayerStatus.PLAYING;
         const isRepeatEnabled = repeatMode !== PlayerRepeat.NONE;
@@ -157,15 +154,6 @@ export default class MenuBuilder {
                         this.mainWindow.webContents.send('renderer-open-command-palette');
                     },
                     label: 'Command Palette...',
-                },
-                {
-                    checked: sidebarCollapsed,
-                    click: () => {
-                        this.mainWindow.webContents.send('renderer-toggle-sidebar');
-                    },
-                    id: MENU_ITEM_IDS.sidebarCollapsed,
-                    label: 'Collapse Sidebar',
-                    type: 'checkbox',
                 },
                 { type: 'separator' },
                 { role: 'togglefullscreen' },
@@ -503,21 +491,18 @@ export default class MenuBuilder {
         privateMode = false,
         repeatMode = PlayerRepeat.NONE,
         shuffleEnabled = false,
-        sidebarCollapsed = false,
     }: MenuPlaybackState = {}): void {
         if (process.platform !== 'darwin' || !this.applicationMenu) {
             return;
         }
 
         const privateModeItem = this.applicationMenu.getMenuItemById(MENU_ITEM_IDS.privateMode);
-        const sidebarItem = this.applicationMenu.getMenuItemById(MENU_ITEM_IDS.sidebarCollapsed);
         const pauseItem = this.applicationMenu.getMenuItemById(MENU_ITEM_IDS.pause);
         const playItem = this.applicationMenu.getMenuItemById(MENU_ITEM_IDS.play);
         const repeatItem = this.applicationMenu.getMenuItemById(MENU_ITEM_IDS.repeat);
         const shuffleItem = this.applicationMenu.getMenuItemById(MENU_ITEM_IDS.shuffle);
 
         if (privateModeItem) privateModeItem.checked = privateMode;
-        if (sidebarItem) sidebarItem.checked = sidebarCollapsed;
         if (pauseItem) pauseItem.visible = playbackStatus === PlayerStatus.PLAYING;
         if (playItem) playItem.visible = playbackStatus !== PlayerStatus.PLAYING;
         if (repeatItem) repeatItem.checked = repeatMode !== PlayerRepeat.NONE;

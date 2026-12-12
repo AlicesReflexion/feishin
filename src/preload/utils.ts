@@ -156,10 +156,6 @@ const rendererTogglePrivateMode = (cb: () => void) => {
     ipcRenderer.on('renderer-toggle-private-mode', cb);
 };
 
-const rendererToggleSidebar = (cb: () => void) => {
-    ipcRenderer.on('renderer-toggle-sidebar', () => cb());
-};
-
 const rendererOpenReleaseNotes = (cb: () => void) => {
     ipcRenderer.on('renderer-open-release-notes', () => cb());
 };
@@ -196,7 +192,6 @@ export const utils = {
     rendererOpenReleaseNotes,
     rendererOpenSettings,
     rendererTogglePrivateMode,
-    rendererToggleSidebar,
     rendererUpdateAvailable,
     saveCustomCss,
     separator: isWindows() ? '\\' : '/',
