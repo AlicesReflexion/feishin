@@ -1,276 +1,384 @@
-import { useCallback, useDeferredValue, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { generatePath, useNavigate } from 'react-router';
 
-import { Command, CommandPalettePages } from '/@/renderer/features/search/components/command';
-import { GoToCommands } from '/@/renderer/features/search/components/go-to-commands';
-import { HomeCommands } from '/@/renderer/features/search/components/home-commands';
-import { SearchAlbumArtistsSection } from '/@/renderer/features/search/components/search-album-artists-section';
-import { SearchAlbumsSection } from '/@/renderer/features/search/components/search-albums-section';
-import { SearchSongsSection } from '/@/renderer/features/search/components/search-songs-section';
-import { ServerCommands } from '/@/renderer/features/search/components/server-commands';
-import { useAppStore } from '/@/renderer/store';
-import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
-import { Breadcrumb } from '/@/shared/components/breadcrumb/breadcrumb';
-import { Button } from '/@/shared/components/button/button';
-import { Divider } from '/@/shared/components/divider/divider';
-import { Group } from '/@/shared/components/group/group';
+import styles from './command-palette.module.css';
+
+import { api } from '/@/renderer/api';
+import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import {
+    ContextMenuCommand,
+    ContextMenuController,
+} from '/@/renderer/features/context-menu/context-menu-controller';
+import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { searchQueries } from '/@/renderer/features/search/api/search-api';
+import { AppRoute } from '/@/renderer/router/routes';
+import { useAuthStore, useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
-import { Kbd } from '/@/shared/components/kbd/kbd';
 import { Modal } from '/@/shared/components/modal/modal';
-import { Stack } from '/@/shared/components/stack/stack';
-import { TextInput } from '/@/shared/components/text-input/text-input';
+import { Spinner } from '/@/shared/components/spinner/spinner';
+import { toast } from '/@/shared/components/toast/toast';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
+import { Album, AlbumArtist, LibraryItem, Song } from '/@/shared/types/domain-types';
+import { Play } from '/@/shared/types/types';
 
 interface CommandPaletteProps {
     modalProps: (typeof useDisclosure)['arguments'];
 }
 
-const SEARCH_SECTION_IDS = {
-    albums: 'albums',
-    artists: 'artists',
-    tracks: 'tracks',
+// Minimal serializable shape; `item` only exists on live search results
+interface Hit {
+    albumId?: string;
+    id: string;
+    imageId: null | string;
+    imageUrl: null | string;
+    item?: Album | AlbumArtist | Song;
+    itemType: HitType;
+    name: string;
+    subtitle: string;
+}
+
+type HitType = LibraryItem.ALBUM | LibraryItem.ALBUM_ARTIST | LibraryItem.SONG;
+
+const NO_HITS: Hit[] = [];
+const RECENT_LIMIT = 6;
+const TYPE_ORDER = [LibraryItem.ALBUM_ARTIST, LibraryItem.ALBUM, LibraryItem.SONG];
+const TYPE_LABEL = {
+    [LibraryItem.ALBUM]: 'entity.album',
+    [LibraryItem.ALBUM_ARTIST]: 'entity.artist',
+    [LibraryItem.SONG]: 'entity.song',
 } as const;
 
-interface CommandPaletteSearchProps {
-    children?: React.ReactNode;
-    isHome: boolean;
-    onSelectResult: () => void;
-    query: string;
-    searchInputRef: React.RefObject<HTMLInputElement | null>;
-    setQuery: (query: string) => void;
-}
+const recentKey = (serverId: string) => `feishin-search-recent-${serverId}`;
 
-function CommandPaletteSearch({
-    children,
-    isHome,
-    onSelectResult,
-    query,
-    searchInputRef,
-    setQuery,
-}: CommandPaletteSearchProps) {
-    const [debouncedQuery] = useDebouncedValue(query, 400);
-    const deferredSearchQuery = useDeferredValue(debouncedQuery ?? '');
-    const searchSectionsExpanded = useAppStore(
-        (state) => state.commandPaletteSearchSectionsExpanded,
-    );
-    const setSearchSectionExpanded = useAppStore(
-        (state) => state.actions.setCommandPaletteSearchSectionExpanded,
-    );
+const isHit = (v: null | Partial<Hit>): v is Hit =>
+    typeof v?.id === 'string' &&
+    typeof v.name === 'string' &&
+    typeof v.subtitle === 'string' &&
+    TYPE_ORDER.includes(v.itemType as HitType);
 
-    return (
-        <>
-            <TextInput
-                data-autofocus
-                leftSection={<Icon icon="search" />}
-                onChange={(e) => setQuery(e.currentTarget.value)}
-                ref={searchInputRef}
-                rightSection={
-                    query && (
-                        <ActionIcon
-                            onClick={() => {
-                                setQuery('');
-                                searchInputRef.current?.focus();
-                            }}
-                            variant="transparent"
-                        >
-                            <Icon icon="x" />
-                        </ActionIcon>
-                    )
-                }
-                size="sm"
-                value={query}
-            />
-            <Divider my="sm" />
-            <Command.List>
-                <Stack gap="xs">
-                    <SearchAlbumsSection
-                        debouncedQuery={deferredSearchQuery}
-                        expanded={searchSectionsExpanded[SEARCH_SECTION_IDS.albums] ?? true}
-                        isHome={isHome}
-                        onSelectResult={onSelectResult}
-                        onToggle={() =>
-                            setSearchSectionExpanded(
-                                SEARCH_SECTION_IDS.albums,
-                                !(searchSectionsExpanded[SEARCH_SECTION_IDS.albums] ?? true),
-                            )
-                        }
-                        query={query}
-                    />
-                    <SearchAlbumArtistsSection
-                        debouncedQuery={deferredSearchQuery}
-                        expanded={searchSectionsExpanded[SEARCH_SECTION_IDS.artists] ?? true}
-                        isHome={isHome}
-                        onSelectResult={onSelectResult}
-                        onToggle={() =>
-                            setSearchSectionExpanded(
-                                SEARCH_SECTION_IDS.artists,
-                                !(searchSectionsExpanded[SEARCH_SECTION_IDS.artists] ?? true),
-                            )
-                        }
-                        query={query}
-                    />
-                    <SearchSongsSection
-                        debouncedQuery={deferredSearchQuery}
-                        expanded={searchSectionsExpanded[SEARCH_SECTION_IDS.tracks] ?? true}
-                        isHome={isHome}
-                        onSelectResult={onSelectResult}
-                        onToggle={() =>
-                            setSearchSectionExpanded(
-                                SEARCH_SECTION_IDS.tracks,
-                                !(searchSectionsExpanded[SEARCH_SECTION_IDS.tracks] ?? true),
-                            )
-                        }
-                        query={query}
-                    />
-                </Stack>
-                {children}
-            </Command.List>
-        </>
-    );
-}
+const sameHit = (a: Hit, b: Hit) => a.itemType === b.itemType && a.id === b.id;
+
+const readRecent = (serverId: string): Hit[] => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(recentKey(serverId)) || '[]');
+        if (!Array.isArray(parsed)) return [];
+        const unique: Hit[] = [];
+        for (const entry of parsed) {
+            if (isHit(entry) && !unique.some((u) => sameHit(u, entry))) unique.push(entry);
+        }
+        return unique.slice(0, RECENT_LIMIT);
+    } catch {
+        return [];
+    }
+};
+
+const writeRecent = (serverId: string, hits: Hit[]) => {
+    try {
+        localStorage.setItem(recentKey(serverId), JSON.stringify(hits));
+    } catch {
+        // storage unavailable; recents are a convenience
+    }
+};
+
+// 0: name starts with query, 1: name contains it, 2: only metadata matched
+const rank = (hit: Hit, q: string) => {
+    const name = hit.name.toLowerCase();
+    if (name.startsWith(q)) return 0;
+    if (name.includes(q)) return 1;
+    return 2;
+};
 
 export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
-    const [value, setValue] = useState('');
+    const { t } = useTranslation();
+    const navigate = useNavigate();
+    const serverId = useCurrentServerId();
+    const { addToQueueByData } = usePlayer();
+    const inputRef = useRef<HTMLInputElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
+    const recentSongReqRef = useRef(0);
+    const listId = useId();
     const [query, setQuery] = useState('');
-    const [pages, setPages] = useState<CommandPalettePages[]>([CommandPalettePages.HOME]);
-    const activePage = pages[pages.length - 1];
-    const isHome = activePage === CommandPalettePages.HOME;
-    const commandRootRef = useRef<HTMLDivElement>(null);
-    const searchInputRef = useRef<HTMLInputElement>(null);
+    const trimmed = query.trim();
+    const [debounced] = useDebouncedValue(trimmed, 220);
+    const [selectedIndex, setSelectedIndex] = useState(0);
+    const [recent, setRecent] = useState<Hit[]>([]);
 
-    const popPage = useCallback(() => {
-        setPages((pages) => {
-            const x = [...pages];
-            x.splice(-1, 1);
-            return x;
-        });
-    }, []);
+    useEffect(() => {
+        if (modalProps.opened && serverId) setRecent(readRecent(serverId));
+    }, [modalProps.opened, serverId]);
 
-    const handleSelectResult = useCallback(() => {
-        modalProps.handlers.close();
-        setQuery('');
-    }, [modalProps.handlers]);
+    const { data, isError, isFetching } = useQuery({
+        ...searchQueries.search({
+            query: {
+                albumArtistLimit: 8,
+                albumArtistStartIndex: 0,
+                albumLimit: 10,
+                albumStartIndex: 0,
+                query: debounced,
+                songLimit: 10,
+                songStartIndex: 0,
+            },
+            serverId,
+        }),
+        enabled: Boolean(serverId && debounced),
+        retry: 1,
+    });
+
+    const results = useMemo<Hit[]>(() => {
+        if (!data || !debounced) return [];
+        const q = debounced.toLowerCase();
+        const hits: Hit[] = [
+            ...data.albumArtists.map((a) => ({
+                id: a.id,
+                imageId: a.imageId,
+                imageUrl: a.imageUrl,
+                item: a,
+                itemType: LibraryItem.ALBUM_ARTIST as const,
+                name: a.name,
+                subtitle:
+                    a.albumCount != null ? t('entity.albumWithCount', { count: a.albumCount }) : '',
+            })),
+            ...data.albums.map((a) => ({
+                id: a.id,
+                imageId: a.imageId,
+                imageUrl: a.imageUrl,
+                item: a,
+                itemType: LibraryItem.ALBUM as const,
+                name: a.name,
+                subtitle: a.albumArtistName,
+            })),
+            ...data.songs.map((s) => ({
+                albumId: s.albumId,
+                id: s.id,
+                imageId: s.imageId,
+                imageUrl: s.imageUrl,
+                item: s,
+                itemType: LibraryItem.SONG as const,
+                name: s.name,
+                subtitle: s.artistName,
+            })),
+        ];
+        return hits.sort(
+            (a, b) =>
+                rank(a, q) - rank(b, q) ||
+                TYPE_ORDER.indexOf(a.itemType) - TYPE_ORDER.indexOf(b.itemType),
+        );
+    }, [data, debounced, t]);
+
+    const showRecent = !trimmed;
+    // Hide the previous query's hits until the new one settles so Enter can't pick them
+    const waiting = !showRecent && (trimmed !== debounced || (isFetching && !data));
+    const items = showRecent ? recent : waiting ? NO_HITS : results;
+
+    useEffect(() => {
+        setSelectedIndex(0);
+        if (listRef.current) listRef.current.scrollTop = 0;
+    }, [items]);
+
+    useEffect(() => {
+        listRef.current
+            ?.querySelector('[aria-selected="true"]')
+            ?.scrollIntoView({ block: 'nearest' });
+    }, [selectedIndex]);
+
+    const close = modalProps.handlers.close;
+
+    const saveRecent = (next: Hit[]) => {
+        if (serverId) writeRecent(serverId, next);
+        setRecent(next);
+    };
+
+    const activate = async (hit: Hit) => {
+        close();
+        const stored = { ...hit, item: undefined };
+        const next = [stored, ...recent.filter((r) => !sameHit(r, hit))].slice(0, RECENT_LIMIT);
+        saveRecent(next);
+
+        if (hit.itemType === LibraryItem.ALBUM_ARTIST) {
+            navigate(
+                generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, { albumArtistId: hit.id }),
+                {
+                    state: hit.item ? { item: hit.item } : undefined,
+                },
+            );
+        } else if (hit.itemType === LibraryItem.ALBUM) {
+            navigate(generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: hit.id }), {
+                state: hit.item ? { item: hit.item } : undefined,
+            });
+        } else {
+            const reqId = ++recentSongReqRef.current;
+            // addToQueueByFetch has no SONG case, so recent songs are fetched by id
+            let song = hit.item as null | Song | undefined;
+            if (!song) {
+                try {
+                    song = await api.controller.getSongDetail({
+                        apiClientProps: { serverId },
+                        query: { id: hit.id },
+                    });
+                } catch {
+                    song = null;
+                }
+                if (useAuthStore.getState().currentServer?.id !== serverId) return;
+                if (!song) {
+                    toast.error({ message: t('error.genericError') });
+                    saveRecent(readRecent(serverId).filter((r) => !sameHit(r, hit)));
+                    return;
+                }
+                if (recentSongReqRef.current !== reqId) return;
+            }
+            addToQueueByData([song], Play.NOW);
+        }
+    };
+
+    const onKeyDown = (e: React.KeyboardEvent) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            if (items.length) setSelectedIndex((i) => (i + step + items.length) % items.length);
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const hit = items[selectedIndex];
+            if (hit) activate(hit);
+        }
+    };
 
     return (
         <Modal
             {...modalProps}
-            centered
-            handlers={{
-                ...modalProps.handlers,
-                close: () => {
-                    if (isHome) {
-                        modalProps.handlers.close();
-                        setQuery('');
-                    } else {
-                        popPage();
-                    }
-                },
-                toggle: () => {
-                    if (isHome) {
-                        modalProps.handlers.toggle();
-                        setQuery('');
-                    } else {
-                        popPage();
-                    }
-                },
+            attributes={{ content: { 'aria-label': t('common.search') } }}
+            classNames={{
+                body: styles.body,
+                content: styles.content,
+                inner: styles.inner,
+                root: styles.root,
             }}
-            size="lg"
+            onExitTransitionEnd={() => setQuery('')}
             withCloseButton={false}
         >
-            <Command
-                filter={(value, search) => {
-                    if (value.includes(search)) return 1;
-                    if (value.includes('search')) return 1;
-                    return 0;
-                }}
-                label="Global Command Menu"
-                onKeyDown={(e) => {
-                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                        searchInputRef.current?.focus();
+            <div className={styles.query}>
+                <Icon icon="search" size={22} />
+                <input
+                    aria-activedescendant={
+                        items[selectedIndex] ? `${listId}-${selectedIndex}` : undefined
                     }
-
-                    if (e.key === 'Tab' && !e.shiftKey) {
-                        const root = commandRootRef.current;
-                        if (!root) return;
-
-                        const selectedItem = root.querySelector(
-                            '[cmdk-item][aria-selected="true"]',
-                        ) as HTMLElement | null;
-
-                        if (!selectedItem) return;
-
-                        const focusTarget = selectedItem.querySelector(
-                            'button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-                        ) as HTMLElement | null;
-
-                        if (!focusTarget) return;
-
-                        e.preventDefault();
-                        e.stopPropagation();
-
-                        requestAnimationFrame(() => {
-                            focusTarget.focus();
-                        });
-                    }
-                }}
-                onValueChange={setValue}
-                ref={commandRootRef}
-                value={value}
-            >
-                <CommandPaletteSearch
-                    isHome={isHome}
-                    onSelectResult={handleSelectResult}
-                    query={query}
-                    searchInputRef={searchInputRef}
-                    setQuery={setQuery}
-                >
-                    {activePage === CommandPalettePages.HOME && (
-                        <HomeCommands
-                            handleClose={modalProps.handlers.close}
-                            pages={pages}
-                            query={query}
-                            setPages={setPages}
-                            setQuery={setQuery}
-                        />
-                    )}
-                    {activePage === CommandPalettePages.GO_TO && (
-                        <GoToCommands
-                            handleClose={modalProps.handlers.close}
-                            setPages={setPages}
-                            setQuery={setQuery}
-                        />
-                    )}
-                    {activePage === CommandPalettePages.MANAGE_SERVERS && (
-                        <ServerCommands
-                            handleClose={modalProps.handlers.close}
-                            setPages={setPages}
-                            setQuery={setQuery}
-                        />
-                    )}
-                </CommandPaletteSearch>
-            </Command>
-            <Divider my="sm" />
-            <Group justify="space-between">
-                <Breadcrumb separator={<Icon icon="arrowRight" />}>
-                    {pages.map((page, index) => (
-                        <Button
-                            key={page}
-                            onClick={() => setPages((prev) => prev.slice(0, index + 1))}
-                            size="compact-xs"
-                            variant="subtle"
+                    aria-autocomplete="list"
+                    aria-controls={listId}
+                    aria-expanded={items.length > 0}
+                    aria-label={t('common.search')}
+                    className={styles.input}
+                    data-autofocus
+                    onChange={(e) => setQuery(e.currentTarget.value)}
+                    onKeyDown={onKeyDown}
+                    placeholder={t('page.globalSearch.placeholder')}
+                    ref={inputRef}
+                    role="combobox"
+                    type="search"
+                    value={query}
+                />
+                {query ? (
+                    <button
+                        aria-label={t('common.clear')}
+                        className={styles.iconButton}
+                        onClick={() => {
+                            setQuery('');
+                            inputRef.current?.focus();
+                        }}
+                        type="button"
+                    >
+                        <Icon icon="x" size={20} />
+                    </button>
+                ) : (
+                    <button
+                        aria-label={t('common.close')}
+                        className={styles.iconButton}
+                        onClick={close}
+                        type="button"
+                    >
+                        <Icon icon="x" size={20} />
+                    </button>
+                )}
+            </div>
+            <div className={styles.hits} ref={listRef}>
+                {showRecent && (
+                    <div className={styles.kicker}>
+                        <span>{t('page.globalSearch.recent')}</span>
+                        {recent.length > 0 && (
+                            <button
+                                className={styles.kickerButton}
+                                onClick={() => saveRecent([])}
+                                type="button"
+                            >
+                                {t('common.clear')}
+                            </button>
+                        )}
+                    </div>
+                )}
+                {showRecent && recent.length === 0 && (
+                    <div className={styles.missing}>{t('page.globalSearch.noRecent')}</div>
+                )}
+                {waiting && <Spinner container />}
+                {!showRecent && !waiting && !results.length && (
+                    <div className={styles.missing}>
+                        {t(isError ? 'error.genericError' : 'page.globalSearch.noResults')}
+                    </div>
+                )}
+                <div aria-label={t('common.search')} id={listId} role="listbox">
+                    {items.map((hit, index) => (
+                        <div
+                            aria-selected={index === selectedIndex}
+                            className={styles.hit}
+                            id={`${listId}-${index}`}
+                            key={`${hit.itemType}-${hit.id}`}
+                            onClick={() => activate(hit)}
+                            onContextMenu={(event) => {
+                                if (!hit.item) return;
+                                event.preventDefault();
+                                ContextMenuController.call({
+                                    cmd: {
+                                        items: [hit.item],
+                                        type: hit.itemType,
+                                    } as ContextMenuCommand,
+                                    event,
+                                });
+                            }}
+                            onMouseMove={() => setSelectedIndex(index)}
+                            role="option"
                         >
-                            {page?.toLocaleUpperCase()}
-                        </Button>
+                            <div
+                                className={
+                                    hit.itemType === LibraryItem.ALBUM_ARTIST
+                                        ? `${styles.art} ${styles.round}`
+                                        : styles.art
+                                }
+                            >
+                                <ItemImage
+                                    enableDebounce={false}
+                                    enableViewport={false}
+                                    height={48}
+                                    id={hit.imageId}
+                                    itemType={hit.itemType}
+                                    src={hit.imageUrl}
+                                    type="table"
+                                    width={48}
+                                />
+                            </div>
+                            <div className={styles.text}>
+                                <span className={styles.title}>{hit.name}</span>
+                                {hit.subtitle && (
+                                    <span className={styles.subtitle}>{hit.subtitle}</span>
+                                )}
+                            </div>
+                            <span className={styles.type}>
+                                {t(TYPE_LABEL[hit.itemType], { count: 1 })}
+                            </span>
+                        </div>
                     ))}
-                </Breadcrumb>
-
-                <Group gap="sm">
-                    <Kbd size="md">ESC</Kbd>
-                    <Kbd size="md">↑</Kbd>
-                    <Kbd size="md">↓</Kbd>
-                    <Kbd size="md">⏎</Kbd>
-                </Group>
-            </Group>
+                </div>
+            </div>
         </Modal>
     );
 };

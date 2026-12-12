@@ -649,12 +649,10 @@
             "title": "$t(entity.folder, {\"count\": 2})"
         },
         "globalSearch": {
-            "commands": {
-                "goToPage": "Go to page",
-                "searchFor": "Search for {{query}}",
-                "serverCommands": "Server commands"
-            },
-            "title": "Commands"
+            "noRecent": "Your recent picks will show up here",
+            "noResults": "No results found",
+            "placeholder": "Search albums, artists, and songs",
+            "recent": "Recent"
         },
         "home": {
             "explore": "Explore from your library",
