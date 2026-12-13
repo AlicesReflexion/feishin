@@ -79,9 +79,11 @@ const AlbumListRoute = () => {
     const isSubsonicFiltered =
         server?.type === ServerType.SUBSONIC &&
         Boolean((searchTerm && !favorite) || genreId || resolvedArtistId);
-    const sortKeys = isSubsonicFiltered
-        ? albumSortKeys(server?.type).filter((key) => key !== 'random')
-        : albumSortKeys(server?.type);
+    // Subsonic starred albums don't include a last-played date.
+    const sortKeys = albumSortKeys(server?.type).filter((key) => {
+        if (isSubsonicFiltered && key === 'random') return false;
+        return !(favorite && server?.type === ServerType.SUBSONIC && key === 'recentlyPlayed');
+    });
     // A sort from the URL overrides the saved default without clobbering it;
     // a sort persisted on another server may not exist on this one
     const urlSort = sortParam && sortKeys.includes(sortParam) ? sortParam : null;

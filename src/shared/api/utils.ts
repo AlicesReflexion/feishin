@@ -469,7 +469,7 @@ export const sortAlbumList = (albums: Album[], sortBy: AlbumListSort, sortOrder:
         case AlbumListSort.ALBUM_ARTIST:
             results = orderBy(
                 results,
-                ['albumArtist', (v) => v.name.toLowerCase()],
+                ['albumArtistName', (v) => v.name.toLowerCase()],
                 [order, 'asc'],
             );
             break;

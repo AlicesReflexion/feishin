@@ -3,19 +3,22 @@ import { useSearchParams } from 'react-router';
 
 import styles from './walnut.module.css';
 
+import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { Icon } from '/@/shared/components/icon/icon';
+
+const key = FILTER_KEYS.ALBUM.FAVORITE;
 
 // Keep the filter when returning from a detail page. Omit false so servers
 // don't interpret an unfiltered list as "only items that aren't favorites".
 export const useLibraryFavorites = (enabled = true) => {
     const { t } = useTranslation();
     const [params, setParams] = useSearchParams();
-    const favorite = (enabled && params.get('favorite') === 'true') || undefined;
+    const favorite = (enabled && params.get(key) === 'true') || undefined;
 
     const toggle = () => {
         const next = new URLSearchParams(params);
-        if (favorite) next.delete('favorite');
-        else next.set('favorite', 'true');
+        if (favorite) next.delete(key);
+        else next.set(key, 'true');
         setParams(next, { replace: true });
     };
 
