@@ -3,6 +3,8 @@ import { lazy, MouseEvent, Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
+import { PlayerbarSpectrum } from './playerbar-spectrum';
+import spectrumStyles from './playerbar-spectrum.module.css';
 import styles from './playerbar.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
@@ -44,7 +46,7 @@ const MobilePlayerbar = lazy(() =>
 
 export const Playerbar = () => {
     const playerbarOpenDrawer = usePlayerbarOpenDrawer();
-    const { expanded: isFullScreenPlayerExpanded } = useFullScreenPlayerStore();
+    const { expanded: isFullScreenPlayerExpanded, visualizerExpanded } = useFullScreenPlayerStore();
     const setFullScreenPlayerStore = useSetFullScreenPlayerStore();
     const isMobile = useIsMobile();
 
@@ -66,12 +68,13 @@ export const Playerbar = () => {
 
     return (
         <div
-            className={clsx(styles.container, PlaybackSelectors.mediaPlayer)}
+            className={clsx(styles.container, spectrumStyles.host, PlaybackSelectors.mediaPlayer)}
             onClick={playerbarOpenDrawer ? handleToggleFullScreenPlayer : undefined}
             onMouseDownCapture={(e) => {
                 mouseDownTarget.current = e.target;
             }}
         >
+            {!isFullScreenPlayerExpanded && !visualizerExpanded && <PlayerbarSpectrum />}
             <DuetSeekBar />
             <NowPlaying />
             <Transport />

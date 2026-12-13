@@ -600,6 +600,20 @@ export const ApplicationSettings = memo(() => {
         },
         {
             control: (
+                <Switch
+                    aria-label={t('setting.playerbarSpectrum')}
+                    defaultChecked={settings.playerbarSpectrum}
+                    onChange={(e) =>
+                        setSettings({ general: { playerbarSpectrum: e.currentTarget.checked } })
+                    }
+                />
+            ),
+            description: t('setting.playerbarSpectrum', { context: 'description' }),
+            isHidden: !utils?.isWindows(),
+            title: t('setting.playerbarSpectrum'),
+        },
+        {
+            control: (
                 <NumberInput
                     max={120}
                     min={0}

@@ -1,0 +1,133 @@
+import isElectron from 'is-electron';
+import { useReducedMotion } from 'motion/react';
+import { useEffect, useRef } from 'react';
+
+import styles from './playerbar-spectrum.module.css';
+
+import { useIsRadioActive } from '/@/renderer/features/radio/hooks/use-radio-player';
+import { useAppFocus } from '/@/renderer/hooks/use-app-focus';
+import { usePlaybackType, usePlayerStatus, useSettingsStore } from '/@/renderer/store';
+import { PlayerStatus, PlayerType } from '/@/shared/types/types';
+
+const width = 128;
+const height = 24;
+const interval = 1000 / 36;
+// Narrow bass at the center, with increasingly broad, overlapping shoulders.
+const offsets = [0, 4, 10, 18, 28, 39, 51, 63];
+const radii = [5, 7, 10, 13, 15, 16, 17, 18];
+
+export function PlayerbarSpectrum() {
+    const enabled = useSettingsStore((s) => s.general.playerbarSpectrum);
+    const playback = usePlaybackType();
+    const reducedMotion = useReducedMotion();
+    const radio = useIsRadioActive();
+    if (
+        !enabled ||
+        !isElectron() ||
+        !window.api?.utils.isWindows() ||
+        playback !== PlayerType.LOCAL ||
+        reducedMotion ||
+        radio
+    ) {
+        return null;
+    }
+    return <ActiveSpectrum />;
+}
+
+function ActiveSpectrum() {
+    const canvas = useRef<HTMLCanvasElement>(null);
+    const focused = useAppFocus();
+    const playing = usePlayerStatus() === PlayerStatus.PLAYING;
+
+    useEffect(() => {
+        window.api.visualizer.setSpectrumVisible(true, playing);
+    }, [playing]);
+    useEffect(() => () => window.api.visualizer.setSpectrumVisible(false, false), []);
+
+    useEffect(() => {
+        if (focused && playing && canvas.current) return animate(canvas.current);
+        return undefined;
+    }, [focused, playing]);
+
+    return focused && playing ? (
+        <canvas
+            aria-hidden="true"
+            className={styles.spectrum}
+            height={height}
+            ref={canvas}
+            width={width}
+        />
+    ) : null;
+}
+
+function animate(canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const levels = new Float32Array(offsets.length);
+    const targets = new Float32Array(offsets.length);
+    let frame = 0;
+    let lastInput = 0;
+    let lastDraw = 0;
+    let nextDraw = 0;
+    let glow: CanvasGradient;
+
+    const updateColor = () => {
+        const color = getComputedStyle(canvas).color;
+        glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        glow.addColorStop(0, color);
+        glow.addColorStop(1, `rgb(from ${color} r g b / 0)`);
+    };
+
+    updateColor();
+    const observer = new MutationObserver(updateColor);
+    observer.observe(document.documentElement, { attributeFilter: ['style'], attributes: true });
+
+    const draw = (now: number) => {
+        if (now + 0.5 < nextDraw) {
+            frame = requestAnimationFrame(draw);
+            return;
+        }
+        nextDraw = now - nextDraw > interval ? now + interval : nextDraw + interval;
+        const elapsed = Math.min(100, now - lastDraw);
+        lastDraw = now;
+        if (now - lastInput > 180) targets.fill(0);
+
+        ctx.resetTransform();
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = glow;
+        let moving = false;
+        for (let i = 0; i < levels.length; i++) {
+            const delta = targets[i] - levels[i];
+            levels[i] += delta * (1 - Math.exp(-elapsed / (delta > 0 ? 60 : 280)));
+            const level = levels[i];
+            if (level < 0.01) continue;
+            moving = true;
+            const rise = height * level * (i === 0 ? 0.5 : 0.34);
+            ctx.globalAlpha = Math.min(1, level * 1.5);
+            ctx.setTransform(radii[i], 0, 0, rise, width / 2 + offsets[i], height);
+            ctx.fillRect(-1, -1, 2, 1);
+            if (i > 0) {
+                ctx.setTransform(radii[i], 0, 0, rise, width / 2 - offsets[i], height);
+                ctx.fillRect(-1, -1, 2, 1);
+            }
+        }
+        frame = moving ? requestAnimationFrame(draw) : 0;
+    };
+
+    const stop = window.api.visualizer.onSpectrum((db) => {
+        lastInput = performance.now();
+        for (let i = 0; i < targets.length; i++) {
+            targets[i] = Math.min(1, Math.max(0, (db[i] + 65) / 55));
+        }
+        if (!frame && targets.some(Boolean)) {
+            lastDraw = lastInput - interval;
+            nextDraw = lastInput;
+            frame = requestAnimationFrame(draw);
+        }
+    });
+    return () => {
+        stop();
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+    };
+}
