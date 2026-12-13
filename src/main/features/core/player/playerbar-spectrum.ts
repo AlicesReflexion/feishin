@@ -19,13 +19,17 @@ export function createPlayerbarSpectrum(
     let requested = false;
     let playing = false;
     let disposed = false;
-    let attempted = false;
+    let attempts = 0;
+    let loading = false;
     let ready = false;
     let enabled = false;
     let unsubscribe: (() => void) | undefined;
+    let reconnect: NodeJS.Timeout | undefined;
+    let retries = 0;
 
     async function setup() {
-        attempted = true;
+        loading = true;
+        attempts++;
         try {
             if (!(await supportsSpectrum(binary))) throw new Error();
             if (disposed) return;
@@ -34,6 +38,8 @@ export function createPlayerbarSpectrum(
             update();
         } catch {
             log.warn('MPV player bar spectrum unavailable for this player');
+        } finally {
+            loading = false;
         }
     }
 
@@ -42,29 +48,44 @@ export function createPlayerbarSpectrum(
         const visible =
             requested && window.isVisible() && !window.isMinimized() && window.isFocused();
         if (!ready) {
-            if (visible && !attempted) void setup();
+            if (requested && !loading && attempts < 2) void setup();
             return;
         }
-        if (visible !== enabled) {
-            enabled = visible;
+        if (requested !== enabled) {
+            enabled = requested;
             // Lua reads this only on the next preloaded track. Never rebuild
             // the WASAPI filter chain just because the window lost focus.
             void mpv
-                .setProperty('user-data/feishin-spectrum', visible ? spectrumFilter : '')
+                .setProperty('user-data/feishin-spectrum', requested ? spectrumFilter : '')
                 .catch(() => log.warn('Could not update MPV spectrum preference'));
         }
         if (!visible || !playing) {
+            clearTimeout(reconnect);
+            reconnect = undefined;
+            retries = 0;
             unsubscribe?.();
             unsubscribe = undefined;
-        } else if (!unsubscribe) {
+        } else if (!unsubscribe && !reconnect) {
             unsubscribe = subscribeMpvSpectrum(
                 socket,
                 (db) => {
+                    retries = 0;
                     if (!disposed && !window.isDestroyed() && !window.webContents.isDestroyed()) {
                         window.webContents.send('player-spectrum', db);
                     }
                 },
-                () => log.warn('MPV spectrum connection lost'),
+                () => {
+                    unsubscribe = undefined;
+                    if (disposed || retries >= 3) return;
+                    if (retries === 0) log.warn('MPV spectrum connection lost');
+                    reconnect = setTimeout(
+                        () => {
+                            reconnect = undefined;
+                            update();
+                        },
+                        500 * 2 ** retries++,
+                    );
+                },
             );
         }
     }
@@ -76,6 +97,7 @@ export function createPlayerbarSpectrum(
     return {
         dispose() {
             disposed = true;
+            clearTimeout(reconnect);
             unsubscribe?.();
             for (const event of events) emitter.removeListener(event, update);
         },
@@ -98,8 +120,8 @@ export function createPlayerbarSpectrum(
     };
 }
 
-// Probe a generated signal in a separate silent process once per enabled MPV
-// instance. A missing FFmpeg filter must never be discovered on live playback.
+// Probe a generated signal in a separate silent process before live playback.
+// Allow one retry on a subsequent activation if the first launch timed out.
 async function supportsSpectrum(binary: string) {
     const { stdout } = await promisify(execFile)(
         binary,

@@ -43,7 +43,7 @@ function resetSpectrum(mpv?: MpvAPI, binary?: string) {
     if (!mpv || !isWindows() || !window) return;
     spectrum = createPlayerbarSpectrum(
         mpv,
-        binary || MPV_BINARY_PATH || 'mpv',
+        binary || 'mpv',
         socketPath,
         getAssetPath('feishin_spectrum.lua'),
         window,
@@ -183,7 +183,7 @@ type MpvOptions = {
     properties?: Record<string, any>;
 };
 
-const createMpv = async (data: MpvOptions): Promise<MpvAPI> => {
+const createMpv = async (data: MpvOptions, temporary = false): Promise<MpvAPI> => {
     const { binaryPath, extraParameters, properties } = data;
     const resolvedBinaryPath = await resolveMpvBinaryPath(binaryPath);
     const normalizedExtraParameters = (extraParameters ?? [])
@@ -279,6 +279,7 @@ const createMpv = async (data: MpvOptions): Promise<MpvAPI> => {
         getMainWindow()?.webContents.send('renderer-player-current-time', time);
     });
 
+    if (!temporary) resetSpectrum(mpv, resolvedBinaryPath);
     return mpv;
 };
 
@@ -347,17 +348,14 @@ const setAudioPlayerFallback = (isError: boolean) => {
 
 ipcMain.on('player-set-properties', async (_event, data: Record<string, any>) => {
     mpvLog({ action: `Setting properties: ${JSON.stringify(data)}`, level: 'debug' });
-    if (data.length === 0) {
-        return;
-    }
-
     try {
-        if (spectrum && typeof data.af === 'string' && Object.keys(data).length === 1) {
-            await spectrum.setEq(data.af);
-        } else if (data.length === 1) {
-            getMpvInstance()?.setProperty(Object.keys(data)[0], Object.values(data)[0]);
+        const mpv = getMpvInstance();
+        if (!mpv) return;
+        if (spectrum && typeof data.af === 'string') {
+            const { af, ...rest } = data;
+            await Promise.all([spectrum.setEq(af), mpv.setMultipleProperties(rest)]);
         } else {
-            getMpvInstance()?.setMultipleProperties(data);
+            await mpv.setMultipleProperties(data);
         }
     } catch (err: any | NodeMpvError) {
         mpvLog({ action: `Failed to set properties: ${JSON.stringify(data)}` }, err);
@@ -386,7 +384,6 @@ ipcMain.handle('player-restart', async (_event, data: MpvOptions) => {
         mpvCreatePromise = createMpv(data);
         try {
             mpvInstance = await mpvCreatePromise;
-            resetSpectrum(mpvInstance, data.binaryPath);
         } finally {
             mpvCreatePromise = null;
         }
@@ -407,7 +404,6 @@ ipcMain.handle('player-initialize', async (_event, data: MpvOptions) => {
         mpvCreatePromise = createMpv(data);
         try {
             mpvInstance = await mpvCreatePromise;
-            resetSpectrum(mpvInstance, data.binaryPath);
         } finally {
             mpvCreatePromise = null;
         }
@@ -747,7 +743,7 @@ ipcMain.handle(
                 mpvToUse = instance;
             } else {
                 try {
-                    tempInstance = await createMpv({});
+                    tempInstance = await createMpv({}, true);
                     mpvToUse = tempInstance;
                 } catch (err: any | NodeMpvError) {
                     mpvLog(

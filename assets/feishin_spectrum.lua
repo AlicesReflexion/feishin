@@ -2,6 +2,13 @@
 -- File-local af overrides would also roll back live EQ edits on the next track.
 local attached = nil
 
+local function has_filter()
+    for _, af in ipairs(mp.get_property_native("af", {})) do
+        if af.label == "feishin_spectrum" then return true end
+    end
+    return false
+end
+
 local function stereo_flac()
     local found = false
     for _, track in ipairs(mp.get_property_native("track-list", {})) do
@@ -17,14 +24,13 @@ end
 
 mp.add_hook("on_preloaded", 50, function()
     local filter = mp.get_property_native("user-data/feishin-spectrum", "")
-    local wanted = filter ~= "" and stereo_flac()
-    if attached and not wanted then
+    local wanted = type(filter) == "string" and filter ~= "" and stereo_flac()
+    local present = has_filter()
+    attached = nil
+    if present and not wanted then
         mp.commandv("af", "remove", "@feishin_spectrum")
-        attached = nil
-    elseif wanted and not attached then
-        if mp.commandv("af", "add", filter) then
-            attached = filter
-        end
+    elseif wanted and (present or mp.commandv("af", "add", filter)) then
+        attached = filter
     end
 end)
 
@@ -33,5 +39,7 @@ mp.register_script_message("set-eq", function(filters)
     if attached then
         filters = filters == "" and attached or filters .. "," .. attached
     end
-    mp.set_property("af", filters)
+    if not mp.set_property("af", filters) then
+        mp.msg.warn("Could not apply EQ with player bar spectrum")
+    end
 end)

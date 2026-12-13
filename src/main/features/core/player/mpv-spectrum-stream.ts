@@ -7,7 +7,7 @@ import { createSpectrumParser, type SpectrumFrame, spectrumHz, spectrumTag } fro
 export function subscribeMpvSpectrum(
     path: string,
     send: (db: number[]) => void,
-    onError: () => void,
+    onDisconnect: () => void,
 ) {
     const socket = createConnection(path);
     const frames: SpectrumFrame[] = [];
@@ -18,9 +18,11 @@ export function subscribeMpvSpectrum(
     let generation = 1;
     let timer: NodeJS.Timeout | undefined;
     let active = false;
+    let closed = false;
+    let idle = false;
 
     const command = (...args: unknown[]) => {
-        if (socket.writable && !socket.writableNeedDrain) {
+        if (socket.writable && !(socket.writableNeedDrain && args[0] === 'get_property')) {
             socket.write(JSON.stringify({ command: args, request_id: generation }) + '\n');
         }
     };
@@ -33,6 +35,7 @@ export function subscribeMpvSpectrum(
     }
 
     function tick() {
+        if (idle) return;
         const now = performance.now();
         if (now - sampled >= 250) {
             command('get_property', 'audio-pts');
@@ -77,10 +80,16 @@ export function subscribeMpvSpectrum(
             if (message.prefix !== 'ffmpeg' || typeof message.text !== 'string') return;
             const frame = parse(message.text);
             if (!frame) return;
-            if (frames.length >= spectrumHz) frames.shift();
+            // Leave room for larger audio buffers and playback above 1x.
+            if (frames.length && frame.time < frames[frames.length - 1].time) reset();
+            if (frames.length >= 8 * spectrumHz) frames.shift();
             frames.push(frame);
         } else if (message?.event === 'seek' || message?.event === 'start-file') {
             reset();
+        } else if (message?.event === 'property-change' && message.name === 'core-idle') {
+            idle = message.data;
+            anchor = NaN;
+            if (active && !idle) command('get_property', 'audio-pts');
         } else if (message?.event === 'playback-restart') {
             if (active) command('get_property', 'audio-pts');
         } else if (message?.event === 'property-change' && message.name === 'speed') {
@@ -95,6 +104,7 @@ export function subscribeMpvSpectrum(
     socket.once('connect', () => {
         command('observe_property', 1, 'speed');
         command('observe_property', 2, 'af');
+        command('observe_property', 3, 'core-idle');
     });
 
     // A JSON line can span pipe reads. Drop oversized unrelated logs.
@@ -108,10 +118,14 @@ export function subscribeMpvSpectrum(
         }
         partial = partial !== null && partial.length + tail.length <= 16384 ? partial + tail : null;
     });
-    socket.once('error', onError);
-    socket.once('close', () => clearInterval(timer));
+    socket.on('error', () => socket.destroy());
+    socket.once('close', () => {
+        clearInterval(timer);
+        if (!closed) onDisconnect();
+    });
 
     return () => {
+        closed = true;
         clearInterval(timer);
         socket.destroy();
     };
