@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useSearchParams } from 'react-router';
 
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
-import { ALBUM_SORTS } from '/@/renderer/features/albums/api/album-api';
+import { ALBUM_PAGE_SIZE, ALBUM_SORTS } from '/@/renderer/features/albums/api/album-api';
 import grid from '/@/renderer/features/albums/components/walnut-album-grid.module.css';
 import {
     artistPageQuery,
@@ -31,9 +31,65 @@ import { sortAlbumList, sortSongList } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { AlbumArtist, LibraryItem, SongListSort, SortOrder } from '/@/shared/types/domain-types';
+import {
+    Album,
+    AlbumArtist,
+    LibraryItem,
+    SongListSort,
+    SortOrder,
+} from '/@/shared/types/domain-types';
 
 const albumSorts = ['recentlyAdded', 'releaseYear', 'title', 'mostPlayed'] as const;
+
+const CompilationGrid = ({ albums }: { albums: Album[] }) => {
+    const { t } = useTranslation();
+    const [shown, setShown] = useState(ALBUM_PAGE_SIZE);
+    const sentinel = useRef<HTMLDivElement>(null);
+    const more = shown < albums.length;
+    useEffect(() => {
+        if (!more || !sentinel.current) return;
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) setShown(shown + ALBUM_PAGE_SIZE);
+            },
+            { rootMargin: '0px 0px 800px 0px' },
+        );
+        observer.observe(sentinel.current);
+        return () => observer.disconnect();
+    }, [more, shown]);
+    return (
+        <>
+            <div className={walnut.albumGrid}>
+                {albums.slice(0, shown).map((album) => (
+                    <div className={grid.item} key={album.id}>
+                        <WalnutAlbumTile
+                            album={album}
+                            subtitle={[
+                                album.releaseYear,
+                                album.songCount != null &&
+                                    t('entity.trackWithCount', { count: album.songCount }),
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                        />
+                    </div>
+                ))}
+            </div>
+
+            {more && (
+                <div className={walnut.more} ref={sentinel}>
+                    <button
+                        className={walnut.moreButton}
+                        onClick={() => setShown(shown + ALBUM_PAGE_SIZE)}
+                        type="button"
+                    >
+                        {t('page.albumList.loadMore')}
+                    </button>
+                </div>
+            )}
+        </>
+    );
+};
 
 const Compilations = () => {
     const { t } = useTranslation();
@@ -64,7 +120,7 @@ const Compilations = () => {
             query: artistPageQuery('name', 0, VARIOUS_ARTISTS),
             serverId,
         }),
-        enabled: !knownId,
+        enabled: !!serverId && !knownId,
         select: (result) => result.items.find((artist) => isVariousArtists(artist.name))?.id,
     });
     const artistId = knownId ?? lookup.data;
@@ -118,13 +174,14 @@ const Compilations = () => {
         : !favorite && albums.every((album) => album.songCount != null)
           ? albums.reduce((sum, album) => sum + (album.songCount ?? 0), 0)
           : undefined;
-    const failed = lookup.isError
-        ? lookup
-        : releases.isError
-          ? releases
-          : showTracks && songs.isError
-            ? songs
-            : null;
+    const failed =
+        !knownId && lookup.isError
+            ? lookup
+            : releases.isError
+              ? releases
+              : showTracks && songs.isError
+                ? songs
+                : null;
     const loading = lookup.isLoading || releases.isLoading || (showTracks && songs.isLoading);
     const tabs = [
         { count: visibleAlbums.length, key: 'albums', label: t('page.sidebar.albums') },
@@ -218,22 +275,7 @@ const Compilations = () => {
         );
     } else {
         body = visibleAlbums.length ? (
-            <div className={walnut.albumGrid}>
-                {visibleAlbums.map((album) => (
-                    <div className={grid.item} key={album.id}>
-                        <WalnutAlbumTile
-                            album={album}
-                            subtitle={[
-                                album.releaseYear,
-                                album.songCount != null &&
-                                    t('entity.trackWithCount', { count: album.songCount }),
-                            ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                        />
-                    </div>
-                ))}
-            </div>
+            <CompilationGrid albums={visibleAlbums} key={albumSort + String(favorite)} />
         ) : (
             <p className={walnut.empty}>{t('page.favorites.emptyAlbums')}</p>
         );

@@ -1,6 +1,6 @@
 import { useQueries, UseQueryResult } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -27,6 +27,7 @@ import {
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
+import { sortAlbumArtistList } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 import { AlbumArtist, AlbumArtistListResponse, ServerType } from '/@/shared/types/domain-types';
@@ -42,6 +43,36 @@ interface ArtistGridProps {
 
 const SKELETONS = Array.from({ length: 12 }, (_, i) => <WalnutTileSkeleton key={i} round />);
 
+const combine = (results: UseQueryResult<AlbumArtistListResponse>[]) => {
+    // A refetched page can overlap its neighbour, so keep the first copy of each artist
+    const byId = new Map<string, AlbumArtist>();
+    let lastPage = results[0]?.data;
+    let lastAdded = 0;
+    results.forEach(({ data }) => {
+        if (!data) return;
+        const before = byId.size;
+        data.items.forEach((artist) => {
+            if (!byId.has(artist.id)) byId.set(artist.id, artist);
+        });
+        lastPage = data;
+        lastAdded = byId.size - before;
+    });
+    // Stop on a short page, a page of repeats (servers that ignore the offset), or the total
+    const total = lastPage?.totalRecordCount;
+    const items = [...byId.values()];
+    return {
+        hasMore:
+            lastPage?.items.length === ARTIST_PAGE_SIZE &&
+            lastAdded > 0 &&
+            (total == null || total <= 0 || byId.size < total),
+        // Background refetches of loaded pages must not flash skeletons
+        isFetching: results.some((result) => result.isFetching && !result.data),
+        isLoading: results[0]?.isLoading ?? true,
+        items,
+        retry: results.find((result) => result.isError)?.refetch,
+    };
+};
+
 const ArtistGrid = ({
     favorite,
     fetchAll,
@@ -54,61 +85,27 @@ const ArtistGrid = ({
     const [pages, setPages] = useState(1);
     const sentinelRef = useRef<HTMLDivElement>(null);
 
-    const combine = useCallback(
-        (results: UseQueryResult<AlbumArtistListResponse>[]) => {
-            // A refetched page can overlap its neighbour, so keep the first copy of each artist
-            const byId = new Map<string, AlbumArtist>();
-            let lastPage = results[0]?.data;
-            let lastAdded = 0;
-            results.forEach(({ data }) => {
-                if (!data) return;
-                const before = byId.size;
-                data.items.forEach((artist) => {
-                    if (!byId.has(artist.id)) byId.set(artist.id, artist);
-                });
-                lastPage = data;
-                lastAdded = byId.size - before;
-            });
-            // Stop on a short page, a page of repeats (servers that ignore the offset), or the total
-            const total = lastPage?.totalRecordCount;
-            const items = [...byId.values()];
-            const shown = pages * ARTIST_PAGE_SIZE;
-            return {
-                hasMore: fetchAll
-                    ? items.length > shown
-                    : lastPage?.items.length === ARTIST_PAGE_SIZE &&
-                      lastAdded > 0 &&
-                      (total == null || total <= 0 || byId.size < total),
-                // Background refetches of loaded pages must not flash skeletons
-                isFetching: results.some((result) => result.isFetching && !result.data),
-                isLoading: results[0]?.isLoading ?? true,
-                items: fetchAll ? items.slice(0, shown) : items,
-                retry: results.find((result) => result.isError)?.refetch,
-            };
-        },
-        [fetchAll, pages],
-    );
-
     // Subsonic returns its whole artist index on every call, so fetch it once and reveal pages
+    const queryCount = fetchAll ? 1 : pages;
     const queries = useMemo(
         () =>
             fetchAll
                 ? [
                       artistsQueries.albumArtistList({
                           query: {
-                              ...artistPageQuery(sort, 0, searchTerm, favorite),
+                              ...artistPageQuery('name', 0, searchTerm, favorite),
                               limit: undefined,
                           },
                           serverId,
                       }),
                   ]
-                : Array.from({ length: pages }, (_, page) =>
+                : Array.from({ length: queryCount }, (_, page) =>
                       artistsQueries.albumArtistList({
                           query: artistPageQuery(sort, page, searchTerm, favorite),
                           serverId,
                       }),
                   ),
-        [favorite, fetchAll, pages, searchTerm, serverId, sort],
+        [favorite, fetchAll, queryCount, searchTerm, serverId, sort],
     );
 
     // Plain list keys (not infinite) so optimistic favorite updates reach every page
@@ -117,7 +114,15 @@ const ArtistGrid = ({
         queries,
     });
 
-    const canLoadMore = paged.hasMore && !paged.isFetching && !paged.retry;
+    const shown = pages * ARTIST_PAGE_SIZE;
+    const sorted = useMemo(() => {
+        if (!fetchAll || sort === 'name') return paged.items;
+        const { sortBy, sortOrder } = ARTIST_SORTS[sort];
+        return sortAlbumArtistList(paged.items, sortBy, sortOrder);
+    }, [fetchAll, sort, paged.items]);
+    const items = fetchAll ? sorted.slice(0, shown) : sorted;
+    const hasMore = fetchAll ? paged.items.length > shown : paged.hasMore;
+    const canLoadMore = hasMore && !paged.isFetching && !paged.retry;
 
     // Loads the next page while the end of the grid is still a screen away
     useEffect(() => {
@@ -150,7 +155,7 @@ const ArtistGrid = ({
     return (
         <>
             <div className={walnut.artistGrid}>
-                {paged.items.map((artist) => (
+                {items.map((artist) => (
                     <div className={styles.item} key={artist.id}>
                         <WalnutArtistTile artist={artist} />
                     </div>
@@ -170,7 +175,7 @@ const ArtistGrid = ({
                     </button>
                 </div>
             ) : (
-                paged.hasMore && (
+                hasMore && (
                     <div className={walnut.more}>
                         <button
                             className={walnut.moreButton}

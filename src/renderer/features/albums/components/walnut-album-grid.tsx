@@ -6,6 +6,7 @@ import styles from './walnut-album-grid.module.css';
 
 import {
     ALBUM_PAGE_SIZE,
+    ALBUM_SORTS,
     albumPageQuery,
     albumQueries,
     AlbumSortKey,
@@ -15,6 +16,7 @@ import {
     WalnutTileSkeleton,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
+import { sortAlbumList } from '/@/shared/api/utils';
 import { Album, AlbumListQuery, AlbumListResponse } from '/@/shared/types/domain-types';
 
 interface WalnutAlbumGridProps {
@@ -74,6 +76,8 @@ export const WalnutAlbumGrid = ({
 
     // Subsonic returns all starred albums in one response. Reveal them in pages locally.
     const local = fetchAll && !isRandom;
+    const queryCount = local || isRandom ? 1 : pages;
+    const querySort = local ? 'title' : sort;
 
     // Random sort reshuffles on every request, so keep one bounded batch with an explicit Refresh
     const queries = useMemo(
@@ -82,7 +86,7 @@ export const WalnutAlbumGrid = ({
                 ? [
                       {
                           ...albumQueries.list({
-                              query: albumPageQuery(sort, 0, filters),
+                              query: albumPageQuery(querySort, 0, filters),
                               serverId,
                           }),
                           refetchOnWindowFocus: false,
@@ -92,14 +96,17 @@ export const WalnutAlbumGrid = ({
                 : local
                   ? [
                         albumQueries.list({
-                            query: { ...albumPageQuery(sort, 0, filters), limit: undefined },
+                            query: { ...albumPageQuery(querySort, 0, filters), limit: undefined },
                             serverId,
                         }),
                     ]
-                  : Array.from({ length: pages }, (_, page) =>
-                        albumQueries.list({ query: albumPageQuery(sort, page, filters), serverId }),
+                  : Array.from({ length: queryCount }, (_, page) =>
+                        albumQueries.list({
+                            query: albumPageQuery(querySort, page, filters),
+                            serverId,
+                        }),
                     ),
-        [filters, isRandom, local, pages, serverId, sort],
+        [filters, isRandom, local, queryCount, serverId, querySort],
     );
 
     // Plain list keys (not infinite) so optimistic favorite updates reach every page
@@ -109,7 +116,12 @@ export const WalnutAlbumGrid = ({
     });
 
     const shown = pages * ALBUM_PAGE_SIZE;
-    const items = local ? paged.items.slice(0, shown) : paged.items;
+    const sorted = useMemo(() => {
+        if (!local || querySort === sort) return paged.items;
+        const { sortBy, sortOrder } = ALBUM_SORTS[sort];
+        return sortAlbumList(paged.items, sortBy, sortOrder);
+    }, [local, paged.items, querySort, sort]);
+    const items = local ? sorted.slice(0, shown) : sorted;
     const hasMore = local ? paged.items.length > shown : !isRandom && paged.hasMore;
     const canLoadMore = hasMore && !paged.isFetching && !paged.retry;
 

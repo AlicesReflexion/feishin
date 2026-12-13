@@ -1,6 +1,6 @@
 import { useQueries, UseQueryResult } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -17,6 +17,7 @@ import {
 } from '/@/renderer/features/songs/components/library-track-table';
 import styles from '/@/renderer/features/songs/components/library-track-table.module.css';
 import { useCurrentServer } from '/@/renderer/store';
+import { sortSongList } from '/@/shared/api/utils';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { ServerType, Song, SongListResponse } from '/@/shared/types/domain-types';
 
@@ -29,7 +30,9 @@ const combineTracks = (results: UseQueryResult<SongListResponse>[]) => {
     let added = 0;
     for (const { data } of results) {
         const before = byId.size;
-        data?.items.forEach((song) => byId.set(song.id, song));
+        data?.items.forEach((song) => {
+            if (!byId.has(song.id)) byId.set(song.id, song);
+        });
         added = byId.size - before;
     }
     const last = results.at(-1)?.data;
@@ -58,8 +61,9 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
     const [pages, setPages] = useState(1);
     // Subsonic returns its entire starred collection on each request.
     const fetchAll = favorite && subsonic;
+    const querySort = subsonic ? 'title' : sort;
     const queries = useMemo(() => {
-        const { sortBy, sortOrder } = trackSorts[sort];
+        const { sortBy, sortOrder } = trackSorts[querySort];
         return Array.from({ length: pages }, (_, page) =>
             songsQueries.list({
                 query: {
@@ -72,11 +76,24 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
                 serverId,
             }),
         );
-    }, [favorite, fetchAll, pages, serverId, sort]);
-    const { hasMore, loading, loadingMore, retry, tracks } = useQueries({
+    }, [favorite, fetchAll, pages, serverId, querySort]);
+    const {
+        hasMore,
+        loading,
+        loadingMore,
+        retry,
+        tracks: items,
+    } = useQueries({
         combine: combineTracks,
         queries,
     });
+
+    const tracks = useMemo(() => {
+        if (!fetchAll || sort === querySort) return items;
+        const { sortBy, sortOrder } = trackSorts[sort];
+        return sortSongList(items, sortBy, sortOrder);
+    }, [items, fetchAll, sort, querySort]);
+    const more = useCallback(() => setPages((p) => p + 1), []);
 
     if (loading) return <Spinner container />;
     if (!tracks.length && !retry)
@@ -90,7 +107,7 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
         <>
             {!!tracks.length && (
                 <LibraryTrackTable
-                    onMore={hasMore && !retry && !fetchAll ? () => setPages(pages + 1) : undefined}
+                    onMore={hasMore && !retry && !fetchAll ? more : undefined}
                     onSort={onSort}
                     sort={sort}
                     tracks={tracks}

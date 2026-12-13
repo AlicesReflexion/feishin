@@ -21,10 +21,10 @@ import { WalnutExternalLinks } from '/@/renderer/features/shared/components/waln
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useCurrentServerId } from '/@/renderer/store';
+import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Album, AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
+import { Album, AlbumArtist, LibraryItem, ServerType } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 const BIO_CLAMP_CHARS = 420;
@@ -88,6 +88,7 @@ const AlbumArtistDetailRoute = () => {
     };
     const routeId = (artistId || albumArtistId) as string;
     const serverId = useCurrentServerId() ?? '';
+    const subsonic = useCurrentServer()?.type === ServerType.SUBSONIC;
     const { addToQueueByFetch } = usePlayer();
     const setFavorite = useSetFavorite();
 
@@ -108,7 +109,8 @@ const AlbumArtistDetailRoute = () => {
     const compilation = artist && isVariousArtists(artist.name);
     const albumsQuery = useQuery({
         ...artistsQueries.albumArtistAlbums({ id: routeId, serverId }),
-        enabled: !compilation,
+        // Only Subsonic can share the in-flight artist request.
+        enabled: !compilation && (subsonic || !!artist),
     });
     const infoQuery = useQuery({
         ...artistsQueries.albumArtistInfo({ query: { id: routeId, limit: 10 }, serverId }),

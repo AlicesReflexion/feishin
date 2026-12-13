@@ -7,6 +7,7 @@ import { generatePath, Link } from 'react-router';
 import styles from './walnut.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { isVariousArtists } from '/@/renderer/features/artists/api/artists-api';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -78,7 +79,11 @@ export const WalnutArtistTile = memo(function WalnutArtistTile({
                 });
             }}
             state={{ item: artist }}
-            to={artistPath(artist.id)}
+            to={
+                isVariousArtists(artist.name)
+                    ? AppRoute.LIBRARY_COMPILATIONS
+                    : artistPath(artist.id)
+            }
         >
             <span className={styles.avatar}>
                 <ItemImage
