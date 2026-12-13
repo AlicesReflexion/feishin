@@ -353,7 +353,10 @@ ipcMain.on('player-set-properties', async (_event, data: Record<string, any>) =>
         if (!mpv) return;
         if (spectrum && typeof data.af === 'string') {
             const { af, ...rest } = data;
-            await Promise.all([spectrum.setEq(af), mpv.setMultipleProperties(rest)]);
+            await Promise.all([
+                spectrum.setEq(af),
+                Object.keys(rest).length ? mpv.setMultipleProperties(rest) : undefined,
+            ]);
         } else {
             await mpv.setMultipleProperties(data);
         }

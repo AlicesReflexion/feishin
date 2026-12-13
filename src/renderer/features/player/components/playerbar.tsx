@@ -74,7 +74,7 @@ export const Playerbar = () => {
                 mouseDownTarget.current = e.target;
             }}
         >
-            {!isFullScreenPlayerExpanded && !visualizerExpanded && <PlayerbarSpectrum />}
+            <PlayerbarSpectrum hidden={isFullScreenPlayerExpanded || visualizerExpanded} />
             <DuetSeekBar />
             <NowPlaying />
             <Transport />

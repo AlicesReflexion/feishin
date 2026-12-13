@@ -1,4 +1,4 @@
-.host {
+.host:has(> .spectrum) {
     isolation: isolate;
 }
 

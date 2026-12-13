@@ -37,9 +37,13 @@ end)
 -- Feishin replaces the entire af list when applying a preset.
 mp.register_script_message("set-eq", function(filters)
     if attached then
-        filters = filters == "" and attached or filters .. "," .. attached
+        local combined = filters == "" and attached or filters .. "," .. attached
+        if mp.set_property("af", combined) then return end
+        mp.msg.warn("Retrying EQ without the player bar spectrum")
     end
     if not mp.set_property("af", filters) then
-        mp.msg.warn("Could not apply EQ with player bar spectrum")
+        mp.msg.error("Could not apply EQ")
+    else
+        attached = nil
     end
 end)

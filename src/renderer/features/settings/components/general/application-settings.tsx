@@ -602,7 +602,7 @@ export const ApplicationSettings = memo(() => {
             control: (
                 <Switch
                     aria-label={t('setting.playerbarSpectrum')}
-                    defaultChecked={settings.playerbarSpectrum}
+                    checked={settings.playerbarSpectrum}
                     onChange={(e) =>
                         setSettings({ general: { playerbarSpectrum: e.currentTarget.checked } })
                     }

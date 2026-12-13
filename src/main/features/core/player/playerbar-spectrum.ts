@@ -22,7 +22,7 @@ export function createPlayerbarSpectrum(
     let attempts = 0;
     let loading = false;
     let ready = false;
-    let enabled = false;
+    let enabled: boolean | undefined = false;
     let unsubscribe: (() => void) | undefined;
     let reconnect: NodeJS.Timeout | undefined;
     let retries = 0;
@@ -48,16 +48,20 @@ export function createPlayerbarSpectrum(
         const visible =
             requested && window.isVisible() && !window.isMinimized() && window.isFocused();
         if (!ready) {
-            if (requested && !loading && attempts < 2) void setup();
+            if (visible && !loading && attempts < 2) void setup();
             return;
         }
         if (requested !== enabled) {
-            enabled = requested;
+            const desired = requested;
+            enabled = desired;
             // Lua reads this only on the next preloaded track. Never rebuild
             // the WASAPI filter chain just because the window lost focus.
             void mpv
-                .setProperty('user-data/feishin-spectrum', requested ? spectrumFilter : '')
-                .catch(() => log.warn('Could not update MPV spectrum preference'));
+                .setProperty('user-data/feishin-spectrum', desired ? spectrumFilter : '')
+                .catch(() => {
+                    if (enabled === desired) enabled = undefined;
+                    log.warn('Could not update MPV spectrum preference');
+                });
         }
         if (!visible || !playing) {
             clearTimeout(reconnect);
@@ -65,7 +69,7 @@ export function createPlayerbarSpectrum(
             retries = 0;
             unsubscribe?.();
             unsubscribe = undefined;
-        } else if (!unsubscribe && !reconnect) {
+        } else if (!unsubscribe && !reconnect && retries <= 3) {
             unsubscribe = subscribeMpvSpectrum(
                 socket,
                 (db) => {
@@ -76,7 +80,12 @@ export function createPlayerbarSpectrum(
                 },
                 () => {
                     unsubscribe = undefined;
-                    if (disposed || retries >= 3) return;
+                    if (disposed) return;
+                    if (retries === 3) {
+                        retries++;
+                        log.debug('MPV spectrum reconnects exhausted until next activation');
+                        return;
+                    }
                     if (retries === 0) log.warn('MPV spectrum connection lost');
                     reconnect = setTimeout(
                         () => {
@@ -93,14 +102,18 @@ export function createPlayerbarSpectrum(
     const events = ['blur', 'focus', 'hide', 'minimize', 'restore', 'show'] as const;
     const emitter: NodeJS.EventEmitter = window;
     for (const event of events) emitter.on(event, update);
+    emitter.once('closed', dispose);
+
+    function dispose() {
+        disposed = true;
+        clearTimeout(reconnect);
+        unsubscribe?.();
+        emitter.removeListener('closed', dispose);
+        for (const event of events) emitter.removeListener(event, update);
+    }
 
     return {
-        dispose() {
-            disposed = true;
-            clearTimeout(reconnect);
-            unsubscribe?.();
-            for (const event of events) emitter.removeListener(event, update);
-        },
+        dispose,
         async setEq(filters: string) {
             if (ready) {
                 try {

@@ -12,11 +12,12 @@ import { PlayerStatus, PlayerType } from '/@/shared/types/types';
 const width = 128;
 const height = 24;
 const interval = 1000 / 36;
+const threshold = 0.01;
 // Narrow bass at the center, with increasingly broad, overlapping shoulders.
 const offsets = [0, 4, 10, 18, 28, 39, 51, 63];
 const radii = [5, 7, 10, 13, 15, 16, 17, 18];
 
-export function PlayerbarSpectrum() {
+export function PlayerbarSpectrum({ hidden }: { hidden: boolean }) {
     const enabled = useSettingsStore((s) => s.general.playerbarSpectrum);
     const playback = usePlaybackType();
     const reducedMotion = useReducedMotion();
@@ -24,20 +25,21 @@ export function PlayerbarSpectrum() {
     if (
         !enabled ||
         !isElectron() ||
-        !window.api?.utils.isWindows() ||
+        !window.api?.utils?.isWindows() ||
+        !window.api.visualizer ||
         playback !== PlayerType.LOCAL ||
         reducedMotion ||
         radio
     ) {
         return null;
     }
-    return <ActiveSpectrum />;
+    return <ActiveSpectrum hidden={hidden} />;
 }
 
-function ActiveSpectrum() {
+function ActiveSpectrum({ hidden }: { hidden: boolean }) {
     const canvas = useRef<HTMLCanvasElement>(null);
     const focused = useAppFocus();
-    const playing = usePlayerStatus() === PlayerStatus.PLAYING;
+    const playing = usePlayerStatus() === PlayerStatus.PLAYING && !hidden;
 
     useEffect(() => {
         window.api.visualizer.setSpectrumVisible(true, playing);
@@ -70,17 +72,24 @@ function animate(canvas: HTMLCanvasElement) {
     let lastDraw = 0;
     let nextDraw = 0;
     let glow: CanvasGradient;
+    let lastColor: string | undefined;
 
     const updateColor = () => {
         const color = getComputedStyle(canvas).color;
+        if (color === lastColor) return;
+        lastColor = color;
         glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
         glow.addColorStop(0, color);
-        glow.addColorStop(1, `rgb(from ${color} r g b / 0)`);
+        const transparent = `rgb(from ${color} r g b / 0)`;
+        glow.addColorStop(1, CSS.supports('color', transparent) ? transparent : 'transparent');
     };
 
     updateColor();
     const observer = new MutationObserver(updateColor);
-    observer.observe(document.documentElement, { attributeFilter: ['style'], attributes: true });
+    observer.observe(document.documentElement, {
+        attributeFilter: ['style', 'class', 'data-theme', 'data-mantine-color-scheme'],
+        attributes: true,
+    });
 
     const draw = (now: number) => {
         if (now + 0.5 < nextDraw) {
@@ -100,7 +109,10 @@ function animate(canvas: HTMLCanvasElement) {
             const delta = targets[i] - levels[i];
             levels[i] += delta * (1 - Math.exp(-elapsed / (delta > 0 ? 60 : 280)));
             const level = levels[i];
-            if (level < 0.01) continue;
+            if (level < threshold && targets[i] < threshold) {
+                levels[i] = 0;
+                continue;
+            }
             moving = true;
             const rise = height * level * (i === 0 ? 0.5 : 0.34);
             ctx.globalAlpha = Math.min(1, level * 1.5);
@@ -119,7 +131,7 @@ function animate(canvas: HTMLCanvasElement) {
         for (let i = 0; i < targets.length; i++) {
             targets[i] = Math.min(1, Math.max(0, (db[i] + 65) / 55));
         }
-        if (!frame && targets.some(Boolean)) {
+        if (!frame && targets.some((value) => value >= threshold)) {
             lastDraw = lastInput - interval;
             nextDraw = lastInput;
             frame = requestAnimationFrame(draw);

@@ -20,6 +20,7 @@ export function subscribeMpvSpectrum(
     let active = false;
     let closed = false;
     let idle = false;
+    let gapless = false;
 
     const command = (...args: unknown[]) => {
         if (socket.writable && !(socket.writableNeedDrain && args[0] === 'get_property')) {
@@ -27,10 +28,19 @@ export function subscribeMpvSpectrum(
         }
     };
 
-    function reset() {
+    function reset(keepTail = false) {
         generation++;
         anchor = NaN;
-        frames.length = 0;
+        sampled = -Infinity;
+        if (keepTail && frames.length) {
+            // MPV starts decoding the next file before the old audio reaches
+            // the DAC. Its new audio-pts is negative until that tail finishes.
+            const end = frames[frames.length - 1].time + 1 / spectrumHz;
+            for (const frame of frames) frame.time -= end;
+        } else {
+            frames.length = 0;
+        }
+        gapless = false;
         parse = createSpectrumParser();
     }
 
@@ -84,7 +94,11 @@ export function subscribeMpvSpectrum(
             if (frames.length && frame.time < frames[frames.length - 1].time) reset();
             if (frames.length >= 8 * spectrumHz) frames.shift();
             frames.push(frame);
-        } else if (message?.event === 'seek' || message?.event === 'start-file') {
+        } else if (message?.event === 'end-file') {
+            gapless = message.reason === 'eof';
+        } else if (message?.event === 'start-file') {
+            reset(gapless);
+        } else if (message?.event === 'seek') {
             reset();
         } else if (message?.event === 'property-change' && message.name === 'core-idle') {
             idle = message.data;
