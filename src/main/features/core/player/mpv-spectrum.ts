@@ -13,9 +13,10 @@ const graph = [
     'asplit[out][viz]',
     `[viz]aresample=${sampleRate}:ochl=mono:osf=fltp,asplit=${spectrumBands.length}` +
         spectrumBands.map((_, i) => `[a${i}]`).join(''),
-    ...spectrumBands.map((hz, i) => `[a${i}]bandpass=f=${hz}:t=o:w=1.1[b${i}]`),
+    // The band centers are about 0.73 octaves apart.
+    ...spectrumBands.map((hz, i) => `[a${i}]bandpass=f=${hz}:t=o:w=0.7[b${i}]`),
     spectrumBands.map((_, i) => `[b${i}]`).join('') +
-        `join=inputs=${spectrumBands.length}:channel_layout=7.1.4:map=` +
+        `join=inputs=${spectrumBands.length}:channel_layout=${channels.join('+')}:map=` +
         channels.map((channel, i) => `${i}.0-${channel}`).join('|') +
         `,asetnsamples=n=${sampleRate / spectrumHz}:p=0` +
         ',astats=metadata=1:measure_perchannel=RMS_level:measure_overall=none:reset=1' +

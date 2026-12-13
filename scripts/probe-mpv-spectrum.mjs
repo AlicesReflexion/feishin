@@ -73,7 +73,8 @@ function probe(rate, format) {
             const start = (i * spectrumHz) / 2;
             const { db, time } = frames[start + 3];
             assert.equal(time, i / 2 + 0.15);
-            assert.equal(db.indexOf(Math.max(...db)), i, 'Incorrect dominant band');
+            const strongestOther = Math.max(...db.filter((_, index) => index !== i));
+            assert.ok(db[i] - strongestOther >= 5, `Poor separation at ${spectrumBands[i]} Hz`);
             assert.ok(Math.max(...frames[start + 8].db) < -60, 'Expected silence');
         }
         console.log(
