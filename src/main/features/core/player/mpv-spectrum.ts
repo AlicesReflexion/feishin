@@ -1,20 +1,25 @@
+// Probe this graph before attaching it to playback. MPV builds vary in FFmpeg support.
 // Only the discarded copy may negotiate a different sample rate, format or layout.
+const sampleRate = 48000;
+export const spectrumHz = 20;
+export const spectrumTag = 'feishin_spectrum';
 const bands = [50, 110, 250, 550, 1200, 2700, 6000, 13500];
 const channels = ['FL', 'FR', 'FC', 'LFE', 'BL', 'BR', 'SL', 'SR'];
 
 const graph = [
     'asplit[out][viz]',
-    '[viz]aresample=48000:ochl=mono:osf=fltp,asplit=8' + bands.map((_, i) => `[a${i}]`).join(''),
+    `[viz]aresample=${sampleRate}:ochl=mono:osf=fltp,asplit=${bands.length}` +
+        bands.map((_, i) => `[a${i}]`).join(''),
     ...bands.map((hz, i) => `[a${i}]bandpass=f=${hz}:t=o:w=1.1[b${i}]`),
     bands.map((_, i) => `[b${i}]`).join('') +
         'join=inputs=8:channel_layout=7.1:map=' +
         channels.map((channel, i) => `${i}.0-${channel}`).join('|') +
-        ',asetnsamples=n=2400:p=0' + // 50 ms at 48 kHz
+        `,asetnsamples=n=${sampleRate / spectrumHz}:p=0` +
         ',astats=metadata=1:measure_perchannel=RMS_level:measure_overall=none:reset=1' +
-        ',ametadata@feishin=mode=print,anullsink',
+        `,ametadata@${spectrumTag}=mode=print,anullsink`,
 ].join(';');
 
-export const spectrumFilter = `@flame:lavfi=[${graph}]`;
+export const spectrumFilter = `@${spectrumTag}:lavfi=[${graph}]`;
 
 export type SpectrumFrame = { db: number[]; time: number };
 
@@ -24,11 +29,11 @@ export function createSpectrumParser() {
     let frame: SpectrumFrame | undefined;
 
     return (line: string): SpectrumFrame | undefined => {
-        if (!line.startsWith('ametadata@feishin: ')) return;
+        if (!line.startsWith(`ametadata@${spectrumTag}: `)) return;
 
-        if (line.startsWith('ametadata@feishin: frame:')) {
+        if (line.startsWith(`ametadata@${spectrumTag}: frame:`)) {
             const pts = /\bpts:(-?\d+)\s/.exec(line);
-            frame = pts ? { db: [], time: Number(pts[1]) / 48000 } : undefined;
+            frame = pts ? { db: [], time: Number(pts[1]) / sampleRate } : undefined;
             return;
         }
 
@@ -39,7 +44,7 @@ export function createSpectrumParser() {
             return;
         }
 
-        frame.db.push(match[2] === '-inf' ? -120 : Number(match[2]));
+        frame.db.push(match[2] === '-inf' ? -120 : Math.max(-120, Number(match[2])));
         if (frame.db.length === bands.length) {
             const complete = frame;
             frame = undefined;

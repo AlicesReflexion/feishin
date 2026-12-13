@@ -1,3 +1,4 @@
+// Node 22.18+ with TypeScript stripping enabled.
 // pnpm exec node scripts/probe-mpv-spectrum.mjs [path-to-mpv]
 // Uses MPV's FLAC encoder and file output. No audio device or music library needed.
 import assert from 'node:assert/strict';
@@ -21,7 +22,7 @@ const run = (...args) =>
 
 function probe(rate, format) {
     const input = join(dir, `${rate}.flac`);
-    const output = join(dir, 'audio.raw');
+    let pass = 0;
     const tones = [50, 110, 250, 550, 1200, 2700, 6000, 13500]
         .map((hz, i) => `sin(2*PI*${hz}*t)*between(t,${i / 2},${i / 2 + 0.3})`)
         .join('+');
@@ -32,6 +33,7 @@ function probe(rate, format) {
     );
 
     function decode(filters) {
+        const output = join(dir, `${rate}-${++pass}.raw`);
         const log = run(
             '--ao=pcm',
             '--ao-pcm-file=' + output,
@@ -51,6 +53,7 @@ function probe(rate, format) {
         assert.ok(pcm.equals(baseline.pcm), 'Decoded samples changed');
         const formatLine = (text) => text.match(/AO: \[pcm\].+/)?.[0];
         assert.ok(formatLine(log)?.includes(`${rate}Hz stereo`));
+        if (!eq) assert.ok(formatLine(log)?.endsWith(' ' + format));
         assert.equal(formatLine(log), formatLine(baseline.log));
 
         const parse = createSpectrumParser();
@@ -80,6 +83,7 @@ function probe(rate, format) {
 
 try {
     probe(44100, 's16');
+    probe(48000, 's16');
     probe(96000, 's32');
     probe(192000, 's32');
 } finally {
