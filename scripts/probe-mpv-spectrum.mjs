@@ -3,7 +3,7 @@
 // Uses MPV's FLAC encoder and file output. No audio device or music library needed.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -16,20 +16,24 @@ import {
 } from '../src/main/features/core/player/mpv-spectrum.ts';
 
 const bandCount = spectrumBands.length;
-const duration = bandCount / 2;
+const batchSize = 16;
 const dir = mkdtempSync(join(tmpdir(), 'feishin-spectrum-'));
 const run = (...args) =>
     execFileSync(process.argv[2] || 'mpv', ['--no-config', '--no-video', ...args], {
         encoding: 'utf8',
+        maxBuffer: 4 * 1024 * 1024,
         timeout: 15000,
         windowsHide: true,
     });
 
-function probe(rate, format) {
-    const input = join(dir, `${rate}.flac`);
+function probe(rate, format, firstBand) {
+    // Bound the generated lavfi expression and verbose MPV output per process.
+    const bands = spectrumBands.slice(firstBand, firstBand + batchSize);
+    const duration = bands.length / 2;
+    const input = join(dir, `${rate}-${firstBand}.flac`);
     let pass = 0;
-    const tones = spectrumBands
-        .map((hz, i) => `sin(2*PI*${hz}*t)*between(t,${i / 2},${i / 2 + 0.3})`)
+    const tones = bands
+        .map((hz, i) => `sin(2*PI*${hz}*t)*between(t,${i / 2},${i / 2 + 0.2})`)
         .join('+');
     run(
         '--oac=flac',
@@ -38,7 +42,7 @@ function probe(rate, format) {
     );
 
     function decode(filters) {
-        const output = join(dir, `${rate}-${++pass}.raw`);
+        const output = join(dir, `${rate}-${firstBand}-${++pass}.raw`);
         const log = run(
             '--ao=pcm',
             '--ao-pcm-file=' + output,
@@ -48,6 +52,7 @@ function probe(rate, format) {
             input,
         );
         const pcm = readFileSync(output);
+        unlinkSync(output);
         assert.ok(pcm.length > 0);
         return { log, pcm };
     }
@@ -76,16 +81,18 @@ function probe(rate, format) {
             `Got ${frames.length} windows`,
         );
         frames.forEach((frame, index) => assert.equal(frame.time, index / spectrumHz));
-        for (let i = 0; i < bandCount; i++) {
+        for (let i = 0; i < bands.length; i++) {
+            const band = firstBand + i;
             const start = (i * spectrumHz) / 2;
             const { db } = frames[start + Math.round(0.15 * spectrumHz)];
-            const strongestOther = Math.max(...db.filter((_, index) => index !== i));
-            assert.ok(db[i] - strongestOther >= 5, `Poor separation at ${spectrumBands[i]} Hz`);
+            const strongestOther = Math.max(...db.filter((_, index) => index !== band));
+            assert.ok(db[band] - strongestOther >= 5, `Poor separation at ${bands[i]} Hz`);
             const silence = frames[start + Math.round(0.4 * spectrumHz)];
             assert.ok(Math.max(...silence.db) < -60, 'Expected silence');
         }
         console.log(
             formatLine(log),
+            `${bands[0]}-${bands.at(-1)} Hz`,
             eq ? 'EQ + compressor' : 'dry',
             pcm.length,
             'identical bytes,',
@@ -119,10 +126,12 @@ function checkDroppedLines() {
 
 try {
     checkDroppedLines();
-    probe(44100, 's16');
-    probe(48000, 's16');
-    probe(96000, 's32');
-    probe(192000, 's32');
+    for (let first = 0; first < bandCount; first += batchSize) {
+        probe(44100, 's16', first);
+        probe(48000, 's16', first);
+        probe(96000, 's32', first);
+        probe(192000, 's32', first);
+    }
 } finally {
     rmSync(dir, { force: true, recursive: true });
 }

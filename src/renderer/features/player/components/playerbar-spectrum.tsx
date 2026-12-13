@@ -9,15 +9,20 @@ import { useAppFocus } from '/@/renderer/hooks/use-app-focus';
 import { usePlaybackType, usePlayerStatus, useSettingsStore } from '/@/renderer/store';
 import { PlayerStatus, PlayerType } from '/@/shared/types/types';
 
-const width = 512;
+const width = 1024;
 const height = 72;
 const interval = 1000 / 36;
 const threshold = 0.01;
 // Narrow bass at the center, with increasingly broad, overlapping shoulders.
-const offsets = [
-    0, 6, 13, 21, 30, 40, 51, 63, 76, 90, 105, 121, 137, 154, 171, 188, 205, 222, 239, 255,
-];
-const radii = [9, 10, 11, 12, 14, 15, 17, 18, 20, 21, 23, 24, 25, 26, 26, 26, 26, 26, 26, 26];
+const bandCount = 64;
+const offsets = Array.from({ length: bandCount }, (_, i) => {
+    const t = i / (bandCount - 1);
+    return Math.round(((width / 2 - 1) * (t + t * t)) / 2);
+});
+const radii = offsets.map((offset, i) => {
+    const spacing = i === bandCount - 1 ? offset - offsets[i - 1] : offsets[i + 1] - offset;
+    return 1.5 * spacing;
+});
 
 export function PlayerbarSpectrum({ hidden }: { hidden: boolean }) {
     const enabled = useSettingsStore((s) => s.general.playerbarSpectrum);

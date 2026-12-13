@@ -4,22 +4,27 @@ export const spectrumHz = 36;
 // Only the analysis copy runs at 46,080 Hz, giving exactly 1,280 samples per window.
 const sampleRate = 46080;
 export const spectrumTag = 'feishin_spectrum';
+// Give the bass octave four wider bands so kick drums decay quickly without
+// blurring neighboring pitches. Space the remaining 60 logarithmically.
 export const spectrumBands = [
-    50, 67, 90, 121, 162, 218, 293, 393, 528, 709, 952, 1278, 1716, 2304, 3094, 4154, 5577, 7489,
-    10055, 13500,
-] as const;
-// Keep FFmpeg's native channel order so astats emits the bands from bass to treble.
-const channels = 'FL FR FC LFE BL BR FLC FRC BC SL SR TC TFL TFC TFR TBL TBC TBR WL WR'.split(' ');
+    50,
+    59.46,
+    70.71,
+    84.09,
+    ...Array.from({ length: 60 }, (_, i) => Number((100 * 135 ** (i / 59)).toFixed(2))),
+];
 
 const graph = [
     'asplit[out][viz]',
     `[viz]aresample=${sampleRate}:ochl=mono:osf=fltp,asplit=${spectrumBands.length}` +
         spectrumBands.map((_, i) => `[a${i}]`).join(''),
-    // The band centers are about 0.43 octaves apart.
-    ...spectrumBands.map((hz, i) => `[a${i}]bandpass=f=${hz}:t=o:w=0.4[b${i}]`),
+    ...spectrumBands.map((hz, i) => {
+        const octaves = hz < 100 ? 0.2 : 0.11;
+        return `[a${i}]bandpass=f=${hz}:t=o:w=${octaves}[b${i}]`;
+    }),
+    // All inputs are mono, so amerge preserves the bass-to-treble input order.
     spectrumBands.map((_, i) => `[b${i}]`).join('') +
-        `join=inputs=${spectrumBands.length}:channel_layout=${channels.join('+')}:map=` +
-        channels.map((channel, i) => `${i}.0-${channel}`).join('|') +
+        `amerge=inputs=${spectrumBands.length}` +
         `,asetnsamples=n=${sampleRate / spectrumHz}:p=0` +
         ',astats=metadata=1:measure_perchannel=RMS_level:measure_overall=none:reset=1' +
         `,ametadata@${spectrumTag}=mode=print,anullsink`,
