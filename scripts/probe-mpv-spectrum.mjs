@@ -108,11 +108,11 @@ function checkDroppedLines() {
         for (const n of broken) assert.equal(band(n), undefined);
         for (let n = 2; n <= bandCount; n++) assert.equal(band(n), undefined);
     }
-    line('frame:1 pts:640 pts_time:0.013889');
+    line('frame:1 pts:1280 pts_time:0.027778');
     band(1);
     line('frame:2 pts:NOPTS pts_time:NOPTS');
     for (let n = 2; n <= bandCount; n++) assert.equal(band(n), undefined);
-    line('frame:3 pts:1920 pts_time:0.041667');
+    line('frame:3 pts:3840 pts_time:0.083333');
     for (let n = 1; n < bandCount; n++) assert.equal(band(n), undefined);
     assert.deepEqual(band(bandCount), { db: Array(bandCount).fill(-120), time: 3 / spectrumHz });
 }
