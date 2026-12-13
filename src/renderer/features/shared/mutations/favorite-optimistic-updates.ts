@@ -858,7 +858,8 @@ const FAVORITE_ENTITY: Partial<Record<LibraryItem, string>> = {
     [LibraryItem.SONG]: 'songs',
 };
 
-// Marks favorite-filtered lists stale, then counts, since list counts read the cached first list page
+// Keep optimistic hearts in place until remount so a toggle doesn't refetch every
+// loaded page or reshuffle a random batch. Counts read the cached first list page.
 export const invalidateFavoriteLists = (queryClient: QueryClient, variables: FavoriteArgs) => {
     const entity = FAVORITE_ENTITY[variables.query.type];
     if (!entity) return;
@@ -871,7 +872,7 @@ export const invalidateFavoriteLists = (queryClient: QueryClient, variables: Fav
                     .slice(3)
                     .some((part) => (part as { favorite?: boolean })?.favorite === true),
             queryKey: [serverId, entity, kind],
-            refetchType: 'active',
+            refetchType: 'none',
         });
     }
 };

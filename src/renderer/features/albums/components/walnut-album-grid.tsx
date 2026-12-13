@@ -18,6 +18,7 @@ import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.
 import { Album, AlbumListQuery, AlbumListResponse } from '/@/shared/types/domain-types';
 
 interface WalnutAlbumGridProps {
+    fetchAll?: boolean;
     filters: Partial<AlbumListQuery>;
     scrollRef: RefObject<HTMLDivElement | null>;
     serverId: string;
@@ -59,11 +60,20 @@ const combineAlbumPages = (results: UseQueryResult<AlbumListResponse>[]) => {
 };
 
 // Paged album grid; key it on every input so a new filter or sort starts from page one
-export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAlbumGridProps) => {
+export const WalnutAlbumGrid = ({
+    fetchAll,
+    filters,
+    scrollRef,
+    serverId,
+    sort,
+}: WalnutAlbumGridProps) => {
     const { t } = useTranslation();
     const [pages, setPages] = useState(1);
     const sentinelRef = useRef<HTMLDivElement>(null);
     const isRandom = sort === 'random';
+
+    // Subsonic returns all starred albums in one response. Reveal them in pages locally.
+    const local = fetchAll && !isRandom;
 
     // Random sort reshuffles on every request, so keep one bounded batch with an explicit Refresh
     const queries = useMemo(
@@ -79,10 +89,17 @@ export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAl
                           staleTime: Infinity,
                       },
                   ]
-                : Array.from({ length: pages }, (_, page) =>
-                      albumQueries.list({ query: albumPageQuery(sort, page, filters), serverId }),
-                  ),
-        [filters, isRandom, pages, serverId, sort],
+                : local
+                  ? [
+                        albumQueries.list({
+                            query: { ...albumPageQuery(sort, 0, filters), limit: undefined },
+                            serverId,
+                        }),
+                    ]
+                  : Array.from({ length: pages }, (_, page) =>
+                        albumQueries.list({ query: albumPageQuery(sort, page, filters), serverId }),
+                    ),
+        [filters, isRandom, local, pages, serverId, sort],
     );
 
     // Plain list keys (not infinite) so optimistic favorite updates reach every page
@@ -91,7 +108,9 @@ export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAl
         queries,
     });
 
-    const hasMore = !isRandom && paged.hasMore;
+    const shown = pages * ALBUM_PAGE_SIZE;
+    const items = local ? paged.items.slice(0, shown) : paged.items;
+    const hasMore = local ? paged.items.length > shown : !isRandom && paged.hasMore;
     const canLoadMore = hasMore && !paged.isFetching && !paged.retry;
 
     // Loads the next page while the end of the grid is still a screen away
@@ -105,14 +124,18 @@ export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAl
         );
         observer.observe(sentinel);
         return () => observer.disconnect();
-    }, [canLoadMore, scrollRef]);
+    }, [canLoadMore, pages, scrollRef]);
 
     if (paged.isLoading) return <div className={walnut.albumGrid}>{SKELETONS}</div>;
 
     if (!paged.items.length && !paged.retry) {
         return (
             <p className={walnut.empty}>
-                {t(filters.favorite ? 'page.favorites.emptyAlbums' : 'page.albumList.empty')}
+                {t(
+                    filters.favorite && !filters.searchTerm
+                        ? 'page.favorites.emptyAlbums'
+                        : 'page.albumList.empty',
+                )}
             </p>
         );
     }
@@ -120,7 +143,7 @@ export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAl
     return (
         <>
             <div className={walnut.albumGrid}>
-                {paged.items.map((album) => (
+                {items.map((album) => (
                     <div className={styles.item} key={album.id}>
                         <WalnutAlbumTile album={album} />
                     </div>

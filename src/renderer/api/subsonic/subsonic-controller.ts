@@ -789,7 +789,14 @@ export const SubsonicController: InternalControllerEndpoint = {
 
             const term = query.searchTerm?.toLowerCase();
             const matches = term
-                ? allResults.filter((album) => album.name.toLowerCase().includes(term))
+                ? allResults.filter(
+                      (album) =>
+                          album.name.toLowerCase().includes(term) ||
+                          album.albumArtistName?.toLowerCase().includes(term) ||
+                          album.albumArtists.some((artist) =>
+                              artist.name.toLowerCase().includes(term),
+                          ),
+                  )
                 : allResults;
 
             return sortAndPaginate(matches, {

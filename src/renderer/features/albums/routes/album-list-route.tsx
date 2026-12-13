@@ -77,7 +77,8 @@ const AlbumListRoute = () => {
     const { favorite, favoriteButton } = useLibraryFavorites(!resolvedArtistId && !genreId);
     // Subsonic search/genre/artist album endpoints ignore sortBy, so don't disable pagination via random
     const isSubsonicFiltered =
-        server?.type === ServerType.SUBSONIC && Boolean(searchTerm || genreId || resolvedArtistId);
+        server?.type === ServerType.SUBSONIC &&
+        Boolean((searchTerm && !favorite) || genreId || resolvedArtistId);
     const sortKeys = isSubsonicFiltered
         ? albumSortKeys(server?.type).filter((key) => key !== 'random')
         : albumSortKeys(server?.type);
@@ -143,6 +144,7 @@ const AlbumListRoute = () => {
                         </div>
                     </div>
                     <WalnutAlbumGrid
+                        fetchAll={favorite && server?.type === ServerType.SUBSONIC}
                         filters={filters}
                         key={`${serverId}:${sort}:${resolvedArtistId}:${genreId}:${searchTerm}:${favorite}`}
                         scrollRef={scrollRef}

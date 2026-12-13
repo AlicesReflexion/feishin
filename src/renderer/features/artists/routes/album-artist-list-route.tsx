@@ -138,7 +138,11 @@ const ArtistGrid = ({
     if (!paged.items.length && !paged.retry) {
         return (
             <p className={walnut.empty}>
-                {t(favorite ? 'page.favorites.emptyArtists' : 'page.albumArtistList.empty')}
+                {t(
+                    favorite && !searchTerm
+                        ? 'page.favorites.emptyArtists'
+                        : 'page.albumArtistList.empty',
+                )}
             </p>
         );
     }
