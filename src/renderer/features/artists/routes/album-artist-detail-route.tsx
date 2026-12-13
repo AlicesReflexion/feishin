@@ -7,7 +7,7 @@ import styles from './album-artist-detail-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
-import { artistsQueries, isVariousArtists } from '/@/renderer/features/artists/api/artists-api';
+import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -20,11 +20,12 @@ import {
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
+import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
+import { useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Album, AlbumArtist, LibraryItem, ServerType } from '/@/shared/types/domain-types';
+import { Album, AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 const BIO_CLAMP_CHARS = 420;
@@ -88,7 +89,6 @@ const AlbumArtistDetailRoute = () => {
     };
     const routeId = (artistId || albumArtistId) as string;
     const serverId = useCurrentServerId() ?? '';
-    const subsonic = useCurrentServer()?.type === ServerType.SUBSONIC;
     const { addToQueueByFetch } = usePlayer();
     const setFavorite = useSetFavorite();
 
@@ -109,8 +109,8 @@ const AlbumArtistDetailRoute = () => {
     const compilation = artist && isVariousArtists(artist.name);
     const albumsQuery = useQuery({
         ...artistsQueries.albumArtistAlbums({ id: routeId, serverId }),
-        // Only Subsonic can share the in-flight artist request.
-        enabled: !compilation && (subsonic || !!artist),
+        // Load in parallel on direct links. Compilations uses the same album query key.
+        enabled: !!serverId && !compilation,
     });
     const infoQuery = useQuery({
         ...artistsQueries.albumArtistInfo({ query: { id: routeId, limit: 10 }, serverId }),

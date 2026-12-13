@@ -20,11 +20,6 @@ import {
     TopSongListQuery,
 } from '/@/shared/types/domain-types';
 
-export const VARIOUS_ARTISTS = 'Various Artists';
-
-export const isVariousArtists = (name: string) =>
-    name.trim().toLowerCase() === VARIOUS_ARTISTS.toLowerCase();
-
 export const artistsQueries = {
     // All albums of an artist, as shown on the artist detail page
     albumArtistAlbums: (args: { id: string; serverId: string }) => {

@@ -12,6 +12,7 @@ import {
     AlbumSortKey,
 } from '/@/renderer/features/albums/api/album-api';
 import {
+    gridObserverOptions,
     WalnutAlbumTile,
     WalnutTileSkeleton,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
@@ -132,7 +133,7 @@ export const WalnutAlbumGrid = ({
 
         const observer = new IntersectionObserver(
             ([entry]) => entry.isIntersecting && setPages((p) => p + 1),
-            { root: scrollRef.current, rootMargin: '0px 0px 800px 0px' },
+            gridObserverOptions(scrollRef.current),
         );
         observer.observe(sentinel);
         return () => observer.disconnect();

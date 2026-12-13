@@ -7,8 +7,8 @@ import { generatePath, Link } from 'react-router';
 import styles from './walnut.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
-import { isVariousArtists } from '/@/renderer/features/artists/api/artists-api';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
@@ -19,6 +19,12 @@ export const albumPath = (albumId: string) =>
 
 export const artistPath = (albumArtistId: string) =>
     generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, { albumArtistId });
+
+// OverlayScrollbars clips the grid at a nested viewport inside the NativeScrollArea host.
+export const gridObserverOptions = (root: HTMLDivElement | null) => {
+    const margin = '0px 0px 800px 0px';
+    return { root, rootMargin: margin, scrollMargin: margin };
+};
 
 interface WalnutAlbumTileProps {
     album: Album;

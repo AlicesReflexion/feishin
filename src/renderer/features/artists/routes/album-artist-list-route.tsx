@@ -21,6 +21,7 @@ import { AnimatedPage } from '/@/renderer/features/shared/components/animated-pa
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { useLibraryFavorites } from '/@/renderer/features/shared/components/walnut/use-library-favorites';
 import {
+    gridObserverOptions,
     WalnutArtistTile,
     WalnutTileSkeleton,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
@@ -87,25 +88,17 @@ const ArtistGrid = ({
 
     // Subsonic returns its whole artist index on every call, so fetch it once and reveal pages
     const queryCount = fetchAll ? 1 : pages;
+    const querySort = fetchAll ? 'name' : sort;
     const queries = useMemo(
         () =>
-            fetchAll
-                ? [
-                      artistsQueries.albumArtistList({
-                          query: {
-                              ...artistPageQuery('name', 0, searchTerm, favorite),
-                              limit: undefined,
-                          },
-                          serverId,
-                      }),
-                  ]
-                : Array.from({ length: queryCount }, (_, page) =>
-                      artistsQueries.albumArtistList({
-                          query: artistPageQuery(sort, page, searchTerm, favorite),
-                          serverId,
-                      }),
-                  ),
-        [favorite, fetchAll, queryCount, searchTerm, serverId, sort],
+            Array.from({ length: queryCount }, (_, page) => {
+                const query = artistPageQuery(querySort, page, searchTerm, favorite);
+                return artistsQueries.albumArtistList({
+                    query: fetchAll ? { ...query, limit: undefined } : query,
+                    serverId,
+                });
+            }),
+        [favorite, fetchAll, queryCount, querySort, searchTerm, serverId],
     );
 
     // Plain list keys (not infinite) so optimistic favorite updates reach every page
@@ -116,10 +109,10 @@ const ArtistGrid = ({
 
     const shown = pages * ARTIST_PAGE_SIZE;
     const sorted = useMemo(() => {
-        if (!fetchAll || sort === 'name') return paged.items;
+        if (querySort === sort) return paged.items;
         const { sortBy, sortOrder } = ARTIST_SORTS[sort];
         return sortAlbumArtistList(paged.items, sortBy, sortOrder);
-    }, [fetchAll, sort, paged.items]);
+    }, [querySort, sort, paged.items]);
     const items = fetchAll ? sorted.slice(0, shown) : sorted;
     const hasMore = fetchAll ? paged.items.length > shown : paged.hasMore;
     const canLoadMore = hasMore && !paged.isFetching && !paged.retry;
@@ -131,7 +124,7 @@ const ArtistGrid = ({
 
         const observer = new IntersectionObserver(
             ([entry]) => entry.isIntersecting && setPages((p) => p + 1),
-            { root: scrollRef.current, rootMargin: '0px 0px 800px 0px' },
+            gridObserverOptions(scrollRef.current),
         );
         observer.observe(sentinel);
         return () => observer.disconnect();

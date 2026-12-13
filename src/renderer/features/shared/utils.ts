@@ -15,6 +15,11 @@ import {
 } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
+export const VARIOUS_ARTISTS = 'Various Artists';
+
+export const isVariousArtists = (name: string) =>
+    name.trim().toLowerCase() === VARIOUS_ARTISTS.toLowerCase();
+
 export const PLAY_TYPES = [
     {
         label: i18n.t('player.play'),
