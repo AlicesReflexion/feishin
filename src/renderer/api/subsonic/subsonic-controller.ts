@@ -717,7 +717,7 @@ export const SubsonicController: InternalControllerEndpoint = {
     getAlbumList: async (args) => {
         const { apiClientProps, query } = args;
 
-        if (query.searchTerm) {
+        if (query.searchTerm && !query.favorite) {
             const res = await ssApiClient(apiClientProps).search3({
                 query: {
                     albumCount: query.limit,
@@ -787,7 +787,12 @@ export const SubsonicController: InternalControllerEndpoint = {
                     ssNormalize.album(album, apiClientProps.server),
                 ) || [];
 
-            return sortAndPaginate(allResults, {
+            const term = query.searchTerm?.toLowerCase();
+            const matches = term
+                ? allResults.filter((album) => album.name.toLowerCase().includes(term))
+                : allResults;
+
+            return sortAndPaginate(matches, {
                 limit: query.limit,
                 sortBy: query.sortBy,
                 sortFn: sortAlbumList,

@@ -19,6 +19,7 @@ import {
 } from '/@/renderer/features/artists/api/artists-api';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useLibraryFavorites } from '/@/renderer/features/shared/components/walnut/use-library-favorites';
 import {
     WalnutArtistTile,
     WalnutTileSkeleton,
@@ -31,6 +32,7 @@ import { Icon } from '/@/shared/components/icon/icon';
 import { AlbumArtist, AlbumArtistListResponse, ServerType } from '/@/shared/types/domain-types';
 
 interface ArtistGridProps {
+    favorite?: boolean;
     fetchAll: boolean;
     scrollRef: RefObject<HTMLDivElement | null>;
     searchTerm?: string;
@@ -40,7 +42,14 @@ interface ArtistGridProps {
 
 const SKELETONS = Array.from({ length: 12 }, (_, i) => <WalnutTileSkeleton key={i} round />);
 
-const ArtistGrid = ({ fetchAll, scrollRef, searchTerm, serverId, sort }: ArtistGridProps) => {
+const ArtistGrid = ({
+    favorite,
+    fetchAll,
+    scrollRef,
+    searchTerm,
+    serverId,
+    sort,
+}: ArtistGridProps) => {
     const { t } = useTranslation();
     const [pages, setPages] = useState(1);
     const sentinelRef = useRef<HTMLDivElement>(null);
@@ -86,17 +95,20 @@ const ArtistGrid = ({ fetchAll, scrollRef, searchTerm, serverId, sort }: ArtistG
             fetchAll
                 ? [
                       artistsQueries.albumArtistList({
-                          query: { ...artistPageQuery(sort, 0, searchTerm), limit: undefined },
+                          query: {
+                              ...artistPageQuery(sort, 0, searchTerm, favorite),
+                              limit: undefined,
+                          },
                           serverId,
                       }),
                   ]
                 : Array.from({ length: pages }, (_, page) =>
                       artistsQueries.albumArtistList({
-                          query: artistPageQuery(sort, page, searchTerm),
+                          query: artistPageQuery(sort, page, searchTerm, favorite),
                           serverId,
                       }),
                   ),
-        [fetchAll, pages, searchTerm, serverId, sort],
+        [favorite, fetchAll, pages, searchTerm, serverId, sort],
     );
 
     // Plain list keys (not infinite) so optimistic favorite updates reach every page
@@ -124,7 +136,11 @@ const ArtistGrid = ({ fetchAll, scrollRef, searchTerm, serverId, sort }: ArtistG
     if (paged.isLoading) return <div className={walnut.artistGrid}>{SKELETONS}</div>;
 
     if (!paged.items.length && !paged.retry) {
-        return <p className={walnut.empty}>{t('page.albumArtistList.empty')}</p>;
+        return (
+            <p className={walnut.empty}>
+                {t(favorite ? 'page.favorites.emptyArtists' : 'page.albumArtistList.empty')}
+            </p>
+        );
     }
 
     return (
@@ -171,6 +187,7 @@ const AlbumArtistListRoute = () => {
     const { t } = useTranslation();
     const [searchParams] = useSearchParams();
     const searchTerm = searchParams.get(FILTER_KEYS.SHARED.SEARCH_TERM) || undefined;
+    const { favorite, favoriteButton } = useLibraryFavorites();
     const server = useCurrentServer();
     const serverId = useCurrentServerId() ?? '';
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -190,35 +207,39 @@ const AlbumArtistListRoute = () => {
                 <div className={clsx(walnut.page, walnut.pageWide)}>
                     <div className={walnut.pagehead}>
                         <h1 className={walnut.title}>{t('entity.artist', { count: 2 })}</h1>
-                        {sortKeys.length > 1 && (
-                            <DropdownMenu position="bottom-end">
-                                <DropdownMenu.Target>
-                                    <button
-                                        aria-label={`${t('common.sort')}: ${t(ARTIST_SORTS[sort].label)}`}
-                                        className={walnut.sort}
-                                        type="button"
-                                    >
-                                        {t(ARTIST_SORTS[sort].label)}
-                                        <Icon icon="arrowDownS" size={17} />
-                                    </button>
-                                </DropdownMenu.Target>
-                                <DropdownMenu.Dropdown>
-                                    {sortKeys.map((key) => (
-                                        <DropdownMenu.Item
-                                            isSelected={key === sort}
-                                            key={key}
-                                            onClick={() => changeSort(key)}
+                        <div className={walnut.controls}>
+                            {favoriteButton}
+                            {sortKeys.length > 1 && (
+                                <DropdownMenu position="bottom-end">
+                                    <DropdownMenu.Target>
+                                        <button
+                                            aria-label={`${t('common.sort')}: ${t(ARTIST_SORTS[sort].label)}`}
+                                            className={walnut.sort}
+                                            type="button"
                                         >
-                                            {t(ARTIST_SORTS[key].label)}
-                                        </DropdownMenu.Item>
-                                    ))}
-                                </DropdownMenu.Dropdown>
-                            </DropdownMenu>
-                        )}
+                                            {t(ARTIST_SORTS[sort].label)}
+                                            <Icon icon="arrowDownS" size={17} />
+                                        </button>
+                                    </DropdownMenu.Target>
+                                    <DropdownMenu.Dropdown>
+                                        {sortKeys.map((key) => (
+                                            <DropdownMenu.Item
+                                                isSelected={key === sort}
+                                                key={key}
+                                                onClick={() => changeSort(key)}
+                                            >
+                                                {t(ARTIST_SORTS[key].label)}
+                                            </DropdownMenu.Item>
+                                        ))}
+                                    </DropdownMenu.Dropdown>
+                                </DropdownMenu>
+                            )}
+                        </div>
                     </div>
                     <ArtistGrid
+                        favorite={favorite}
                         fetchAll={server?.type === ServerType.SUBSONIC}
-                        key={`${serverId}:${sort}:${searchTerm}`}
+                        key={`${serverId}:${sort}:${searchTerm}:${favorite}`}
                         scrollRef={scrollRef}
                         searchTerm={searchTerm}
                         serverId={serverId}

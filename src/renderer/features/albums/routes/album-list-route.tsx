@@ -16,6 +16,7 @@ import { WalnutAlbumGrid } from '/@/renderer/features/albums/components/walnut-a
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useLibraryFavorites } from '/@/renderer/features/shared/components/walnut/use-library-favorites';
 import { artistPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
@@ -73,6 +74,7 @@ const AlbumListRoute = () => {
     const scrollRef = useRef<HTMLDivElement>(null);
     const [storedSort, setSort] = useState(() => getAlbumSort(server?.type));
     const resolvedArtistId = albumArtistId ?? artistId;
+    const { favorite, favoriteButton } = useLibraryFavorites(!resolvedArtistId && !genreId);
     // Subsonic search/genre/artist album endpoints ignore sortBy, so don't disable pagination via random
     const isSubsonicFiltered =
         server?.type === ServerType.SUBSONIC && Boolean(searchTerm || genreId || resolvedArtistId);
@@ -87,8 +89,8 @@ const AlbumListRoute = () => {
     const filters = useMemo<Partial<AlbumListQuery>>(() => {
         if (resolvedArtistId) return { artistIds: [resolvedArtistId], searchTerm };
         if (genreId) return { genreIds: [genreId], searchTerm };
-        return { searchTerm };
-    }, [resolvedArtistId, genreId, searchTerm]);
+        return { favorite, searchTerm };
+    }, [favorite, resolvedArtistId, genreId, searchTerm]);
 
     const changeSort = (next: AlbumSortKey) => {
         setSort(next);
@@ -113,33 +115,36 @@ const AlbumListRoute = () => {
                     )}
                     <div className={walnut.pagehead}>
                         <h1 className={walnut.title}>{t('page.albumList.title')}</h1>
-                        <DropdownMenu position="bottom-end">
-                            <DropdownMenu.Target>
-                                <button
-                                    aria-label={`${t('common.sort')}: ${t(ALBUM_SORTS[sort].label)}`}
-                                    className={walnut.sort}
-                                    type="button"
-                                >
-                                    {t(ALBUM_SORTS[sort].label)}
-                                    <Icon icon="arrowDownS" size={17} />
-                                </button>
-                            </DropdownMenu.Target>
-                            <DropdownMenu.Dropdown>
-                                {sortKeys.map((key) => (
-                                    <DropdownMenu.Item
-                                        isSelected={key === sort}
-                                        key={key}
-                                        onClick={() => changeSort(key)}
+                        <div className={walnut.controls}>
+                            {favoriteButton}
+                            <DropdownMenu position="bottom-end">
+                                <DropdownMenu.Target>
+                                    <button
+                                        aria-label={`${t('common.sort')}: ${t(ALBUM_SORTS[sort].label)}`}
+                                        className={walnut.sort}
+                                        type="button"
                                     >
-                                        {t(ALBUM_SORTS[key].label)}
-                                    </DropdownMenu.Item>
-                                ))}
-                            </DropdownMenu.Dropdown>
-                        </DropdownMenu>
+                                        {t(ALBUM_SORTS[sort].label)}
+                                        <Icon icon="arrowDownS" size={17} />
+                                    </button>
+                                </DropdownMenu.Target>
+                                <DropdownMenu.Dropdown>
+                                    {sortKeys.map((key) => (
+                                        <DropdownMenu.Item
+                                            isSelected={key === sort}
+                                            key={key}
+                                            onClick={() => changeSort(key)}
+                                        >
+                                            {t(ALBUM_SORTS[key].label)}
+                                        </DropdownMenu.Item>
+                                    ))}
+                                </DropdownMenu.Dropdown>
+                            </DropdownMenu>
+                        </div>
                     </div>
                     <WalnutAlbumGrid
                         filters={filters}
-                        key={`${serverId}:${sort}:${resolvedArtistId}:${genreId}:${searchTerm}`}
+                        key={`${serverId}:${sort}:${resolvedArtistId}:${genreId}:${searchTerm}:${favorite}`}
                         scrollRef={scrollRef}
                         serverId={serverId}
                         sort={sort}

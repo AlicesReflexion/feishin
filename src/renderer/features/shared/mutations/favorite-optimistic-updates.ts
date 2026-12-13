@@ -871,7 +871,7 @@ export const invalidateFavoriteLists = (queryClient: QueryClient, variables: Fav
                     .slice(3)
                     .some((part) => (part as { favorite?: boolean })?.favorite === true),
             queryKey: [serverId, entity, kind],
-            refetchType: 'none',
+            refetchType: 'active',
         });
     }
 };

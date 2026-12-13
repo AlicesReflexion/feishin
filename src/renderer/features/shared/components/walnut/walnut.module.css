@@ -38,6 +38,7 @@
 
 .pagehead {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     align-items: center;
     justify-content: space-between;
@@ -530,6 +531,41 @@
 }
 
 /* List pages: the quiet sort dropdown and the load more / retry row */
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: center;
+}
+
+.favorite-filter {
+    display: inline-flex;
+    gap: 9px;
+    align-items: center;
+    min-height: 39px;
+    padding: 0 13px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--theme-colors-foreground);
+    cursor: pointer;
+    background: none;
+    border: 1px solid color-mix(in srgb, currentcolor 12%, transparent);
+    border-radius: 9px;
+}
+
+.favorite-filter:hover,
+.favorite-filter[aria-pressed='true'] {
+    color: var(--theme-colors-primary);
+    background: color-mix(in srgb, currentcolor 10%, transparent);
+    border-color: color-mix(in srgb, currentcolor 28%, transparent);
+}
+
+.favorite-filter:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 3px;
+}
 
 .sort {
     display: inline-flex;

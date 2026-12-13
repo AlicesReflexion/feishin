@@ -239,7 +239,9 @@ export const artistPageQuery = (
     sort: ArtistSortKey,
     page: number,
     searchTerm?: string,
+    favorite?: boolean,
 ): AlbumArtistListQuery => ({
+    favorite,
     limit: ARTIST_PAGE_SIZE,
     searchTerm,
     sortBy: ARTIST_SORTS[sort].sortBy,

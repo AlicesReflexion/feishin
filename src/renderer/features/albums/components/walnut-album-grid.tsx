@@ -110,7 +110,11 @@ export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAl
     if (paged.isLoading) return <div className={walnut.albumGrid}>{SKELETONS}</div>;
 
     if (!paged.items.length && !paged.retry) {
-        return <p className={walnut.empty}>{t('page.albumList.empty')}</p>;
+        return (
+            <p className={walnut.empty}>
+                {t(filters.favorite ? 'page.favorites.emptyAlbums' : 'page.albumList.empty')}
+            </p>
+        );
     }
 
     return (
