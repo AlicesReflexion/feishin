@@ -18,6 +18,7 @@ import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { AppIconSelection, Icon } from '/@/shared/components/icon/icon';
 
 interface NavItemProps {
+    activeIcon: AppIconSelection;
     icon: AppIconSelection;
     label: string;
     // Route prefixes that mark this item active; HOME matches exactly
@@ -32,7 +33,7 @@ const isPathActive = (pathname: string, match: string[]) =>
             : pathname === route || pathname.startsWith(`${route}/`),
     );
 
-const NavItem = ({ icon, label, match, to }: NavItemProps) => {
+const NavItem = ({ activeIcon, icon, label, match, to }: NavItemProps) => {
     const { pathname } = useLocation();
     const isActive = isPathActive(pathname, match);
     const serverId = useCurrentServerId();
@@ -50,7 +51,11 @@ const NavItem = ({ icon, label, match, to }: NavItemProps) => {
             onPointerDown={prefetch}
             to={to}
         >
-            <Icon icon={icon} size={20} />
+            <Icon
+                fill={isActive ? 'inherit' : undefined}
+                icon={isActive ? activeIcon : icon}
+                size={20}
+            />
             <span className={styles.label}>{label}</span>
         </Link>
     );
@@ -76,12 +81,14 @@ export const Sidebar = () => {
             </button>
             <nav className={styles.nav}>
                 <NavItem
+                    activeIcon="homeFill"
                     icon="home"
                     label={t('page.sidebar.home')}
                     match={[AppRoute.HOME]}
                     to={AppRoute.HOME}
                 />
                 <NavItem
+                    activeIcon="favoriteFill"
                     icon="favorite"
                     label={t('page.sidebar.favorites')}
                     match={[AppRoute.FAVORITES]}
@@ -89,24 +96,28 @@ export const Sidebar = () => {
                 />
                 <div className={styles.kicker}>{t('page.sidebar.library')}</div>
                 <NavItem
+                    activeIcon="albumFill"
                     icon="album"
                     label={t('page.sidebar.albums')}
                     match={[AppRoute.LIBRARY_ALBUMS]}
                     to={AppRoute.LIBRARY_ALBUMS}
                 />
                 <NavItem
+                    activeIcon="userFill"
                     icon="user"
                     label={t('page.sidebar.artists')}
                     match={[AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS]}
                     to={AppRoute.LIBRARY_ALBUM_ARTISTS}
                 />
                 <NavItem
+                    activeIcon="layoutGridFill"
                     icon="layoutGrid"
                     label={t('page.sidebar.genres')}
                     match={[AppRoute.LIBRARY_GENRES]}
                     to={AppRoute.LIBRARY_GENRES}
                 />
                 <NavItem
+                    activeIcon="folderFill"
                     icon="folder"
                     label={t('page.sidebar.folders')}
                     match={[AppRoute.LIBRARY_FOLDERS]}

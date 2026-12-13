@@ -144,7 +144,16 @@ import {
     LuX,
 } from 'react-icons/lu';
 import { MdOutlineVisibility, MdOutlineVisibilityOff } from 'react-icons/md';
-import { PiMouseLeftClickFill, PiMouseRightClickFill } from 'react-icons/pi';
+import {
+    PiFolderOpenFill,
+    PiHeartFill,
+    PiHouseFill,
+    PiMouseLeftClickFill,
+    PiMouseRightClickFill,
+    PiSquaresFourFill,
+    PiUserFill,
+    PiVinylRecordFill,
+} from 'react-icons/pi';
 import { RiPlayListAddLine, RiRepeat2Line, RiRepeatOneLine } from 'react-icons/ri';
 
 import albumoftheyearLogoIcon from './albumoftheyear_logo_icon.svg';
@@ -268,6 +277,7 @@ const RateYourMusicLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
 export const AppIcon = {
     add: LuPlus,
     album: LuDisc3,
+    albumFill: PiVinylRecordFill,
     alignCenter: LuAlignCenter,
     alignLeft: LuAlignLeft,
     alignRight: LuAlignRight,
@@ -325,6 +335,7 @@ export const AppIcon = {
     expandAll: LuChevronsUpDown,
     externalLink: LuExternalLink,
     favorite: LuHeart,
+    favoriteFill: PiHeartFill,
     fileCue: FileCueIcon,
     fileGeneric: FileGenericIcon,
     fileImage: FileImageIcon,
@@ -335,11 +346,13 @@ export const AppIcon = {
     filter: LuListFilter,
     folder: LuFolderOpen,
     folderClosed: LuFolderClosed,
+    folderFill: PiFolderOpenFill,
     genre: LuFlag,
     goToItem: LuCornerDownRight,
     group: LuGroup,
     hash: LuHash,
     home: LuHouse,
+    homeFill: PiHouseFill,
     image: LuImage,
     info: LuInfo,
     itemAlbum: LuDisc3,
@@ -350,6 +363,7 @@ export const AppIcon = {
     lastPlayed: LuHeadphones,
     layoutDetail: LuLayoutList,
     layoutGrid: LuLayoutGrid,
+    layoutGridFill: PiSquaresFourFill,
     layoutList: LuList,
     layoutPanelBottom: LuPanelBottom,
     layoutPanelRight: LuPanelRight,
@@ -422,6 +436,7 @@ export const AppIcon = {
     upload: LuUpload,
     uploadImage: LuCamera,
     user: LuUser,
+    userFill: PiUserFill,
     userManage: LuUserRoundCog,
     visibility: MdOutlineVisibility,
     visibilityOff: MdOutlineVisibilityOff,

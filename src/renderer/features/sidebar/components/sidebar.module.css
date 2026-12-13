@@ -85,6 +85,7 @@
 .nav-item.active {
     color: var(--theme-colors-primary);
     background: color-mix(in srgb, var(--theme-colors-primary) 12%, transparent);
+    fill: currentcolor;
 }
 
 .kicker {

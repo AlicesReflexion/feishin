@@ -4,8 +4,8 @@
 .item {
     min-width: 0;
     contain-intrinsic-size: auto 260px;
-    padding: 8px 24px 0;
-    margin: -8px -24px 0;
+    padding: 16px 24px 14px;
+    margin: -16px -24px -14px;
     content-visibility: auto;
     pointer-events: none;
 }

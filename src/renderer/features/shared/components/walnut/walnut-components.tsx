@@ -11,7 +11,7 @@ import { ContextMenuController } from '/@/renderer/features/context-menu/context
 import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
-import { Album, AlbumArtist, LibraryItem, Song } from '/@/shared/types/domain-types';
+import { Album, AlbumArtist, LibraryItem, RelatedArtist, Song } from '/@/shared/types/domain-types';
 
 export const albumPath = (albumId: string) =>
     generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId });
@@ -105,6 +105,9 @@ export const WalnutTileSkeleton = ({ round }: { round?: boolean }) => (
 );
 
 interface WalnutSongRowProps {
+    // Album artist metadata for comparing against each track's artist (shows guests / compilations in album view)
+    albumArtistName?: string;
+    albumArtists?: Pick<RelatedArtist, 'id' | 'name'>[];
     // Hide the heart of liked songs until hover/focus (the Favorites list is all liked songs)
     hoverHeart?: boolean;
     isCurrent?: boolean;
@@ -117,7 +120,68 @@ interface WalnutSongRowProps {
     variant?: 'album' | 'full';
 }
 
+const getDistinctTrackArtist = (
+    song: Song,
+    albumArtistName?: string,
+    albumArtists?: Pick<RelatedArtist, 'id' | 'name'>[],
+): null | string => {
+    const track = song.artistName?.trim() || '';
+    const resolvedAlbumArtists = albumArtists?.length ? albumArtists : song.albumArtists;
+    const albumArtistIds = new Set(
+        resolvedAlbumArtists?.map((artist) => artist.id).filter(Boolean),
+    );
+    const albumArtistNames = new Set(
+        resolvedAlbumArtists
+            ?.map((artist) => artist.name?.trim().toLocaleLowerCase())
+            .filter(Boolean),
+    );
+    const primaryAlbumArtist = (albumArtistName || song.albumArtistName)
+        ?.trim()
+        .toLocaleLowerCase();
+    if (primaryAlbumArtist) albumArtistNames.add(primaryAlbumArtist);
+
+    if (albumArtistIds.size === 0 && albumArtistNames.size === 0) return null;
+
+    const trackLower = track.toLocaleLowerCase();
+
+    // Check structured artists first so guests in song.artists show even if artistName only lists the primary artist
+    if (song.artists?.length) {
+        const hasOutsideArtist = song.artists.some((artist) => {
+            const name = artist.name?.trim().toLocaleLowerCase();
+            const idMatch = Boolean(artist.id && albumArtistIds.has(artist.id));
+            const nameMatch = Boolean(name && albumArtistNames.has(name));
+            return !idMatch && !nameMatch;
+        });
+        if (hasOutsideArtist) {
+            if (track && !albumArtistNames.has(trackLower)) return track;
+            return (
+                song.artists
+                    .map((artist) => artist.name)
+                    .filter(Boolean)
+                    .join(', ') ||
+                track ||
+                null
+            );
+        }
+    }
+
+    if (!track || albumArtistNames.has(trackLower)) return null;
+
+    // Multi-artist albums: suppress separator-only differences (e.g. "A & B" vs "A, B") when all structured artists match
+    if (
+        (resolvedAlbumArtists?.length ?? 0) > 1 &&
+        (song.artists?.length ?? 0) > 1 &&
+        !/\b(?:feat\.?|ft\.?|featuring)\b/i.test(track)
+    ) {
+        return null;
+    }
+
+    return track;
+};
+
 export const WalnutSongRow = memo(function WalnutSongRow({
+    albumArtistName,
+    albumArtists,
     hoverHeart,
     isCurrent,
     isPlaying,
@@ -128,6 +192,10 @@ export const WalnutSongRow = memo(function WalnutSongRow({
 }: WalnutSongRowProps) {
     const { t } = useTranslation();
     const liked = song.userFavorite;
+    const displayArtist =
+        variant === 'full'
+            ? song.artistName
+            : getDistinctTrackArtist(song, albumArtistName, albumArtists);
 
     return (
         <div
@@ -147,7 +215,16 @@ export const WalnutSongRow = memo(function WalnutSongRow({
             <button className={styles.playSong} onClick={() => onPlay(song)} type="button">
                 {variant === 'album' ? (
                     <span className={styles.trackNumber}>
-                        {isPlaying ? <Icon icon="audioLines" size={17} /> : song.trackNumber}
+                        {isPlaying ? (
+                            <Icon icon="audioLines" size={17} />
+                        ) : (
+                            <>
+                                <span className={styles.trackNumberValue}>{song.trackNumber}</span>
+                                <span aria-hidden="true" className={styles.trackPlay}>
+                                    <Icon fill="inherit" icon="mediaPlay" size={15} />
+                                </span>
+                            </>
+                        )}
                     </span>
                 ) : (
                     <span className={styles.songCover}>
@@ -167,9 +244,7 @@ export const WalnutSongRow = memo(function WalnutSongRow({
                             <span className={styles.trackSubtitle}>{song.trackSubtitle}</span>
                         )}
                     </span>
-                    {variant === 'full' && (
-                        <span className={styles.songArtist}>{song.artistName}</span>
-                    )}
+                    {displayArtist && <span className={styles.songArtist}>{displayArtist}</span>}
                 </span>
             </button>
             {variant === 'full' &&

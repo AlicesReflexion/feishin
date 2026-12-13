@@ -56,11 +56,12 @@
     display: flex;
     gap: 20px;
     align-items: center;
-    width: 100%;
+    width: calc(100% + 24px);
     min-width: 0;
     height: 82px;
     contain-intrinsic-size: auto 82px;
-    padding: 0;
+    padding: 0 12px;
+    margin: 0 -12px;
     content-visibility: auto;
     font: inherit;
     color: var(--theme-colors-foreground);
@@ -69,6 +70,12 @@
     background: none;
     border: 0;
     border-bottom: 1px solid var(--theme-colors-border);
+    border-radius: 10px 10px 0 0;
+    transition: background 0.16s ease-out;
+}
+
+.folder-item:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
 }
 
 .folder-item:focus-visible,
@@ -77,6 +84,10 @@
 .file:focus-visible {
     outline: 2px solid var(--theme-colors-primary);
     outline-offset: 2px;
+}
+
+.folder-item:focus-visible {
+    outline-offset: -2px;
 }
 
 /* A warm folder: back panel, tab (before), and a front flap (after) that covers a peeking cover */
@@ -89,6 +100,11 @@
     background: linear-gradient(140deg, #bf845d, #865338);
     border-radius: 5px;
     isolation: isolate;
+    transition: translate 0.2s ease-out;
+}
+
+.folder-item:hover .folder-art {
+    translate: 0 -2px;
 }
 
 .folder-art::before {
@@ -135,12 +151,6 @@
     translate: 0 -6px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .peek {
-        transition: none;
-    }
-}
-
 .folder-name {
     flex: 1;
     min-width: 0;
@@ -148,12 +158,26 @@
     text-overflow: ellipsis;
     font-size: 17.5px;
     font-weight: 500;
+    line-height: 1.35;
     white-space: nowrap;
+    transition: color 0.16s ease-out;
+}
+
+.folder-item:hover .folder-name {
+    color: var(--theme-colors-primary);
 }
 
 .chevron {
     flex: none;
     color: var(--theme-colors-foreground-muted);
+    transition:
+        color 0.16s ease-out,
+        translate 0.16s ease-out;
+}
+
+.folder-item:hover .chevron {
+    color: var(--theme-colors-primary);
+    translate: 3px 0;
 }
 
 .songlist {
@@ -184,9 +208,10 @@
     display: flex;
     gap: 14px;
     align-items: center;
-    width: 100%;
+    width: calc(100% + 24px);
     min-height: 40px;
-    padding: 0 4px;
+    padding: 0 12px;
+    margin: 0 -12px;
     font: inherit;
     font-size: 15px;
     color: var(--theme-colors-foreground-muted);
@@ -194,11 +219,15 @@
     cursor: pointer;
     background: none;
     border: 0;
-    border-radius: 7px;
+    border-radius: 8px;
+    transition:
+        color 0.14s ease-out,
+        background 0.14s ease-out;
 }
 
 .file:hover {
     color: var(--theme-colors-foreground);
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
 }
 
 .file-name {
@@ -206,10 +235,19 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.35;
     white-space: nowrap;
 }
 
 .file-size {
     flex: none;
     font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .folder-art,
+    .peek,
+    .chevron {
+        transition: none;
+    }
 }

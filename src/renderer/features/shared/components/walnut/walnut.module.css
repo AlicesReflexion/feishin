@@ -26,7 +26,7 @@
 
 .title {
     font-size: clamp(34px, 3.8vw, 48px);
-    line-height: 1.12;
+    line-height: 1.18;
     letter-spacing: -0.032em;
 }
 
@@ -159,10 +159,18 @@
 .artist {
     display: block;
     min-width: 0;
+    padding: 8px;
+    margin: -8px;
     color: var(--theme-colors-foreground);
     text-decoration: none;
     outline: none;
-    border-radius: 8px;
+    border-radius: 12px;
+    transition: background 0.16s ease-out;
+}
+
+.tile:hover,
+.artist:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
 }
 
 .tile:focus-visible,
@@ -179,7 +187,9 @@
     display: block;
     aspect-ratio: 1;
     overflow: hidden;
-    transition: translate 0.2s;
+    transition:
+        translate 0.2s ease-out,
+        box-shadow 0.2s ease-out;
 }
 
 .cover {
@@ -202,20 +212,30 @@
     translate: 0 -4px;
 }
 
+.tile:hover .cover {
+    box-shadow: 0 14px 28px rgb(16 9 0 / 34%);
+}
+
+.artist:hover .avatar {
+    box-shadow: 0 10px 24px rgb(21 13 9 / 34%);
+}
+
 .tile-title,
 .tile-subtitle,
 .artist-name {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.35;
     white-space: nowrap;
 }
 
 .tile-title {
-    margin: 13px 0 3px;
+    margin: 11px 0 2px;
     font-size: 17px;
     font-weight: 600;
     letter-spacing: -0.012em;
+    transition: color 0.16s ease-out;
 }
 
 .tile-subtitle {
@@ -224,10 +244,16 @@
 }
 
 .artist-name {
-    margin-top: 14px;
+    margin-top: 12px;
     font-size: 17px;
     font-weight: 500;
     text-align: center;
+    transition: color 0.16s ease-out;
+}
+
+.tile:hover .tile-title,
+.artist:hover .artist-name {
+    color: var(--theme-colors-primary);
 }
 
 /* Song rows */
@@ -238,15 +264,22 @@
     align-items: center;
     min-height: 68px;
     contain-intrinsic-size: auto 68px;
-    padding: 0 4px;
+    padding: 6px 12px;
+    margin: 0 -12px;
     content-visibility: auto;
-    border-radius: 7px;
+    border-radius: 9px;
+    transition: background 0.14s ease-out;
+}
+
+.song-row:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
 }
 
 .song-row.album-variant {
     gap: 16px;
-    min-height: 37px;
-    contain-intrinsic-size: auto 37px;
+    min-height: 44px;
+    contain-intrinsic-size: auto 44px;
+    padding-block: 6px;
 }
 
 /* Rows paint-contain, so inner focus rings sit inside the row edge */
@@ -284,6 +317,14 @@
     height: 48px;
     overflow: hidden;
     border-radius: 5px;
+    transition:
+        translate 0.18s ease-out,
+        box-shadow 0.18s ease-out;
+}
+
+.song-row:hover .song-cover {
+    box-shadow: 0 2px 6px rgb(16 9 0 / 28%);
+    translate: 0 -1px;
 }
 
 .song-cover img {
@@ -300,12 +341,19 @@
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.38;
     white-space: nowrap;
 }
 
 .song-title {
     font-size: 17px;
     font-weight: 550;
+    transition: color 0.14s ease-out;
+}
+
+.song-row:hover .song-title,
+.play-song:focus-visible .song-title {
+    color: var(--theme-colors-primary);
 }
 
 .album-variant .song-title {
@@ -313,19 +361,53 @@
 }
 
 .song-artist {
-    margin-top: 3px;
+    margin-top: 2px;
     font-size: 15px;
     color: var(--theme-colors-foreground-muted);
 }
 
+.album-variant .song-artist {
+    margin-top: 1px;
+    font-size: 14px;
+}
+
 .track-number {
+    position: relative;
     display: flex;
     flex: none;
+    align-items: center;
     justify-content: center;
     width: 30px;
     font-size: 15px;
     font-variant-numeric: tabular-nums;
     color: var(--theme-colors-foreground-muted);
+}
+
+.track-number-value {
+    transition: opacity 0.14s ease-out;
+}
+
+.track-play {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--theme-colors-primary);
+    pointer-events: none;
+    opacity: 0;
+    fill: currentcolor;
+    transition: opacity 0.14s ease-out;
+}
+
+.song-row:hover .track-number-value,
+.play-song:focus-visible .track-number-value {
+    opacity: 0;
+}
+
+.song-row:hover .track-play,
+.play-song:focus-visible .track-play {
+    opacity: 1;
 }
 
 .song-album {
@@ -509,4 +591,12 @@
 .more-button:focus-visible {
     outline: 2px solid var(--theme-colors-primary);
     outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cover,
+    .avatar,
+    .song-cover {
+        transition: none;
+    }
 }

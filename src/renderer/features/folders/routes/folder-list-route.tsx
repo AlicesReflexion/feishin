@@ -31,7 +31,14 @@ import { logger } from '/@/renderer/utils/logger';
 import { hasFeature } from '/@/shared/api/utils';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
-import { Folder, LibraryItem, Song, SongListSort, SortOrder } from '/@/shared/types/domain-types';
+import {
+    Folder,
+    LibraryItem,
+    ServerType,
+    Song,
+    SongListSort,
+    SortOrder,
+} from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 import { Play, PlayerStatus } from '/@/shared/types/types';
 
@@ -197,6 +204,19 @@ const FolderListRoute = () => {
               (a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber,
           )
         : folderSongs;
+    // Subsonic falls back to each track's artist when albumArtist is absent, hiding guests in album mode
+    const distinctArtists = new Set(
+        songs.map((song) => song.artistName?.trim().toLocaleLowerCase()).filter(Boolean),
+    );
+    const hasMissingSubsonicAlbumArtist =
+        songs[0]?._serverType === ServerType.SUBSONIC &&
+        distinctArtists.size > 1 &&
+        songs.every(
+            (song) =>
+                song.artistName?.trim().toLocaleLowerCase() ===
+                song.albumArtistName?.trim().toLocaleLowerCase(),
+        );
+    const trackVariant = singleAlbumId && !hasMissingSubsonicAlbumArtist ? 'album' : 'full';
     const showFiles =
         currentFolderId !== '0' &&
         songs.length > 0 &&
@@ -228,9 +248,7 @@ const FolderListRoute = () => {
                         ))}
                     </div>
                 )}
-                {songs.length > 0 && (
-                    <TrackList songs={songs} variant={singleAlbumId ? 'album' : 'full'} />
-                )}
+                {songs.length > 0 && <TrackList songs={songs} variant={trackVariant} />}
                 {singleAlbumId && (
                     <Link className={styles.openAlbum} to={albumPath(singleAlbumId)}>
                         {t('page.folderList.openAlbum')}

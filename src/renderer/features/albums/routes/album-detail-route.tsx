@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -8,11 +9,16 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
+import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
-import { WalnutSongRow } from '/@/renderer/features/shared/components/walnut/walnut-components';
+import {
+    artistPath,
+    WalnutAlbumTile,
+    WalnutSongRow,
+} from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
@@ -22,8 +28,12 @@ import { formatDurationStringShort } from '/@/renderer/utils';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { LibraryItem, Song } from '/@/shared/types/domain-types';
+import { Album, LibraryItem, RelatedArtist, Song } from '/@/shared/types/domain-types';
 import { Play, PlayerStatus } from '/@/shared/types/types';
+
+const MORE_FROM_ARTIST_COUNT = 4;
+
+const releaseKey = (album: Album) => album.releaseDate || String(album.releaseYear ?? '');
 
 const ARTIST_LINK_PROPS = {
     linkProps: { fw: 400, isMuted: true },
@@ -31,6 +41,8 @@ const ARTIST_LINK_PROPS = {
 };
 
 interface TrackListProps {
+    albumArtistName?: string;
+    albumArtists?: Pick<RelatedArtist, 'id' | 'name'>[];
     songs: Song[];
 }
 
@@ -38,7 +50,7 @@ interface TrackListProps {
 const sortTracks = (songs: Song[]) =>
     [...songs].sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber);
 
-const TrackList = ({ songs: ordered }: TrackListProps) => {
+const TrackList = ({ albumArtistName, albumArtists, songs: ordered }: TrackListProps) => {
     const { t } = useTranslation();
     const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
     const setFavorite = useSetFavorite();
@@ -82,6 +94,8 @@ const TrackList = ({ songs: ordered }: TrackListProps) => {
     const rows = (discSongs: Song[]) =>
         discSongs.map((song) => (
             <WalnutSongRow
+                albumArtistName={albumArtistName}
+                albumArtists={albumArtists}
                 isCurrent={isCurrent(song)}
                 isPlaying={isCurrent(song) && isPlaying}
                 key={song.id}
@@ -110,6 +124,51 @@ const TrackList = ({ songs: ordered }: TrackListProps) => {
                   ))
                 : rows(ordered)}
         </div>
+    );
+};
+
+interface MoreFromArtistProps {
+    albumId: string;
+    artist: Pick<RelatedArtist, 'id' | 'name'>;
+    serverId: string;
+}
+
+const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
+    const { t } = useTranslation();
+    const albumsQuery = useQuery(artistsQueries.albumArtistAlbums({ id: artist.id, serverId }));
+    const albumItems = albumsQuery.data?.items;
+
+    const moreAlbums = useMemo(() => {
+        if (!albumItems?.length) return [];
+        return albumItems
+            .filter(
+                (item) =>
+                    item.id !== albumId &&
+                    (item.albumArtists.length === 0 ||
+                        item.albumArtists.some((a) => a.id === artist.id)),
+            )
+            .sort((a, b) => releaseKey(b).localeCompare(releaseKey(a)))
+            .slice(0, MORE_FROM_ARTIST_COUNT);
+    }, [albumId, albumItems, artist.id]);
+
+    if (!moreAlbums.length) return null;
+
+    return (
+        <section className={styles.moreFrom}>
+            <h2 className={`${walnut.heading} ${styles.moreHead}`}>
+                <Link className={styles.moreLink} to={artistPath(artist.id)}>
+                    {artist.name
+                        ? t('page.albumDetail.moreFromGeneric', { item: artist.name })
+                        : t('page.albumDetail.moreFromArtist')}
+                    <Icon className={styles.moreChevron} icon="arrowRightS" size={22} />
+                </Link>
+            </h2>
+            <div className={styles.moreGrid}>
+                {moreAlbums.map((item) => (
+                    <WalnutAlbumTile album={item} key={item.id} showYear />
+                ))}
+            </div>
+        </section>
     );
 };
 
@@ -251,11 +310,22 @@ const AlbumDetailRoute = () => {
                         </div>
                     </div>
                     {songs ? (
-                        <TrackList songs={songs} />
+                        <TrackList
+                            albumArtistName={album.albumArtistName}
+                            albumArtists={album.albumArtists}
+                            songs={songs}
+                        />
                     ) : (
                         <div className={styles.songlist}>
                             <Skeleton borderRadius="7px" count={8} height={30} />
                         </div>
+                    )}
+                    {album.albumArtists[0]?.id && (
+                        <MoreFromArtist
+                            albumId={album.id}
+                            artist={album.albumArtists[0]}
+                            serverId={album._serverId}
+                        />
                     )}
                 </div>
             </NativeScrollArea>

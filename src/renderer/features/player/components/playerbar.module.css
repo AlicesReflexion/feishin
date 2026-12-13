@@ -163,6 +163,7 @@
 .now-artist {
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.35;
     white-space: nowrap;
 }
 
