@@ -5,10 +5,11 @@ import MpvAPI from 'node-mpv';
 import { pid } from 'node:process';
 import process from 'process';
 
-import { getMainWindow, sendToastToRenderer } from '../../../index';
+import { getAssetPath, getMainWindow, sendToastToRenderer } from '../../../index';
 import log from '../../../logger';
 import { store } from '../settings';
 import { isNativeMediaControlsEnabled } from './media-keys';
+import { createPlayerbarSpectrum } from './playerbar-spectrum';
 
 import { isMacOS, isWindows } from '/@/main/env';
 import { PlayerData } from '/@/shared/types/domain-types';
@@ -24,6 +25,32 @@ declare module 'node-mpv';
 // }
 
 let mpvInstance: MpvAPI | null = null;
+let spectrum: ReturnType<typeof createPlayerbarSpectrum> | undefined;
+let spectrumVisible = false;
+let spectrumPlaying = false;
+
+ipcMain.on('player-spectrum-visible', (event, visible: boolean, playing: boolean) => {
+    if (event.sender !== getMainWindow()?.webContents) return;
+    spectrumVisible = visible === true;
+    spectrumPlaying = playing === true;
+    spectrum?.setVisible(spectrumVisible, spectrumPlaying);
+});
+
+function resetSpectrum(mpv?: MpvAPI, binary?: string) {
+    spectrum?.dispose();
+    spectrum = undefined;
+    const window = getMainWindow();
+    if (!mpv || !isWindows() || !window) return;
+    spectrum = createPlayerbarSpectrum(
+        mpv,
+        binary || MPV_BINARY_PATH || 'mpv',
+        socketPath,
+        getAssetPath('feishin_spectrum.lua'),
+        window,
+    );
+    spectrum.setVisible(spectrumVisible, spectrumPlaying);
+}
+
 // Set while a create is in flight. `mpvInstance` is null across that await, so callers that
 // only check it would otherwise conclude mpv is absent and spawn a throwaway instance
 // alongside the one being started.
@@ -150,11 +177,13 @@ const resolveMpvBinaryPath = async (binaryPath?: string) => {
     return undefined;
 };
 
-const createMpv = async (data: {
+type MpvOptions = {
     binaryPath?: string;
     extraParameters?: string[];
     properties?: Record<string, any>;
-}): Promise<MpvAPI> => {
+};
+
+const createMpv = async (data: MpvOptions): Promise<MpvAPI> => {
     const { binaryPath, extraParameters, properties } = data;
     const resolvedBinaryPath = await resolveMpvBinaryPath(binaryPath);
     const normalizedExtraParameters = (extraParameters ?? [])
@@ -272,6 +301,7 @@ const killMpvProcess = (mpv: MpvAPI) => {
 
 const quit = async (instance?: MpvAPI | null) => {
     const mpv = instance || getMpvInstance();
+    if (mpv === mpvInstance) resetSpectrum();
     if (mpv) {
         suppressRendererPlaybackEvents = true;
         playbackEventGeneration += 1;
@@ -322,7 +352,9 @@ ipcMain.on('player-set-properties', async (_event, data: Record<string, any>) =>
     }
 
     try {
-        if (data.length === 1) {
+        if (spectrum && typeof data.af === 'string' && Object.keys(data).length === 1) {
+            await spectrum.setEq(data.af);
+        } else if (data.length === 1) {
             getMpvInstance()?.setProperty(Object.keys(data)[0], Object.values(data)[0]);
         } else {
             getMpvInstance()?.setMultipleProperties(data);
@@ -332,62 +364,59 @@ ipcMain.on('player-set-properties', async (_event, data: Record<string, any>) =>
     }
 });
 
-ipcMain.handle(
-    'player-restart',
-    async (_event, data: { extraParameters?: string[]; properties?: Record<string, any> }) => {
-        try {
-            mpvLog({
-                action: `Attempting to initialize mpv with parameters: ${JSON.stringify(data)}`,
-                level: 'debug',
+ipcMain.handle('player-restart', async (_event, data: MpvOptions) => {
+    try {
+        mpvLog({
+            action: `Attempting to initialize mpv with parameters: ${JSON.stringify(data)}`,
+            level: 'debug',
+        });
+
+        // Clean up previous mpv instance
+        resetSpectrum();
+        suppressRendererPlaybackEvents = true;
+        playbackEventGeneration += 1;
+        getMpvInstance()?.stop();
+        getMpvInstance()
+            ?.quit()
+            .catch((error) => {
+                mpvLog({ action: 'Failed to quit existing MPV' }, error);
             });
+        mpvInstance = null;
 
-            // Clean up previous mpv instance
-            suppressRendererPlaybackEvents = true;
-            playbackEventGeneration += 1;
-            getMpvInstance()?.stop();
-            getMpvInstance()
-                ?.quit()
-                .catch((error) => {
-                    mpvLog({ action: 'Failed to quit existing MPV' }, error);
-                });
-            mpvInstance = null;
-
-            mpvCreatePromise = createMpv(data);
-            try {
-                mpvInstance = await mpvCreatePromise;
-            } finally {
-                mpvCreatePromise = null;
-            }
-            mpvLog({ action: 'Restarted mpv', toast: 'success' });
-            setAudioPlayerFallback(false);
-        } catch (err: any | NodeMpvError) {
-            mpvLog({ action: 'Failed to restart mpv, falling back to web player' }, err);
-            setAudioPlayerFallback(true);
-        }
-    },
-);
-
-ipcMain.handle(
-    'player-initialize',
-    async (_event, data: { extraParameters?: string[]; properties?: Record<string, any> }) => {
+        mpvCreatePromise = createMpv(data);
         try {
-            mpvLog({
-                action: `Attempting to initialize mpv with parameters: ${JSON.stringify(data)}`,
-                level: 'debug',
-            });
-            mpvCreatePromise = createMpv(data);
-            try {
-                mpvInstance = await mpvCreatePromise;
-            } finally {
-                mpvCreatePromise = null;
-            }
-            setAudioPlayerFallback(false);
-        } catch (err: any | NodeMpvError) {
-            mpvLog({ action: 'Failed to initialize mpv, falling back to web player' }, err);
-            setAudioPlayerFallback(true);
+            mpvInstance = await mpvCreatePromise;
+            resetSpectrum(mpvInstance, data.binaryPath);
+        } finally {
+            mpvCreatePromise = null;
         }
-    },
-);
+        mpvLog({ action: 'Restarted mpv', toast: 'success' });
+        setAudioPlayerFallback(false);
+    } catch (err: any | NodeMpvError) {
+        mpvLog({ action: 'Failed to restart mpv, falling back to web player' }, err);
+        setAudioPlayerFallback(true);
+    }
+});
+
+ipcMain.handle('player-initialize', async (_event, data: MpvOptions) => {
+    try {
+        mpvLog({
+            action: `Attempting to initialize mpv with parameters: ${JSON.stringify(data)}`,
+            level: 'debug',
+        });
+        mpvCreatePromise = createMpv(data);
+        try {
+            mpvInstance = await mpvCreatePromise;
+            resetSpectrum(mpvInstance, data.binaryPath);
+        } finally {
+            mpvCreatePromise = null;
+        }
+        setAudioPlayerFallback(false);
+    } catch (err: any | NodeMpvError) {
+        mpvLog({ action: 'Failed to initialize mpv, falling back to web player' }, err);
+        setAudioPlayerFallback(true);
+    }
+});
 
 ipcMain.on('player-quit', async () => {
     // stop() also drives playlist-pos to -1; suppress before that so reload does not look like a track end.

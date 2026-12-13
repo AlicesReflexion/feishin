@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import {
     createSpectrumParser,
     spectrumFilter,
+    spectrumHz,
+    spectrumTag,
 } from '../src/main/features/core/player/mpv-spectrum.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'feishin-spectrum-'));
@@ -29,7 +31,7 @@ function probe(rate, format) {
     run(
         '--oac=flac',
         '--o=' + input,
-        `av://lavfi:aevalsrc='0.1*(${tones})':s=${rate}:d=4,aformat=sample_fmts=${format}:channel_layouts=stereo`,
+        `av://lavfi:aevalsrc='0.1*(${tones})|0.05*(${tones})':s=${rate}:d=4,aformat=sample_fmts=${format}:channel_layouts=stereo`,
     );
 
     function decode(filters) {
@@ -63,7 +65,7 @@ function probe(rate, format) {
             .filter(Boolean);
         // The encoder can leave a partial final window. Verify each full window's PTS.
         assert.ok(frames.length >= 79 && frames.length <= 81, `Got ${frames.length} windows`);
-        frames.forEach((frame, index) => assert.equal(frame.time, index / 20));
+        frames.forEach((frame, index) => assert.equal(frame.time, index / spectrumHz));
         for (let i = 0; i < 8; i++) {
             const { db, time } = frames[i * 10 + 3];
             assert.equal(time, i / 2 + 0.15);
@@ -81,7 +83,29 @@ function probe(rate, format) {
     }
 }
 
+function checkDroppedLines() {
+    const parse = createSpectrumParser();
+    const line = (text) => parse(`ametadata@${spectrumTag}: ${text}\n`);
+    const band = (n) => line(`lavfi.astats.${n}.RMS_level=${n === 1 ? '-inf' : '-160.00'}`);
+    for (const broken of [
+        [1, 3],
+        [1, 1],
+        [2, 1],
+    ]) {
+        line('frame:0 pts:0 pts_time:0');
+        for (const n of [...broken, 2, 3, 4, 5, 6, 7, 8]) assert.equal(band(n), undefined);
+    }
+    line('frame:1 pts:2400 pts_time:0.05');
+    band(1);
+    line('frame:2 pts:NOPTS pts_time:NOPTS');
+    for (let n = 2; n <= 8; n++) assert.equal(band(n), undefined);
+    line('frame:3 pts:7200 pts_time:0.15');
+    for (let n = 1; n < 8; n++) band(n);
+    assert.deepEqual(band(8), { db: Array(8).fill(-120), time: 0.15 });
+}
+
 try {
+    checkDroppedLines();
     probe(44100, 's16');
     probe(48000, 's16');
     probe(96000, 's32');

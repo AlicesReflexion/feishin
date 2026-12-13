@@ -12,7 +12,7 @@ const graph = [
         bands.map((_, i) => `[a${i}]`).join(''),
     ...bands.map((hz, i) => `[a${i}]bandpass=f=${hz}:t=o:w=1.1[b${i}]`),
     bands.map((_, i) => `[b${i}]`).join('') +
-        'join=inputs=8:channel_layout=7.1:map=' +
+        `join=inputs=${bands.length}:channel_layout=7.1:map=` +
         channels.map((channel, i) => `${i}.0-${channel}`).join('|') +
         `,asetnsamples=n=${sampleRate / spectrumHz}:p=0` +
         ',astats=metadata=1:measure_perchannel=RMS_level:measure_overall=none:reset=1' +
@@ -50,5 +50,6 @@ export function createSpectrumParser() {
             frame = undefined;
             return complete;
         }
+        return undefined;
     };
 }
