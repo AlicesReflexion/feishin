@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { set } from 'idb-keyval';
+import chunk from 'lodash/chunk';
 import filter from 'lodash/filter';
 import orderBy from 'lodash/orderBy';
 import md5 from 'md5';
@@ -175,11 +176,15 @@ const fetchSongsFromAlbumsOrArtists = async (
         artist.status === 200 ? (artist.body.artist.album ?? []).map((a) => a.id.toString()) : [],
     );
 
-    const songs = await Promise.all(
-        [...albumIds, ...artistAlbumIds].map((id) => fetchAlbumSongs(apiClientProps, id)),
-    );
-
-    return songs.flat();
+    // Subsonic needs one request per album. Bound concurrent reads and stop
+    // scheduling batches when a large discography is closed.
+    const songs: Song[] = [];
+    for (const ids of chunk([...albumIds, ...artistAlbumIds], 8)) {
+        apiClientProps.signal?.throwIfAborted();
+        const batch = await Promise.all(ids.map((id) => fetchAlbumSongs(apiClientProps, id)));
+        for (const album of batch) songs.push(...album);
+    }
+    return songs;
 };
 
 // const TRANSCODE_DIRECT_PLAY_PROFILES = [

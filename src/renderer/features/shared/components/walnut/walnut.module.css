@@ -636,3 +636,57 @@
         transition: none;
     }
 }
+
+.tabs {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    margin: 0 0 24px;
+    border-bottom: 1px solid var(--theme-colors-border);
+}
+
+.tab {
+    position: relative;
+    display: inline-flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 4px 1px 14px;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.tab:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.tab:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
+.tab[aria-pressed='true'] {
+    color: var(--theme-colors-primary);
+}
+
+.tab[aria-pressed='true']::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    content: '';
+    background: currentcolor;
+    border-radius: 1px;
+}
+
+.count {
+    font-size: 14px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.78;
+}

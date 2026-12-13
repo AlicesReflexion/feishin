@@ -22,11 +22,13 @@ export const artistPath = (albumArtistId: string) =>
 interface WalnutAlbumTileProps {
     album: Album;
     showYear?: boolean;
+    subtitle?: string;
 }
 
 export const WalnutAlbumTile = memo(function WalnutAlbumTile({
     album,
     showYear,
+    subtitle,
 }: WalnutAlbumTileProps) {
     return (
         <Link
@@ -54,7 +56,7 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
             </span>
             <span className={styles.tileTitle}>{album.name}</span>
             <span className={styles.tileSubtitle}>
-                {showYear ? album.releaseYear : album.albumArtistName}
+                {subtitle ?? (showYear ? album.releaseYear : album.albumArtistName)}
             </span>
         </Link>
     );

@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 
 import styles from './album-artist-detail-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
-import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
+import { artistsQueries, isVariousArtists } from '/@/renderer/features/artists/api/artists-api';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -104,13 +104,16 @@ const AlbumArtistDetailRoute = () => {
                 ? item
                 : undefined,
     });
-    const albumsQuery = useQuery(artistsQueries.albumArtistAlbums({ id: routeId, serverId }));
-    // Same key as the classic page: biography and related artists from Last.fm / the server
-    const infoQuery = useQuery(
-        artistsQueries.albumArtistInfo({ query: { id: routeId, limit: 10 }, serverId }),
-    );
-
     const artist = detailQuery.data;
+    const compilation = artist && isVariousArtists(artist.name);
+    const albumsQuery = useQuery({
+        ...artistsQueries.albumArtistAlbums({ id: routeId, serverId }),
+        enabled: !compilation,
+    });
+    const infoQuery = useQuery({
+        ...artistsQueries.albumArtistInfo({ query: { id: routeId, limit: 10 }, serverId }),
+        enabled: !!artist && !compilation,
+    });
     const albumItems = albumsQuery.data?.items;
     const albums = useMemo(
         () =>
@@ -124,6 +127,10 @@ const AlbumArtistDetailRoute = () => {
     if (!artist) {
         if (detailQuery.isError) throw detailQuery.error;
         return <Spinner container />;
+    }
+
+    if (compilation) {
+        return <Navigate replace state={{ item: artist }} to={AppRoute.LIBRARY_COMPILATIONS} />;
     }
 
     const favorite = artist.userFavorite;

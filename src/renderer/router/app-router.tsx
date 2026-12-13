@@ -17,6 +17,9 @@ const NowPlayingRoute = lazy(
 );
 
 const AlbumListRoute = lazy(() => import('/@/renderer/features/albums/routes/album-list-route'));
+const CompilationsRoute = lazy(
+    () => import('/@/renderer/features/albums/routes/compilations-route'),
+);
 
 const SongListRoute = lazy(() => import('/@/renderer/features/songs/routes/song-list-route'));
 const LibraryTracksRoute = lazy(
@@ -244,6 +247,10 @@ export const AppRouter = () => {
                                         <Route
                                             element={<NowPlayingRoute />}
                                             path={AppRoute.NOW_PLAYING}
+                                        />
+                                        <Route
+                                            element={<CompilationsRoute />}
+                                            path={AppRoute.LIBRARY_COMPILATIONS}
                                         />
                                         <Route path={AppRoute.LIBRARY_GENRES}>
                                             <Route element={<GenreListRoute />} index />

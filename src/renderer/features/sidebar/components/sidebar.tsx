@@ -88,13 +88,12 @@ export const Sidebar = () => {
                     to={AppRoute.HOME}
                 />
                 <NavItem
-                    activeIcon="favoriteFill"
-                    icon="favorite"
-                    label={t('page.sidebar.favorites')}
-                    match={[AppRoute.FAVORITES]}
-                    to={AppRoute.FAVORITES}
+                    activeIcon="userFill"
+                    icon="user"
+                    label={t('page.sidebar.artists')}
+                    match={[AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS]}
+                    to={AppRoute.LIBRARY_ALBUM_ARTISTS}
                 />
-                <div className={styles.kicker}>{t('page.sidebar.library')}</div>
                 <NavItem
                     activeIcon="albumFill"
                     icon="album"
@@ -103,11 +102,18 @@ export const Sidebar = () => {
                     to={AppRoute.LIBRARY_ALBUMS}
                 />
                 <NavItem
-                    activeIcon="userFill"
-                    icon="user"
-                    label={t('page.sidebar.artists')}
-                    match={[AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS]}
-                    to={AppRoute.LIBRARY_ALBUM_ARTISTS}
+                    activeIcon="layers"
+                    icon="layers"
+                    label={t('page.sidebar.compilations')}
+                    match={[AppRoute.LIBRARY_COMPILATIONS]}
+                    to={AppRoute.LIBRARY_COMPILATIONS}
+                />
+                <NavItem
+                    activeIcon="track"
+                    icon="track"
+                    label={t('page.sidebar.tracks')}
+                    match={[AppRoute.LIBRARY_TRACKS, AppRoute.LIBRARY_SONGS]}
+                    to={AppRoute.LIBRARY_TRACKS}
                 />
                 <NavItem
                     activeIcon="layoutGridFill"

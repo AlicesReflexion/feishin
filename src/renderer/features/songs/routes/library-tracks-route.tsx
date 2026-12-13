@@ -13,6 +13,7 @@ import {
     TrackSort,
     TrackSortMenu,
     trackSorts,
+    useTrackSort,
 } from '/@/renderer/features/songs/components/library-track-table';
 import styles from '/@/renderer/features/songs/components/library-track-table.module.css';
 import { useCurrentServer } from '/@/renderer/store';
@@ -38,6 +39,7 @@ const combineTracks = (results: UseQueryResult<SongListResponse>[]) => {
             last?.items.length === PAGE_SIZE &&
             (!last.totalRecordCount || byId.size < last.totalRecordCount),
         loading: results[0]?.isLoading,
+        loadingMore: results.length > 1 && results.at(-1)?.isLoading,
         retry: results.find((result) => result.isError)?.refetch,
         tracks: [...byId.values()],
     };
@@ -71,7 +73,10 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
             }),
         );
     }, [favorite, fetchAll, pages, serverId, sort]);
-    const { hasMore, loading, retry, tracks } = useQueries({ combine: combineTracks, queries });
+    const { hasMore, loading, loadingMore, retry, tracks } = useQueries({
+        combine: combineTracks,
+        queries,
+    });
 
     if (loading) return <Spinner container />;
     if (!tracks.length && !retry)
@@ -87,8 +92,14 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
                 <LibraryTrackTable
                     onMore={hasMore && !retry && !fetchAll ? () => setPages(pages + 1) : undefined}
                     onSort={onSort}
+                    sort={sort}
                     tracks={tracks}
                 />
+            )}
+            {loadingMore && (
+                <div className={walnut.more}>
+                    <Spinner size={20} />
+                </div>
             )}
             {retry && (
                 <div className={walnut.more}>
@@ -107,7 +118,7 @@ const LibraryTracks = () => {
     const server = useCurrentServer();
     const subsonic = server?.type === ServerType.SUBSONIC;
     const { favorite, favoriteButton } = useLibraryFavorites();
-    const [sort, setSort] = useState<TrackSort>('title');
+    const { onSort: setSort, sort } = useTrackSort('title');
     // search3 streams results in server order, without accepting a sort.
     const canSort = !subsonic || favorite;
     if (!server) return null;

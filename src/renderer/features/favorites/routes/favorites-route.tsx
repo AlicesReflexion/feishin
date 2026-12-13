@@ -408,19 +408,19 @@ const FavoritesRoute = () => {
                     </div>
                     <div
                         aria-label={t('page.favorites.title')}
-                        className={styles.tabs}
+                        className={walnut.tabs}
                         role="group"
                     >
                         {TABS.map(({ label, type }) => (
                             <button
                                 aria-pressed={tab === type}
-                                className={styles.tab}
+                                className={walnut.tab}
                                 key={type}
                                 onClick={() => setSearchParams({ type }, { replace: true })}
                                 type="button"
                             >
                                 {t(label, { count: 2 })}
-                                <span className={styles.count}>
+                                <span className={walnut.count}>
                                     {countQueries[type].data ?? ''}
                                 </span>
                             </button>

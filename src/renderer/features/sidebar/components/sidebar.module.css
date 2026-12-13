@@ -88,15 +88,6 @@
     fill: currentcolor;
 }
 
-.kicker {
-    margin: 39px 0 17px 18px;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
-    opacity: 0.85;
-}
-
 .footer {
     flex-shrink: 0;
     gap: 12px;

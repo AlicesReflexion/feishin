@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import formatDuration from 'format-duration';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { List, RowComponentProps } from 'react-window-v2';
 
 import styles from './library-track-table.module.css';
@@ -39,12 +39,28 @@ interface SortProps {
     sort: TrackSort;
 }
 
+export const useTrackSort = (fallback: TrackSort): SortProps => {
+    const [params, setParams] = useSearchParams();
+    const value = params.get('trackSort') as null | TrackSort;
+    const sort = value && Object.hasOwn(trackSorts, value) ? value : fallback;
+    const onSort = (next: TrackSort) => {
+        const updated = new URLSearchParams(params);
+        updated.set('trackSort', next);
+        setParams(updated, { replace: true });
+    };
+    return { onSort, sort };
+};
+
 export const TrackSortMenu = ({ onSort, sort }: SortProps) => {
     const { t } = useTranslation();
     return (
         <DropdownMenu position="bottom-end">
             <DropdownMenu.Target>
-                <button aria-label={t('common.sort')} className={walnut.sort} type="button">
+                <button
+                    aria-label={t('common.sort') + ' ' + t(trackSorts[sort].label)}
+                    className={walnut.sort}
+                    type="button"
+                >
                     {t(trackSorts[sort].label)}
                     <Icon icon="arrowDownS" size={17} />
                 </button>
@@ -159,10 +175,12 @@ const Track = ({
 export const LibraryTrackTable = ({
     onMore,
     onSort,
+    sort,
     tracks,
 }: {
     onMore?: () => void;
     onSort?: SortProps['onSort'];
+    sort?: TrackSort;
     tracks: Song[];
 }) => {
     const { t } = useTranslation();
@@ -173,8 +191,9 @@ export const LibraryTrackTable = ({
     const currentId = current?._serverId === tracks[0]?._serverId ? current?.id : undefined;
     const column = (key: TrackSort) =>
         onSort ? (
-            <button onClick={() => onSort(key)} type="button">
+            <button aria-pressed={sort === key} onClick={() => onSort(key)} type="button">
                 {t(trackSorts[key].label)}
+                {sort === key && <Icon icon="arrowUp" size={14} />}
             </button>
         ) : (
             t(trackSorts[key].label)

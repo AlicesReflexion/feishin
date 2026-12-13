@@ -749,9 +749,13 @@
             "logger": "Logger",
             "playerFilters": "Player Filters"
         },
+        "compilations": {
+            "empty": "No albums credited to Various Artists were found in this library."
+        },
         "sidebar": {
             "albumArtists": "Album Artists",
             "albums": "Albums",
+            "compilations": "Compilations",
             "collections": "Collections",
             "artists": "Artists",
             "favorites": "Favorites",
