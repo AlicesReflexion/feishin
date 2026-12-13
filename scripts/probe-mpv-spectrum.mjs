@@ -1,0 +1,87 @@
+// pnpm exec node scripts/probe-mpv-spectrum.mjs [path-to-mpv]
+// Uses MPV's FLAC encoder and file output. No audio device or music library needed.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+    createSpectrumParser,
+    spectrumFilter,
+} from '../src/main/features/core/player/mpv-spectrum.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'feishin-spectrum-'));
+const run = (...args) =>
+    execFileSync(process.argv[2] || 'mpv', ['--no-config', '--no-video', ...args], {
+        encoding: 'utf8',
+        timeout: 15000,
+        windowsHide: true,
+    });
+
+function probe(rate, format) {
+    const input = join(dir, `${rate}.flac`);
+    const output = join(dir, 'audio.raw');
+    const tones = [50, 110, 250, 550, 1200, 2700, 6000, 13500]
+        .map((hz, i) => `sin(2*PI*${hz}*t)*between(t,${i / 2},${i / 2 + 0.3})`)
+        .join('+');
+    run(
+        '--oac=flac',
+        '--o=' + input,
+        `av://lavfi:aevalsrc='0.1*(${tones})':s=${rate}:d=4,aformat=sample_fmts=${format}:channel_layouts=stereo`,
+    );
+
+    function decode(filters) {
+        const log = run(
+            '--ao=pcm',
+            '--ao-pcm-file=' + output,
+            '--ao-pcm-waveheader=no',
+            '--msg-level=ffmpeg=v',
+            '--af=' + filters.filter(Boolean).join(','),
+            input,
+        );
+        const pcm = readFileSync(output);
+        assert.ok(pcm.length > 0);
+        return { log, pcm };
+    }
+
+    for (const eq of ['', 'lavfi=[equalizer=f=250:width_type=o:w=1:g=-3],lavfi=[acompressor]']) {
+        const baseline = decode([eq]);
+        const { log, pcm } = decode([eq, spectrumFilter]);
+        assert.ok(pcm.equals(baseline.pcm), 'Decoded samples changed');
+        const formatLine = (text) => text.match(/AO: \[pcm\].+/)?.[0];
+        assert.ok(formatLine(log)?.includes(`${rate}Hz stereo`));
+        assert.equal(formatLine(log), formatLine(baseline.log));
+
+        const parse = createSpectrumParser();
+        const frames = log
+            .split(/\r?\n/)
+            .map((line) => parse(line.replace(/^\[ffmpeg\] /, '')))
+            .filter(Boolean);
+        // The encoder can leave a partial final window. Verify each full window's PTS.
+        assert.ok(frames.length >= 79 && frames.length <= 81, `Got ${frames.length} windows`);
+        frames.forEach((frame, index) => assert.equal(frame.time, index / 20));
+        for (let i = 0; i < 8; i++) {
+            const { db, time } = frames[i * 10 + 3];
+            assert.equal(time, i / 2 + 0.15);
+            assert.equal(db.indexOf(Math.max(...db)), i, 'Incorrect dominant band');
+            assert.ok(Math.max(...frames[i * 10 + 8].db) < -60, 'Expected silence');
+        }
+        console.log(
+            formatLine(log),
+            eq ? 'EQ + compressor' : 'dry',
+            pcm.length,
+            'identical bytes,',
+            frames.length,
+            'windows',
+        );
+    }
+}
+
+try {
+    probe(44100, 's16');
+    probe(96000, 's32');
+    probe(192000, 's32');
+} finally {
+    rmSync(dir, { force: true, recursive: true });
+}
