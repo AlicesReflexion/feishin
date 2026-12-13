@@ -374,7 +374,7 @@ const normalizeAlbum = (
         mbzId: null,
         mbzReleaseGroupId: null,
         missing: null,
-        name: item.name,
+        name: item.name || item.title || item.album || '',
         originalDate: releaseDate,
         originalYear: releaseYear,
         participants: getParticipants(item),

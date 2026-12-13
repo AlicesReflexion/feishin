@@ -546,6 +546,14 @@ const getStarred = z.object({
         .optional(),
 });
 
+const getStarred2 = z.object({
+    starred2: z.object({
+        album: z.array(albumListEntry).optional(),
+        artist: z.array(artistListEntry).optional(),
+        song: z.array(song).optional(),
+    }),
+});
+
 const getSongsByGenreParameters = z.object({
     count: z.number().optional(),
     genre: z.string(),
@@ -1019,6 +1027,7 @@ export const ssType = {
         getSong,
         getSongsByGenre,
         getStarred,
+        getStarred2,
         getTranscodeDecision,
         internetRadioStation,
         jukeboxControl,

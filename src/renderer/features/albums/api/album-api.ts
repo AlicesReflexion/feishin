@@ -41,6 +41,8 @@ export const albumQueries = {
                 args.query,
                 args.query?.artistIds?.length === 1 ? args.query?.artistIds[0] : undefined,
             ),
+            // The production default retries forever, hiding the grid's Retry button.
+            ...(args.query.favorite && { retry: 1 }),
             ...args.options,
         });
     },

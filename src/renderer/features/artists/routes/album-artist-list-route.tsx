@@ -26,7 +26,7 @@ import {
     WalnutTileSkeleton,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
+import { FILTER_KEYS, isVariousArtists } from '/@/renderer/features/shared/utils';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { sortAlbumArtistList } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
@@ -60,7 +60,8 @@ const combine = (results: UseQueryResult<AlbumArtistListResponse>[]) => {
     });
     // Stop on a short page, a page of repeats (servers that ignore the offset), or the total
     const total = lastPage?.totalRecordCount;
-    const items = [...byId.values()];
+    // Count every server result for pagination, but show compilations only in their own view.
+    const items = [...byId.values()].filter((artist) => !isVariousArtists(artist.name));
     return {
         hasMore:
             lastPage?.items.length === ARTIST_PAGE_SIZE &&

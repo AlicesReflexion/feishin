@@ -777,7 +777,8 @@ export const SubsonicController: InternalControllerEndpoint = {
         }
 
         if (query.favorite) {
-            const res = await ssApiClient(apiClientProps).getStarred({
+            // getStarred returns directory entries. The album grid needs ID3 names and IDs.
+            const res = await ssApiClient(apiClientProps).getStarred2({
                 query: {
                     musicFolderId: getLibraryId(query.musicFolderId),
                 },
@@ -788,7 +789,7 @@ export const SubsonicController: InternalControllerEndpoint = {
             }
 
             const allResults =
-                res.body.starred?.album?.map((album) =>
+                res.body.starred2?.album?.map((album) =>
                     ssNormalize.album(album, apiClientProps.server),
                 ) || [];
 
@@ -875,6 +876,13 @@ export const SubsonicController: InternalControllerEndpoint = {
     getAlbumListCount: async (args) => {
         const { apiClientProps, query } = args;
 
+        if (query.favorite && query.searchTerm) {
+            const matches = await SubsonicController.getAlbumList({
+                apiClientProps,
+                query: { ...query, limit: undefined, startIndex: 0 },
+            });
+            return matches.items.length;
+        }
         if (query.searchTerm) {
             let fetchNextPage = true;
             let startIndex = 0;
@@ -922,7 +930,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         }
 
         if (query.favorite) {
-            const res = await ssApiClient(apiClientProps).getStarred({
+            const res = await ssApiClient(apiClientProps).getStarred2({
                 query: {
                     musicFolderId: getLibraryId(query.musicFolderId),
                 },
@@ -932,7 +940,7 @@ export const SubsonicController: InternalControllerEndpoint = {
                 throw new Error('Failed to get album list');
             }
 
-            return (res.body.starred?.album || []).length || 0;
+            return res.body.starred2?.album?.length ?? 0;
         }
 
         let type = AlbumListSortType.ALPHABETICAL_BY_NAME;

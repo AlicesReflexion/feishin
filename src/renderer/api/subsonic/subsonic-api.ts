@@ -264,6 +264,14 @@ export const contract = c.router({
             200: ssType._response.getStarred,
         },
     },
+    getStarred2: {
+        method: 'GET',
+        path: 'getStarred2.view',
+        query: ssType._parameters.getStarred,
+        responses: {
+            200: ssType._response.getStarred2,
+        },
+    },
     getStructuredLyrics: {
         method: 'GET',
         path: 'getLyricsBySongId.view',
