@@ -20,6 +20,10 @@
     }
 }
 
+.drag-container-compact {
+    height: 28px;
+}
+
 .scroll-area :global(.os-scrollbar) {
     z-index: 200;
 }

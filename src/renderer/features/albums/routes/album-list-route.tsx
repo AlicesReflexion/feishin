@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link, useParams, useSearchParams } from 'react-router';
@@ -22,7 +23,7 @@ import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
-import { AlbumListQuery } from '/@/shared/types/domain-types';
+import { AlbumListQuery, ServerType } from '/@/shared/types/domain-types';
 
 interface CrumbProps {
     albumArtistId?: string;
@@ -64,16 +65,24 @@ const Crumb = ({ albumArtistId, artistId, serverId }: CrumbProps) => {
 const AlbumListRoute = () => {
     const { t } = useTranslation();
     const { albumArtistId, artistId, genreId } = useParams();
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const searchTerm = searchParams.get(FILTER_KEYS.SHARED.SEARCH_TERM) || undefined;
+    const sortParam = searchParams.get('sort') as AlbumSortKey | null;
     const server = useCurrentServer();
     const serverId = useCurrentServerId() ?? '';
     const scrollRef = useRef<HTMLDivElement>(null);
     const [storedSort, setSort] = useState(() => getAlbumSort(server?.type));
-    const sortKeys = albumSortKeys(server?.type);
-    // A sort persisted on another server may not exist on this one
-    const sort = sortKeys.includes(storedSort) ? storedSort : 'recentlyAdded';
     const resolvedArtistId = albumArtistId ?? artistId;
+    // Subsonic search/genre/artist album endpoints ignore sortBy, so don't disable pagination via random
+    const isSubsonicFiltered =
+        server?.type === ServerType.SUBSONIC && Boolean(searchTerm || genreId || resolvedArtistId);
+    const sortKeys = isSubsonicFiltered
+        ? albumSortKeys(server?.type).filter((key) => key !== 'random')
+        : albumSortKeys(server?.type);
+    // A sort from the URL overrides the saved default without clobbering it;
+    // a sort persisted on another server may not exist on this one
+    const urlSort = sortParam && sortKeys.includes(sortParam) ? sortParam : null;
+    const sort = urlSort ?? (sortKeys.includes(storedSort) ? storedSort : 'recentlyAdded');
 
     const filters = useMemo<Partial<AlbumListQuery>>(() => {
         if (resolvedArtistId) return { artistIds: [resolvedArtistId], searchTerm };
@@ -84,12 +93,17 @@ const AlbumListRoute = () => {
     const changeSort = (next: AlbumSortKey) => {
         setSort(next);
         setAlbumSort(next);
+        if (searchParams.has('sort')) {
+            const updated = new URLSearchParams(searchParams);
+            updated.delete('sort');
+            setSearchParams(updated, { replace: true });
+        }
     };
 
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader ref={scrollRef}>
-                <div className={walnut.page}>
+                <div className={clsx(walnut.page, walnut.pageWide)}>
                     {(resolvedArtistId || genreId) && (
                         <Crumb
                             albumArtistId={albumArtistId}

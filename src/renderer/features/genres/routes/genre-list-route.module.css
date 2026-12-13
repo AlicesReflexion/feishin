@@ -1,16 +1,10 @@
 .grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 22px;
 }
 
-@media (width < 860px) {
-    .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (width < 540px) {
+@container (width < 440px) {
     .grid {
         grid-template-columns: minmax(0, 1fr);
     }

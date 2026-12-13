@@ -1,5 +1,5 @@
-import { useQueries } from '@tanstack/react-query';
-import { RefObject, useEffect, useRef, useState } from 'react';
+import { useQueries, UseQueryResult } from '@tanstack/react-query';
+import { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './walnut-album-grid.module.css';
@@ -15,7 +15,7 @@ import {
     WalnutTileSkeleton,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { Album, AlbumListQuery } from '/@/shared/types/domain-types';
+import { Album, AlbumListQuery, AlbumListResponse } from '/@/shared/types/domain-types';
 
 interface WalnutAlbumGridProps {
     filters: Partial<AlbumListQuery>;
@@ -26,48 +26,73 @@ interface WalnutAlbumGridProps {
 
 const SKELETONS = Array.from({ length: 12 }, (_, i) => <WalnutTileSkeleton key={i} />);
 
+// Module-level combine keeps a stable identity so useQueries skips re-running on unrelated renders
+const combineAlbumPages = (results: UseQueryResult<AlbumListResponse>[]) => {
+    // A refetched page can overlap its neighbour, so keep the first copy of each album
+    const byId = new Map<string, Album>();
+    let lastPage = results[0]?.data;
+    let lastAdded = 0;
+    results.forEach(({ data }) => {
+        if (!data) return;
+        const before = byId.size;
+        data.items.forEach((album) => {
+            if (!byId.has(album.id)) byId.set(album.id, album);
+        });
+        lastPage = data;
+        lastAdded = byId.size - before;
+    });
+    // Stop on a short page, a page of repeats (servers that ignore the offset), or the total
+    const total = lastPage?.totalRecordCount;
+    return {
+        hasMore:
+            lastPage?.items.length === ALBUM_PAGE_SIZE &&
+            lastAdded > 0 &&
+            (total == null || total <= 0 || byId.size < total),
+        // Background refetches of loaded pages must not flash skeletons
+        isFetching: results.some((result) => result.isFetching && !result.data),
+        isLoading: results[0]?.isLoading ?? true,
+        isRefetching: results[0]?.isFetching ?? false,
+        items: [...byId.values()],
+        refresh: results[0]?.refetch,
+        retry: results.find((result) => result.isError)?.refetch,
+    };
+};
+
 // Paged album grid; key it on every input so a new filter or sort starts from page one
 export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAlbumGridProps) => {
     const { t } = useTranslation();
     const [pages, setPages] = useState(1);
     const sentinelRef = useRef<HTMLDivElement>(null);
+    const isRandom = sort === 'random';
+
+    // Random sort reshuffles on every request, so keep one bounded batch with an explicit Refresh
+    const queries = useMemo(
+        () =>
+            isRandom
+                ? [
+                      {
+                          ...albumQueries.list({
+                              query: albumPageQuery(sort, 0, filters),
+                              serverId,
+                          }),
+                          refetchOnWindowFocus: false,
+                          staleTime: Infinity,
+                      },
+                  ]
+                : Array.from({ length: pages }, (_, page) =>
+                      albumQueries.list({ query: albumPageQuery(sort, page, filters), serverId }),
+                  ),
+        [filters, isRandom, pages, serverId, sort],
+    );
 
     // Plain list keys (not infinite) so optimistic favorite updates reach every page
     const paged = useQueries({
-        combine: (results) => {
-            // A refetched page can overlap its neighbour, so keep the first copy of each album
-            const byId = new Map<string, Album>();
-            let lastPage = results[0]?.data;
-            let lastAdded = 0;
-            results.forEach(({ data }) => {
-                if (!data) return;
-                const before = byId.size;
-                data.items.forEach((album) => {
-                    if (!byId.has(album.id)) byId.set(album.id, album);
-                });
-                lastPage = data;
-                lastAdded = byId.size - before;
-            });
-            // Stop on a short page, a page of repeats (servers that ignore the offset), or the total
-            const total = lastPage?.totalRecordCount;
-            return {
-                hasMore:
-                    lastPage?.items.length === ALBUM_PAGE_SIZE &&
-                    lastAdded > 0 &&
-                    (total == null || total <= 0 || byId.size < total),
-                // Background refetches of loaded pages must not flash skeletons
-                isFetching: results.some((result) => result.isFetching && !result.data),
-                isLoading: results[0]?.isLoading ?? true,
-                items: [...byId.values()],
-                retry: results.find((result) => result.isError)?.refetch,
-            };
-        },
-        queries: Array.from({ length: pages }, (_, page) =>
-            albumQueries.list({ query: albumPageQuery(sort, page, filters), serverId }),
-        ),
+        combine: combineAlbumPages,
+        queries,
     });
 
-    const canLoadMore = paged.hasMore && !paged.isFetching && !paged.retry;
+    const hasMore = !isRandom && paged.hasMore;
+    const canLoadMore = hasMore && !paged.isFetching && !paged.retry;
 
     // Loads the next page while the end of the grid is still a screen away
     useEffect(() => {
@@ -110,8 +135,19 @@ export const WalnutAlbumGrid = ({ filters, scrollRef, serverId, sort }: WalnutAl
                         {t('common.retry')}
                     </button>
                 </div>
+            ) : isRandom ? (
+                <div className={walnut.more}>
+                    <button
+                        className={walnut.moreButton}
+                        disabled={paged.isRefetching}
+                        onClick={() => paged.refresh?.()}
+                        type="button"
+                    >
+                        {t('common.refresh')}
+                    </button>
+                </div>
             ) : (
-                paged.hasMore && (
+                hasMore && (
                     <div className={walnut.more}>
                         <button
                             className={walnut.moreButton}

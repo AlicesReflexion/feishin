@@ -1,5 +1,6 @@
 import { useQueries, useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import clsx from 'clsx';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -175,12 +176,18 @@ const FavoriteTracks = ({ count, serverId }: PagedProps) => {
     const currentSong = usePlayerSong();
     const isPlaying = usePlayerStatus() === PlayerStatus.PLAYING;
 
+    const queries = useMemo(
+        () =>
+            pageArgs(pages).map((page) => ({
+                ...songsQueries.list({ query: { ...SONG_QUERY, ...page }, serverId }),
+                staleTime: 0,
+            })),
+        [pages, serverId],
+    );
+
     const songs = useQueries({
-        combine: (results) => combinePages(results),
-        queries: pageArgs(pages).map((page) => ({
-            ...songsQueries.list({ query: { ...SONG_QUERY, ...page }, serverId }),
-            staleTime: 0,
-        })),
+        combine: combinePages,
+        queries,
     });
 
     const isCurrent = (song: Song) =>
@@ -228,12 +235,18 @@ const FavoriteTracks = ({ count, serverId }: PagedProps) => {
 
 const FavoriteAlbums = ({ count, serverId }: PagedProps) => {
     const [pages, setPages] = useState(1);
+    const queries = useMemo(
+        () =>
+            pageArgs(pages).map((page) => ({
+                ...albumQueries.list({ query: { ...ALBUM_QUERY, ...page }, serverId }),
+                staleTime: 0,
+            })),
+        [pages, serverId],
+    );
+
     const albums = useQueries({
-        combine: (results) => combinePages(results),
-        queries: pageArgs(pages).map((page) => ({
-            ...albumQueries.list({ query: { ...ALBUM_QUERY, ...page }, serverId }),
-            staleTime: 0,
-        })),
+        combine: combinePages,
+        queries,
     });
 
     if (albums.isLoading) return <TabSkeleton tab={LibraryItem.ALBUM} />;
@@ -252,12 +265,21 @@ const FavoriteAlbums = ({ count, serverId }: PagedProps) => {
 
 const FavoriteArtists = ({ count, serverId }: PagedProps) => {
     const [pages, setPages] = useState(1);
+    const queries = useMemo(
+        () =>
+            pageArgs(pages).map((page) => ({
+                ...artistsQueries.albumArtistList({
+                    query: { ...ARTIST_QUERY, ...page },
+                    serverId,
+                }),
+                staleTime: 0,
+            })),
+        [pages, serverId],
+    );
+
     const artists = useQueries({
-        combine: (results) => combinePages(results),
-        queries: pageArgs(pages).map((page) => ({
-            ...artistsQueries.albumArtistList({ query: { ...ARTIST_QUERY, ...page }, serverId }),
-            staleTime: 0,
-        })),
+        combine: combinePages,
+        queries,
     });
 
     if (artists.isLoading) return <TabSkeleton tab={LibraryItem.ALBUM_ARTIST} />;
@@ -363,7 +385,7 @@ const FavoritesRoute = () => {
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader>
-                <div className={walnut.page}>
+                <div className={clsx(walnut.page, tab !== LibraryItem.SONG && walnut.pageWide)}>
                     <div className={walnut.pagehead}>
                         <h1 className={walnut.title}>{t('page.favorites.title')}</h1>
                         {tab === LibraryItem.SONG && !!count && (

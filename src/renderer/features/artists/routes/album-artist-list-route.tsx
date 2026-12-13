@@ -1,5 +1,6 @@
-import { useQueries } from '@tanstack/react-query';
-import { RefObject, useEffect, useRef, useState } from 'react';
+import { useQueries, UseQueryResult } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -27,7 +28,7 @@ import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
-import { AlbumArtist, ServerType } from '/@/shared/types/domain-types';
+import { AlbumArtist, AlbumArtistListResponse, ServerType } from '/@/shared/types/domain-types';
 
 interface ArtistGridProps {
     fetchAll: boolean;
@@ -44,9 +45,8 @@ const ArtistGrid = ({ fetchAll, scrollRef, searchTerm, serverId, sort }: ArtistG
     const [pages, setPages] = useState(1);
     const sentinelRef = useRef<HTMLDivElement>(null);
 
-    // Plain list keys (not infinite) so optimistic favorite updates reach every page
-    const paged = useQueries({
-        combine: (results) => {
+    const combine = useCallback(
+        (results: UseQueryResult<AlbumArtistListResponse>[]) => {
             // A refetched page can overlap its neighbour, so keep the first copy of each artist
             const byId = new Map<string, AlbumArtist>();
             let lastPage = results[0]?.data;
@@ -77,20 +77,32 @@ const ArtistGrid = ({ fetchAll, scrollRef, searchTerm, serverId, sort }: ArtistG
                 retry: results.find((result) => result.isError)?.refetch,
             };
         },
-        // Subsonic returns its whole artist index on every call, so fetch it once and reveal pages
-        queries: fetchAll
-            ? [
-                  artistsQueries.albumArtistList({
-                      query: { ...artistPageQuery(sort, 0, searchTerm), limit: undefined },
-                      serverId,
-                  }),
-              ]
-            : Array.from({ length: pages }, (_, page) =>
-                  artistsQueries.albumArtistList({
-                      query: artistPageQuery(sort, page, searchTerm),
-                      serverId,
-                  }),
-              ),
+        [fetchAll, pages],
+    );
+
+    // Subsonic returns its whole artist index on every call, so fetch it once and reveal pages
+    const queries = useMemo(
+        () =>
+            fetchAll
+                ? [
+                      artistsQueries.albumArtistList({
+                          query: { ...artistPageQuery(sort, 0, searchTerm), limit: undefined },
+                          serverId,
+                      }),
+                  ]
+                : Array.from({ length: pages }, (_, page) =>
+                      artistsQueries.albumArtistList({
+                          query: artistPageQuery(sort, page, searchTerm),
+                          serverId,
+                      }),
+                  ),
+        [fetchAll, pages, searchTerm, serverId, sort],
+    );
+
+    // Plain list keys (not infinite) so optimistic favorite updates reach every page
+    const paged = useQueries({
+        combine,
+        queries,
     });
 
     const canLoadMore = paged.hasMore && !paged.isFetching && !paged.retry;
@@ -175,7 +187,7 @@ const AlbumArtistListRoute = () => {
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader ref={scrollRef}>
-                <div className={walnut.page}>
+                <div className={clsx(walnut.page, walnut.pageWide)}>
                     <div className={walnut.pagehead}>
                         <h1 className={walnut.title}>{t('entity.artist', { count: 2 })}</h1>
                         {sortKeys.length > 1 && (

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -6,7 +7,7 @@ import styles from './home-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
-import { albumQueries } from '/@/renderer/features/albums/api/album-api';
+import { albumQueries, albumSortKeys } from '/@/renderer/features/albums/api/album-api';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -17,8 +18,10 @@ import {
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
+import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer } from '/@/renderer/store';
 import { HomeItem } from '/@/renderer/store/settings.store';
+import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import {
     Album,
@@ -29,7 +32,8 @@ import {
     SortOrder,
 } from '/@/shared/types/domain-types';
 
-const RECENT_COUNT = 4;
+const RECENT_COUNT = 5;
+const COMPACT_COUNT = 12;
 
 // Jellyfin cannot sort albums by play date, so derive them from recently played songs
 const useRecentlyPlayedAlbums = (serverId: string, serverType?: ServerType) => {
@@ -145,7 +149,7 @@ const HomeRoute = () => {
     const recentlyAdded = useQuery(
         albumQueries.list({
             query: {
-                limit: 6,
+                limit: COMPACT_COUNT,
                 sortBy: AlbumListSort.RECENTLY_ADDED,
                 sortOrder: SortOrder.DESC,
                 startIndex: 0,
@@ -154,19 +158,51 @@ const HomeRoute = () => {
         }),
     );
 
+    const randomAlbums = useQuery({
+        ...albumQueries.list({
+            query: {
+                limit: COMPACT_COUNT,
+                sortBy: AlbumListSort.RANDOM,
+                sortOrder: SortOrder.ASC,
+                startIndex: 0,
+            },
+            serverId,
+        }),
+        queryKey: [serverId, 'home', 'album', HomeItem.RANDOM],
+        refetchOnWindowFocus: false,
+        staleTime: Infinity,
+    });
+
+    const canSortRecentlyPlayed = albumSortKeys(server?.type).includes('recentlyPlayed');
+
     const isEmpty =
         recentlyAdded.isSuccess &&
         recentlyAdded.data.items.length === 0 &&
-        !recentlyPlayed.isLoading &&
-        !recentlyPlayed.isError &&
+        recentlyPlayed.isSuccess &&
         recentlyPlayed.items.length === 0;
 
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader>
-                <div className={walnut.page}>
+                <div className={clsx(walnut.page, styles.homePage)}>
                     <div className={walnut.pagehead}>
-                        <h1 className={walnut.title}>{t('page.home.recentlyPlayed')}</h1>
+                        <h1 className={walnut.title}>
+                            {canSortRecentlyPlayed ? (
+                                <Link
+                                    className={styles.sectionLink}
+                                    to={`${AppRoute.LIBRARY_ALBUMS}?sort=recentlyPlayed`}
+                                >
+                                    {t('page.home.recentlyPlayed')}
+                                    <Icon
+                                        className={styles.sectionChevron}
+                                        icon="arrowRightS"
+                                        size={28}
+                                    />
+                                </Link>
+                            ) : (
+                                t('page.home.recentlyPlayed')
+                            )}
+                        </h1>
                     </div>
                     {isEmpty ? (
                         <p className={walnut.empty}>{t('page.home.empty')}</p>
@@ -177,7 +213,7 @@ const HomeRoute = () => {
                             ) : recentlyPlayed.isSuccess && !recentlyPlayed.items.length ? (
                                 <p className={walnut.empty}>{t('page.home.emptyRecentlyPlayed')}</p>
                             ) : (
-                                <div className={walnut.albumGrid}>
+                                <div className={styles.playedGrid}>
                                     {recentlyPlayed.isLoading
                                         ? Array.from({ length: RECENT_COUNT }, (_, i) => (
                                               <WalnutTileSkeleton key={i} />
@@ -187,18 +223,70 @@ const HomeRoute = () => {
                                           ))}
                                 </div>
                             )}
-                            <h2 className={`${walnut.heading} ${styles.recentlyAdded}`}>
-                                {t('page.home.recentlyAdded')}
-                            </h2>
+                            <div className={styles.sectionHead}>
+                                <h2 className={walnut.heading}>
+                                    <Link
+                                        className={styles.sectionLink}
+                                        to={`${AppRoute.LIBRARY_ALBUMS}?sort=recentlyAdded`}
+                                    >
+                                        {t('page.home.recentlyAdded')}
+                                        <Icon
+                                            className={styles.sectionChevron}
+                                            icon="arrowRightS"
+                                            size={22}
+                                        />
+                                    </Link>
+                                </h2>
+                            </div>
                             {recentlyAdded.isError ? (
                                 <p className={walnut.empty}>{t('error.genericError')}</p>
                             ) : (
                                 <div className={styles.recent}>
                                     {recentlyAdded.isLoading
-                                        ? Array.from({ length: 6 }, (_, i) => (
+                                        ? Array.from({ length: COMPACT_COUNT }, (_, i) => (
                                               <Skeleton borderRadius="5px" height={60} key={i} />
                                           ))
                                         : recentlyAdded.data?.items.map((album) => (
+                                              <CompactAlbum album={album} key={album.id} />
+                                          ))}
+                                </div>
+                            )}
+                            <div className={styles.sectionHead}>
+                                <h2 className={walnut.heading}>
+                                    <Link
+                                        className={styles.sectionLink}
+                                        to={`${AppRoute.LIBRARY_ALBUMS}?sort=random`}
+                                    >
+                                        {t('page.home.randomAlbums')}
+                                        <Icon
+                                            className={styles.sectionChevron}
+                                            icon="arrowRightS"
+                                            size={22}
+                                        />
+                                    </Link>
+                                </h2>
+                                <button
+                                    aria-label={t('common.refresh')}
+                                    className={clsx(
+                                        styles.refreshButton,
+                                        randomAlbums.isFetching && styles.spinning,
+                                    )}
+                                    disabled={randomAlbums.isFetching}
+                                    onClick={() => randomAlbums.refetch()}
+                                    type="button"
+                                >
+                                    <Icon icon="refresh" size={20} />
+                                </button>
+                            </div>
+                            {randomAlbums.isError ? (
+                                <p className={walnut.empty}>{t('error.genericError')}</p>
+                            ) : (
+                                <div className={styles.recent}>
+                                    {randomAlbums.isLoading
+                                        ? Array.from({ length: COMPACT_COUNT }, (_, i) => (
+                                              <Skeleton borderRadius="5px" height={60} key={i} />
+                                          ))
+                                        : randomAlbums.data?.items.map((album) => (
                                               <CompactAlbum album={album} key={album.id} />
                                           ))}
                                 </div>

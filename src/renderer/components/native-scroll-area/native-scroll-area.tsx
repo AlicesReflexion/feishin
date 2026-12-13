@@ -83,7 +83,15 @@ const BaseNativeScrollArea = forwardRef(
 
         return (
             <>
-                {windowBarStyle === Platform.WEB && <div className={styles.dragContainer} />}
+                {windowBarStyle === Platform.WEB && (
+                    <div
+                        className={
+                            noHeader
+                                ? `${styles.dragContainer} ${styles.dragContainerCompact}`
+                                : styles.dragContainer
+                        }
+                    />
+                )}
                 {!noHeader && pageHeaderProps && (
                     <PageHeader
                         animated

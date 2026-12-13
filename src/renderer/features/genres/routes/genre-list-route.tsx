@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { CSSProperties, memo, ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link } from 'react-router';
@@ -223,7 +224,7 @@ const GenreListRoute = () => {
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader>
-                <div className={walnut.page}>
+                <div className={clsx(walnut.page, walnut.pageWide)}>
                     <div className={walnut.pagehead}>
                         <h1 className={walnut.title}>{t('page.genreList.title')}</h1>
                         {hasAlbumCounts && (

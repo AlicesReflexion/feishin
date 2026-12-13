@@ -49,7 +49,9 @@ const TrackList = ({ songs: ordered }: TrackListProps) => {
     const discs = useMemo(() => {
         const byDisc = new Map<number, Song[]>();
         ordered.forEach((song) => {
-            byDisc.set(song.discNumber, [...(byDisc.get(song.discNumber) ?? []), song]);
+            const list = byDisc.get(song.discNumber);
+            if (list) list.push(song);
+            else byDisc.set(song.discNumber, [song]);
         });
         return [...byDisc.values()];
     }, [ordered]);
@@ -207,7 +209,6 @@ const AlbumDetailRoute = () => {
                                             ? 'action.removeFromFavorites'
                                             : 'action.addToFavorites',
                                     )}
-                                    aria-pressed={favorite}
                                     className={styles.round}
                                     data-liked={favorite || undefined}
                                     onClick={() =>

@@ -679,6 +679,7 @@
             "newlyAdded": "Newly added releases",
             "empty": "Your library is empty. Albums appear here once your server has scanned some music.",
             "emptyRecentlyPlayed": "Albums you play will show up here.",
+            "randomAlbums": "Random albums",
             "recentlyAdded": "Recently added",
             "recentlyPlayed": "Recently played",
             "recentlyReleased": "Recently released",

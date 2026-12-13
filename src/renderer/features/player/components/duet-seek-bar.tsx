@@ -1,27 +1,36 @@
 import clsx from 'clsx';
 import formatDuration from 'format-duration';
-import { useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './playerbar.module.css';
 
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { useIsRadioActive } from '/@/renderer/features/radio/hooks/use-radio-player';
-import { usePlayerSongProperties, usePlayerTimestamp } from '/@/renderer/store';
+import { usePlayerSongProperties, usePlayerStatus } from '/@/renderer/store';
+import { subscribePlayerProgress, useTimestampStoreBase } from '/@/renderer/store/timestamp.store';
 import { Slider } from '/@/shared/components/slider/slider';
 import { PlaybackSelectors } from '/@/shared/constants/playback-selectors';
+import { PlayerStatus } from '/@/shared/types/types';
 
 const SEEK_RESOLVE_MS = 1000;
 
-// Owns the 500ms timestamp poll so only this component re-renders on progress.
+// Subscribes directly to timestamp updates so only this bar re-renders on progress
+// and glides smoothly between ticks at the backend's actual update cadence.
 export const DuetSeekBar = () => {
     const { t } = useTranslation();
     const { duration, id } = usePlayerSongProperties(['duration', 'id']);
+    const isPlaying = usePlayerStatus() === PlayerStatus.PLAYING;
+    const reduceMotion = useReducedMotion();
     const isRadioActive = useIsRadioActive();
-    const currentTime = usePlayerTimestamp();
     const { mediaSeekToTimestamp } = usePlayer();
     const [isSeeking, setIsSeeking] = useState(false);
     const [seekValue, setSeekValue] = useState(0);
+    const [{ currentTime, durationMs, targetTime }, setProgress] = useState(() => {
+        const initial = useTimestampStoreBase.getState().timestamp;
+        return { currentTime: initial, durationMs: 0, targetTime: initial };
+    });
     const releasedRef = useRef(false);
     const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -29,6 +38,31 @@ export const DuetSeekBar = () => {
         releasedRef.current = false;
         clearTimeout(timeoutRef.current);
     };
+
+    useEffect(() => {
+        let prevTime = useTimestampStoreBase.getState().timestamp;
+        let prevAt = performance.now();
+
+        setProgress({ currentTime: prevTime, durationMs: 0, targetTime: prevTime });
+
+        return subscribePlayerProgress(({ timestamp }) => {
+            const now = performance.now();
+            const delta = timestamp - prevTime;
+            const wallDelta = now - prevAt;
+
+            // Coalesce high-frequency web-player transition ticks (~10ms) to avoid render churn
+            if (delta > 0 && delta <= 0.5 && wallDelta < 120) return;
+
+            prevTime = timestamp;
+            prevAt = now;
+            const isContinuous = delta > 0 && delta <= 2.5 && wallDelta <= 1500;
+            setProgress({
+                currentTime: timestamp,
+                durationMs: isContinuous ? Math.round(wallDelta) : 0,
+                targetTime: isContinuous ? timestamp + delta : timestamp,
+            });
+        });
+    }, [id, isPlaying]);
 
     // Same guard as PlayerbarSeekSlider: hold the dragged value until playback
     // catches up after release, so the thumb never snaps back. The timeout covers
@@ -61,8 +95,17 @@ export const DuetSeekBar = () => {
 
     if (!max) return selectors;
 
+    const animate = !reduceMotion && isPlaying && !isSeeking && durationMs > 0;
+
     return (
-        <div className={styles.seek} onClick={(e) => e.stopPropagation()}>
+        <div
+            className={styles.seek}
+            data-smooth={animate ? 'true' : undefined}
+            onClick={(e) => e.stopPropagation()}
+            style={
+                animate ? ({ '--seek-duration': `${durationMs}ms` } as CSSProperties) : undefined
+            }
+        >
             {selectors}
             <Slider
                 classNames={{
@@ -72,7 +115,7 @@ export const DuetSeekBar = () => {
                     thumb: styles.seekThumb,
                     track: styles.seekTrack,
                 }}
-                label={(value) => formatDuration(value * 1000)}
+                label={(value) => formatDuration((isSeeking ? value : currentTime) * 1000)}
                 max={max}
                 min={0}
                 onChange={(value) => {
@@ -90,7 +133,7 @@ export const DuetSeekBar = () => {
                 size={4}
                 step={1}
                 thumbLabel={t('player.seek')}
-                value={isSeeking ? seekValue : Math.min(currentTime, max)}
+                value={isSeeking ? seekValue : Math.min(animate ? targetTime : currentTime, max)}
             />
         </div>
     );

@@ -18,10 +18,10 @@ import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import {
     useAutoDJSettings,
     useHotkeySettings,
-    usePlayerData,
     usePlayerRepeat,
     usePlayerShuffle,
-    usePlayerSong,
+    usePlayerSongProperties,
+    usePlayerStoreBase,
     useSetFullScreenPlayerStore,
     useVolumeWheelStep,
 } from '/@/renderer/store';
@@ -33,22 +33,18 @@ import { useThrottledCallback } from '/@/shared/hooks/use-throttled-callback';
 import { LibraryItem, QueueSong } from '/@/shared/types/domain-types';
 import { PlayerRepeat, PlayerShuffle } from '/@/shared/types/types';
 
-export const PlayerbarUtilities = () => {
-    usePlayerbarHotkeys();
+export const PlayerbarUtilities = () => (
+    <div className={styles.utilities}>
+        <PlayerbarHotkeys />
+        <FavoriteButton />
+        <DlnaCastButton />
+        <OverflowMenu />
+    </div>
+);
 
-    return (
-        <div className={styles.utilities}>
-            <FavoriteButton />
-            <DlnaCastButton />
-            <OverflowMenu />
-        </div>
-    );
-};
-
-// Keyboard-only controls whose buttons no longer live in the bar.
-const usePlayerbarHotkeys = () => {
+// Keyboard-only controls isolated from the bar so song/volume changes don't re-render cast/menu.
+const PlayerbarHotkeys = () => {
     const { bindings } = useHotkeySettings();
-    const currentSong = usePlayerSong();
     const setRating = useSetRating();
     const volumeWheelStep = useVolumeWheelStep();
     const { decreaseVolume, increaseVolume, mediaToggleMute } = usePlayer();
@@ -57,6 +53,7 @@ const usePlayerbarHotkeys = () => {
     const volumeUp = useThrottledCallback(() => increaseVolume(volumeWheelStep), 100);
 
     const rate = (rating: number) => {
+        const currentSong = usePlayerStoreBase.getState().getCurrentSong();
         if (!currentSong) return;
         setRating(currentSong._serverId, [currentSong.id], LibraryItem.SONG, rating);
     };
@@ -75,18 +72,26 @@ const usePlayerbarHotkeys = () => {
         [local(bindings.rate4), () => rate(4)],
         [local(bindings.rate5), () => rate(5)],
     ]);
+
+    return null;
 };
 
 const FavoriteButton = () => {
     const { t } = useTranslation();
-    const currentSong = usePlayerSong();
-    const { previousSong } = usePlayerData();
+    const {
+        _serverId: serverId,
+        id: songId,
+        userFavorite,
+    } = usePlayerSongProperties(['_serverId', 'id', 'userFavorite']);
     const { bindings } = useHotkeySettings();
     const isRadioActive = useIsRadioActive();
     const createFavorite = useCreateFavorite({});
     const deleteFavorite = useDeleteFavorite({});
 
-    const setFavorite = (song: QueueSong | undefined, favorite: boolean) => {
+    const setFavorite = (
+        song: Pick<QueueSong, '_serverId' | 'id'> | undefined,
+        favorite: boolean,
+    ) => {
         if (!song?.id) return;
         const args = {
             apiClientProps: { serverId: song._serverId || '' },
@@ -96,37 +101,53 @@ const FavoriteButton = () => {
         else deleteFavorite.mutate(args);
     };
 
+    const getPreviousSong = () => usePlayerStoreBase.getState().getPlayerData().previousSong;
+
     const local = (binding: { hotkey: string; isGlobal: boolean }) =>
         binding.isGlobal ? '' : binding.hotkey;
 
     useHotkeys([
-        [local(bindings.favoriteCurrentAdd), () => setFavorite(currentSong, true)],
-        [local(bindings.favoriteCurrentRemove), () => setFavorite(currentSong, false)],
+        [
+            local(bindings.favoriteCurrentAdd),
+            () => setFavorite(usePlayerStoreBase.getState().getCurrentSong(), true),
+        ],
+        [
+            local(bindings.favoriteCurrentRemove),
+            () => setFavorite(usePlayerStoreBase.getState().getCurrentSong(), false),
+        ],
         [
             local(bindings.favoriteCurrentToggle),
-            () => setFavorite(currentSong, !currentSong?.userFavorite),
+            () => {
+                const song = usePlayerStoreBase.getState().getCurrentSong();
+                setFavorite(song, !song?.userFavorite);
+            },
         ],
-        [local(bindings.favoritePreviousAdd), () => setFavorite(previousSong, true)],
-        [local(bindings.favoritePreviousRemove), () => setFavorite(previousSong, false)],
+        [local(bindings.favoritePreviousAdd), () => setFavorite(getPreviousSong(), true)],
+        [local(bindings.favoritePreviousRemove), () => setFavorite(getPreviousSong(), false)],
         [
             local(bindings.favoritePreviousToggle),
-            () => setFavorite(previousSong, !previousSong?.userFavorite),
+            () => {
+                const song = getPreviousSong();
+                setFavorite(song, !song?.userFavorite);
+            },
         ],
     ]);
 
-    const isFavorite = Boolean(currentSong?.userFavorite);
+    const isFavorite = Boolean(userFavorite);
 
     return (
         <ActionIcon
             aria-label={isFavorite ? t('player.unfavorite') : t('player.favorite')}
-            disabled={isRadioActive || !currentSong?.id}
+            disabled={isRadioActive || !songId}
             icon="favorite"
             iconProps={{
                 color: isFavorite ? 'primary' : undefined,
                 fill: isFavorite ? 'primary' : undefined,
                 size: 'xl',
             }}
-            onClick={() => setFavorite(currentSong, !isFavorite)}
+            onClick={() =>
+                songId && setFavorite({ _serverId: serverId ?? '', id: songId }, !isFavorite)
+            }
             size="lg"
             stopsPropagation
             tooltip={{

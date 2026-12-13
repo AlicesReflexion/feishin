@@ -47,6 +47,7 @@
 
 .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     align-items: center;
     margin-top: 15px;
@@ -110,13 +111,14 @@
     letter-spacing: normal;
 }
 
-@media (width < 640px) {
+@container (width < 600px) {
     .intro {
         flex-direction: column;
         align-items: flex-start;
     }
 
-    .profile-text h1 {
+    .profile-text h1,
+    .profile-text h1[data-compact] {
         font-size: 34px;
     }
 }

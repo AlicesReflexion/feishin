@@ -25,6 +25,7 @@ import {
     useHotkeySettings,
     usePlayerbarOpenDrawer,
     usePlayerSong,
+    usePlayerSongProperties,
     usePlayerStatus,
     useSetFullScreenPlayerStore,
 } from '/@/renderer/store';
@@ -133,41 +134,50 @@ const NowPlaying = () => {
     };
 
     const hasStationArt = Boolean(currentStationArt?.imageId || currentStationArt?.imageUrl);
-    const imageClassName = clsx(styles.nowImage, PlaybackSelectors.playerCoverArt);
 
     const content = (
         <>
             {isRadioActive && hasStationArt ? (
-                <ItemImage
-                    className={imageClassName}
-                    enableDebounce={false}
-                    enableViewport={false}
-                    fetchPriority="high"
-                    id={currentStationArt?.imageId ?? undefined}
-                    itemType={LibraryItem.RADIO_STATION}
-                    serverId={currentStationArt?.serverId}
-                    src={currentStationArt?.imageUrl ?? ''}
-                    thumbHash={currentStationArt?.thumbHash ?? null}
-                    type="table"
-                />
+                <span className={styles.nowImage}>
+                    <ItemImage
+                        className={PlaybackSelectors.playerCoverArt}
+                        enableDebounce={false}
+                        enableViewport={false}
+                        fetchPriority="high"
+                        id={currentStationArt?.imageId ?? undefined}
+                        itemType={LibraryItem.RADIO_STATION}
+                        serverId={currentStationArt?.serverId}
+                        src={currentStationArt?.imageUrl ?? ''}
+                        thumbHash={currentStationArt?.thumbHash ?? null}
+                        type="table"
+                    />
+                </span>
             ) : isRadioActive ? (
-                <div className={clsx(imageClassName, styles.radioImage)}>
+                <div
+                    className={clsx(
+                        styles.nowImage,
+                        styles.radioImage,
+                        PlaybackSelectors.playerCoverArt,
+                    )}
+                >
                     <Icon color="muted" icon="radio" size="lg" />
                 </div>
             ) : (
-                <ItemImage
-                    blurHash={currentSong?.blurHash}
-                    className={imageClassName}
-                    enableDebounce={false}
-                    enableViewport={false}
-                    explicitStatus={currentSong?.explicitStatus}
-                    fetchPriority="high"
-                    id={currentSong?.imageId}
-                    itemType={LibraryItem.SONG}
-                    serverId={currentSong?._serverId}
-                    thumbHash={currentSong?.thumbHash}
-                    type="table"
-                />
+                <span className={styles.nowImage}>
+                    <ItemImage
+                        blurHash={currentSong?.blurHash}
+                        className={PlaybackSelectors.playerCoverArt}
+                        enableDebounce={false}
+                        enableViewport={false}
+                        explicitStatus={currentSong?.explicitStatus}
+                        fetchPriority="high"
+                        id={currentSong?.imageId}
+                        itemType={LibraryItem.SONG}
+                        serverId={currentSong?._serverId}
+                        thumbHash={currentSong?.thumbHash}
+                        type="table"
+                    />
+                </span>
             )}
             <span className={styles.nowText}>
                 <strong className={clsx(styles.nowTitle, PlaybackSelectors.songTitle)}>
@@ -201,7 +211,7 @@ const NowPlaying = () => {
 
 const Transport = () => {
     const { t } = useTranslation();
-    const { id: songId } = usePlayerSong() ?? {};
+    const { id: songId } = usePlayerSongProperties(['id']);
     const status = usePlayerStatus();
     const { mediaNext, mediaPrevious, mediaTogglePlayPause } = usePlayer();
     const isRadioActive = useIsRadioActive();

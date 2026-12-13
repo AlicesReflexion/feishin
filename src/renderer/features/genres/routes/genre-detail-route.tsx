@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -30,10 +31,10 @@ const GenreDetailRoute = () => {
     const scrollRef = useRef<HTMLDivElement>(null);
     const [storedSort, setSort] = useState(() => getAlbumSort(server?.type));
     const sortKeys = albumSortKeys(server?.type);
-    // A sort persisted on another server may not exist on this one
-    const sort = sortKeys.includes(storedSort) ? storedSort : 'recentlyAdded';
     // Subsonic's getAlbumList2 byGenre has no sort parameter
     const canSort = server?.type !== ServerType.SUBSONIC;
+    // A sort persisted on another server (or random on Subsonic) must not suppress pagination
+    const sort = canSort && sortKeys.includes(storedSort) ? storedSort : 'recentlyAdded';
 
     // Same key as the Genres list, so the name usually comes from cache
     const genres = useQuery(
@@ -62,7 +63,7 @@ const GenreDetailRoute = () => {
     return (
         <AnimatedPage>
             <NativeScrollArea noHeader ref={scrollRef}>
-                <div className={walnut.page}>
+                <div className={clsx(walnut.page, walnut.pageWide)}>
                     <div className={walnut.crumb}>
                         <Link to={AppRoute.LIBRARY_GENRES}>
                             <Icon icon="arrowLeftS" size={15} />

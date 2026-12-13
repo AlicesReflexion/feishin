@@ -93,6 +93,11 @@ export const ALBUM_SORTS = {
         sortBy: AlbumListSort.PLAY_COUNT,
         sortOrder: SortOrder.DESC,
     },
+    random: {
+        label: 'filter.random',
+        sortBy: AlbumListSort.RANDOM,
+        sortOrder: SortOrder.ASC,
+    },
     recentlyAdded: {
         label: 'filter.recentlyAdded',
         sortBy: AlbumListSort.RECENTLY_ADDED,
@@ -121,6 +126,7 @@ export const ALBUM_SORT_KEYS: AlbumSortKey[] = [
     'releaseYear',
     'recentlyPlayed',
     'mostPlayed',
+    'random',
 ];
 
 // Jellyfin has no recently played album sort
@@ -157,6 +163,7 @@ export const albumPageQuery = (
     filters: Partial<AlbumListQuery> = {},
 ): AlbumListQuery => ({
     ...filters,
+    ...(sort === 'recentlyPlayed' && { isRecentlyPlayed: true }),
     limit: ALBUM_PAGE_SIZE,
     sortBy: ALBUM_SORTS[sort].sortBy,
     sortOrder: ALBUM_SORTS[sort].sortOrder,
@@ -166,9 +173,11 @@ export const albumPageQuery = (
 // Warms the first All Albums page for the persisted sort, so pointer-down on the sidebar link
 // makes the list render from cache. The key matches the list route's first page.
 export const prefetchAlbumList = (serverId: string) => {
+    const sort = getAlbumSort(getServerById(serverId)?.type);
+    if (sort === 'random') return;
     queryClient.prefetchQuery({
         ...albumQueries.list({
-            query: albumPageQuery(getAlbumSort(getServerById(serverId)?.type), 0),
+            query: albumPageQuery(sort, 0),
             serverId,
         }),
         retry: false,

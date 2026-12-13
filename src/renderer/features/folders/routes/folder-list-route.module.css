@@ -1,29 +1,37 @@
 .crumb {
     display: flex;
     flex-wrap: wrap;
-    gap: 9px;
+    gap: 4px;
     align-items: center;
-    min-height: 22px;
-    margin: -12px 0 15px;
+    min-height: 32px;
+    margin: -14px 0 14px -8px;
     font-size: 16px;
     color: var(--theme-colors-foreground-muted);
 }
 
 .crumb button {
-    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 8px;
     font: inherit;
     color: inherit;
     cursor: pointer;
     background: none;
     border: 0;
-    border-radius: 4px;
+    border-radius: 6px;
+    transition:
+        color 0.15s,
+        background 0.15s;
 }
 
 .crumb button:hover {
     color: var(--theme-colors-foreground);
+    background: color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent);
 }
 
 .here {
+    padding: 4px 8px;
     color: var(--theme-colors-foreground);
 }
 
@@ -34,7 +42,7 @@
     margin-bottom: 28px;
 }
 
-@media (width < 820px) {
+@container (width < 680px) {
     .folder-grid {
         grid-template-columns: minmax(0, 1fr);
     }

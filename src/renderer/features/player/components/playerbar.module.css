@@ -14,6 +14,11 @@
         gap: 16px;
         padding: 3px 18px 0;
     }
+
+    @media (width < 960px) {
+        gap: 12px;
+        padding: 3px 14px 0;
+    }
 }
 
 /* Hidden text kept for browser extensions that read PlaybackSelectors */
@@ -72,6 +77,27 @@
     transition: opacity 0.15s;
 }
 
+.seek[data-smooth='true'] .seek-bar {
+    transition: width var(--seek-duration, 500ms) linear;
+}
+
+.seek[data-smooth='true'] .seek-thumb {
+    transition:
+        left var(--seek-duration, 500ms) linear,
+        right var(--seek-duration, 500ms) linear,
+        opacity 0.15s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .seek[data-smooth='true'] .seek-bar {
+        transition: none;
+    }
+
+    .seek[data-smooth='true'] .seek-thumb {
+        transition: opacity 0.15s;
+    }
+}
+
 .seek-label {
     font-variant-numeric: tabular-nums;
     color: var(--theme-colors-surface-foreground);
@@ -85,7 +111,7 @@
     flex-shrink: 0;
     gap: 15px;
     align-items: center;
-    width: clamp(190px, 21vw, 255px);
+    width: clamp(220px, 24vw, 360px);
     min-width: 0;
     padding: 0;
     font: inherit;
@@ -107,11 +133,16 @@
 }
 
 .now-image {
+    display: block;
     flex: none;
     width: 55px;
     height: 55px;
     overflow: hidden;
     border-radius: 5px;
+}
+
+.now-image img {
+    border-radius: 0;
 }
 
 .radio-image {
@@ -122,6 +153,7 @@
 
 .now-text {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
@@ -145,6 +177,32 @@
     color: var(--theme-colors-foreground-muted);
 }
 
+@media (width < 1100px) {
+    .now {
+        width: clamp(200px, 24vw, 280px);
+    }
+}
+
+@media (width < 960px) {
+    .now {
+        gap: 10px;
+        width: clamp(170px, 22vw, 220px);
+    }
+
+    .now-image {
+        width: 46px;
+        height: 46px;
+    }
+
+    .now-title {
+        font-size: 15px;
+    }
+
+    .now-artist {
+        font-size: 13px;
+    }
+}
+
 /* Transport */
 
 .transport {
@@ -154,7 +212,7 @@
     align-items: center;
 }
 
-.play {
+.transport .play[data-variant='transparent'] {
     --ai-size: 46px;
 
     width: 46px;
@@ -163,11 +221,23 @@
     min-height: 46px;
     color: var(--theme-colors-black);
     background: var(--theme-colors-primary);
+    border: none;
     border-radius: 50%;
     fill: var(--theme-colors-black);
 
     &:hover {
         background: var(--theme-colors-primary);
-        filter: brightness(1.09);
+    }
+
+    &:not(:disabled):hover {
+        color: var(--theme-colors-black);
+        background: var(--theme-colors-white);
+        fill: var(--theme-colors-black);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-colors-primary);
+        outline-offset: 3px;
+        border: none;
     }
 }

@@ -2,6 +2,7 @@ import { openModal } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import formatDuration from 'format-duration';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
@@ -13,10 +14,7 @@ import {
     getDisplayOffset,
     lyricsQueries,
 } from '/@/renderer/features/lyrics/api/lyrics-api';
-import {
-    getCurrentLyricIndex,
-    normalizeLyrics,
-} from '/@/renderer/features/lyrics/api/lyrics-utils';
+import { normalizeLyrics } from '/@/renderer/features/lyrics/api/lyrics-utils';
 import { openLyricsSettingsModal } from '/@/renderer/features/lyrics/utils/open-lyrics-settings-modal';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import {
@@ -78,7 +76,7 @@ const useCurrentLyrics = (): CurrentLyrics | null => {
         if (!selected || !('lyrics' in selected) || !selected.lyrics) return null;
 
         if (selectedSynced && Array.isArray(selected.lyrics)) {
-            const lines = normalizeLyrics(selected.lyrics);
+            const lines = normalizeLyrics(selected.lyrics).sort((a, b) => a.startMs - b.startMs);
             if (!lines.length) return null;
             return {
                 lines,
@@ -101,24 +99,50 @@ const useCurrentLyrics = (): CurrentLyrics | null => {
     }, [data, delayMs, isRadioActive, preferLocalLyrics]);
 };
 
+// Zero-allocation lookup for pre-normalized lines: O(1) during forward playback, O(log n) on seek.
+const findActiveLyricIndex = (lines: SynchronizedLyrics, timeMs: number, hint: number): number => {
+    const len = lines.length;
+    if (!len || timeMs < lines[0].startMs) return -1;
+
+    if (hint >= 0 && hint < len && lines[hint].startMs <= timeMs) {
+        if (hint + 1 >= len || timeMs < lines[hint + 1].startMs) return hint;
+        if (hint + 2 >= len || timeMs < lines[hint + 2].startMs) return hint + 1;
+    }
+
+    let lo = 0;
+    let hi = len - 1;
+    let match = -1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if (lines[mid].startMs <= timeMs) {
+            match = mid;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return match;
+};
+
 // Tracks the active synced line without re-rendering on every progress tick.
 const useActiveLyricIndex = (lines: SynchronizedLyrics, offsetMs: number) => {
-    const [index, setIndex] = useState(-1);
-    const indexRef = useRef(index);
+    const [state, setState] = useState({ direction: 1, index: -1 });
+    const indexRef = useRef(-1);
 
     useEffect(() => {
         const update = (timestamp: number) => {
-            const next = getCurrentLyricIndex(lines, timestamp * 1000 + offsetMs);
+            const next = findActiveLyricIndex(lines, timestamp * 1000 + offsetMs, indexRef.current);
             if (next === indexRef.current) return;
+            const direction = next >= indexRef.current ? 1 : -1;
             indexRef.current = next;
-            setIndex(next);
+            setState({ direction, index: next });
         };
 
         update(useTimestampStoreBase.getState().timestamp);
         return subscribePlayerProgress(({ timestamp }) => update(timestamp));
     }, [lines, offsetMs]);
 
-    return index;
+    return state;
 };
 
 export const DuetLyrics = () => {
@@ -163,6 +187,7 @@ export const DuetLyrics = () => {
 
     return (
         <button
+            aria-label={lyrics ? t('player.lyrics') : album || t('entity.album', { count: 1 })}
             className={clsx(styles.duet, styles.clickable)}
             onClick={(e) => {
                 e.stopPropagation();
@@ -175,6 +200,20 @@ export const DuetLyrics = () => {
     );
 };
 
+// Snappy exponential out curve, matching the fullscreen synchronized lyrics view.
+const LYRIC_EASE = [0.16, 1, 0.3, 1] as const;
+
+const LINE_VARIANTS = {
+    bottom: { opacity: 1, scale: 0.8, y: 33 },
+    exit: (direction: number) => ({
+        opacity: 0,
+        scale: direction >= 0 ? 1.02 : 0.76,
+        y: direction >= 0 ? -22 : 56,
+    }),
+    topActive: { opacity: 1, scale: 1, y: 4 },
+    topMuted: { opacity: 1, scale: 0.8, y: 4 },
+};
+
 const SyncedDuet = ({
     album,
     lines,
@@ -184,21 +223,80 @@ const SyncedDuet = ({
     lines: SynchronizedLyrics;
     offsetMs: number;
 }) => {
-    const index = useActiveLyricIndex(lines, offsetMs);
+    const { direction, index } = useActiveLyricIndex(lines, offsetMs);
+    const reduceMotion = useReducedMotion();
     const current = index >= 0 && index < lines.length ? lines[index] : undefined;
-    const next = lines.slice(index + 1).find((line) => line.text.trim());
+    let nextIndex = -1;
+    for (let i = index + 1; i < lines.length; i += 1) {
+        if (lines[i].text.trim()) {
+            nextIndex = i;
+            break;
+        }
+    }
+
+    const entries: {
+        active: boolean;
+        instrumental?: boolean;
+        key: number | string;
+        target: 'bottom' | 'topActive' | 'topMuted';
+        text: string;
+    }[] = [];
+
+    if (current) {
+        const trimmed = current.text.trim();
+        entries.push({
+            active: true,
+            instrumental: !trimmed,
+            key: index,
+            target: 'topActive',
+            text: trimmed || '♪',
+        });
+    } else if (album) {
+        entries.push({ active: false, key: 'album', target: 'topMuted', text: album });
+    }
+
+    if (nextIndex !== -1) {
+        entries.push({
+            active: false,
+            key: nextIndex,
+            target: 'bottom',
+            text: lines[nextIndex].text,
+        });
+    }
+
+    const transition = reduceMotion ? { duration: 0 } : { duration: 0.46, ease: LYRIC_EASE };
+
+    const getInitial = (entry: (typeof entries)[number]) => {
+        if (entry.instrumental) return { opacity: 0, scale: 0.94, y: 4 };
+        if (entry.target === 'bottom') {
+            return direction >= 0
+                ? { opacity: 0, scale: 0.76, y: 56 }
+                : { opacity: 0, scale: 0.8, y: 33 };
+        }
+        return direction >= 0
+            ? { opacity: 0, scale: 0.78, y: 56 }
+            : { opacity: 0, scale: 1.02, y: -22 };
+    };
 
     return (
-        <>
-            {current ? (
-                <b className={styles.current} key={index}>
-                    {current.text.trim() || '♪'}
-                </b>
-            ) : (
-                <small className={styles.album}>{album || ''}</small>
-            )}
-            <small className={styles.next}>{next?.text ?? ''}</small>
-        </>
+        <span aria-hidden="true" className={styles.stage}>
+            <AnimatePresence custom={direction} initial={false}>
+                {entries.map((entry) => (
+                    <motion.span
+                        animate={entry.target}
+                        className={clsx(styles.stageLine, entry.active && styles.stageActive)}
+                        custom={direction}
+                        exit="exit"
+                        initial={getInitial(entry)}
+                        key={entry.key}
+                        transition={transition}
+                        variants={LINE_VARIANTS}
+                    >
+                        {entry.text}
+                    </motion.span>
+                ))}
+            </AnimatePresence>
+        </span>
     );
 };
 
@@ -267,7 +365,7 @@ const MANUAL_SCROLL_PAUSE_MS = 3000;
 
 const SyncedSheet = ({ lines, offsetMs }: { lines: SynchronizedLyrics; offsetMs: number }) => {
     const { mediaSeekToTimestamp } = usePlayer();
-    const index = useActiveLyricIndex(lines, offsetMs);
+    const { index } = useActiveLyricIndex(lines, offsetMs);
     const containerRef = useRef<HTMLDivElement>(null);
     const pausedUntilRef = useRef(0);
 
