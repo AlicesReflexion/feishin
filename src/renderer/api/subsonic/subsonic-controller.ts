@@ -136,6 +136,14 @@ const fetchArtist = (apiClientProps: SsClientArgs, id: string) =>
         ssApiClient(props).getArtist({ query: { id } }),
     );
 
+// getStarred returns directory entries. The album grid needs ID3 names and IDs.
+const fetchStarredAlbums = (apiClientProps: SsClientArgs, musicFolderId?: string) =>
+    sharedRead(apiClientProps, `getStarred2:${musicFolderId ?? ''}`, async (props) => {
+        const res = await ssApiClient(props).getStarred2({ query: { musicFolderId } });
+        if (res.status !== 200) throw new Error('Failed to get album list');
+        return res.body.starred2?.album ?? [];
+    });
+
 const fetchAlbumSongs = async (apiClientProps: SsClientArgs, id: string): Promise<Song[]> => {
     const serverId = apiClientProps.server?.id;
 
@@ -777,21 +785,13 @@ export const SubsonicController: InternalControllerEndpoint = {
         }
 
         if (query.favorite) {
-            // getStarred returns directory entries. The album grid needs ID3 names and IDs.
-            const res = await ssApiClient(apiClientProps).getStarred2({
-                query: {
-                    musicFolderId: getLibraryId(query.musicFolderId),
-                },
-            });
-
-            if (res.status !== 200) {
-                throw new Error('Failed to get album list');
-            }
-
-            const allResults =
-                res.body.starred2?.album?.map((album) =>
-                    ssNormalize.album(album, apiClientProps.server),
-                ) || [];
+            const albums = await fetchStarredAlbums(
+                apiClientProps,
+                getLibraryId(query.musicFolderId),
+            );
+            const allResults = albums.map((album) =>
+                ssNormalize.album(album, apiClientProps.server),
+            );
 
             const term = query.searchTerm?.toLowerCase();
             const matches = term
@@ -877,11 +877,18 @@ export const SubsonicController: InternalControllerEndpoint = {
         const { apiClientProps, query } = args;
 
         if (query.favorite && query.searchTerm) {
+            // Reuse the list's search predicate without sorting all matches for a count.
             const matches = await SubsonicController.getAlbumList({
                 apiClientProps,
-                query: { ...query, limit: undefined, startIndex: 0 },
+                query: {
+                    ...query,
+                    limit: 1,
+                    sortBy: AlbumListSort.ID,
+                    sortOrder: SortOrder.ASC,
+                    startIndex: 0,
+                },
             });
-            return matches.items.length;
+            return matches.totalRecordCount ?? 0;
         }
         if (query.searchTerm) {
             let fetchNextPage = true;
@@ -930,17 +937,11 @@ export const SubsonicController: InternalControllerEndpoint = {
         }
 
         if (query.favorite) {
-            const res = await ssApiClient(apiClientProps).getStarred2({
-                query: {
-                    musicFolderId: getLibraryId(query.musicFolderId),
-                },
-            });
-
-            if (res.status !== 200) {
-                throw new Error('Failed to get album list');
-            }
-
-            return res.body.starred2?.album?.length ?? 0;
+            const albums = await fetchStarredAlbums(
+                apiClientProps,
+                getLibraryId(query.musicFolderId),
+            );
+            return albums.length;
         }
 
         let type = AlbumListSortType.ALPHABETICAL_BY_NAME;

@@ -46,27 +46,29 @@ const SKELETONS = Array.from({ length: 12 }, (_, i) => <WalnutTileSkeleton key={
 
 const combine = (results: UseQueryResult<AlbumArtistListResponse>[]) => {
     // A refetched page can overlap its neighbour, so keep the first copy of each artist
-    const byId = new Map<string, AlbumArtist>();
+    const seen = new Set<string>();
+    const items: AlbumArtist[] = [];
     let lastPage = results[0]?.data;
     let lastAdded = 0;
     results.forEach(({ data }) => {
         if (!data) return;
-        const before = byId.size;
+        const before = seen.size;
         data.items.forEach((artist) => {
-            if (!byId.has(artist.id)) byId.set(artist.id, artist);
+            if (seen.has(artist.id)) return;
+            // Count every server result for pagination, including the hidden compilation artist.
+            seen.add(artist.id);
+            if (!isVariousArtists(artist.name)) items.push(artist);
         });
         lastPage = data;
-        lastAdded = byId.size - before;
+        lastAdded = seen.size - before;
     });
     // Stop on a short page, a page of repeats (servers that ignore the offset), or the total
     const total = lastPage?.totalRecordCount;
-    // Count every server result for pagination, but show compilations only in their own view.
-    const items = [...byId.values()].filter((artist) => !isVariousArtists(artist.name));
     return {
         hasMore:
             lastPage?.items.length === ARTIST_PAGE_SIZE &&
             lastAdded > 0 &&
-            (total == null || total <= 0 || byId.size < total),
+            (total == null || total <= 0 || seen.size < total),
         // Background refetches of loaded pages must not flash skeletons
         isFetching: results.some((result) => result.isFetching && !result.data),
         isLoading: results[0]?.isLoading ?? true,

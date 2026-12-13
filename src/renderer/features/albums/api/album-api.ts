@@ -77,6 +77,7 @@ export const albumQueries = {
                 args.query,
                 args.query?.artistIds?.length === 1 ? args.query?.artistIds[0] : undefined,
             ),
+            ...(args.query.favorite && { retry: 1 }),
             staleTime: 1000 * 60 * 60,
             ...args.options,
         });

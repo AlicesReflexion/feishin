@@ -547,11 +547,7 @@ const getStarred = z.object({
 });
 
 const getStarred2 = z.object({
-    starred2: z.object({
-        album: z.array(albumListEntry).optional(),
-        artist: z.array(artistListEntry).optional(),
-        song: z.array(song).optional(),
-    }),
+    starred2: getStarred.shape.starred.unwrap().partial().optional(),
 });
 
 const getSongsByGenreParameters = z.object({

@@ -16,9 +16,9 @@ import {
 import { Play } from '/@/shared/types/types';
 
 export const VARIOUS_ARTISTS = 'Various Artists';
+const variousArtistsName = VARIOUS_ARTISTS.toLowerCase();
 
-export const isVariousArtists = (name: string) =>
-    name.trim().toLowerCase() === VARIOUS_ARTISTS.toLowerCase();
+export const isVariousArtists = (name: string) => name.trim().toLowerCase() === variousArtistsName;
 
 export const PLAY_TYPES = [
     {
