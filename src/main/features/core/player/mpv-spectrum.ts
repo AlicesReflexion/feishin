@@ -3,16 +3,19 @@
 const sampleRate = 48000;
 export const spectrumHz = 20;
 export const spectrumTag = 'feishin_spectrum';
-const bands = [50, 110, 250, 550, 1200, 2700, 6000, 13500];
-const channels = ['FL', 'FR', 'FC', 'LFE', 'BL', 'BR', 'SL', 'SR'];
+export const spectrumBands = [
+    50, 83, 138, 230, 383, 637, 1060, 1760, 2930, 4880, 8120, 13500,
+] as const;
+// Pack the analysis bands in FFmpeg's 7.1.4 channel order for one timestamp per window.
+const channels = ['FL', 'FR', 'FC', 'LFE', 'BL', 'BR', 'SL', 'SR', 'TFL', 'TFR', 'TBL', 'TBR'];
 
 const graph = [
     'asplit[out][viz]',
-    `[viz]aresample=${sampleRate}:ochl=mono:osf=fltp,asplit=${bands.length}` +
-        bands.map((_, i) => `[a${i}]`).join(''),
-    ...bands.map((hz, i) => `[a${i}]bandpass=f=${hz}:t=o:w=1.1[b${i}]`),
-    bands.map((_, i) => `[b${i}]`).join('') +
-        `join=inputs=${bands.length}:channel_layout=7.1:map=` +
+    `[viz]aresample=${sampleRate}:ochl=mono:osf=fltp,asplit=${spectrumBands.length}` +
+        spectrumBands.map((_, i) => `[a${i}]`).join(''),
+    ...spectrumBands.map((hz, i) => `[a${i}]bandpass=f=${hz}:t=o:w=1.1[b${i}]`),
+    spectrumBands.map((_, i) => `[b${i}]`).join('') +
+        `join=inputs=${spectrumBands.length}:channel_layout=7.1.4:map=` +
         channels.map((channel, i) => `${i}.0-${channel}`).join('|') +
         `,asetnsamples=n=${sampleRate / spectrumHz}:p=0` +
         ',astats=metadata=1:measure_perchannel=RMS_level:measure_overall=none:reset=1' +
@@ -45,7 +48,7 @@ export function createSpectrumParser() {
         }
 
         frame.db.push(match[2] === '-inf' ? -120 : Math.max(-120, Number(match[2])));
-        if (frame.db.length === bands.length) {
+        if (frame.db.length === spectrumBands.length) {
             const complete = frame;
             frame = undefined;
             return complete;

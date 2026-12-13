@@ -9,11 +9,14 @@ import { join } from 'node:path';
 
 import {
     createSpectrumParser,
+    spectrumBands,
     spectrumFilter,
     spectrumHz,
     spectrumTag,
 } from '../src/main/features/core/player/mpv-spectrum.ts';
 
+const bandCount = spectrumBands.length;
+const duration = bandCount / 2;
 const dir = mkdtempSync(join(tmpdir(), 'feishin-spectrum-'));
 const run = (...args) =>
     execFileSync(process.argv[2] || 'mpv', ['--no-config', '--no-video', ...args], {
@@ -25,13 +28,13 @@ const run = (...args) =>
 function probe(rate, format) {
     const input = join(dir, `${rate}.flac`);
     let pass = 0;
-    const tones = [50, 110, 250, 550, 1200, 2700, 6000, 13500]
+    const tones = spectrumBands
         .map((hz, i) => `sin(2*PI*${hz}*t)*between(t,${i / 2},${i / 2 + 0.3})`)
         .join('+');
     run(
         '--oac=flac',
         '--o=' + input,
-        `av://lavfi:aevalsrc='0.1*(${tones})|0.05*(${tones})':s=${rate}:d=4,aformat=sample_fmts=${format}:channel_layouts=stereo`,
+        `av://lavfi:aevalsrc='0.1*(${tones})|0.05*(${tones})':s=${rate}:d=${duration},aformat=sample_fmts=${format}:channel_layouts=stereo`,
     );
 
     function decode(filters) {
@@ -64,13 +67,14 @@ function probe(rate, format) {
             .map((line) => parse(line.replace(/^\[ffmpeg\] /, '')))
             .filter(Boolean);
         // The encoder can leave a partial final window. Verify each full window's PTS.
-        assert.ok(frames.length >= 79 && frames.length <= 81, `Got ${frames.length} windows`);
+        assert.ok(Math.abs(frames.length - duration * spectrumHz) <= 1, `Got ${frames.length} windows`);
         frames.forEach((frame, index) => assert.equal(frame.time, index / spectrumHz));
-        for (let i = 0; i < 8; i++) {
-            const { db, time } = frames[i * 10 + 3];
+        for (let i = 0; i < bandCount; i++) {
+            const start = (i * spectrumHz) / 2;
+            const { db, time } = frames[start + 3];
             assert.equal(time, i / 2 + 0.15);
             assert.equal(db.indexOf(Math.max(...db)), i, 'Incorrect dominant band');
-            assert.ok(Math.max(...frames[i * 10 + 8].db) < -60, 'Expected silence');
+            assert.ok(Math.max(...frames[start + 8].db) < -60, 'Expected silence');
         }
         console.log(
             formatLine(log),
@@ -93,15 +97,16 @@ function checkDroppedLines() {
         [2, 1],
     ]) {
         line('frame:0 pts:0 pts_time:0');
-        for (const n of [...broken, 2, 3, 4, 5, 6, 7, 8]) assert.equal(band(n), undefined);
+        for (const n of broken) assert.equal(band(n), undefined);
+        for (let n = 2; n <= bandCount; n++) assert.equal(band(n), undefined);
     }
     line('frame:1 pts:2400 pts_time:0.05');
     band(1);
     line('frame:2 pts:NOPTS pts_time:NOPTS');
-    for (let n = 2; n <= 8; n++) assert.equal(band(n), undefined);
+    for (let n = 2; n <= bandCount; n++) assert.equal(band(n), undefined);
     line('frame:3 pts:7200 pts_time:0.15');
-    for (let n = 1; n < 8; n++) band(n);
-    assert.deepEqual(band(8), { db: Array(8).fill(-120), time: 0.15 });
+    for (let n = 1; n < bandCount; n++) assert.equal(band(n), undefined);
+    assert.deepEqual(band(bandCount), { db: Array(bandCount).fill(-120), time: 0.15 });
 }
 
 try {
