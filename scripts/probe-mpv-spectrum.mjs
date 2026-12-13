@@ -66,16 +66,23 @@ function probe(rate, format) {
             .split(/\r?\n/)
             .map((line) => parse(line.replace(/^\[ffmpeg\] /, '')))
             .filter(Boolean);
-        // The encoder can leave a partial final window. Verify each full window's PTS.
-        assert.ok(Math.abs(frames.length - duration * spectrumHz) <= 1, `Got ${frames.length} windows`);
+        // FLAC padding can span several windows. Use the actual decoded stereo duration.
+        const sampleFormat = formatLine(log).trimEnd().split(' ').at(-1);
+        const bytesPerSample = { s16: 2, s32: 4, float: 4, double: 8 }[sampleFormat];
+        assert.ok(bytesPerSample, `Unexpected PCM format: ${sampleFormat}`);
+        const decodedSeconds = pcm.length / (rate * 2 * bytesPerSample);
+        assert.ok(
+            Math.abs(frames.length - decodedSeconds * spectrumHz) <= 1,
+            `Got ${frames.length} windows`,
+        );
         frames.forEach((frame, index) => assert.equal(frame.time, index / spectrumHz));
         for (let i = 0; i < bandCount; i++) {
             const start = (i * spectrumHz) / 2;
-            const { db, time } = frames[start + 3];
-            assert.equal(time, i / 2 + 0.15);
+            const { db } = frames[start + Math.round(0.15 * spectrumHz)];
             const strongestOther = Math.max(...db.filter((_, index) => index !== i));
             assert.ok(db[i] - strongestOther >= 5, `Poor separation at ${spectrumBands[i]} Hz`);
-            assert.ok(Math.max(...frames[start + 8].db) < -60, 'Expected silence');
+            const silence = frames[start + Math.round(0.4 * spectrumHz)];
+            assert.ok(Math.max(...silence.db) < -60, 'Expected silence');
         }
         console.log(
             formatLine(log),
@@ -101,13 +108,13 @@ function checkDroppedLines() {
         for (const n of broken) assert.equal(band(n), undefined);
         for (let n = 2; n <= bandCount; n++) assert.equal(band(n), undefined);
     }
-    line('frame:1 pts:2400 pts_time:0.05');
+    line('frame:1 pts:640 pts_time:0.013889');
     band(1);
     line('frame:2 pts:NOPTS pts_time:NOPTS');
     for (let n = 2; n <= bandCount; n++) assert.equal(band(n), undefined);
-    line('frame:3 pts:7200 pts_time:0.15');
+    line('frame:3 pts:1920 pts_time:0.041667');
     for (let n = 1; n < bandCount; n++) assert.equal(band(n), undefined);
-    assert.deepEqual(band(bandCount), { db: Array(bandCount).fill(-120), time: 0.15 });
+    assert.deepEqual(band(bandCount), { db: Array(bandCount).fill(-120), time: 3 / spectrumHz });
 }
 
 try {

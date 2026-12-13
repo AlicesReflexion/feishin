@@ -11,7 +11,7 @@ import { PlayerStatus, PlayerType } from '/@/shared/types/types';
 
 const width = 256;
 const height = 36;
-const interval = 1000 / 36;
+const interval = 1000 / 72;
 const threshold = 0.01;
 // Narrow bass at the center, with increasingly broad, overlapping shoulders.
 const offsets = [0, 5, 11, 18, 27, 38, 51, 65, 80, 96, 112, 127];

@@ -1,7 +1,8 @@
 // Probe this graph before attaching it to playback. MPV builds vary in FFmpeg support.
 // Only the discarded copy may negotiate a different sample rate, format or layout.
-const sampleRate = 48000;
-export const spectrumHz = 20;
+export const spectrumHz = 72;
+// Only the analysis copy runs at 46,080 Hz, giving exactly 640 samples per window.
+const sampleRate = 46080;
 export const spectrumTag = 'feishin_spectrum';
 export const spectrumBands = [
     50, 83, 138, 230, 383, 637, 1060, 1760, 2930, 4880, 8120, 13500,
