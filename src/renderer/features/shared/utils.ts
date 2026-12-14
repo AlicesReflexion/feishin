@@ -83,10 +83,6 @@ const PaginationFilterKeys = {
     SCROLL_OFFSET: 'scrollOffset',
 };
 
-enum FolderFilterKeys {
-    FOLDER_PATH = 'folderPath',
-}
-
 enum PlaylistFilterKeys {
     CUSTOM = '_custom',
 }
@@ -94,7 +90,6 @@ enum PlaylistFilterKeys {
 export const FILTER_KEYS = {
     ALBUM: AlbumFilterKeys,
     ARTIST: ArtistFilterKeys,
-    FOLDER: FolderFilterKeys,
     PAGINATION: PaginationFilterKeys,
     PLAYLIST: PlaylistFilterKeys,
     SHARED: SharedFilterKeys,

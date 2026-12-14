@@ -82,8 +82,6 @@ const GenreDetailRoute = lazy(
     () => import('/@/renderer/features/genres/routes/genre-detail-route'),
 );
 
-const FolderListRoute = lazy(() => import('/@/renderer/features/folders/routes/folder-list-route'));
-
 const RadioListRoute = lazy(() => import('/@/renderer/features/radio/routes/radio-list-route'));
 
 const SearchRoute = lazy(() => import('/@/renderer/features/search/routes/search-route'));
@@ -305,10 +303,6 @@ export const AppRouter = () => {
                                         <Route
                                             element={<SongListRoute />}
                                             path={AppRoute.LIBRARY_SONGS}
-                                        />
-                                        <Route
-                                            element={<FolderListRoute />}
-                                            path={AppRoute.LIBRARY_FOLDERS}
                                         />
                                         <Route
                                             element={<PlaylistListRoute />}

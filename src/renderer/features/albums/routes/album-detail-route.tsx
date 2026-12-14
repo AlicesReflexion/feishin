@@ -7,6 +7,7 @@ import styles from './album-detail-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
+import { AlbumFiles } from '/@/renderer/features/albums/components/album-files';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
@@ -252,6 +253,9 @@ const AlbumDetailRoute = () => {
                                         {part}
                                     </span>
                                 ))}
+                                {songs?.length ? (
+                                    <AlbumFiles serverId={album._serverId} songs={songs} />
+                                ) : null}
                             </div>
                             <div className={styles.actions}>
                                 <button

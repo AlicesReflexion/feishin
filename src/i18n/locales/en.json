@@ -199,6 +199,8 @@
         "artistWithCount_other": "{{count}} artists",
         "favorite_one": "Favorite",
         "favorite_other": "Favorites",
+        "fileWithCount_one": "{{count}} file",
+        "fileWithCount_other": "{{count}} files",
         "folder_one": "Folder",
         "folder_other": "Folders",
         "folderWithCount_one": "{{count}} folder",
@@ -236,7 +238,6 @@
         "jellyfinQuickConnectNotActive": "Quick Connect is not active on this server",
         "localFontAccessDenied": "Access denied to local fonts",
         "loginRateError": "Too many login attempts, please try again in a few seconds",
-        "missingSongFolder": "The server did not provide a folder for this track.",
         "mpvRequired": "MPV required",
         "multipleServerSaveQueueError": "The play queue has one or more songs which are not from the current server. This is not supported",
         "networkError": "A network error occurred",
@@ -513,6 +514,8 @@
             "title": "$t(entity.albumArtist, {\"count\": 2})"
         },
         "albumDetail": {
+            "downloadFile": "Download {{name}} ({{size}})",
+            "files": "Album files",
             "moreFromArtist": "More from this $t(entity.artist, {\"count\": 1})",
             "moreFromGeneric": "More from {{item}}",
             "released": "Released"
@@ -660,12 +663,6 @@
             "showTracks": "Show $t(entity.genre, {\"count\": 1}) $t(entity.track, {\"count\": 2})",
             "title": "$t(entity.genre, {\"count\": 2})"
         },
-        "folderList": {
-            "empty": "This folder is empty.",
-            "openAlbum": "Open album",
-            "root": "Music",
-            "title": "$t(entity.folder, {\"count\": 2})"
-        },
         "globalSearch": {
             "noRecent": "Your recent picks will show up here",
             "noResults": "No results found",
@@ -759,7 +756,6 @@
             "collections": "Collections",
             "artists": "Artists",
             "favorites": "Favorites",
-            "folders": "Folders",
             "genres": "Genres",
             "home": "Home",
             "library": "Library",

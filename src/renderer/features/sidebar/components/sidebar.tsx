@@ -122,13 +122,6 @@ export const Sidebar = () => {
                     match={[AppRoute.LIBRARY_GENRES]}
                     to={AppRoute.LIBRARY_GENRES}
                 />
-                <NavItem
-                    activeIcon="folderFill"
-                    icon="folder"
-                    label={t('page.sidebar.folders')}
-                    match={[AppRoute.LIBRARY_FOLDERS]}
-                    to={AppRoute.LIBRARY_FOLDERS}
-                />
             </nav>
             <DropdownMenu position="top-start">
                 <DropdownMenu.Target>

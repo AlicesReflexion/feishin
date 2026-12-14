@@ -17,6 +17,7 @@ export const folderQueries = {
             queryKey: queryKeys.folders.albumFiles(args.serverId, args.query.id),
             retry: false,
             staleTime: 60 * 1000,
+            throwOnError: false,
             ...args.options,
         });
     },
