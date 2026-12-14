@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, UseQueryResult } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,7 +12,7 @@ import { hasFeature } from '/@/shared/api/utils';
 import { getAlbumFileIcon } from '/@/shared/components/icon/file-type-icons';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Popover } from '/@/shared/components/popover/popover';
-import { AlbumFileEntry, Song } from '/@/shared/types/domain-types';
+import { AlbumFileEntry, AlbumFilesResponse, Song } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
 const FileList = ({ files, serverId }: { files: AlbumFileEntry[]; serverId: string }) => {
@@ -59,13 +59,31 @@ const FileList = ({ files, serverId }: { files: AlbumFileEntry[]; serverId: stri
     ));
 };
 
+const combineFiles = (results: UseQueryResult<AlbumFilesResponse>[]) => {
+    // Count a shared download only once across disc directories.
+    const seen = new Set<string>();
+    const files = results.map(({ data }) =>
+        data?.filter(({ token }) => {
+            if (seen.has(token)) return false;
+            seen.add(token);
+            return true;
+        }),
+    );
+    return {
+        count: seen.size,
+        files,
+        pending: results.some((result) => result.isPending),
+        retries: results.filter((result) => result.isError).map((result) => result.refetch),
+    };
+};
+
 export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[] }) => {
     const { t } = useTranslation();
     const server = useCurrentServer();
     const [opened, setOpened] = useState(false);
     const supported = server?.id === serverId && hasFeature(server, ServerFeature.ALBUM_FILES);
     // The extension takes a directory ID. Different discs may live in different directories.
-    const folders = useMemo(() => {
+    const { folders, queries } = useMemo(() => {
         const paths = new Map<string, string>();
         if (supported) {
             for (const { folderId, path } of songs) {
@@ -74,17 +92,15 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                 }
             }
         }
-        return Array.from(paths, ([id, name]) => ({
-            id,
-            name,
-            query: folderQueries.albumFiles({ query: { id }, serverId }),
-        }));
+        const folders = Array.from(paths, ([id, name]) => ({ id, name }));
+        return {
+            folders,
+            queries: folders.map(({ id }) => folderQueries.albumFiles({ query: { id }, serverId })),
+        };
     }, [serverId, songs, supported]);
 
-    const results = useQueries({ queries: folders.map((folder) => folder.query) });
-    const count = results.reduce((total, result) => total + (result.data?.length ?? 0), 0);
-    const failed = results.filter((result) => result.isError);
-    if (!count && !failed.length) return null;
+    const { count, files, pending, retries } = useQueries({ combine: combineFiles, queries });
+    if (!count && !retries.length && !(opened && pending)) return null;
 
     const title = t('page.albumDetail.files');
     return (
@@ -124,7 +140,7 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                     </div>
                     <div className={styles.list}>
                         {opened &&
-                            results.map(({ data }, index) =>
+                            files.map((data, index) =>
                                 data?.length ? (
                                     <div key={folders[index].id}>
                                         {folders.length > 1 && (
@@ -136,10 +152,15 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                                     </div>
                                 ) : null,
                             )}
-                        {!!failed.length && (
+                        {pending && (
+                            <div className={styles.directory}>
+                                {t('page.albumDetail.loadingFiles')}
+                            </div>
+                        )}
+                        {!!retries.length && (
                             <button
                                 className={styles.file}
-                                onClick={() => failed.forEach((result) => result.refetch())}
+                                onClick={() => retries.forEach((retry) => retry())}
                                 type="button"
                             >
                                 {t('error.genericError')} · {t('common.retry')}

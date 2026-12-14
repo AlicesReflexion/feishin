@@ -392,13 +392,8 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                           ? (selectedItems[0] as any)._itemType
                           : itemTypeMapping[itemType] || itemType;
 
-                // selectedCount lets single-item menus (album files) see the full mixed selection
                 return ContextMenuController.call({
-                    cmd: {
-                        items: selectedItems as any[],
-                        selectedCount: allSelectedItems.length,
-                        type: selectedItemType as any,
-                    },
+                    cmd: { items: selectedItems as any[], type: selectedItemType as any },
                     event,
                 });
             },
@@ -408,7 +403,7 @@ export const useDefaultItemListControls = (args?: UseDefaultItemListControlsArgs
                 itemType,
                 playType,
             }: DefaultItemControlProps & { playType: Play }) => {
-                if (!item || (item as any)._itemType === LibraryItem.ALBUM_FILE) {
+                if (!item) {
                     return;
                 }
 

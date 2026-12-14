@@ -5,7 +5,6 @@ import { useParams } from 'react-router';
 
 import { AlbumArtistContextMenu } from '/@/renderer/features/context-menu/menus/album-artist-context-menu';
 import { AlbumContextMenu } from '/@/renderer/features/context-menu/menus/album-context-menu';
-import { AlbumFileContextMenu } from '/@/renderer/features/context-menu/menus/album-file-context-menu';
 import { ArtistContextMenu } from '/@/renderer/features/context-menu/menus/artist-context-menu';
 import { FolderContextMenu } from '/@/renderer/features/context-menu/menus/folder-context-menu';
 import { GenreContextMenu } from '/@/renderer/features/context-menu/menus/genre-context-menu';
@@ -17,7 +16,6 @@ import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import {
     Album,
     AlbumArtist,
-    AlbumFile,
     Artist,
     Folder,
     Genre,
@@ -85,7 +83,6 @@ export const ContextMenuController = createCallable<ContextMenuControllerProps, 
                 {cmd.type === LibraryItem.QUEUE_SONG && <QueueContextMenu {...cmd} />}
                 {cmd.type === LibraryItem.ALBUM && <AlbumContextMenu {...cmd} />}
                 {cmd.type === LibraryItem.ALBUM_ARTIST && <AlbumArtistContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.ALBUM_FILE && <AlbumFileContextMenu {...cmd} />}
                 {cmd.type === LibraryItem.ARTIST && <ArtistContextMenu {...cmd} />}
                 {cmd.type === LibraryItem.FOLDER && <FolderContextMenu {...cmd} />}
                 {cmd.type === LibraryItem.GENRE && <GenreContextMenu {...cmd} />}
@@ -100,7 +97,6 @@ export const ContextMenuController = createCallable<ContextMenuControllerProps, 
 export type ContextMenuCommand =
     | AlbumArtistContextMenuProps
     | AlbumContextMenuProps
-    | AlbumFileContextMenuProps
     | ArtistContextMenuProps
     | FolderContextMenuProps
     | GenreContextMenuProps
@@ -117,12 +113,6 @@ type AlbumArtistContextMenuProps = {
 type AlbumContextMenuProps = {
     items: Album[];
     type: LibraryItem.ALBUM;
-};
-
-type AlbumFileContextMenuProps = {
-    items: AlbumFile[];
-    selectedCount?: number;
-    type: LibraryItem.ALBUM_FILE;
 };
 
 type ArtistContextMenuProps = {

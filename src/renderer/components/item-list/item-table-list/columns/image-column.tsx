@@ -14,7 +14,6 @@ import {
     PlayTooltip,
 } from '/@/renderer/features/shared/components/play-button-group';
 import { usePlayButtonBehavior } from '/@/renderer/store';
-import { getAlbumFileIcon } from '/@/shared/components/icon/file-type-icons';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Folder, LibraryItem } from '/@/shared/types/domain-types';
@@ -73,16 +72,6 @@ const ImageColumnBase = (props: ItemTableListInnerColumn) => {
             playType,
         });
     };
-
-    if (item?._itemType === LibraryItem.ALBUM_FILE) {
-        return (
-            <TableColumnContainer {...props}>
-                <div className={styles.imageContainer}>
-                    <Icon className={styles.fileIcon} icon={getAlbumFileIcon(item.name)} />
-                </div>
-            </TableColumnContainer>
-        );
-    }
 
     if (typeof row === 'string') {
         return (

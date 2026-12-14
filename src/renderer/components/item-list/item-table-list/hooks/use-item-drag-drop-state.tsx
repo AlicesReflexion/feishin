@@ -33,10 +33,7 @@ export const useItemDragDropState = <TElement extends HTMLElement = HTMLDivEleme
     playerContext,
     playlistId,
 }: UseItemDragDropStateProps): DragDropState<TElement> => {
-    // Album files are download-only, so their rows never start a drag
-    const isAlbumFile =
-        (item as undefined | { _itemType?: LibraryItem })?._itemType === LibraryItem.ALBUM_FILE;
-    const shouldEnableDrag = enableDrag && isDataRow && !!item && !isAlbumFile;
+    const shouldEnableDrag = enableDrag && isDataRow && !!item;
 
     const needsDropRegistration =
         shouldEnableDrag &&

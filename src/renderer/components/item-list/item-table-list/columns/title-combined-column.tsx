@@ -21,7 +21,6 @@ import {
 } from '/@/renderer/features/shared/components/play-button-group';
 import { usePlayButtonBehavior } from '/@/renderer/store';
 import { ExplicitIndicator } from '/@/shared/components/explicit-indicator/explicit-indicator';
-import { getAlbumFileIcon } from '/@/shared/components/icon/file-type-icons';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Text } from '/@/shared/components/text/text';
 import { Folder, LibraryItem, QueueSong } from '/@/shared/types/domain-types';
@@ -246,49 +245,6 @@ export const QueueSongTitleCombinedColumn = (props: ItemTableListInnerColumn) =>
             playType,
         });
     };
-
-    if (item?._itemType === LibraryItem.ALBUM_FILE) {
-        const rowHeight = props.getRowHeight(props.rowIndex, props);
-        const align = props.columns[props.columnIndex]?.align || 'start';
-        const hasAlbumGroupColumn = props.hasAlbumGroupColumn ?? false;
-
-        return (
-            <TableColumnContainer
-                className={clsx(styles.titleCombined, {
-                    [styles.noImage]: hasAlbumGroupColumn,
-                })}
-                containerStyle={{ '--row-height': `${rowHeight}px` } as CSSProperties}
-                {...props}
-            >
-                {!hasAlbumGroupColumn && (
-                    <Icon className={styles.fileIcon} icon={getAlbumFileIcon(item.name)} />
-                )}
-                <div
-                    className={clsx(styles.textContainer, {
-                        [styles.alignCenter]: align === 'center',
-                        [styles.alignLeft]: align === 'start',
-                        [styles.alignRight]: align === 'end',
-                        [styles.compact]: props.size === 'compact',
-                    })}
-                >
-                    <Text
-                        className={clsx(styles.title, {
-                            [styles.compact]: props.size === 'compact',
-                            [styles.large]: props.size === 'large',
-                        })}
-                        isNoSelect
-                        size="md"
-                        truncate
-                    >
-                        {item.name}
-                    </Text>
-                    <Text className={styles.artists} fw={400} isMuted isNoSelect size="sm">
-                        {item.artistName}
-                    </Text>
-                </div>
-            </TableColumnContainer>
-        );
-    }
 
     if (row && 'name' in row && 'imageUrl' in row && 'artists' in row) {
         const rowHeight = props.getRowHeight(props.rowIndex, props);

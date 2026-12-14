@@ -23,7 +23,6 @@ import { PlayerStatus } from '/@/shared/types/types';
 export enum LibraryItem {
     ALBUM = 'album',
     ALBUM_ARTIST = 'albumArtist',
-    ALBUM_FILE = 'albumFile',
     ARTIST = 'artist',
     FOLDER = 'folder',
     GENRE = 'genre',
@@ -1567,13 +1566,6 @@ export enum LyricSource {
     NETEASE = 'NetEase',
     SIMPMUSIC = 'SimpMusic',
 }
-
-// Album supplementary file (scan, booklet, log, ...) shown as a Song-shaped table row
-export type AlbumFile = Omit<Song, '_itemType' | 'trackNumber'> & {
-    _itemType: LibraryItem.ALBUM_FILE;
-    token: string;
-    trackNumber: null;
-};
 
 export type AlbumFileArgs = BaseEndpointArgs & {
     query: AlbumFileQuery;

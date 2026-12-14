@@ -516,6 +516,7 @@
         "albumDetail": {
             "downloadFile": "Download {{name}} ({{size}})",
             "files": "Album files",
+            "loadingFiles": "Loading files…",
             "moreFromArtist": "More from this $t(entity.artist, {\"count\": 1})",
             "moreFromGeneric": "More from {{item}}",
             "released": "Released"

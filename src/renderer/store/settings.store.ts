@@ -2441,6 +2441,12 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
             migrate(persistedState, version) {
                 const state = persistedState as SettingsSlice;
 
+                if (version < 35 && Array.isArray(state.general?.sidebarItems)) {
+                    state.general.sidebarItems = state.general.sidebarItems.filter(
+                        (item) => item.id !== 'Folders',
+                    );
+                }
+
                 if (version === 8) {
                     state.general.sidebarItems.push({
                         disabled: false,
@@ -2918,12 +2924,6 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                         disabled: false,
                         id: HomeItem.PLAYLISTS,
                     });
-                }
-
-                if (version < 35) {
-                    state.general.sidebarItems = state.general.sidebarItems.filter(
-                        (item) => item.id !== 'Folders',
-                    );
                 }
 
                 return persistedState;
