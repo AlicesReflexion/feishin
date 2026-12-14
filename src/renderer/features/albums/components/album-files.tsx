@@ -72,8 +72,10 @@ const combineFiles = (results: UseQueryResult<AlbumFilesResponse>[]) => {
     return {
         count: seen.size,
         files,
-        pending: results.some((result) => result.isPending),
-        retries: results.filter((result) => result.isError).map((result) => result.refetch),
+        pending: results.some((result) => result.isPending || result.isFetching),
+        retries: results
+            .filter((result) => result.isError && !result.isFetching)
+            .map((result) => result.refetch),
     };
 };
 
@@ -100,7 +102,11 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
     }, [serverId, songs, supported]);
 
     const { count, files, pending, retries } = useQueries({ combine: combineFiles, queries });
-    if (!count && !retries.length && !(opened && pending)) return null;
+    if (!count && !retries.length && !(opened && pending)) {
+        // A retry can resolve empty. Keep the next library refresh from reopening the popover.
+        if (opened) setOpened(false);
+        return null;
+    }
 
     const title = t('page.albumDetail.files');
     return (
