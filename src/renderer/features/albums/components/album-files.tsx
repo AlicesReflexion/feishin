@@ -1,5 +1,5 @@
 import { useQueries, UseQueryResult } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './album-files.module.css';
@@ -15,7 +15,7 @@ import { Popover } from '/@/shared/components/popover/popover';
 import { AlbumFileEntry, AlbumFilesResponse, Song } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
-const FileList = ({ files, serverId }: { files: AlbumFileEntry[]; serverId: string }) => {
+const FileListBase = ({ files, serverId }: { files: AlbumFileEntry[]; serverId: string }) => {
     const { t } = useTranslation();
     const groups = new Map<string, AlbumFileEntry[]>();
     for (const file of files) {
@@ -58,6 +58,8 @@ const FileList = ({ files, serverId }: { files: AlbumFileEntry[]; serverId: stri
         </div>
     ));
 };
+
+const FileList = memo(FileListBase);
 
 const combineFiles = (results: UseQueryResult<AlbumFilesResponse>[]) => {
     // Count a shared download only once across disc directories.
@@ -113,7 +115,7 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
         <span className={styles.meta}>
             <span aria-hidden="true">·</span>
             <Popover
-                middlewares={{ size: true }}
+                middlewares={{ shift: { padding: 12 }, size: { padding: 12 } }}
                 onChange={setOpened}
                 opened={opened}
                 position="bottom-end"
@@ -145,19 +147,18 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                         </button>
                     </div>
                     <div className={styles.list}>
-                        {opened &&
-                            files.map((data, index) =>
-                                data?.length ? (
-                                    <div key={folders[index].id}>
-                                        {folders.length > 1 && (
-                                            <div className={styles.directory}>
-                                                {folders[index].name}
-                                            </div>
-                                        )}
-                                        <FileList files={data} serverId={serverId} />
-                                    </div>
-                                ) : null,
-                            )}
+                        {files.map((data, index) =>
+                            data?.length ? (
+                                <div key={folders[index].id}>
+                                    {folders.length > 1 && (
+                                        <div className={styles.directory}>
+                                            {folders[index].name}
+                                        </div>
+                                    )}
+                                    <FileList files={data} serverId={serverId} />
+                                </div>
+                            ) : null,
+                        )}
                         {pending && (
                             <div className={styles.directory}>
                                 {t('page.albumDetail.loadingFiles')}

@@ -20,6 +20,19 @@
     border-radius: 6px;
 }
 
+.trigger {
+    padding: 5px;
+    margin: -5px;
+}
+
+.header,
+.close,
+.trigger svg,
+.directory svg,
+.file svg {
+    flex: none;
+}
+
 .trigger:hover,
 .trigger[aria-expanded='true'],
 .file:hover svg:last-child {
@@ -56,6 +69,7 @@
 
 .header {
     padding: 10px 12px 10px 18px;
+    overflow-wrap: anywhere;
     border-bottom: 1px solid var(--theme-colors-border);
 }
 
@@ -72,6 +86,7 @@
 }
 
 .list {
+    min-height: 0;
     max-height: min(440px, 65dvh);
     padding: 6px 8px;
     overflow: auto;
@@ -83,6 +98,10 @@
     padding: 10px 10px 5px;
     margin-top: 4px;
     overflow-wrap: anywhere;
+}
+
+.list > div + div,
+.list > div > div + div {
     border-top: 1px solid var(--theme-colors-border);
 }
 
