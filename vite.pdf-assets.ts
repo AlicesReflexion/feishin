@@ -20,7 +20,7 @@ export const pdfAssets = (): Plugin => {
                 const file = files.get(req.url?.slice(1) ?? '');
                 if (!file) return next();
                 if (file.endsWith('.js')) res.setHeader('Content-Type', 'text/javascript');
-                fs.createReadStream(file).pipe(res);
+                fs.createReadStream(file).on('error', next).pipe(res);
             });
         },
         generateBundle() {

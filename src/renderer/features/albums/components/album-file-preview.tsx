@@ -66,17 +66,17 @@ const PdfPage = ({
     useEffect(() => {
         let cancelled = false;
         let render: RenderTask | undefined;
+        const target = canvas.current!;
         const draw = async () => {
             const sheet = await pdf.getPage(page);
-            const target = canvas.current;
-            if (cancelled || !target) return;
-            const { height, width } = sheet.getViewport({ scale: 1 });
-            // Keep a bounded backing canvas while CSS handles zoom and sidebar resizing.
-            const viewport = sheet.getViewport({ scale: 2400 / Math.max(height, width) });
-            target.width = viewport.width;
-            target.height = viewport.height;
-            target.style.setProperty('--aspect', String(width / height));
             try {
+                if (cancelled) return;
+                const { height, width } = sheet.getViewport({ scale: 1 });
+                // Keep a bounded backing canvas while CSS handles zoom and sidebar resizing.
+                const viewport = sheet.getViewport({ scale: 2400 / Math.max(height, width) });
+                target.width = Math.max(1, Math.round(viewport.width));
+                target.height = Math.max(1, Math.round(viewport.height));
+                target.style.setProperty('--aspect', String(target.width / target.height));
                 render = sheet.render({ canvas: target, viewport });
                 await render.promise;
                 if (!cancelled) setReady(true);
@@ -90,6 +90,8 @@ const PdfPage = ({
         return () => {
             cancelled = true;
             render?.cancel();
+            target.width = 0;
+            target.height = 0;
         };
     }, [onError, page, pdf]);
     return (
@@ -122,6 +124,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
     const [wrap, setWrap] = useState(true);
     const panel = useRef<HTMLElement>(null);
     const viewport = useRef<HTMLDivElement>(null);
+    const enterFromEnd = useRef<null | string>(null);
     const text = kind === 'text';
     const pages = typeof content === 'object' && 'pdf' in content ? content.pdf.numPages : 0;
     const loadingPdf = kind === 'pdf' && !content;
@@ -137,7 +140,12 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
         panel.current?.focus({ preventScroll: true });
         void loadFileContent(serverId, file, kind, controller.signal).then(
             (value) => {
-                if (!controller.signal.aborted) setResult({ token: file.token, value });
+                if (controller.signal.aborted) return;
+                if ('pdf' in value && enterFromEnd.current === file.token) {
+                    setPage(value.pdf.numPages);
+                }
+                enterFromEnd.current = null;
+                setResult({ token: file.token, value });
             },
             (error) => {
                 if (controller.signal.aborted) return;
@@ -160,7 +168,9 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
         if (delta < 0 ? previousPage : nextPage) {
             setPage(page + delta);
         } else if (!single) {
-            onSelect(files[(index + delta + files.length) % files.length].file.token);
+            const { token } = files[(index + delta + files.length) % files.length].file;
+            enterFromEnd.current = delta < 0 ? token : null;
+            onSelect(token);
         }
     };
     const changeZoom = (delta: number) => {
@@ -178,11 +188,18 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
             onKeyDown={(event) => {
                 if (picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
                     return;
+                const view = viewport.current;
                 if (event.key === 'Escape') onClose();
-                else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    view?.scrollBy(0, event.key === 'ArrowUp' ? -64 : 64);
+                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                     const delta = event.key === 'ArrowLeft' ? -1 : 1;
-                    const view = viewport.current;
-                    if (view && view.scrollWidth > view.clientWidth) view.scrollBy(delta * 64, 0);
+                    const canPan =
+                        view &&
+                        (delta < 0
+                            ? view.scrollLeft > 0
+                            : view.scrollLeft + view.clientWidth < view.scrollWidth - 1);
+                    if (canPan) view.scrollBy(delta * 64, 0);
                     else step(delta);
                 } else return;
                 event.preventDefault();
@@ -223,6 +240,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                                 key={item.token}
                                 onClick={() => {
                                     setPicker(false);
+                                    enterFromEnd.current = null;
                                     onSelect(item.token);
                                 }}
                                 type="button"
@@ -248,6 +266,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
             </div>
             <div
                 className={styles.viewport}
+                data-fit={(!text && zoom <= 1) || undefined}
                 data-text={text || undefined}
                 ref={viewport}
                 style={{ '--zoom': zoom } as React.CSSProperties}
@@ -272,7 +291,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                 ) : !content ? (
                     <Spinner />
                 ) : 'text' in content ? (
-                    <pre style={{ fontSize: font, whiteSpace: wrap ? 'pre-wrap' : 'pre' }}>
+                    <pre data-unwrapped={!wrap || undefined} style={{ fontSize: font }}>
                         {content.text}
                     </pre>
                 ) : (
@@ -290,12 +309,13 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                                 alt={name}
                                 decoding="async"
                                 onError={fail}
-                                onLoad={({ currentTarget: img }) =>
+                                onLoad={({ currentTarget: img }) => {
+                                    if (!img.naturalWidth || !img.naturalHeight) return;
                                     img.style.setProperty(
                                         '--aspect',
                                         String(img.naturalWidth / img.naturalHeight),
-                                    )
-                                }
+                                    );
+                                }}
                                 src={content.image}
                             />
                         ) : (

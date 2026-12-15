@@ -18,12 +18,18 @@
 }
 
 .panel[data-expanded] {
-    flex-basis: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-left: 0;
 }
 
 @container (width < 790px) {
     .panel {
-        flex-basis: 100%;
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-left: 0;
     }
 
     .header button.expand {
@@ -135,6 +141,10 @@
     margin: auto;
 }
 
+.viewport[data-fit] {
+    overflow: hidden;
+}
+
 .viewport[data-text] {
     margin: 0 12px;
     background: var(--theme-colors-background);
@@ -143,12 +153,21 @@
 
 .viewport pre {
     flex: 1;
+    align-self: flex-start;
     min-width: 0;
     padding: 16px;
     margin: 0;
     line-height: 1.6;
     overflow-wrap: anywhere;
+    white-space: pre-wrap;
     user-select: text;
+}
+
+.viewport pre[data-unwrapped] {
+    flex: none;
+    width: max-content;
+    min-width: 100%;
+    white-space: pre;
 }
 
 .viewport .media {

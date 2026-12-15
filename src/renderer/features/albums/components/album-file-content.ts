@@ -55,7 +55,12 @@ export async function loadFileContent(
         query: { token: file.token },
     });
     if (!url) throw new Error('Missing album file URL');
-    const response = await fetch(url, { signal });
+    const [response, pdfjs] = await Promise.all([
+        fetch(url, { signal }),
+        kind === 'pdf'
+            ? (import(/* @vite-ignore */ pdfUrl) as Promise<typeof import('pdfjs-dist')>)
+            : undefined,
+    ]);
     if (Number(response.headers.get('content-length')) > limit) throw new PreviewTooLargeError();
     if (
         !response.ok ||
@@ -65,42 +70,48 @@ export async function loadFileContent(
     ) {
         throw new Error('Invalid album file response');
     }
-    const blob = await response.blob();
-    signal.throwIfAborted();
-    if (blob.size > limit) throw new PreviewTooLargeError();
     if (kind === 'image') {
+        const blob = await response.blob();
+        signal.throwIfAborted();
+        if (blob.size > limit) throw new PreviewTooLargeError();
         const image = URL.createObjectURL(blob);
         signal.addEventListener('abort', () => URL.revokeObjectURL(image), { once: true });
         return { image };
     }
 
-    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const bytes = new Uint8Array(await response.arrayBuffer());
     signal.throwIfAborted();
-    if (kind === 'text') return { text: decodeText(bytes) };
+    if (bytes.byteLength > limit) throw new PreviewTooLargeError();
+    if (!pdfjs) return { text: decodeText(bytes) };
 
     // Serve both modules as local assets. A direct worker also works on Electron's file: origin.
-    const pdfjs: typeof import('pdfjs-dist') = await import(/* @vite-ignore */ pdfUrl);
-    signal.throwIfAborted();
     const port = new Worker(workerUrl, { type: 'module' });
-    const worker = pdfjs.PDFWorker.create({ port });
-    const assets = new URL('assets/pdfjs/', document.baseURI).href;
-    const task = pdfjs.getDocument({
-        cMapUrl: assets + 'cmaps/',
-        data: bytes,
-        iccUrl: assets + 'iccs/',
-        standardFontDataUrl: assets + 'standard_fonts/',
-        wasmUrl: assets + 'wasm/',
-        worker,
-    });
-    signal.addEventListener(
-        'abort',
-        () => {
-            void task.destroy().finally(() => {
-                worker.destroy();
-                port.terminate();
-            });
-        },
-        { once: true },
-    );
-    return { pdf: await task.promise };
+    let worker: import('pdfjs-dist').PDFWorker | undefined;
+    let task: ReturnType<typeof pdfjs.getDocument> | undefined;
+    const release = () => {
+        worker?.destroy();
+        port.terminate();
+    };
+    const dispose = () => {
+        if (task) void task.destroy().then(release, release);
+        else release();
+    };
+    signal.addEventListener('abort', dispose, { once: true });
+    try {
+        worker = pdfjs.PDFWorker.create({ port });
+        const assets = new URL('assets/pdfjs/', document.baseURI).href;
+        task = pdfjs.getDocument({
+            cMapUrl: assets + 'cmaps/',
+            data: bytes,
+            iccUrl: assets + 'iccs/',
+            standardFontDataUrl: assets + 'standard_fonts/',
+            wasmUrl: assets + 'wasm/',
+            worker,
+        });
+        return { pdf: await task.promise };
+    } catch (error) {
+        signal.removeEventListener('abort', dispose);
+        if (!signal.aborted) dispose();
+        throw error;
+    }
 }
