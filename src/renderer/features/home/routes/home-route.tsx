@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
+import {
+    FastAverageColor,
+    type FastAverageColorOptions,
+    type FastAverageColorRgbaWithThreshold,
+} from 'fast-average-color';
+import { memo, type SyntheticEvent, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -13,7 +19,6 @@ import { AnimatedPage } from '/@/renderer/features/shared/components/animated-pa
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
     albumPath,
-    WalnutAlbumTile,
     WalnutTileSkeleton,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
@@ -21,6 +26,7 @@ import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer } from '/@/renderer/store';
 import { HomeItem } from '/@/renderer/store/settings.store';
+import { logger } from '/@/renderer/utils/logger';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import {
@@ -31,6 +37,7 @@ import {
     SongListSort,
     SortOrder,
 } from '/@/shared/types/domain-types';
+import { decodeImageHashDataUrl } from '/@/shared/utils/image-hash';
 
 const RECENT_COUNT = 5;
 const COMPACT_COUNT = 12;
@@ -108,36 +115,113 @@ const useRecentlyPlayedAlbums = (serverId: string, serverType?: ServerType) => {
     };
 };
 
-const CompactAlbum = ({ album }: { album: Album }) => (
-    <Link
-        className={styles.compact}
-        onContextMenu={(event) => {
-            event.preventDefault();
-            ContextMenuController.call({
-                cmd: { items: [album], type: LibraryItem.ALBUM },
-                event,
-            });
-        }}
-        state={{ item: album }}
-        to={albumPath(album.id)}
-    >
-        <span className={styles.compactCover}>
-            <ItemImage
-                explicitStatus={album.explicitStatus}
-                id={album.imageId}
-                itemType={LibraryItem.ALBUM}
-                serverId={album._serverId}
-                src={album.imageUrl}
-                thumbHash={album.thumbHash}
-                type="table"
-            />
-        </span>
-        <span className={styles.compactText}>
-            <span className={styles.compactTitle}>{album.name}</span>
-            <span className={styles.compactArtist}>{album.albumArtistName}</span>
-        </span>
-    </Link>
-);
+const sampler = new FastAverageColor();
+const coverColors = new WeakMap<Album, Promise<string | undefined>>();
+const sampleOptions: FastAverageColorOptions = {
+    algorithm: 'dominant',
+    // Neutral backgrounds and borders otherwise win over the cover's accent.
+    ignoredColor: [0, 51, 102, 153, 204, 255].map<FastAverageColorRgbaWithThreshold>((v) => [
+        v,
+        v,
+        v,
+        255,
+        38,
+    ]),
+    silent: true,
+};
+
+async function readCoverColor(image: HTMLImageElement, album: Album) {
+    const result = sampleArtwork(image);
+    if (!result.error) return result.hex;
+
+    sampler.destroy();
+    // A cross-origin image can display without allowing canvas reads. Use the local
+    // thumbnail or a CORS-enabled copy without changing how the visible cover loads.
+    try {
+        const copy = new Image();
+        copy.crossOrigin = 'anonymous';
+        copy.src = decodeImageHashDataUrl(album.thumbHash, album.blurHash) ?? image.currentSrc;
+        await copy.decode();
+        const retry = sampleArtwork(copy);
+        return retry.error ? undefined : retry.hex;
+    } catch {
+        logger.debug('Home cover color unavailable', { serverType: album._serverType });
+        return undefined;
+    }
+}
+
+function sampleArtwork(image: HTMLImageElement) {
+    const accent = sampler.getColor(image, sampleOptions);
+    // If every pixel was neutral, keep the cover's actual gray.
+    return accent.error || accent.value[3] ? accent : sampler.getColor(image, { silent: true });
+}
+
+const artworkKey = (album: Album) =>
+    `${album._serverId}:${album.id}:${album.imageId ?? album.imageUrl}`;
+
+const HomeAlbum = memo(function HomeAlbum({
+    album,
+    played = false,
+}: {
+    album: Album;
+    played?: boolean;
+}) {
+    const [sample, setSample] = useState<string>();
+    const color = album.dominantColor?.match(/^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i)?.[0];
+    const sampleCover = useCallback(
+        ({ currentTarget }: SyntheticEvent<HTMLAnchorElement | HTMLImageElement>) => {
+            const isImage = currentTarget instanceof HTMLImageElement;
+            if (isImage && !played && !currentTarget.closest('a:is(:hover, :focus-visible)')) {
+                return;
+            }
+            const image = isImage ? currentTarget : currentTarget.querySelector('img');
+            if (!image?.naturalWidth) return;
+
+            let pending = coverColors.get(album);
+            if (!pending) {
+                pending = readCoverColor(image, album);
+                coverColors.set(album, pending);
+            }
+            void pending.then(setSample);
+        },
+        [album, played],
+    );
+
+    return (
+        <Link
+            className={played ? clsx(walnut.tile, styles.played) : styles.compact}
+            onContextMenu={(event) => {
+                event.preventDefault();
+                ContextMenuController.call({
+                    cmd: { items: [album], type: LibraryItem.ALBUM },
+                    event,
+                });
+            }}
+            onFocus={!played && !color ? sampleCover : undefined}
+            onPointerEnter={!played && !color ? sampleCover : undefined}
+            state={{ item: album }}
+            style={{ ['--album-color' as string]: sample ?? color }}
+            to={albumPath(album.id)}
+        >
+            <span className={played ? clsx(walnut.cover, styles.sleeve) : styles.compactCover}>
+                <ItemImage
+                    explicitStatus={album.explicitStatus}
+                    id={album.imageId}
+                    itemType={LibraryItem.ALBUM}
+                    onLoad={played || !color ? sampleCover : undefined}
+                    serverId={album._serverId}
+                    src={album.imageUrl}
+                    thumbHash={album.thumbHash}
+                    type={played ? 'itemCard' : 'table'}
+                />
+            </span>
+            <span className={played ? styles.caption : styles.compactText}>
+                <span className={styles.albumTitle}>{album.name}</span>
+                <span className={styles.albumArtist}>{album.albumArtistName}</span>
+            </span>
+        </Link>
+    );
+});
 
 const HomeRoute = () => {
     const { t } = useTranslation();
@@ -185,7 +269,7 @@ const HomeRoute = () => {
         <AnimatedPage>
             <NativeScrollArea noHeader>
                 <div className={clsx(walnut.page, styles.homePage)}>
-                    <div className={walnut.pagehead}>
+                    <div className={clsx(walnut.pagehead, styles.playedHead)}>
                         <h1 className={walnut.title}>
                             {canSortRecentlyPlayed ? (
                                 <Link
@@ -219,7 +303,11 @@ const HomeRoute = () => {
                                               <WalnutTileSkeleton key={i} />
                                           ))
                                         : recentlyPlayed.items.map((album) => (
-                                              <WalnutAlbumTile album={album} key={album.id} />
+                                              <HomeAlbum
+                                                  album={album}
+                                                  key={artworkKey(album)}
+                                                  played
+                                              />
                                           ))}
                                 </div>
                             )}
@@ -247,7 +335,7 @@ const HomeRoute = () => {
                                               <Skeleton borderRadius="5px" height={60} key={i} />
                                           ))
                                         : recentlyAdded.data?.items.map((album) => (
-                                              <CompactAlbum album={album} key={album.id} />
+                                              <HomeAlbum album={album} key={artworkKey(album)} />
                                           ))}
                                 </div>
                             )}
@@ -287,7 +375,7 @@ const HomeRoute = () => {
                                               <Skeleton borderRadius="5px" height={60} key={i} />
                                           ))
                                         : randomAlbums.data?.items.map((album) => (
-                                              <CompactAlbum album={album} key={album.id} />
+                                              <HomeAlbum album={album} key={artworkKey(album)} />
                                           ))}
                                 </div>
                             )}

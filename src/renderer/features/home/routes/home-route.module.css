@@ -1,12 +1,148 @@
-/* Wider than detail pages so 5 recently played tiles stay the same size as 4 were at 1320px */
-.home-page {
-    max-width: 1620px;
+div.home-page {
+    --amber: color-mix(in srgb, var(--theme-colors-primary) 62%, #ffba78);
+
+    max-width: none;
+    min-height: 100%;
+    background:
+        radial-gradient(
+            ellipse 670px 475px at 16% 0%,
+            color-mix(in srgb, var(--amber) 6%, transparent),
+            transparent
+        ),
+        radial-gradient(
+            ellipse 580px 460px at 88% 16%,
+            color-mix(in srgb, var(--amber) 3%, transparent),
+            transparent
+        ),
+        linear-gradient(174deg, color-mix(in srgb, var(--amber) 5%, transparent), transparent 42%);
+}
+
+/* Let the light fill the viewport while keeping the original 1620px page minus its gutters. */
+.home-page > * {
+    max-width: 1500px;
+}
+
+.played-head,
+.section-head {
+    position: relative;
+}
+
+.played-head::before,
+.section-head::before {
+    position: absolute;
+    inset-inline-start: -23px;
+    width: 6px;
+    height: 6px;
+    content: '';
+    background: var(--amber);
+    border-radius: 50%;
+    opacity: 0.45;
+    transition: opacity 0.24s;
+}
+
+.played-head::before {
+    opacity: 0.74;
+}
+
+.played-head:has(+ .played-grid .played:is(:hover, :focus-visible))::before,
+.section-head:has(+ .recent .compact:is(:hover, :focus-visible))::before {
+    opacity: 1;
+}
+
+.section-head::after {
+    flex: 1;
+    height: 1px;
+    content: '';
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--amber) 20%, transparent),
+        transparent 90%
+    );
 }
 
 .played-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 30px 26px;
+    isolation: isolate;
+}
+
+.played,
+.compact {
+    --tint: var(--album-color, var(--amber));
+}
+
+/* Keep dark cover colors visible against the page without increasing glow opacity. */
+@supports (color: oklch(from red l c h)) {
+    .played,
+    .compact {
+        --tint: oklch(from var(--album-color, var(--amber)) clamp(0.58, l, 0.85) calc(c * 1.25) h);
+    }
+}
+
+.played-grid .played {
+    position: relative;
+}
+
+.played-grid .played:hover {
+    background: none;
+}
+
+/* Keep all halos behind the grid so they never tint adjacent artwork. */
+.played::before {
+    --halo-inset: clamp(-56px, -4cqi, -26px);
+
+    position: absolute;
+    inset: var(--halo-inset) var(--halo-inset) auto;
+    z-index: -1;
+    aspect-ratio: 1;
+    pointer-events: none;
+    content: '';
+    background: radial-gradient(closest-side, var(--tint) 55%, transparent);
+    opacity: 0.16;
+    transition: opacity 0.44s ease-out;
+}
+
+.played:is(:hover, :focus-visible)::before {
+    opacity: 0.4;
+    transition-duration: 0.3s;
+}
+
+.played .sleeve {
+    box-shadow:
+        0 8px 17px rgb(11 6 5 / 27%),
+        0 0 0 1px color-mix(in srgb, var(--amber) 14%, transparent);
+    transition: translate 0.2s ease-out;
+}
+
+.played-grid .played:is(:hover, :focus-visible) .sleeve {
+    box-shadow:
+        0 10px 19px rgb(8 4 2 / 33%),
+        0 0 0 1px color-mix(in srgb, var(--tint) 42%, transparent);
+    translate: 0 -2px;
+}
+
+.caption {
+    position: relative;
+    display: block;
+    padding-inline-start: 12px;
+    margin-top: 11px;
+}
+
+.caption::before {
+    position: absolute;
+    inset-block: 4px 3px;
+    inset-inline-start: 0;
+    width: 2px;
+    content: '';
+    background: var(--tint);
+    border-radius: 2px;
+    opacity: 0.66;
+    transition: opacity 0.28s;
+}
+
+.played:is(:hover, :focus-visible) .caption::before {
+    opacity: 0.92;
 }
 
 @container (width < 1040px) {
@@ -46,8 +182,8 @@
 
 .section-chevron {
     flex: none;
-    color: var(--theme-colors-foreground-muted);
-    opacity: 0.45;
+    color: var(--amber);
+    opacity: 0.56;
     transition:
         color 0.15s,
         opacity 0.15s,
@@ -70,6 +206,7 @@
     display: grid;
     flex: none;
     place-items: center;
+    order: 1;
     width: 38px;
     height: 38px;
     padding: 0;
@@ -127,6 +264,7 @@
 }
 
 .compact {
+    position: relative;
     display: flex;
     gap: 17px;
     align-items: center;
@@ -137,11 +275,26 @@
     text-decoration: none;
     outline: none;
     border-radius: 10px;
-    transition: background 0.16s ease-out;
 }
 
-.compact:hover {
-    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+.compact::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(
+        100deg,
+        color-mix(in srgb, var(--tint) 12%, transparent),
+        color-mix(in srgb, var(--theme-colors-foreground) 3%, transparent) 75%,
+        transparent
+    );
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 0.22s;
+}
+
+.compact:is(:hover, :focus-visible)::before {
+    opacity: 1;
 }
 
 .compact:focus-visible {
@@ -155,14 +308,12 @@
     height: 60px;
     overflow: hidden;
     border-radius: 5px;
-    transition:
-        transform 0.18s ease-out,
-        box-shadow 0.18s ease-out;
+    transition: transform 0.18s ease-out;
 }
 
-.compact:hover .compact-cover {
+.compact:is(:hover, :focus-visible) .compact-cover {
     box-shadow: 0 6px 16px rgb(16 9 0 / 28%);
-    transform: translateY(-2px);
+    transform: translateY(-1px);
 }
 
 .compact-cover img {
@@ -173,8 +324,8 @@
     min-width: 0;
 }
 
-.compact-title,
-.compact-artist {
+.album-title,
+.album-artist {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -182,29 +333,46 @@
     white-space: nowrap;
 }
 
-.compact-title {
+.album-title {
     font-size: 17px;
     font-weight: 600;
     transition: color 0.16s ease-out;
 }
 
-.compact:hover .compact-title {
+.caption .album-title {
+    letter-spacing: -0.012em;
+}
+
+.played:is(:hover, :focus-visible) .album-title,
+.compact:is(:hover, :focus-visible) .album-title {
     color: var(--theme-colors-primary);
 }
 
-.compact-artist {
+.album-artist {
     margin-top: 2px;
     font-size: 15px;
     color: var(--theme-colors-foreground-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .played-head::before,
+    .section-head::before,
+    .played::before,
+    .played .sleeve,
+    .caption::before,
+    .compact::before,
+    .album-title,
     .section-chevron,
     .compact-cover {
         transition: none;
     }
 
-    .compact:hover .compact-cover {
+    .played-grid .played:is(:hover, :focus-visible) .sleeve,
+    .section-link:is(:hover, :focus-visible) .section-chevron {
+        translate: none;
+    }
+
+    .compact:is(:hover, :focus-visible) .compact-cover {
         transform: none;
     }
 
