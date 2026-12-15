@@ -7,6 +7,7 @@
 
 .trigger,
 .close,
+.download,
 .file {
     display: inline-flex;
     gap: 5px;
@@ -35,12 +36,14 @@
 
 .trigger:hover,
 .trigger[aria-expanded='true'],
+.download:hover,
 .file:hover svg:last-child {
     color: var(--theme-colors-primary);
 }
 
 .trigger:focus-visible,
 .close:focus-visible,
+.download:focus-visible,
 .file:focus-visible {
     outline: 2px solid var(--theme-colors-primary);
     outline-offset: 1px;
@@ -109,15 +112,31 @@
     color: inherit;
 }
 
+.row {
+    display: flex;
+    border-radius: 6px;
+}
+
+.download {
+    flex: none;
+    padding: 0 10px;
+}
+
+.row .file:has(+ .download) {
+    padding-right: 0;
+}
+
 .file {
     width: 100%;
+    min-width: 0;
     min-height: 36px;
     padding: 6px 10px;
     text-align: left;
 }
 
 .close:hover,
-.file:hover {
+.row:hover,
+.list > .file:hover {
     background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
 }
 

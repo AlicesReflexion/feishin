@@ -1,9 +1,15 @@
 import { useQueries, UseQueryResult } from '@tanstack/react-query';
-import { memo, useMemo, useState } from 'react';
+import { memo, RefObject, useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import styles from './album-files.module.css';
 
+import {
+    getPreviewKind,
+    PreviewFile,
+} from '/@/renderer/features/albums/components/album-file-content';
+import { AlbumFilePreview } from '/@/renderer/features/albums/components/album-file-preview';
 import { folderQueries } from '/@/renderer/features/folders/api/folder-api';
 import { useCurrentServer } from '/@/renderer/store';
 import { formatSizeString } from '/@/renderer/utils';
@@ -15,7 +21,13 @@ import { Popover } from '/@/shared/components/popover/popover';
 import { AlbumFileEntry, AlbumFilesResponse, Song } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
-const FileListBase = ({ files, serverId }: { files: AlbumFileEntry[]; serverId: string }) => {
+interface FileListProps {
+    files: AlbumFileEntry[];
+    onPreview: (token: string) => void;
+    serverId: string;
+}
+
+const FileListBase = ({ files, onPreview, serverId }: FileListProps) => {
     const { t } = useTranslation();
     const groups = new Map<string, AlbumFileEntry[]>();
     for (const file of files) {
@@ -37,22 +49,41 @@ const FileListBase = ({ files, serverId }: { files: AlbumFileEntry[]; serverId: 
             )}
             {entries.map((file) => {
                 const size = formatSizeString(file.size);
+                const download = () => downloadAlbumFile(serverId, file.token);
+                const downloadLabel = t('page.albumDetail.downloadFile', { name: file.name, size });
+                const preview = getPreviewKind(file);
                 return (
-                    <button
-                        aria-label={t('page.albumDetail.downloadFile', { name: file.name, size })}
-                        className={styles.file}
-                        key={file.token}
-                        onClick={() => downloadAlbumFile(serverId, file.token)}
-                        title={file.name}
-                        type="button"
-                    >
-                        <Icon icon={getAlbumFileIcon(file.name)} size={18} />
-                        <span className={styles.name}>
-                            {file.name.slice(directory ? directory.length + 1 : 0)}
-                        </span>
-                        <span className={styles.size}>{size}</span>
-                        <Icon icon="download" size={16} />
-                    </button>
+                    <div className={styles.row} key={file.token}>
+                        <button
+                            aria-label={
+                                preview
+                                    ? t('page.albumDetail.previewFile', { name: file.name })
+                                    : downloadLabel
+                            }
+                            className={styles.file}
+                            onClick={preview ? () => onPreview(file.token) : download}
+                            title={file.name}
+                            type="button"
+                        >
+                            <Icon icon={getAlbumFileIcon(file.name)} size={18} />
+                            <span className={styles.name}>
+                                {file.name.slice(directory ? directory.length + 1 : 0)}
+                            </span>
+                            <span className={styles.size}>{size}</span>
+                            {!preview && <Icon icon="download" size={16} />}
+                        </button>
+                        {preview && (
+                            <button
+                                aria-label={downloadLabel}
+                                className={styles.download}
+                                onClick={download}
+                                title={downloadLabel}
+                                type="button"
+                            >
+                                <Icon icon="download" size={16} />
+                            </button>
+                        )}
+                    </div>
                 );
             })}
         </div>
@@ -81,10 +112,22 @@ const combineFiles = (results: UseQueryResult<AlbumFilesResponse>[]) => {
     };
 };
 
-export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[] }) => {
+interface AlbumFilesProps {
+    previewTarget: RefObject<HTMLDivElement | null>;
+    serverId: string;
+    songs: Song[];
+}
+
+export const AlbumFiles = ({ previewTarget, serverId, songs }: AlbumFilesProps) => {
     const { t } = useTranslation();
     const server = useCurrentServer();
     const [opened, setOpened] = useState(false);
+    const [selected, setSelected] = useState<string>();
+    const trigger = useRef<HTMLButtonElement>(null);
+    const openPreview = useCallback((token: string) => {
+        setOpened(false);
+        setSelected(token);
+    }, []);
     const supported = server?.id === serverId && hasFeature(server, ServerFeature.ALBUM_FILES);
     // The extension takes a directory ID. Different discs may live in different directories.
     const { folders, queries } = useMemo(() => {
@@ -104,6 +147,21 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
     }, [serverId, songs, supported]);
 
     const { count, files, pending, retries } = useQueries({ combine: combineFiles, queries });
+    const previews = useMemo(
+        () =>
+            files.flatMap(
+                (entries, index) =>
+                    entries?.flatMap<PreviewFile>((file) => {
+                        const kind = getPreviewKind(file);
+                        const label =
+                            folders.length > 1 ? `${folders[index].name}/${file.name}` : file.name;
+                        return kind ? [{ file, kind, label }] : [];
+                    }) ?? [],
+            ),
+        [files, folders],
+    );
+    const index = previews.findIndex(({ file }) => file.token === selected);
+    if (selected && index < 0) setSelected(undefined);
     if (!count && !retries.length && !(opened && pending)) {
         // A retry can resolve empty. Keep the next library refresh from reopening the popover.
         if (opened) setOpened(false);
@@ -119,7 +177,7 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                 onChange={setOpened}
                 opened={opened}
                 position="bottom-end"
-                returnFocus
+                returnFocus={!selected}
                 trapFocus
                 width="min(490px, calc(100vw - 24px))"
             >
@@ -127,6 +185,7 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                     <button
                         className={styles.trigger}
                         onClick={() => setOpened(!opened)}
+                        ref={trigger}
                         type="button"
                     >
                         <Icon icon="paperclip" size={16} />
@@ -155,7 +214,11 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                                             {folders[index].name}
                                         </div>
                                     )}
-                                    <FileList files={data} serverId={serverId} />
+                                    <FileList
+                                        files={data}
+                                        onPreview={openPreview}
+                                        serverId={serverId}
+                                    />
                                 </div>
                             ) : null,
                         )}
@@ -176,6 +239,23 @@ export const AlbumFiles = ({ serverId, songs }: { serverId: string; songs: Song[
                     </div>
                 </Popover.Dropdown>
             </Popover>
+            {index >= 0 &&
+                previewTarget.current &&
+                createPortal(
+                    <AlbumFilePreview
+                        files={previews}
+                        index={index}
+                        onClose={() => {
+                            setSelected(undefined);
+                            requestAnimationFrame(() =>
+                                trigger.current?.focus({ preventScroll: true }),
+                            );
+                        }}
+                        onSelect={setSelected}
+                        serverId={serverId}
+                    />,
+                    previewTarget.current,
+                )}
         </span>
     );
 };

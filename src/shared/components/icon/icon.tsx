@@ -142,6 +142,7 @@ import {
     LuVolumeX,
     LuWifi,
     LuWifiOff,
+    LuWrapText,
     LuWrench,
     LuX,
 } from 'react-icons/lu';
@@ -450,6 +451,7 @@ export const AppIcon = {
     warn: LuTriangleAlert,
     wifiOff: LuWifiOff,
     wifiOn: LuWifi,
+    wrapText: LuWrapText,
     x: LuX,
     xCircle: LuCircleX,
 } as const;
