@@ -134,6 +134,8 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
 
     useEffect(() => {
         const controller = new AbortController();
+        const startOnLastPage = enterFromEnd.current === file.token;
+        enterFromEnd.current = null;
         setResult(undefined);
         setPage(1);
         setZoom(1);
@@ -141,10 +143,9 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
         void loadFileContent(serverId, file, kind, controller.signal).then(
             (value) => {
                 if (controller.signal.aborted) return;
-                if ('pdf' in value && enterFromEnd.current === file.token) {
+                if ('pdf' in value && startOnLastPage) {
                     setPage(value.pdf.numPages);
                 }
-                enterFromEnd.current = null;
                 setResult({ token: file.token, value });
             },
             (error) => {
@@ -266,7 +267,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
             </div>
             <div
                 className={styles.viewport}
-                data-fit={(!text && zoom <= 1) || undefined}
+                data-fit={(typeof content === 'object' && !text && zoom <= 1) || undefined}
                 data-text={text || undefined}
                 ref={viewport}
                 style={{ '--zoom': zoom } as React.CSSProperties}

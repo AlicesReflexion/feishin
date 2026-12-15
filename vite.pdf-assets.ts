@@ -20,6 +20,7 @@ export const pdfAssets = (): Plugin => {
                 const file = files.get(req.url?.slice(1) ?? '');
                 if (!file) return next();
                 if (file.endsWith('.js')) res.setHeader('Content-Type', 'text/javascript');
+                if (file.endsWith('.wasm')) res.setHeader('Content-Type', 'application/wasm');
                 fs.createReadStream(file).on('error', next).pipe(res);
             });
         },
