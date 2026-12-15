@@ -5,6 +5,7 @@ import dynamicImportPlugin from 'vite-plugin-dynamic-import';
 import { ViteEjsPlugin } from 'vite-plugin-ejs';
 
 import { kuromojiDictionaryPlugin } from './vite.kuromoji-plugin';
+import { pdfAssets } from './vite.pdf-assets';
 import { createReactPlugin } from './vite.react-plugin';
 
 const currentOSEnv = process.platform;
@@ -66,6 +67,7 @@ const createConfig = (isDevelopment: boolean): UserConfig => ({
         },
         plugins: [
             createReactPlugin(),
+            pdfAssets(),
             ...(isDevelopment ? [kuromojiDictionaryPlugin({ emitDictionary: false })] : []),
             ViteEjsPlugin({ web: false }),
         ],

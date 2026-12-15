@@ -29,6 +29,8 @@ export interface PreviewFile {
     label: string;
 }
 
+export class PreviewTooLargeError extends Error {}
+
 const decodeText = (data: Uint8Array) => {
     // Exact Audio Copy also writes UTF-16 logs and legacy Windows cue sheets.
     if (data[0] === 0xff && data[1] === 0xfe) return new TextDecoder('utf-16le').decode(data);
@@ -47,16 +49,16 @@ export async function loadFileContent(
     signal: AbortSignal,
 ): Promise<FileContent> {
     const limit = (kind === 'text' ? 2 : 128) * 1024 * 1024;
-    if (file.size > limit) throw new Error('Preview too large');
+    if (file.size > limit) throw new PreviewTooLargeError();
     const url = api.controller.getAlbumFileDownloadUrl({
         apiClientProps: { serverId },
         query: { token: file.token },
     });
     if (!url) throw new Error('Missing album file URL');
     const response = await fetch(url, { signal });
+    if (Number(response.headers.get('content-length')) > limit) throw new PreviewTooLargeError();
     if (
         !response.ok ||
-        Number(response.headers.get('content-length')) > limit ||
         /^(text\/html|(?:text|application)\/xml|application\/json)/i.test(
             response.headers.get('content-type') ?? '',
         )
@@ -65,7 +67,7 @@ export async function loadFileContent(
     }
     const blob = await response.blob();
     signal.throwIfAborted();
-    if (blob.size > limit) throw new Error('Preview too large');
+    if (blob.size > limit) throw new PreviewTooLargeError();
     if (kind === 'image') {
         const image = URL.createObjectURL(blob);
         signal.addEventListener('abort', () => URL.revokeObjectURL(image), { once: true });
@@ -81,7 +83,15 @@ export async function loadFileContent(
     signal.throwIfAborted();
     const port = new Worker(workerUrl, { type: 'module' });
     const worker = pdfjs.PDFWorker.create({ port });
-    const task = pdfjs.getDocument({ data: bytes, useWasm: false, worker });
+    const assets = new URL('assets/pdfjs/', document.baseURI).href;
+    const task = pdfjs.getDocument({
+        cMapUrl: assets + 'cmaps/',
+        data: bytes,
+        iccUrl: assets + 'iccs/',
+        standardFontDataUrl: assets + 'standard_fonts/',
+        wasmUrl: assets + 'wasm/',
+        worker,
+    });
     signal.addEventListener(
         'abort',
         () => {

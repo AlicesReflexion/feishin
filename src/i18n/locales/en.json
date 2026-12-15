@@ -530,6 +530,7 @@
             "previousPage": "Previous page",
             "released": "Released",
             "resetTextSize": "Reset text size",
+            "tooLarge": "This file is too large to preview.",
             "wrapLines": "Wrap lines",
             "zoomIn": "Zoom in",
             "zoomOut": "Zoom out"

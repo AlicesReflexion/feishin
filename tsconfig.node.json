@@ -3,6 +3,7 @@
   "include": [
     "electron.vite.config.*",
     "vite.kuromoji-plugin.ts",
+    "vite.pdf-assets.ts",
     "vite.react-plugin.ts",
     "src/main/**/*",
     "src/preload/**/*",

@@ -26,7 +26,7 @@
         flex-basis: 100%;
     }
 
-    .header button:nth-last-child(2) {
+    .header button.expand {
         display: none;
     }
 }
@@ -173,6 +173,9 @@
 .failure {
     display: grid;
     justify-items: center;
+    padding: 12px;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
 .caption {

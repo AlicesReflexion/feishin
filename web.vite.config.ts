@@ -4,6 +4,7 @@ import { ViteEjsPlugin } from 'vite-plugin-ejs';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { kuromojiDictionaryPlugin } from './vite.kuromoji-plugin';
+import { pdfAssets } from './vite.pdf-assets';
 import { createReactPlugin } from './vite.react-plugin';
 
 export default defineConfig({
@@ -67,6 +68,7 @@ export default defineConfig({
     plugins: [
         createReactPlugin(),
         kuromojiDictionaryPlugin(),
+        pdfAssets(),
         ViteEjsPlugin({
             root: normalizePath(path.resolve(__dirname, './src/renderer')),
             web: true,

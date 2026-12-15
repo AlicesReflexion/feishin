@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './album-file-preview.module.css';
@@ -9,6 +9,7 @@ import {
     FileContent,
     loadFileContent,
     PreviewFile,
+    PreviewTooLargeError,
 } from '/@/renderer/features/albums/components/album-file-content';
 import { useShouldPadTitlebar } from '/@/renderer/hooks/use-should-pad-titlebar';
 import { formatSizeString } from '/@/renderer/utils';
@@ -19,6 +20,7 @@ import { Popover } from '/@/shared/components/popover/popover';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 
 interface ControlProps {
+    className?: string;
     disabled?: boolean;
     icon: AppIconSelection;
     label: string;
@@ -34,10 +36,11 @@ interface PreviewProps {
     serverId: string;
 }
 
-const Control = ({ disabled, icon, label, onClick, pressed }: ControlProps) => (
+const Control = ({ className, disabled, icon, label, onClick, pressed }: ControlProps) => (
     <button
         aria-label={label}
         aria-pressed={pressed}
+        className={className}
         disabled={disabled}
         onClick={onClick}
         title={label}
@@ -54,7 +57,7 @@ const PdfPage = ({
     pdf,
 }: {
     name: string;
-    onError: (failed: boolean) => void;
+    onError: () => void;
     page: number;
     pdf: PDFDocumentProxy;
 }) => {
@@ -82,7 +85,7 @@ const PdfPage = ({
             }
         };
         void draw().catch(() => {
-            if (!cancelled) onError(true);
+            if (!cancelled) onError();
         });
         return () => {
             cancelled = true;
@@ -107,8 +110,12 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
     const name = file.name.split(/[\\/]/).pop()!;
     const size = formatSizeString(file.size);
     const [attempt, setAttempt] = useState(0);
-    const [content, setContent] = useState<FileContent>();
-    const [failed, setFailed] = useState(false);
+    const [result, setResult] = useState<{
+        token: string;
+        value: 'error' | 'tooLarge' | FileContent;
+    }>();
+    const content = result?.token === file.token ? result.value : undefined;
+    const fail = useCallback(() => setResult({ token: file.token, value: 'error' }), [file.token]);
     const [page, setPage] = useState(1);
     const [zoom, setZoom] = useState(1);
     const [font, setFont] = useState(12);
@@ -116,23 +123,29 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
     const panel = useRef<HTMLElement>(null);
     const viewport = useRef<HTMLDivElement>(null);
     const text = kind === 'text';
-    const pages = content && 'pdf' in content ? content.pdf.numPages : 0;
-    const isPdf = kind === 'pdf';
+    const pages = typeof content === 'object' && 'pdf' in content ? content.pdf.numPages : 0;
+    const loadingPdf = kind === 'pdf' && !content;
+    const previousPage = pages > 0 && page > 1;
+    const nextPage = page < pages;
     const single = files.length === 1;
 
     useEffect(() => {
         const controller = new AbortController();
-        setContent(undefined);
-        setFailed(false);
+        setResult(undefined);
         setPage(1);
         setZoom(1);
         panel.current?.focus({ preventScroll: true });
         void loadFileContent(serverId, file, kind, controller.signal).then(
             (value) => {
-                if (!controller.signal.aborted) setContent(value);
+                if (!controller.signal.aborted) setResult({ token: file.token, value });
             },
-            () => {
-                if (!controller.signal.aborted) setFailed(true);
+            (error) => {
+                if (controller.signal.aborted) return;
+                controller.abort();
+                setResult({
+                    token: file.token,
+                    value: error instanceof PreviewTooLargeError ? 'tooLarge' : 'error',
+                });
             },
         );
         return () => controller.abort();
@@ -143,8 +156,9 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
     }, [file, page]);
 
     const step = (delta: number) => {
-        if (isPdf && pages) {
-            setPage((p) => Math.max(1, Math.min(pages, p + delta)));
+        if (loadingPdf) return;
+        if (delta < 0 ? previousPage : nextPage) {
+            setPage(page + delta);
         } else if (!single) {
             onSelect(files[(index + delta + files.length) % files.length].file.token);
         }
@@ -165,9 +179,12 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                 if (picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
                     return;
                 if (event.key === 'Escape') onClose();
-                else if (event.key === 'ArrowLeft') step(-1);
-                else if (event.key === 'ArrowRight') step(1);
-                else return;
+                else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                    const delta = event.key === 'ArrowLeft' ? -1 : 1;
+                    const view = viewport.current;
+                    if (view && view.scrollWidth > view.clientWidth) view.scrollBy(delta * 64, 0);
+                    else step(delta);
+                } else return;
                 event.preventDefault();
                 event.stopPropagation();
             }}
@@ -222,6 +239,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                     onClick={() => downloadAlbumFile(serverId, file.token)}
                 />
                 <Control
+                    className={styles.expand}
                     icon={expanded ? 'shrink' : 'expand'}
                     label={t(expanded ? 'common.collapse' : 'common.expand')}
                     onClick={() => setExpanded(!expanded)}
@@ -234,7 +252,17 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                 ref={viewport}
                 style={{ '--zoom': zoom } as React.CSSProperties}
             >
-                {failed ? (
+                {content === 'tooLarge' ? (
+                    <div className={styles.failure} role="alert">
+                        {t('page.albumDetail.tooLarge')}
+                        <button
+                            onClick={() => downloadAlbumFile(serverId, file.token)}
+                            type="button"
+                        >
+                            {t('page.albumDetail.downloadFile', { name, size })}
+                        </button>
+                    </div>
+                ) : content === 'error' ? (
                     <div className={styles.failure} role="alert">
                         {t('page.albumDetail.previewError')}
                         <button onClick={() => setAttempt(attempt + 1)} type="button">
@@ -261,7 +289,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                             <img
                                 alt={name}
                                 decoding="async"
-                                onError={() => setFailed(true)}
+                                onError={fail}
                                 onLoad={({ currentTarget: img }) =>
                                     img.style.setProperty(
                                         '--aspect',
@@ -274,7 +302,7 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
                             <PdfPage
                                 key={page}
                                 name={name}
-                                onError={setFailed}
+                                onError={fail}
                                 page={page}
                                 pdf={content.pdf}
                             />
@@ -287,22 +315,26 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
             </div>
             <div className={styles.controls}>
                 <Control
-                    disabled={pages ? page === 1 : single}
+                    disabled={loadingPdf || (!previousPage && single)}
                     icon="arrowLeftS"
                     label={t(
-                        pages ? 'page.albumDetail.previousPage' : 'page.albumDetail.previousFile',
+                        previousPage
+                            ? 'page.albumDetail.previousPage'
+                            : 'page.albumDetail.previousFile',
                     )}
                     onClick={() => step(-1)}
                 />
                 <span aria-live="polite">
-                    {pages
-                        ? t('page.albumDetail.pageNumber', { count: pages, page })
-                        : `${index + 1} / ${files.length}`}
+                    {loadingPdf
+                        ? '…'
+                        : pages
+                          ? t('page.albumDetail.pageNumber', { count: pages, page })
+                          : `${index + 1} / ${files.length}`}
                 </span>
                 <Control
-                    disabled={pages ? page === pages : single}
+                    disabled={loadingPdf || (!nextPage && single)}
                     icon="arrowRightS"
-                    label={t(pages ? 'page.albumDetail.nextPage' : 'page.albumDetail.nextFile')}
+                    label={t(nextPage ? 'page.albumDetail.nextPage' : 'page.albumDetail.nextFile')}
                     onClick={() => step(1)}
                 />
                 <Control
