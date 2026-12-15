@@ -24,7 +24,7 @@ const radii = offsets.map((offset, i) => {
     return 1.5 * spacing;
 });
 
-export function PlayerbarSpectrum({ hidden }: { hidden: boolean }) {
+export function PlayerbarSpectrum() {
     const enabled = useSettingsStore((s) => s.general.playerbarSpectrum);
     const playback = usePlaybackType();
     const reducedMotion = useReducedMotion();
@@ -40,13 +40,13 @@ export function PlayerbarSpectrum({ hidden }: { hidden: boolean }) {
     ) {
         return null;
     }
-    return <ActiveSpectrum hidden={hidden} />;
+    return <ActiveSpectrum />;
 }
 
-function ActiveSpectrum({ hidden }: { hidden: boolean }) {
+function ActiveSpectrum() {
     const canvas = useRef<HTMLCanvasElement>(null);
     const focused = useAppFocus();
-    const playing = usePlayerStatus() === PlayerStatus.PLAYING && !hidden;
+    const playing = usePlayerStatus() === PlayerStatus.PLAYING;
 
     useEffect(() => {
         window.api.visualizer.setSpectrumVisible(true, playing);

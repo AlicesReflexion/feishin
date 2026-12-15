@@ -94,7 +94,6 @@ type SettingsProperties = {
     'settings.scrobble.notify': boolean;
     'settings.showLyricsInSidebar': boolean;
     'settings.showQueueInSidebar': boolean;
-    'settings.showVisualizerInSidebar': boolean;
     'settings.sideQueueType': SideQueueType;
     'settings.skipButtons': boolean;
     'settings.startMinimized': boolean;
@@ -186,7 +185,6 @@ const getSettingsProperties = (): SettingsProperties => {
         'settings.scrobble.notify': ignoreWeb(settings.playback.scrobble.notify),
         'settings.showLyricsInSidebar': settings.general.showLyricsInSidebar,
         'settings.showQueueInSidebar': settings.general.showQueueInSidebar,
-        'settings.showVisualizerInSidebar': settings.general.showVisualizerInSidebar,
         'settings.sideQueueType': settings.general.sideQueueType,
         // 'settings.skipBackwardSeconds': settings.general.skipButtons.skipBackwardSeconds,
         'settings.skipButtons': settings.general.skipButtons.enabled,

@@ -17,11 +17,7 @@ export const SharedFullscreenPlayerSettings = () => {
     const { setStore } = useFullScreenPlayerStoreActions();
 
     const handleToggleFullScreenPlayer = () => {
-        setStore({
-            expanded: !expanded,
-            visualizerExpanded: false,
-            visualizerReturnToPlayer: false,
-        });
+        setStore({ expanded: !expanded });
     };
 
     useHotkeys([['Escape', handleToggleFullScreenPlayer]]);

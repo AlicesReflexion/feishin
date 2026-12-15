@@ -181,11 +181,6 @@ const ENV_SETTING_SPECS: EnvSettingSpec[] = [
         type: 'bool',
     },
     {
-        key: 'FS_GENERAL_COMBINED_LYRICS_AND_VISUALIZER',
-        path: ['general', 'combinedLyricsAndVisualizer'],
-        type: 'bool',
-    },
-    {
         key: 'FS_GENERAL_ENABLE_GRID_MULTI_SELECT',
         path: ['general', 'enableGridMultiSelect'],
         type: 'bool',
@@ -268,11 +263,6 @@ const ENV_SETTING_SPECS: EnvSettingSpec[] = [
         type: 'bool',
     },
     { key: 'FS_GENERAL_SHOW_RATINGS', path: ['general', 'showRatings'], type: 'bool' },
-    {
-        key: 'FS_GENERAL_SHOW_VISUALIZER_IN_SIDEBAR',
-        path: ['general', 'showVisualizerInSidebar'],
-        type: 'bool',
-    },
     {
         key: 'FS_GENERAL_SIDEBAR_COLLAPSED_NAVIGATION',
         path: ['general', 'sidebarCollapsedNavigation'],

@@ -21,14 +21,12 @@ import {
     usePlayerStatus,
 } from '/@/renderer/store';
 import {
-    useCombinedLyricsAndVisualizer,
     useMicrotonalPitchControls,
     usePlaybackSettings,
     useSettingsStore,
     useSettingsStoreActions,
     useShowLyricsInSidebar,
     useShowQueueInSidebar,
-    useShowVisualizerInSidebar,
 } from '/@/renderer/store/settings.store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
@@ -48,8 +46,6 @@ export const PlayerConfigPanel = () => {
     const preservePitch = useSettingsStore((state) => state.playback.preservePitch);
     const showLyricsInSidebar = useShowLyricsInSidebar();
     const showQueueInSidebar = useShowQueueInSidebar();
-    const showVisualizerInSidebar = useShowVisualizerInSidebar();
-    const combinedLyricsAndVisualizer = useCombinedLyricsAndVisualizer();
     const { transitionType } = usePlayerProperties();
 
     const playbackSettings = usePlaybackSettings();
@@ -161,47 +157,8 @@ export const PlayerConfigPanel = () => {
                 id: 'showLyricsInSidebar',
                 label: t('setting.showLyricsInSidebar'),
             },
-            {
-                component: (
-                    <ListConfigBooleanControl
-                        onChange={(value) => {
-                            setSettings({
-                                general: {
-                                    showVisualizerInSidebar: value,
-                                },
-                            });
-                        }}
-                        value={showVisualizerInSidebar}
-                    />
-                ),
-                id: 'showVisualizerInSidebar',
-                label: t('setting.showVisualizerInSidebar'),
-            },
-            {
-                component: (
-                    <ListConfigBooleanControl
-                        onChange={(value) => {
-                            setSettings({
-                                general: {
-                                    combinedLyricsAndVisualizer: value,
-                                },
-                            });
-                        }}
-                        value={combinedLyricsAndVisualizer}
-                    />
-                ),
-                id: 'combinedLyricsAndVisualizer',
-                label: t('setting.combinedLyricsAndVisualizer'),
-            },
         ],
-        [
-            combinedLyricsAndVisualizer,
-            setSettings,
-            showLyricsInSidebar,
-            showQueueInSidebar,
-            showVisualizerInSidebar,
-            t,
-        ],
+        [setSettings, showLyricsInSidebar, showQueueInSidebar, t],
     );
 
     return (

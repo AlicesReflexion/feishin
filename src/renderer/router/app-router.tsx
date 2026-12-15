@@ -166,20 +166,6 @@ const ShareItemContextModal = (props: any) => (
     </Suspense>
 );
 
-const LazyVisualizerSettingsContextModal = lazy(() =>
-    import('/@/renderer/features/visualizer/components/audiomotionanalyzer/visualizer-settings-modal').then(
-        (module) => ({
-            default: module.VisualizerSettingsContextModal,
-        }),
-    ),
-);
-
-const VisualizerSettingsContextModal = (props: any) => (
-    <Suspense fallback={<Spinner container />}>
-        <LazyVisualizerSettingsContextModal {...props} />
-    </Suspense>
-);
-
 const LazySongEditContextModal = lazy(() =>
     import('/@/renderer/features/tag-editor/components/song-edit-context-modal').then((module) => ({
         default: module.SongEditContextModal,
@@ -218,7 +204,6 @@ const appRouterModals = {
     shareItem: ShareItemContextModal,
     shuffleAll: ShuffleAllContextModal,
     updatePlaylist: UpdatePlaylistContextModal,
-    visualizerSettings: VisualizerSettingsContextModal,
 };
 
 export const AppRouter = () => {

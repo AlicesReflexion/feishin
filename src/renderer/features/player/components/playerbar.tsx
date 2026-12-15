@@ -46,7 +46,7 @@ const MobilePlayerbar = lazy(() =>
 
 export const Playerbar = () => {
     const playerbarOpenDrawer = usePlayerbarOpenDrawer();
-    const { expanded: isFullScreenPlayerExpanded, visualizerExpanded } = useFullScreenPlayerStore();
+    const { expanded: isFullScreenPlayerExpanded } = useFullScreenPlayerStore();
     const setFullScreenPlayerStore = useSetFullScreenPlayerStore();
     const isMobile = useIsMobile();
 
@@ -74,7 +74,7 @@ export const Playerbar = () => {
                 mouseDownTarget.current = e.target;
             }}
         >
-            <PlayerbarSpectrum hidden={visualizerExpanded} />
+            <PlayerbarSpectrum />
             <DuetSeekBar />
             <NowPlaying />
             <Transport />
@@ -90,10 +90,7 @@ const NowPlaying = () => {
     const isRadioActive = useIsRadioActive();
     const { currentStationArt, metadata, stationName } = useRadioPlayer();
     const { bindings } = useHotkeySettings();
-    const {
-        expanded: isFullScreenPlayerExpanded,
-        visualizerExpanded: isFullScreenVisualizerExpanded,
-    } = useFullScreenPlayerStore();
+    const { expanded: isFullScreenPlayerExpanded } = useFullScreenPlayerStore();
     const setFullScreenPlayerStore = useSetFullScreenPlayerStore();
 
     useHotkeys([
@@ -101,17 +98,7 @@ const NowPlaying = () => {
             bindings.toggleFullscreenPlayer.allowGlobal
                 ? ''
                 : bindings.toggleFullscreenPlayer.hotkey,
-            () => {
-                if (isFullScreenPlayerExpanded || isFullScreenVisualizerExpanded) {
-                    setFullScreenPlayerStore({
-                        expanded: false,
-                        visualizerExpanded: false,
-                        visualizerReturnToPlayer: false,
-                    });
-                } else {
-                    setFullScreenPlayerStore({ expanded: true });
-                }
-            },
+            () => setFullScreenPlayerStore({ expanded: !isFullScreenPlayerExpanded }),
         ],
     ]);
 

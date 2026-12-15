@@ -347,44 +347,6 @@ export const SidebarSettings = memo(() => {
             }),
             title: t('setting.showLyricsInSidebar'),
         },
-        {
-            control: (
-                <Switch
-                    aria-label="Show visualizer in sidebar"
-                    defaultChecked={settings.showVisualizerInSidebar}
-                    onChange={(e) => {
-                        setSettings({
-                            general: {
-                                showVisualizerInSidebar: e.currentTarget.checked,
-                            },
-                        });
-                    }}
-                />
-            ),
-            description: t('setting.showVisualizerInSidebar', {
-                context: 'description',
-            }),
-            title: t('setting.showVisualizerInSidebar'),
-        },
-        {
-            control: (
-                <Switch
-                    aria-label="Combine lyrics and visualizer"
-                    defaultChecked={settings.combinedLyricsAndVisualizer}
-                    onChange={(e) => {
-                        setSettings({
-                            general: {
-                                combinedLyricsAndVisualizer: e.currentTarget.checked,
-                            },
-                        });
-                    }}
-                />
-            ),
-            description: t('setting.combinedLyricsAndVisualizer', {
-                context: 'description',
-            }),
-            title: t('setting.combinedLyricsAndVisualizer'),
-        },
     ];
 
     return (

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { AnimatePresence, motion, Variants } from 'motion/react';
-import { lazy, Suspense, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './full-screen-player-queue.module.css';
@@ -8,7 +8,7 @@ import styles from './full-screen-player-queue.module.css';
 import { Lyrics } from '/@/renderer/features/lyrics/lyrics';
 import { PlayQueue } from '/@/renderer/features/now-playing/components/play-queue';
 import { FullScreenSimilarSongs } from '/@/renderer/features/player/components/full-screen-similar-songs';
-import { useListSettings, usePlaybackSettings, useSettingsStore } from '/@/renderer/store';
+import { useListSettings } from '/@/renderer/store';
 import {
     useFullScreenPlayerStore,
     useFullScreenPlayerStoreActions,
@@ -18,23 +18,8 @@ import { Group } from '/@/shared/components/group/group';
 import { AppIcon } from '/@/shared/components/icon/icon';
 import { ItemListKey } from '/@/shared/types/types';
 
-const AudioMotionAnalyzerVisualizer = lazy(() =>
-    import('../../visualizer/components/audiomotionanalyzer/visualizer').then((module) => ({
-        default: module.Visualizer,
-    })),
-);
-
-const ButterchurnVisualizer = lazy(() =>
-    import('../../visualizer/components/butternchurn/visualizer').then((module) => ({
-        default: module.Visualizer,
-    })),
-);
-
-const isDesktopPanelOpen = (activeTab: string, webAudio: boolean) =>
-    activeTab === 'queue' ||
-    activeTab === 'related' ||
-    activeTab === 'lyrics' ||
-    (activeTab === 'visualizer' && webAudio);
+const isDesktopPanelOpen = (activeTab: string) =>
+    activeTab === 'queue' || activeTab === 'related' || activeTab === 'lyrics';
 
 const moduleContentVariants: Variants = {
     animate: {
@@ -70,7 +55,6 @@ const Controls = () => {
     const { t } = useTranslation();
     const { activeTab } = useFullScreenPlayerStore();
     const { setStore } = useFullScreenPlayerStoreActions();
-    const { webAudio } = usePlaybackSettings();
 
     const toggleTab = (tab: string) => {
         setStore({ activeTab: activeTab === tab ? '' : tab });
@@ -98,18 +82,9 @@ const Controls = () => {
             },
         ];
 
-        if (webAudio) {
-            items.push({
-                active: activeTab === 'visualizer',
-                icon: 'audioLines',
-                label: t('page.fullscreenPlayer.visualizer'),
-                onClick: () => toggleTab('visualizer'),
-            });
-        }
-
         return items;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeTab, setStore, t, webAudio]);
+    }, [activeTab, setStore, t]);
 
     return (
         <Group
@@ -140,13 +115,11 @@ export const FullScreenPlayerControls = Controls;
 
 export const FullScreenPlayerQueue = () => {
     const { activeTab } = useFullScreenPlayerStore();
-    const { webAudio } = usePlaybackSettings();
-    const visualizerType = useSettingsStore((store) => store.visualizer.type);
     const { table } = useListSettings(ItemListKey.FULL_SCREEN) || {};
     const queueContainerClassName = clsx(styles.queueContainer, {
         [styles.queueContainerFadeTopBottom]: !table?.enableHeader,
     });
-    const isPanelOpen = isDesktopPanelOpen(activeTab, webAudio);
+    const isPanelOpen = isDesktopPanelOpen(activeTab);
     const isCollapsed = !isPanelOpen;
 
     return (
@@ -192,23 +165,6 @@ export const FullScreenPlayerQueue = () => {
                         variants={moduleContentVariants}
                     >
                         <Lyrics fadeOutNoLyricsMessage={false} />
-                    </motion.div>
-                ) : activeTab === 'visualizer' && webAudio ? (
-                    <motion.div
-                        animate="animate"
-                        className={styles.moduleContent}
-                        exit="exit"
-                        initial="initial"
-                        key="visualizer"
-                        variants={moduleContentVariants}
-                    >
-                        <Suspense fallback={<></>}>
-                            {visualizerType === 'butterchurn' ? (
-                                <ButterchurnVisualizer />
-                            ) : (
-                                <AudioMotionAnalyzerVisualizer />
-                            )}
-                        </Suspense>
                     </motion.div>
                 ) : null}
             </AnimatePresence>

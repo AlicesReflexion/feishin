@@ -314,10 +314,7 @@ export const FullScreenPlayer = () => {
         useFullScreenPlayerStore();
     const { setStore } = useFullScreenPlayerStoreActions();
     const hasActiveModule =
-        activeTab === 'queue' ||
-        activeTab === 'related' ||
-        activeTab === 'lyrics' ||
-        activeTab === 'visualizer';
+        activeTab === 'queue' || activeTab === 'related' || activeTab === 'lyrics';
 
     const isRadioActive = useIsRadioActive();
     const { isPlaying: isRadioPlaying } = useRadioPlayer();

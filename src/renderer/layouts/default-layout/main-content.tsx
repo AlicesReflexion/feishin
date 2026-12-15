@@ -7,7 +7,6 @@ import styles from './main-content.module.css';
 import { ExpandedListContainer } from '/@/renderer/components/item-list/expanded-list-container';
 import { ExpandedListItem } from '/@/renderer/components/item-list/expanded-list-item';
 import { FullScreenOverlay } from '/@/renderer/layouts/default-layout/full-screen-overlay';
-import { FullScreenVisualizerOverlay } from '/@/renderer/layouts/default-layout/full-screen-visualizer-overlay';
 import { LeftSidebar } from '/@/renderer/layouts/default-layout/left-sidebar';
 import { useGlobalExpanded } from '/@/renderer/store';
 import { Spinner } from '/@/shared/components/spinner/spinner';
@@ -20,7 +19,6 @@ export const MainContent = ({ shell }: { shell?: boolean }) => {
         >
             {!shell && (
                 <>
-                    <FullScreenVisualizerOverlay />
                     <FullScreenOverlay />
                     <LeftSidebar />
                 </>

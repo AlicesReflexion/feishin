@@ -28,7 +28,6 @@ declare global {
         FS_GENERAL_ARTIST_BACKGROUND?: string;
         FS_GENERAL_ARTIST_BACKGROUND_BLUR?: string;
         FS_GENERAL_BLUR_EXPLICIT_IMAGES?: string;
-        FS_GENERAL_COMBINED_LYRICS_AND_VISUALIZER?: string;
         FS_GENERAL_ENABLE_GRID_MULTI_SELECT?: string;
         FS_GENERAL_EXTERNAL_LINKS?: string;
         FS_GENERAL_FOLLOW_CURRENT_SONG?: string;
@@ -48,7 +47,6 @@ declare global {
         FS_GENERAL_RESUME?: string;
         FS_GENERAL_SHOW_LYRICS_IN_SIDEBAR?: string;
         FS_GENERAL_SHOW_RATINGS?: string;
-        FS_GENERAL_SHOW_VISUALIZER_IN_SIDEBAR?: string;
         FS_GENERAL_SIDE_QUEUE_TYPE?: string;
         FS_GENERAL_SIDEBAR_COLLAPSE_SHARED?: string;
         FS_GENERAL_SIDEBAR_COLLAPSED_NAVIGATION?: string;
