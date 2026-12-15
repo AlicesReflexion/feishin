@@ -1,4 +1,3 @@
-import { openModal } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import formatDuration from 'format-duration';
@@ -15,22 +14,20 @@ import {
     lyricsQueries,
 } from '/@/renderer/features/lyrics/api/lyrics-api';
 import { normalizeLyrics } from '/@/renderer/features/lyrics/api/lyrics-utils';
-import { openLyricsSettingsModal } from '/@/renderer/features/lyrics/utils/open-lyrics-settings-modal';
-import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import {
     useIsRadioActive,
     useRadioPlayer,
 } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
+    useFullScreenPlayerStore,
     useLyricsSettings,
     usePlayerSong,
     usePlayerSongProperties,
     usePlayerTimestamp,
+    useSetFullScreenPlayerStore,
 } from '/@/renderer/store';
 import { subscribePlayerProgress, useTimestampStoreBase } from '/@/renderer/store/timestamp.store';
-import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
-import { Group } from '/@/shared/components/group/group';
 import { SynchronizedLyrics } from '/@/shared/types/domain-types';
 
 type CurrentLyrics =
@@ -152,6 +149,8 @@ export const DuetLyrics = () => {
     const isRadioActive = useIsRadioActive();
     const { stationName } = useRadioPlayer();
     const lyrics = useCurrentLyrics();
+    const isFullScreenPlayerExpanded = useFullScreenPlayerStore((s) => s.expanded);
+    const setFullScreenPlayerStore = useSetFullScreenPlayerStore();
 
     // NowPlaying already shows the live artist/title, so keep this side quiet.
     if (isRadioActive) {
@@ -164,7 +163,12 @@ export const DuetLyrics = () => {
     }
 
     const action = lyrics
-        ? openLyricsSheet
+        ? () =>
+              setFullScreenPlayerStore(
+                  isFullScreenPlayerExpanded
+                      ? { expanded: false }
+                      : { activeTab: 'lyrics', expanded: true },
+              )
         : albumId
           ? () => navigate(generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId }))
           : undefined;
@@ -309,102 +313,5 @@ const DuetTimeReadout = () => {
         <small className={styles.time}>
             {formatDuration(currentTime * 1000)} / {formatDuration(duration || 0)}
         </small>
-    );
-};
-
-const LyricsSheetTitle = () => {
-    const { t } = useTranslation();
-
-    return (
-        <Group gap="xs" wrap="nowrap">
-            <span>{t('player.lyrics')}</span>
-            <ActionIcon
-                aria-label={t('common.setting', { count: 2 })}
-                icon="settings2"
-                onClick={() => openLyricsSettingsModal()}
-                size="sm"
-                tooltip={{ label: t('common.setting', { count: 2 }), openDelay: 0 }}
-                variant="subtle"
-            />
-        </Group>
-    );
-};
-
-const openLyricsSheet = () => {
-    openModal({
-        children: <LyricsSheet />,
-        size: 'lg',
-        title: <LyricsSheetTitle />,
-    });
-};
-
-const LyricsSheet = () => {
-    const { t } = useTranslation();
-    const lyrics = useCurrentLyrics();
-
-    if (!lyrics) {
-        return <p className={styles.sheetEmpty}>{t('page.fullscreenPlayer.noLyrics')}</p>;
-    }
-
-    if (!lyrics.synced) {
-        return (
-            <div className={styles.sheet}>
-                {lyrics.text.split('\n').map((line, i) => (
-                    <p className={styles.entry} key={i}>
-                        {line || ' '}
-                    </p>
-                ))}
-            </div>
-        );
-    }
-
-    return <SyncedSheet lines={lyrics.lines} offsetMs={lyrics.offsetMs} />;
-};
-
-const MANUAL_SCROLL_PAUSE_MS = 3000;
-
-const SyncedSheet = ({ lines, offsetMs }: { lines: SynchronizedLyrics; offsetMs: number }) => {
-    const { mediaSeekToTimestamp } = usePlayer();
-    const { index } = useActiveLyricIndex(lines, offsetMs);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const pausedUntilRef = useRef(0);
-
-    useEffect(() => {
-        if (Date.now() < pausedUntilRef.current) return;
-        const el = containerRef.current?.children[Math.max(index, 0)];
-        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, [index]);
-
-    const pauseAutoScroll = () => {
-        pausedUntilRef.current = Date.now() + MANUAL_SCROLL_PAUSE_MS;
-    };
-
-    return (
-        <div
-            className={styles.sheet}
-            onTouchMove={pauseAutoScroll}
-            onWheel={pauseAutoScroll}
-            ref={containerRef}
-        >
-            {lines.map((line, i) =>
-                line.text.trim() ? (
-                    <button
-                        className={clsx(styles.entry, styles.line, i === index && styles.active)}
-                        key={i}
-                        // Inverse of the display offset so the clicked line becomes active.
-                        onClick={() =>
-                            mediaSeekToTimestamp(Math.max(0, (line.startMs - offsetMs) / 1000))
-                        }
-                        type="button"
-                    >
-                        {line.text}
-                    </button>
-                ) : (
-                    <div aria-hidden="true" className={styles.entry} key={i}>
-                        {'\u00a0'}
-                    </div>
-                ),
-            )}
-        </div>
     );
 };
