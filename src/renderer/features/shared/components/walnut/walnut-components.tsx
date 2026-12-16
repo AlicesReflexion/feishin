@@ -20,12 +20,6 @@ export const albumPath = (albumId: string) =>
 export const artistPath = (albumArtistId: string) =>
     generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, { albumArtistId });
 
-// OverlayScrollbars clips the grid at a nested viewport inside the NativeScrollArea host.
-export const gridObserverOptions = (root: HTMLDivElement | null) => {
-    const margin = '0px 0px 800px 0px';
-    return { root, rootMargin: margin, scrollMargin: margin };
-};
-
 interface WalnutAlbumTileProps {
     album: Album;
     showYear?: boolean;

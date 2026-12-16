@@ -1,11 +1,9 @@
-import { useQueries, UseQueryResult } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { RefObject, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
-import styles from './album-artist-list-route.module.css';
-
+import { GridPageQuery } from '/@/renderer/components/item-list/helpers/use-infinite-grid';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import {
     ARTIST_PAGE_SIZE,
@@ -20,18 +18,15 @@ import {
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { useLibraryFavorites } from '/@/renderer/features/shared/components/walnut/use-library-favorites';
-import {
-    gridObserverOptions,
-    WalnutArtistTile,
-    WalnutTileSkeleton,
-} from '/@/renderer/features/shared/components/walnut/walnut-components';
+import { WalnutArtistTile } from '/@/renderer/features/shared/components/walnut/walnut-components';
+import { WalnutGrid } from '/@/renderer/features/shared/components/walnut/walnut-grid';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { FILTER_KEYS, isVariousArtists } from '/@/renderer/features/shared/utils';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { sortAlbumArtistList } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
-import { AlbumArtist, AlbumArtistListResponse, ServerType } from '/@/shared/types/domain-types';
+import { AlbumArtist, ServerType } from '/@/shared/types/domain-types';
 
 interface ArtistGridProps {
     favorite?: boolean;
@@ -42,40 +37,7 @@ interface ArtistGridProps {
     sort: ArtistSortKey;
 }
 
-const SKELETONS = Array.from({ length: 12 }, (_, i) => <WalnutTileSkeleton key={i} round />);
-
-const combine = (results: UseQueryResult<AlbumArtistListResponse>[]) => {
-    // A refetched page can overlap its neighbour, so keep the first copy of each artist
-    const seen = new Set<string>();
-    const items: AlbumArtist[] = [];
-    let lastPage = results[0]?.data;
-    let lastAdded = 0;
-    results.forEach(({ data }) => {
-        if (!data) return;
-        const before = seen.size;
-        data.items.forEach((artist) => {
-            if (seen.has(artist.id)) return;
-            // Count every server result for pagination, including the hidden compilation artist.
-            seen.add(artist.id);
-            if (!isVariousArtists(artist.name)) items.push(artist);
-        });
-        lastPage = data;
-        lastAdded = seen.size - before;
-    });
-    // Stop on a short page, a page of repeats (servers that ignore the offset), or the total
-    const total = lastPage?.totalRecordCount;
-    return {
-        hasMore:
-            lastPage?.items.length === ARTIST_PAGE_SIZE &&
-            lastAdded > 0 &&
-            (total == null || total <= 0 || seen.size < total),
-        // Background refetches of loaded pages must not flash skeletons
-        isFetching: results.some((result) => result.isFetching && !result.data),
-        isLoading: results[0]?.isLoading ?? true,
-        items,
-        retry: results.find((result) => result.isError)?.refetch,
-    };
-};
+const hideCompilationArtist = (artist: AlbumArtist) => isVariousArtists(artist.name);
 
 const ArtistGrid = ({
     favorite,
@@ -86,105 +48,43 @@ const ArtistGrid = ({
     sort,
 }: ArtistGridProps) => {
     const { t } = useTranslation();
-    const [pages, setPages] = useState(1);
-    const sentinelRef = useRef<HTMLDivElement>(null);
-
-    // Subsonic returns its whole artist index on every call, so fetch it once and reveal pages
-    const queryCount = fetchAll ? 1 : pages;
-    const querySort = fetchAll ? 'name' : sort;
-    const queries = useMemo(
-        () =>
-            Array.from({ length: queryCount }, (_, page) => {
-                const query = artistPageQuery(querySort, page, searchTerm, favorite);
-                return artistsQueries.albumArtistList({
+    const { sortBy, sortOrder } = ARTIST_SORTS[sort];
+    const pageQuery = useCallback<GridPageQuery<AlbumArtist>>(
+        (page) => {
+            const query = artistPageQuery(fetchAll ? 'name' : sort, page, searchTerm, favorite);
+            return {
+                ...artistsQueries.albumArtistList({
                     query: fetchAll ? { ...query, limit: undefined } : query,
                     serverId,
-                });
-            }),
-        [favorite, fetchAll, queryCount, querySort, searchTerm, serverId],
+                }),
+                ...(fetchAll &&
+                    sort !== 'name' && {
+                        select: (data) => ({
+                            ...data,
+                            items: sortAlbumArtistList(data.items, sortBy, sortOrder),
+                        }),
+                    }),
+            };
+        },
+        [favorite, fetchAll, searchTerm, serverId, sort, sortBy, sortOrder],
     );
 
-    // Plain list keys (not infinite) so optimistic favorite updates reach every page
-    const paged = useQueries({
-        combine,
-        queries,
-    });
-
-    const shown = pages * ARTIST_PAGE_SIZE;
-    const sorted = useMemo(() => {
-        if (querySort === sort) return paged.items;
-        const { sortBy, sortOrder } = ARTIST_SORTS[sort];
-        return sortAlbumArtistList(paged.items, sortBy, sortOrder);
-    }, [querySort, sort, paged.items]);
-    const items = fetchAll ? sorted.slice(0, shown) : sorted;
-    const hasMore = fetchAll ? paged.items.length > shown : paged.hasMore;
-    const canLoadMore = hasMore && !paged.isFetching && !paged.retry;
-
-    // Loads the next page while the end of the grid is still a screen away
-    useEffect(() => {
-        const sentinel = sentinelRef.current;
-        if (!canLoadMore || !sentinel) return undefined;
-
-        const observer = new IntersectionObserver(
-            ([entry]) => entry.isIntersecting && setPages((p) => p + 1),
-            gridObserverOptions(scrollRef.current),
-        );
-        observer.observe(sentinel);
-        return () => observer.disconnect();
-        // pages: re-observe so a sentinel still in range after a local reveal fires again
-    }, [canLoadMore, pages, scrollRef]);
-
-    if (paged.isLoading) return <div className={walnut.artistGrid}>{SKELETONS}</div>;
-
-    if (!paged.items.length && !paged.retry) {
-        return (
-            <p className={walnut.empty}>
-                {t(
-                    favorite && !searchTerm
-                        ? 'page.favorites.emptyArtists'
-                        : 'page.albumArtistList.empty',
-                )}
-            </p>
-        );
-    }
-
     return (
-        <>
-            <div className={walnut.artistGrid}>
-                {items.map((artist) => (
-                    <div className={styles.item} key={artist.id}>
-                        <WalnutArtistTile artist={artist} />
-                    </div>
-                ))}
-                {paged.isFetching && SKELETONS.slice(0, 4)}
-            </div>
-            <div ref={sentinelRef} />
-            {paged.retry ? (
-                <div className={walnut.more}>
-                    <span className={walnut.error}>{t('error.genericError')}</span>
-                    <button
-                        className={walnut.moreButton}
-                        onClick={() => paged.retry?.()}
-                        type="button"
-                    >
-                        {t('common.retry')}
-                    </button>
-                </div>
-            ) : (
-                hasMore && (
-                    <div className={walnut.more}>
-                        <button
-                            className={walnut.moreButton}
-                            disabled={paged.isFetching}
-                            onClick={() => setPages((p) => p + 1)}
-                            type="button"
-                        >
-                            {t('page.albumArtistList.loadMore')}
-                        </button>
-                    </div>
-                )
+        <WalnutGrid<AlbumArtist>
+            empty={t(
+                favorite && !searchTerm
+                    ? 'page.favorites.emptyArtists'
+                    : 'page.albumArtistList.empty',
             )}
-        </>
+            hide={hideCompilationArtist}
+            identity={serverId + ':' + sort}
+            pageQuery={pageQuery}
+            pageSize={ARTIST_PAGE_SIZE}
+            render={(artist) => <WalnutArtistTile artist={artist} />}
+            round
+            scrollRef={scrollRef}
+            single={fetchAll}
+        />
     );
 };
 

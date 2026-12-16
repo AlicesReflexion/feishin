@@ -146,7 +146,10 @@ const AlbumListRoute = () => {
                         </div>
                     </div>
                     <WalnutAlbumGrid
-                        fetchAll={favorite && server?.type === ServerType.SUBSONIC}
+                        fetchAll={
+                            server?.type === ServerType.SUBSONIC &&
+                            !!(favorite || (resolvedArtistId && !searchTerm))
+                        }
                         filters={filters}
                         key={`${serverId}:${sort}:${resolvedArtistId}:${genreId}:${searchTerm}:${favorite}`}
                         scrollRef={scrollRef}

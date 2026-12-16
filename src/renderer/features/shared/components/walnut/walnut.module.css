@@ -154,6 +154,31 @@
     color: var(--theme-colors-foreground-muted);
 }
 
+.grid-retry {
+    position: sticky;
+    bottom: 16px;
+    background: var(--theme-colors-background);
+}
+
+.virtual-grid {
+    overflow-anchor: none;
+}
+
+.virtual-grid > div {
+    min-width: 0;
+}
+
+.virtual-grid .tile-title:empty::before,
+.virtual-grid .tile-subtitle:empty::before,
+.virtual-grid .artist-name:empty::before {
+    content: '\00a0';
+}
+
+.virtual-grid .cover,
+.virtual-grid .avatar {
+    height: auto;
+}
+
 /* Album and artist tiles */
 
 .tile,

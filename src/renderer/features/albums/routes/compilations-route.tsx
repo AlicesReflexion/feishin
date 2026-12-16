@@ -1,20 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useSearchParams } from 'react-router';
 
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { ALBUM_PAGE_SIZE, ALBUM_SORTS } from '/@/renderer/features/albums/api/album-api';
-import grid from '/@/renderer/features/albums/components/walnut-album-grid.module.css';
 import { artistPageQuery, artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { useLibraryFavorites } from '/@/renderer/features/shared/components/walnut/use-library-favorites';
-import {
-    gridObserverOptions,
-    WalnutAlbumTile,
-} from '/@/renderer/features/shared/components/walnut/walnut-components';
+import { WalnutAlbumTile } from '/@/renderer/features/shared/components/walnut/walnut-components';
+import { WalnutGrid } from '/@/renderer/features/shared/components/walnut/walnut-grid';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { isVariousArtists, VARIOUS_ARTISTS } from '/@/renderer/features/shared/utils';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
@@ -30,69 +27,9 @@ import { sortAlbumList, sortSongList } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import {
-    Album,
-    AlbumArtist,
-    LibraryItem,
-    SongListSort,
-    SortOrder,
-} from '/@/shared/types/domain-types';
+import { AlbumArtist, LibraryItem, SongListSort, SortOrder } from '/@/shared/types/domain-types';
 
 const albumSorts = ['recentlyAdded', 'releaseYear', 'title', 'mostPlayed'] as const;
-
-const CompilationGrid = ({
-    albums,
-    scrollRef,
-}: {
-    albums: Album[];
-    scrollRef: RefObject<HTMLDivElement | null>;
-}) => {
-    const { t } = useTranslation();
-    const [shown, setShown] = useState(ALBUM_PAGE_SIZE);
-    const sentinel = useRef<HTMLDivElement>(null);
-    const more = shown < albums.length;
-    useEffect(() => {
-        if (!more || !sentinel.current) return;
-        const observer = new IntersectionObserver(
-            ([entry]) => entry.isIntersecting && setShown((n) => n + ALBUM_PAGE_SIZE),
-            gridObserverOptions(scrollRef.current),
-        );
-        observer.observe(sentinel.current);
-        return () => observer.disconnect();
-    }, [more, scrollRef, shown]);
-    return (
-        <>
-            <div className={walnut.albumGrid}>
-                {albums.slice(0, shown).map((album) => (
-                    <div className={grid.item} key={album.id}>
-                        <WalnutAlbumTile
-                            album={album}
-                            subtitle={[
-                                album.releaseYear,
-                                album.songCount != null &&
-                                    t('entity.trackWithCount', { count: album.songCount }),
-                            ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                        />
-                    </div>
-                ))}
-            </div>
-
-            {more && (
-                <div className={walnut.more} ref={sentinel}>
-                    <button
-                        className={walnut.moreButton}
-                        onClick={() => setShown((n) => n + ALBUM_PAGE_SIZE)}
-                        type="button"
-                    >
-                        {t('page.albumList.loadMore')}
-                    </button>
-                </div>
-            )}
-        </>
-    );
-};
 
 const Compilations = () => {
     const { t } = useTranslation();
@@ -279,9 +216,23 @@ const Compilations = () => {
         );
     } else {
         body = visibleAlbums.length ? (
-            <CompilationGrid
-                albums={visibleAlbums}
+            <WalnutGrid
+                identity={serverId + ':' + albumSort}
+                items={visibleAlbums}
                 key={albumSort + String(favorite)}
+                pageSize={ALBUM_PAGE_SIZE}
+                render={(album) => (
+                    <WalnutAlbumTile
+                        album={album}
+                        subtitle={[
+                            album.releaseYear,
+                            album.songCount != null &&
+                                t('entity.trackWithCount', { count: album.songCount }),
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                    />
+                )}
                 scrollRef={scrollRef}
             />
         ) : (

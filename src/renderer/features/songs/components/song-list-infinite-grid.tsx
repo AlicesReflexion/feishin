@@ -1,9 +1,8 @@
 import { UseSuspenseQueryOptions } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
-import { api } from '/@/renderer/api';
-import { useItemListInfiniteLoader } from '/@/renderer/components/item-list/helpers/item-list-infinite-loader';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
-import { useItemListScrollPersist } from '/@/renderer/components/item-list/helpers/use-item-list-scroll-persist';
+import { useInfiniteGrid } from '/@/renderer/components/item-list/helpers/use-infinite-grid';
 import { ItemGridList } from '/@/renderer/components/item-list/item-grid-list/item-grid-list';
 import { ItemListGridComponentProps } from '/@/renderer/components/item-list/types';
 import { useListContext } from '/@/renderer/context/list-context';
@@ -12,16 +11,18 @@ import { useGeneralSettings } from '/@/renderer/store';
 import { LibraryItem, SongListQuery, SongListSort, SortOrder } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
+const DEFAULT_QUERY: Omit<SongListQuery, 'limit' | 'startIndex'> = {
+    sortBy: SongListSort.NAME,
+    sortOrder: SortOrder.ASC,
+};
+
 interface SongListInfiniteGridProps extends ItemListGridComponentProps<SongListQuery> {}
 
 export const SongListInfiniteGrid = ({
     gap = 'md',
     itemsPerPage = 100,
     itemsPerRow,
-    query = {
-        sortBy: SongListSort.NAME,
-        sortOrder: SortOrder.ASC,
-    },
+    query = DEFAULT_QUERY,
     saveScrollOffset = true,
     serverId,
     size,
@@ -31,29 +32,22 @@ export const SongListInfiniteGrid = ({
         serverId: serverId,
     }) as UseSuspenseQueryOptions<number, Error, number, readonly unknown[]>;
 
-    const listQueryFn = api.controller.getSongList;
     const { pageKey } = useListContext();
+    const pageQuery = useCallback(
+        (page: number) =>
+            songsQueries.list({
+                query: { ...query, limit: itemsPerPage, startIndex: page * itemsPerPage },
+                serverId,
+            }),
+        [itemsPerPage, query, serverId],
+    );
 
-    const {
-        dataVersion,
-        getItem,
-        getItemIndex,
-        getLoadedItems,
-        itemCount,
-        loadedItems,
-        onRangeChanged,
-    } = useItemListInfiniteLoader({
+    const grid = useInfiniteGrid({
         eventKey: pageKey || ItemListKey.SONG,
         itemsPerPage,
-        itemType: LibraryItem.SONG,
         listCountQuery,
-        listQueryFn,
-        query,
-        serverId,
-    });
-
-    const { handleOnScrollEnd, scrollOffset } = useItemListScrollPersist({
-        enabled: saveScrollOffset,
+        pageQuery,
+        saveScrollOffset,
     });
 
     const rows = useGridRows(LibraryItem.SONG, ItemListKey.SONG, size);
@@ -61,22 +55,11 @@ export const SongListInfiniteGrid = ({
 
     return (
         <ItemGridList
-            data={loadedItems}
-            dataVersion={dataVersion}
+            {...grid}
             enableMultiSelect={enableGridMultiSelect}
             gap={gap}
-            getItem={getItem}
-            getItemIndex={getItemIndex}
-            getLoadedItems={getLoadedItems}
-            initialTop={{
-                to: scrollOffset ?? 0,
-                type: 'offset',
-            }}
-            itemCount={itemCount}
             itemsPerRow={itemsPerRow}
             itemType={LibraryItem.SONG}
-            onRangeChanged={onRangeChanged}
-            onScrollEnd={handleOnScrollEnd}
             rows={rows}
             size={size}
         />

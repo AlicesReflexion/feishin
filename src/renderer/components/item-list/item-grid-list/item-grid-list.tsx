@@ -147,6 +147,7 @@ const VirtualizedGridList = React.memo(
             ({ scrollDirection, scrollOffset }: ListOnScrollProps) => {
                 onScroll?.(scrollOffset, scrollDirection === 'forward' ? 'down' : 'up');
 
+                if (!onScrollEnd) return;
                 if (isInitialScrollRef.current) {
                     if (initialScrollOffsetRef.current === null) {
                         initialScrollOffsetRef.current = scrollOffset;
@@ -177,16 +178,23 @@ const VirtualizedGridList = React.memo(
             };
         }, []);
 
+        const visibleRows = useRef<ListOnItemsRenderedProps | null>(null);
         const handleOnItemsRendered = useCallback(
             (items: ListOnItemsRenderedProps) => {
+                visibleRows.current = items;
                 const columnCount = tableMetaRef.current?.columnCount || 0;
                 onRangeChanged?.({
                     startIndex: items.visibleStartIndex * columnCount,
-                    stopIndex: items.visibleStopIndex * columnCount,
+                    stopIndex: (items.visibleStopIndex + 1) * columnCount - 1,
                 });
             },
             [onRangeChanged, tableMetaRef],
         );
+
+        // react-window only reports changed row indexes. The same rows can cover new pages.
+        useLayoutEffect(() => {
+            if (visibleRows.current) handleOnItemsRendered(visibleRows.current);
+        }, [handleOnItemsRendered, tableMeta?.columnCount]);
 
         useEffect(() => {
             isInitialScrollRef.current = true;
@@ -498,9 +506,10 @@ const BaseItemGridList = ({
 
     useLayoutEffect(() => {
         const container = rootRef.current;
-        if (!container) return;
+        const width = containerWidth || container?.clientWidth || 0;
+        if (!container || !width) return;
 
-        throttledSetTableMeta(containerWidth, resolvedItemCount, (meta) => {
+        throttledSetTableMeta(width, resolvedItemCount, (meta) => {
             if (!meta) return;
 
             const current = tableMetaRef.current;
@@ -520,6 +529,8 @@ const BaseItemGridList = ({
             }
         });
     }, [containerWidth, resolvedItemCount, throttledSetTableMeta]);
+
+    useEffect(() => () => throttledSetTableMeta.cancel(), [throttledSetTableMeta]);
 
     const controls = useDefaultItemListControls({
         enableMultiSelect,
@@ -554,6 +565,82 @@ const BaseItemGridList = ({
         listRef.current.scrollTo(offset);
     }, []);
 
+    // Keep the cursor anchor when its page leaves the grid.
+    const anchor = useRef<null | { id: string; index: number; version: number }>(null);
+    useLayoutEffect(
+        () => () => {
+            if (!getItemIndex || !internalState.hasSelected()) return;
+            const version = internalState.getVersion();
+            if (
+                anchor.current &&
+                anchor.current.version === version &&
+                internalState.isSelected(anchor.current.id)
+            ) {
+                return;
+            }
+            let best =
+                anchor.current && internalState.isSelected(anchor.current.id)
+                    ? anchor.current
+                    : null;
+            for (const id of internalState.getSelectedIds()) {
+                const index = getItemIndex(id);
+                if (index !== undefined && (!best || index > best.index)) {
+                    best = { id, index, version };
+                }
+            }
+            if (best) anchor.current = best;
+        },
+        [getItemIndex, internalState],
+    );
+
+    const pendingMove = useRef<null | { from?: number; index: number; version: number }>(null);
+    const handleRange = useCallback(
+        (range: { startIndex: number; stopIndex: number }) => {
+            const move = pendingMove.current;
+            if (move && (move.index < range.startIndex || move.index > range.stopIndex)) {
+                pendingMove.current = null;
+            }
+            onRangeChanged?.(range);
+        },
+        [onRangeChanged],
+    );
+
+    // Shift+Arrow selects through the destination, even if its page had to be reloaded.
+    const selectThrough = useCallback(
+        (index: number, from?: number) => {
+            const selection = from === undefined ? [] : internalState.getSelected();
+            const step = from !== undefined && from > index ? -1 : 1;
+            let destItem: ItemCardProps['data'];
+            for (let i = from ?? index; ; i += step) {
+                const item = resolvedGetItem(i);
+                if (!item) return false;
+                selection.push(item);
+                if (i === index) {
+                    destItem = item;
+                    break;
+                }
+            }
+            // SET_SELECTED deduplicates by row id.
+            internalState.setSelected(selection as ItemListStateItemWithRequiredProperties[]);
+            const destId = destItem ? internalState.extractRowId(destItem) : undefined;
+            if (destId) {
+                anchor.current = { id: destId, index, version: internalState.getVersion() };
+            }
+            return true;
+        },
+        [internalState, resolvedGetItem],
+    );
+
+    useLayoutEffect(() => {
+        const move = pendingMove.current;
+        if (
+            move &&
+            (move.version !== internalState.getVersion() || selectThrough(move.index, move.from))
+        ) {
+            pendingMove.current = null;
+        }
+    }, [internalState, selectThrough]);
+
     // Handle keyboard navigation
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -572,15 +659,34 @@ const BaseItemGridList = ({
             let currentIndex = -1;
 
             if (selected.length > 0) {
-                const lastSelected = selected[selected.length - 1];
-                const lastRowId = internalState.extractRowId(lastSelected);
-                if (lastRowId) {
-                    currentIndex =
-                        getItemIndex?.(lastRowId) ??
-                        data.findIndex((d: any) => {
+                if (getItemIndex) {
+                    if (
+                        anchor.current &&
+                        anchor.current.version === internalState.getVersion() &&
+                        internalState.isSelected(anchor.current.id)
+                    ) {
+                        currentIndex = getItemIndex(anchor.current.id) ?? anchor.current.index;
+                    } else {
+                        if (anchor.current && internalState.isSelected(anchor.current.id)) {
+                            currentIndex = anchor.current.index;
+                        }
+                        for (const item of selected) {
+                            const rowId = internalState.extractRowId(item);
+                            const index = rowId ? getItemIndex(rowId) : undefined;
+                            if (index !== undefined && index > currentIndex) {
+                                currentIndex = index;
+                            }
+                        }
+                    }
+                } else {
+                    const lastSelected = selected[selected.length - 1];
+                    const lastRowId = internalState.extractRowId(lastSelected);
+                    if (lastRowId) {
+                        currentIndex = data.findIndex((d: any) => {
                             const rowId = internalState.extractRowId(d);
                             return rowId === lastRowId;
                         });
+                    }
                 }
             }
 
@@ -670,96 +776,16 @@ const BaseItemGridList = ({
                 newIndex = 0;
             }
 
-            const newItem: any = resolvedGetItem(newIndex);
-            if (!newItem) return;
-
-            // Handle Shift + Arrow for incremental range selection (matches shift+click behavior)
-            if (e.shiftKey) {
-                const selectedItems = internalState.getSelected();
-                const lastSelectedItem = selectedItems[selectedItems.length - 1];
-
-                if (lastSelectedItem) {
-                    // Find the indices of the last selected item and new item
-                    const lastRowId = internalState.extractRowId(lastSelectedItem);
-                    if (!lastRowId) return;
-
-                    const lastIndex =
-                        getItemIndex?.(lastRowId) ??
-                        data.findIndex((d: any) => {
-                            const rowId = internalState.extractRowId(d);
-                            return rowId === lastRowId;
-                        });
-
-                    if (lastIndex !== -1 && newIndex !== -1) {
-                        // Create range selection from last selected to new position
-                        const startIndex = Math.min(lastIndex, newIndex);
-                        const stopIndex = Math.max(lastIndex, newIndex);
-
-                        const rangeItems: ItemListStateItemWithRequiredProperties[] = [];
-                        for (let i = startIndex; i <= stopIndex; i++) {
-                            const rangeItem = resolvedGetItem(i);
-                            if (
-                                rangeItem &&
-                                typeof rangeItem === 'object' &&
-                                '_serverId' in rangeItem &&
-                                'itemType' in rangeItem &&
-                                internalState.extractRowId(rangeItem)
-                            ) {
-                                rangeItems.push(
-                                    rangeItem as unknown as ItemListStateItemWithRequiredProperties,
-                                );
-                            }
-                        }
-
-                        // Add range items to selection (matching shift+click behavior)
-                        const currentSelected = internalState.getSelected();
-                        const newSelected: ItemListStateItemWithRequiredProperties[] = [
-                            ...currentSelected.filter(
-                                (item): item is ItemListStateItemWithRequiredProperties =>
-                                    typeof item === 'object' && item !== null,
-                            ),
-                        ];
-                        rangeItems.forEach((rangeItem) => {
-                            const rangeRowId = internalState.extractRowId(rangeItem);
-                            if (
-                                rangeRowId &&
-                                !newSelected.some(
-                                    (selected) =>
-                                        internalState.extractRowId(selected) === rangeRowId,
-                                )
-                            ) {
-                                newSelected.push(rangeItem);
-                            }
-                        });
-
-                        // Ensure the last item in selection is the item at newIndex for incremental extension
-                        const newItemListItem = newItem as ItemListStateItemWithRequiredProperties;
-                        const newItemRowId = internalState.extractRowId(newItemListItem);
-                        if (newItemRowId) {
-                            // Remove the new item from its current position if it exists
-                            const filteredSelected = newSelected.filter(
-                                (item) => internalState.extractRowId(item) !== newItemRowId,
-                            );
-                            // Add it at the end so it becomes the last selected item
-                            filteredSelected.push(newItemListItem);
-                            internalState.setSelected(filteredSelected);
-                        }
-                    }
-                } else {
-                    // No previous selection, just select the new item
-                    const newItemListItem = newItem as ItemListStateItemWithRequiredProperties;
-                    if (internalState.extractRowId(newItemListItem)) {
-                        internalState.setSelected([newItemListItem]);
-                    }
-                }
-            } else {
-                // Without Shift: select only the new item
-                const newItemListItem = newItem as ItemListStateItemWithRequiredProperties;
-                if (internalState.extractRowId(newItemListItem)) {
-                    internalState.setSelected([newItemListItem]);
-                }
+            pendingMove.current = null;
+            const from = e.shiftKey && currentIndex >= 0 ? currentIndex : undefined;
+            if (!selectThrough(newIndex, from)) {
+                if (!getItemIndex || newIndex >= resolvedItemCount) return;
+                pendingMove.current = {
+                    from,
+                    index: newIndex,
+                    version: internalState.getVersion(),
+                };
             }
-
             scrollToIndex(newIndex);
         },
         [
@@ -767,9 +793,9 @@ const BaseItemGridList = ({
             enableSelection,
             getItemIndex,
             internalState,
-            resolvedGetItem,
             resolvedItemCount,
             scrollToIndex,
+            selectThrough,
         ],
     );
 
@@ -828,9 +854,9 @@ const BaseItemGridList = ({
                         internalState={internalState}
                         itemCount={resolvedItemCount}
                         itemType={itemType}
-                        onRangeChanged={onRangeChanged}
+                        onRangeChanged={handleRange}
                         onScroll={onScroll ?? (() => {})}
-                        onScrollEnd={onScrollEnd ?? (() => {})}
+                        onScrollEnd={onScrollEnd}
                         outerRef={outerRef}
                         ref={listRef}
                         rows={rows}

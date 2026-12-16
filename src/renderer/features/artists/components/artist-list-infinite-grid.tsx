@@ -1,9 +1,8 @@
 import { UseSuspenseQueryOptions } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
-import { api } from '/@/renderer/api';
-import { useItemListInfiniteLoader } from '/@/renderer/components/item-list/helpers/item-list-infinite-loader';
 import { useGridRows } from '/@/renderer/components/item-list/helpers/use-grid-rows';
-import { useItemListScrollPersist } from '/@/renderer/components/item-list/helpers/use-item-list-scroll-persist';
+import { useInfiniteGrid } from '/@/renderer/components/item-list/helpers/use-infinite-grid';
 import { ItemGridList } from '/@/renderer/components/item-list/item-grid-list/item-grid-list';
 import { ItemListGridComponentProps } from '/@/renderer/components/item-list/types';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
@@ -16,16 +15,18 @@ import {
 } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
+const DEFAULT_QUERY: Omit<ArtistListQuery, 'limit' | 'startIndex'> = {
+    sortBy: ArtistListSort.NAME,
+    sortOrder: SortOrder.ASC,
+};
+
 interface ArtistListInfiniteGridProps extends ItemListGridComponentProps<ArtistListQuery> {}
 
 export const ArtistListInfiniteGrid = ({
     gap = 'md',
     itemsPerPage = 100,
     itemsPerRow,
-    query = {
-        sortBy: ArtistListSort.NAME,
-        sortOrder: SortOrder.ASC,
-    },
+    query = DEFAULT_QUERY,
     saveScrollOffset = true,
     serverId,
     size,
@@ -35,28 +36,21 @@ export const ArtistListInfiniteGrid = ({
         serverId: serverId,
     }) as UseSuspenseQueryOptions<number, Error, number, readonly unknown[]>;
 
-    const listQueryFn = api.controller.getArtistList;
+    const pageQuery = useCallback(
+        (page: number) =>
+            artistsQueries.artistList({
+                query: { ...query, limit: itemsPerPage, startIndex: page * itemsPerPage },
+                serverId,
+            }),
+        [itemsPerPage, query, serverId],
+    );
 
-    const {
-        dataVersion,
-        getItem,
-        getItemIndex,
-        getLoadedItems,
-        itemCount,
-        loadedItems,
-        onRangeChanged,
-    } = useItemListInfiniteLoader({
+    const grid = useInfiniteGrid({
         eventKey: ItemListKey.ARTIST,
         itemsPerPage,
-        itemType: LibraryItem.ARTIST,
         listCountQuery,
-        listQueryFn,
-        query,
-        serverId,
-    });
-
-    const { handleOnScrollEnd, scrollOffset } = useItemListScrollPersist({
-        enabled: saveScrollOffset,
+        pageQuery,
+        saveScrollOffset,
     });
 
     const rows = useGridRows(LibraryItem.ARTIST, ItemListKey.ARTIST, size);
@@ -64,22 +58,11 @@ export const ArtistListInfiniteGrid = ({
 
     return (
         <ItemGridList
-            data={loadedItems}
-            dataVersion={dataVersion}
+            {...grid}
             enableMultiSelect={enableGridMultiSelect}
             gap={gap}
-            getItem={getItem}
-            getItemIndex={getItemIndex}
-            getLoadedItems={getLoadedItems}
-            initialTop={{
-                to: scrollOffset ?? 0,
-                type: 'offset',
-            }}
-            itemCount={itemCount}
             itemsPerRow={itemsPerRow}
             itemType={LibraryItem.ARTIST}
-            onRangeChanged={onRangeChanged}
-            onScrollEnd={handleOnScrollEnd}
             rows={rows}
             size={size}
         />
