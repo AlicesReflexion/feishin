@@ -22,6 +22,7 @@ import {
     useSettingsStoreActions,
     useVolumeWheelStep,
 } from '/@/renderer/store';
+import { useSettingsStore } from '/@/renderer/store/settings.store';
 import { useTimestampStoreBase } from '/@/renderer/store/timestamp.store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
@@ -104,6 +105,16 @@ const VolumeRow = ({
         </Group>
     );
 };
+
+// Writes state directly: setSettings deep-merges with lodash, which skips undefined values,
+// so it can never clear the saved pre-cast volume/type. Left behind, those reset the player
+// type on every launch.
+const endCastSettings = (type?: PlayerType) =>
+    useSettingsStore.setState((state) => {
+        if (type) state.playback.type = type;
+        state.playback.previousLocalVolume = undefined;
+        state.playback.previousPlayerType = undefined;
+    });
 
 export const DlnaCastButton = () => {
     const { setSettings } = useSettingsStoreActions();
@@ -464,27 +475,24 @@ export const DlnaCastButton = () => {
             previousPlayerTypeRef.current === PlayerType.DLNA
                 ? PlayerType.WEB
                 : previousPlayerTypeRef.current;
-        setSettings({ playback: { ...settings, type: nextType } });
         if (settings.previousLocalVolume !== undefined) setVolume(settings.previousLocalVolume);
+        endCastSettings(nextType);
         setDevices([]);
         void handleDiscover();
-    }, [setSettings, setVolume, settings, handleDiscover, mediaPause, isShiftDown]);
+    }, [setVolume, settings, handleDiscover, mediaPause, isShiftDown]);
 
     useEffect(() => {
-        if (settings.previousLocalVolume !== undefined) {
-            const typeToRestore =
-                settings.previousPlayerType === PlayerType.DLNA
-                    ? PlayerType.WEB
-                    : (settings.previousPlayerType ?? previousPlayerTypeRef.current);
-            setSettings({
-                playback: {
-                    ...settings,
-                    previousLocalVolume: undefined,
-                    previousPlayerType: undefined,
-                    type: typeToRestore,
-                },
-            });
+        // App was closed while casting: go back to the pre-cast player. Otherwise only drop
+        // stale cast leftovers, never touch the chosen player type.
+        if (settings.type !== PlayerType.DLNA) {
+            if (settings.previousLocalVolume !== undefined) endCastSettings();
+            return;
         }
+        endCastSettings(
+            !settings.previousPlayerType || settings.previousPlayerType === PlayerType.DLNA
+                ? PlayerType.WEB
+                : settings.previousPlayerType,
+        );
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
