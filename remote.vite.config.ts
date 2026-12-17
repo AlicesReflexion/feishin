@@ -5,7 +5,7 @@ import { ViteEjsPlugin } from 'vite-plugin-ejs';
 import { version } from './package.json';
 import { createReactPlugin } from './vite.react-plugin';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
     build: {
         cssMinify: 'esbuild',
         emptyOutDir: true,
@@ -23,10 +23,9 @@ export default defineConfig({
                 assetFileNames: '[name].[ext]',
                 chunkFileNames: '[name].js',
                 entryFileNames: '[name].js',
-                sourcemapExcludeSources: false,
             },
         },
-        sourcemap: true,
+        sourcemap: command === 'serve' || process.env.FEISHIN_SOURCEMAPS === 'true',
     },
     css: {
         modules: {
@@ -51,4 +50,4 @@ export default defineConfig({
         },
     },
     root: path.resolve(__dirname, './src/remote'),
-});
+}));

@@ -393,12 +393,6 @@ ipcMain.on('input-focus-state', (_event, focused: boolean) => {
     }
 });
 
-if (process.env.NODE_ENV === 'production') {
-    import('source-map-support').then((sourceMapSupport) => {
-        sourceMapSupport.install();
-    });
-}
-
 const isDevelopment = process.env.NODE_ENV === 'development' || process.env.DEBUG_PROD === 'true';
 
 if (isDevelopment) {

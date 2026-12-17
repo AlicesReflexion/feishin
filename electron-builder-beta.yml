@@ -5,7 +5,11 @@ electronVersion: 43.8.7
 directories:
     buildResources: assets
 files:
-    - 'out/**/*'
+    - 'out/main/**/*'
+    - 'out/preload/**/*'
+    - 'out/renderer/**/*'
+    - 'out/remote/**/*'
+    - '!**/*.map'
     - 'package.json'
 extraResources:
     - assets/**

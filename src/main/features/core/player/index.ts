@@ -1,6 +1,5 @@
 import { app, ipcMain, powerMonitor } from 'electron';
 import { access, rm } from 'fs/promises';
-import uniq from 'lodash/uniq';
 import MpvAPI from 'node-mpv';
 import { pid } from 'node:process';
 import process from 'process';
@@ -190,10 +189,12 @@ const createMpv = async (data: MpvOptions, temporary = false): Promise<MpvAPI> =
         .map((param) => param.trim())
         .filter((param) => param.length > 0);
 
-    const params = uniq([
-        ...DEFAULT_MPV_PARAMETERS(normalizedExtraParameters),
-        ...normalizedExtraParameters,
-    ]);
+    const params = Array.from(
+        new Set([
+            ...DEFAULT_MPV_PARAMETERS(normalizedExtraParameters),
+            ...normalizedExtraParameters,
+        ]),
+    );
 
     const mpv = new MpvAPI(
         {

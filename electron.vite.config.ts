@@ -9,83 +9,84 @@ import { pdfAssets } from './vite.pdf-assets';
 import { createReactPlugin } from './vite.react-plugin';
 
 const currentOSEnv = process.platform;
-const electronRendererTarget = 'chrome87';
+const electronRendererTarget = 'chrome150';
 
-const createConfig = (isDevelopment: boolean): UserConfig => ({
-    main: {
-        build: {
-            rollupOptions: {
-                external: ['source-map-support'],
+const createConfig = (isDevelopment: boolean): UserConfig => {
+    const enableSourcemaps = isDevelopment || process.env.FEISHIN_SOURCEMAPS === 'true';
+
+    return {
+        main: {
+            build: {
+                sourcemap: enableSourcemaps,
             },
-            sourcemap: true,
-        },
-        define: {
-            'import.meta.env.IS_LINUX': JSON.stringify(currentOSEnv === 'linux'),
-            'import.meta.env.IS_MACOS': JSON.stringify(currentOSEnv === 'darwin'),
-            'import.meta.env.IS_WIN': JSON.stringify(currentOSEnv === 'win32'),
-        },
-        plugins: [
-            dynamicImportPlugin(),
-            conditionalImportPlugin({
-                currentEnv: currentOSEnv,
-                envs: ['win32', 'linux', 'darwin'],
-            }),
-        ],
-        resolve: {
-            alias: {
-                '/@/main': resolve('src/main'),
-                '/@/shared': resolve('src/shared'),
+            define: {
+                'import.meta.env.IS_LINUX': JSON.stringify(currentOSEnv === 'linux'),
+                'import.meta.env.IS_MACOS': JSON.stringify(currentOSEnv === 'darwin'),
+                'import.meta.env.IS_WIN': JSON.stringify(currentOSEnv === 'win32'),
             },
-        },
-    },
-    preload: {
-        build: {
-            sourcemap: true,
-        },
-        resolve: {
-            alias: {
-                '/@/preload': resolve('src/preload'),
-                '/@/shared': resolve('src/shared'),
+            plugins: [
+                dynamicImportPlugin(),
+                conditionalImportPlugin({
+                    currentEnv: currentOSEnv,
+                    envs: ['win32', 'linux', 'darwin'],
+                }),
+            ],
+            resolve: {
+                alias: {
+                    '/@/main': resolve('src/main'),
+                    '/@/shared': resolve('src/shared'),
+                },
             },
         },
-    },
-    renderer: {
-        build: {
-            cssMinify: 'esbuild',
-            minify: 'esbuild',
-            modulePreload: {
-                polyfill: false,
+        preload: {
+            build: {
+                sourcemap: enableSourcemaps,
             },
-            sourcemap: true,
-            target: electronRendererTarget,
-        },
-        css: {
-            modules: {
-                generateScopedName: 'fs-[name]-[local]',
-                localsConvention: 'camelCase',
+            resolve: {
+                alias: {
+                    '/@/preload': resolve('src/preload'),
+                    '/@/shared': resolve('src/shared'),
+                },
             },
         },
-        plugins: [
-            createReactPlugin(),
-            pdfAssets(),
-            ...(isDevelopment ? [kuromojiDictionaryPlugin({ emitDictionary: false })] : []),
-            ViteEjsPlugin({ web: false }),
-        ],
-        resolve: {
-            alias: {
-                '/@/i18n': resolve('src/i18n'),
-                '/@/lyrics-conversion-api': resolve(
-                    isDevelopment
-                        ? 'src/renderer/features/lyrics/api/development-lyrics-conversion-api.ts'
-                        : 'src/renderer/features/lyrics/api/electron-lyrics-conversion-api.ts',
-                ),
-                '/@/remote': resolve('src/remote'),
-                '/@/renderer': resolve('src/renderer'),
-                '/@/shared': resolve('src/shared'),
-                ...(isDevelopment ? { path: resolve('src/renderer/shims/path.ts') } : {}),
+        renderer: {
+            build: {
+                cssMinify: 'esbuild',
+                minify: 'esbuild',
+                modulePreload: {
+                    polyfill: false,
+                },
+                sourcemap: enableSourcemaps,
+                target: electronRendererTarget,
+            },
+            css: {
+                modules: {
+                    generateScopedName: 'fs-[name]-[local]',
+                    localsConvention: 'camelCase',
+                },
+            },
+            plugins: [
+                createReactPlugin(),
+                pdfAssets(),
+                ...(isDevelopment ? [kuromojiDictionaryPlugin({ emitDictionary: false })] : []),
+                ViteEjsPlugin({ web: false }),
+            ],
+            resolve: {
+                alias: {
+                    '/@/i18n': resolve('src/i18n'),
+                    '/@/lyrics-conversion-api': resolve(
+                        isDevelopment
+                            ? 'src/renderer/features/lyrics/api/development-lyrics-conversion-api.ts'
+                            : 'src/renderer/features/lyrics/api/electron-lyrics-conversion-api.ts',
+                    ),
+                    '/@/remote': resolve('src/remote'),
+                    '/@/renderer': resolve('src/renderer'),
+                    '/@/shared': resolve('src/shared'),
+                    ...(isDevelopment ? { path: resolve('src/renderer/shims/path.ts') } : {}),
+                },
             },
         },
-    },
-});
+    };
+};
 
 export default defineConfig(({ command }) => createConfig(command === 'serve'));

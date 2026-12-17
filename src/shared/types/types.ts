@@ -1,8 +1,4 @@
-import { AppRoute } from '@ts-rest/core';
-import { TFunction } from 'i18next';
-import { ReactNode } from 'react';
-
-import {
+import type {
     Album,
     AlbumArtist,
     Artist,
@@ -11,27 +7,30 @@ import {
     QueueSong,
     Song,
 } from '/@/shared/types/domain-types';
-import { ServerFeatures } from '/@/shared/types/features-types';
+import type { ServerFeatures } from '/@/shared/types/features-types';
+import type { AppRoute } from '@ts-rest/core';
+import type { TFunction } from 'i18next';
+import type { ReactNode } from 'react';
 
 export enum ItemListKey {
-    ALBUM = LibraryItem.ALBUM,
-    ALBUM_ARTIST = LibraryItem.ALBUM_ARTIST,
+    ALBUM = 'album',
+    ALBUM_ARTIST = 'albumArtist',
     ALBUM_ARTIST_ALBUM = 'albumArtistAlbum',
     ALBUM_ARTIST_SONG = 'albumArtistSong',
     ALBUM_DETAIL = 'albumDetail',
-    ARTIST = LibraryItem.ARTIST,
-    FOLDER = LibraryItem.FOLDER,
+    ARTIST = 'artist',
+    FOLDER = 'folder',
     FULL_SCREEN = 'fullScreen',
-    GENRE = LibraryItem.GENRE,
+    GENRE = 'genre',
     GENRE_ALBUM = 'genreAlbum',
     GENRE_SONG = 'genreSong',
-    PLAYLIST = LibraryItem.PLAYLIST,
+    PLAYLIST = 'playlist',
     PLAYLIST_ALBUM = 'playlistAlbum',
-    PLAYLIST_SONG = LibraryItem.PLAYLIST_SONG,
-    QUEUE_SONG = LibraryItem.QUEUE_SONG,
+    PLAYLIST_SONG = 'playlistSong',
+    QUEUE_SONG = 'queueSong',
     RADIO = 'radio',
     SIDE_QUEUE = 'sideQueue',
-    SONG = LibraryItem.SONG,
+    SONG = 'song',
 }
 
 export enum ListDisplayType {
