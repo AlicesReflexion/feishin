@@ -1,3 +1,5 @@
+// Measures Feishin cold-start latency. Default mode uses an isolated empty profile
+// (cold-start plumbing); pass --real-profile to measure against your real profile.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -85,6 +87,7 @@ function runOnce(iteration) {
             FEISHIN_BENCH_OUT: outFile,
             FEISHIN_BENCH_START_MS: String(Date.now()),
         };
+        delete env.ELECTRON_RUN_AS_NODE;
         const childArgs = realProfile ? [] : [`--user-data-dir=${userDataDir}`];
         const child = spawn(exePath, childArgs, { env, stdio: 'ignore' });
 
@@ -140,8 +143,14 @@ try {
     console.log(`Benchmarking ${exePath} (${warmup} warmup + ${runs} measured runs)...`);
     let checkedIsolation = false;
     const checkIsolation = (res) => {
-        if (checkedIsolation || realProfile || !res.userDataDir) return;
+        if (checkedIsolation || realProfile) return;
         checkedIsolation = true;
+        if (!res.userDataDir) {
+            console.warn(
+                'Warning: app did not report userDataDir; profile isolation could not be verified',
+            );
+            return;
+        }
         if (!pathsEqual(res.userDataDir, userDataDir)) {
             console.warn(
                 `Warning: expected isolated userDataDir ${userDataDir}, but app reported ${res.userDataDir}`,
