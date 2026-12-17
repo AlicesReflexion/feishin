@@ -25,8 +25,6 @@ import {
     usePlaybackSettings,
     useSettingsStore,
     useSettingsStoreActions,
-    useShowLyricsInSidebar,
-    useShowQueueInSidebar,
 } from '/@/renderer/store/settings.store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
@@ -44,8 +42,6 @@ const ipc = isElectron() ? window.api.ipc : null;
 export const PlayerConfigPanel = () => {
     const { t } = useTranslation();
     const preservePitch = useSettingsStore((state) => state.playback.preservePitch);
-    const showLyricsInSidebar = useShowLyricsInSidebar();
-    const showQueueInSidebar = useShowQueueInSidebar();
     const { transitionType } = usePlayerProperties();
 
     const playbackSettings = usePlaybackSettings();
@@ -123,44 +119,6 @@ export const PlayerConfigPanel = () => {
         [preservePitch, setPreservePitch, t],
     );
 
-    const sidebarOptions = useMemo(
-        () => [
-            {
-                component: (
-                    <ListConfigBooleanControl
-                        onChange={(value) => {
-                            setSettings({
-                                general: {
-                                    showQueueInSidebar: value,
-                                },
-                            });
-                        }}
-                        value={showQueueInSidebar}
-                    />
-                ),
-                id: 'showQueueInSidebar',
-                label: t('setting.showQueueInSidebar'),
-            },
-            {
-                component: (
-                    <ListConfigBooleanControl
-                        onChange={(value) => {
-                            setSettings({
-                                general: {
-                                    showLyricsInSidebar: value,
-                                },
-                            });
-                        }}
-                        value={showLyricsInSidebar}
-                    />
-                ),
-                id: 'showLyricsInSidebar',
-                label: t('setting.showLyricsInSidebar'),
-            },
-        ],
-        [setSettings, showLyricsInSidebar, showQueueInSidebar, t],
-    );
-
     return (
         <Stack gap="sm">
             <Paper p="md" radius="md">
@@ -171,9 +129,6 @@ export const PlayerConfigPanel = () => {
             </Paper>
             <Paper p="md" radius="md">
                 <ListConfigTable options={playbackOptions} />
-            </Paper>
-            <Paper p="md" radius="md">
-                <ListConfigTable options={sidebarOptions} />
             </Paper>
         </Stack>
     );

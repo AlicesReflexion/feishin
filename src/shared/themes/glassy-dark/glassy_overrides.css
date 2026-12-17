@@ -165,15 +165,10 @@ table {
     }
 }
 
-.fs-text-input-module-input,
-[cmdk-item][data-selected] {
+.fs-text-input-module-input {
     background: rgb(4 4 9 / 50%) !important;
     border: 0;
     border-radius: 18px;
-}
-
-.fs-modal-module-content [cmdk-separator] {
-    display: none;
 }
 
 /* Button fixes */

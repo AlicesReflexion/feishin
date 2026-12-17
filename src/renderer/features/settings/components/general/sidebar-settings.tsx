@@ -46,14 +46,6 @@ export const SidebarSettings = memo(() => {
         });
     };
 
-    const handleSetSidebarCollapsedNavigation = (e: ChangeEvent<HTMLInputElement>) => {
-        setSettings({
-            general: {
-                sidebarCollapsedNavigation: e.target.checked,
-            },
-        });
-    };
-
     const [localFilterRegex, setLocalFilterRegex] = useState(
         settings.sidebarPlaylistListFilterRegex,
     );
@@ -296,56 +288,6 @@ export const SidebarSettings = memo(() => {
             indent: true,
             isHidden: !foldersEnabled || !isTreeView,
             title: t('setting.sidebarPlaylistFolderTreeLineColor', { postProcess: 'sentenceCase' }),
-        },
-        {
-            control: (
-                <Switch
-                    checked={settings.sidebarCollapsedNavigation}
-                    onChange={handleSetSidebarCollapsedNavigation}
-                />
-            ),
-            description: t('setting.sidebarCollapsedNavigation', {
-                context: 'description',
-            }),
-            title: t('setting.sidebarCollapsedNavigation'),
-        },
-        {
-            control: (
-                <Switch
-                    aria-label="Show play queue in sidebar"
-                    defaultChecked={settings.showQueueInSidebar}
-                    onChange={(e) => {
-                        setSettings({
-                            general: {
-                                showQueueInSidebar: e.currentTarget.checked,
-                            },
-                        });
-                    }}
-                />
-            ),
-            description: t('setting.showQueueInSidebar', {
-                context: 'description',
-            }),
-            title: t('setting.showQueueInSidebar'),
-        },
-        {
-            control: (
-                <Switch
-                    aria-label="Show lyrics in attached play queue"
-                    defaultChecked={settings.showLyricsInSidebar}
-                    onChange={(e) => {
-                        setSettings({
-                            general: {
-                                showLyricsInSidebar: e.currentTarget.checked,
-                            },
-                        });
-                    }}
-                />
-            ),
-            description: t('setting.showLyricsInSidebar', {
-                context: 'description',
-            }),
-            title: t('setting.showLyricsInSidebar'),
         },
     ];
 

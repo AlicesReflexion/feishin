@@ -2739,9 +2739,6 @@ export const useFollowCurrentSong = () =>
 export const useFullscreenAutoOpenTimeout = () =>
     useSettingsStore((state) => state.general.fullscreenAutoOpenTimeout, shallow);
 
-export const useSidebarImageEnabled = () =>
-    useSettingsStore((state) => state.general.sidebarImageEnabled, shallow);
-
 export const useThemeSettings = () =>
     useSettingsStore(
         (state) => ({
@@ -2755,12 +2752,6 @@ export const useThemeSettings = () =>
         }),
         shallow,
     );
-
-export const useSideQueueType = () =>
-    useSettingsStore((state) => state.general.sideQueueType, shallow);
-
-export const useSideQueueLayout = () =>
-    useSettingsStore((state) => state.general.sideQueueLayout, shallow);
 
 export const useVolumeWheelStep = () =>
     useSettingsStore((state) => state.general.volumeWheelStep, shallow);
@@ -2805,9 +2796,6 @@ export const useSidebarItems = () =>
     useSettingsStore((state) => state.general.sidebarItems, shallow);
 
 export const usePlayerItems = () => useSettingsStore((state) => state.general.playerItems, shallow);
-
-export const useSidebarCollapsedNavigation = () =>
-    useSettingsStore((state) => state.general.sidebarCollapsedNavigation, shallow);
 
 export const usePlayerbarOpenDrawer = () =>
     useSettingsStore((state) => state.general.playerbarOpenDrawer, shallow);
@@ -2854,13 +2842,6 @@ export const useExternalLinks = () =>
         shallow,
     );
 
-export const useHomeFeature = () => useSettingsStore((state) => state.general.homeFeature, shallow);
-
-export const useHomeFeatureStyle = () =>
-    useSettingsStore((state) => state.general.homeFeatureStyle);
-
-export const useHomeItems = () => useSettingsStore((state) => state.general.homeItems, shallow);
-
 export const useAlbumGroupItems = () =>
     useSettingsStore((state) => state.general.albumGroupItems, shallow);
 
@@ -2879,15 +2860,6 @@ export const usePathReplace = () =>
         }),
         shallow,
     );
-
-export const useSidebarPanelOrder = () =>
-    useSettingsStore((state) => state.general.sidebarPanelOrder, shallow);
-
-export const useShowLyricsInSidebar = () =>
-    useSettingsStore((state) => state.general.showLyricsInSidebar, shallow);
-
-export const useShowQueueInSidebar = () =>
-    useSettingsStore((state) => state.general.showQueueInSidebar, shallow);
 
 export const useAutoDJSettings = () => useSettingsStore((store) => store.autoDJ, shallow);
 
