@@ -81,7 +81,6 @@ type SettingsProperties = {
     'settings.lyrics.enableAutoTranslation': boolean;
     'settings.lyrics.enableNeteaseTranslation': boolean;
     'settings.lyrics.fetch': boolean;
-    'settings.lyrics.sources.genius': boolean;
     'settings.lyrics.sources.lrclib': boolean;
     'settings.lyrics.sources.netease': boolean;
     'settings.minimizeToTray': boolean;
@@ -157,9 +156,6 @@ const getSettingsProperties = (): SettingsProperties => {
             settings.lyrics.enableNeteaseTranslation,
         ),
         'settings.lyrics.fetch': ignoreWeb(settings.lyrics.fetch),
-        'settings.lyrics.sources.genius': ignoreWeb(
-            settings.lyrics.sources.includes(LyricSource.GENIUS),
-        ),
         'settings.lyrics.sources.lrclib': ignoreWeb(
             settings.lyrics.sources.includes(LyricSource.LRCLIB),
         ),

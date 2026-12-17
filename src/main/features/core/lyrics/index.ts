@@ -8,7 +8,6 @@ import {
     convertRomajiTokens,
     parseLyricsTextTokens,
 } from './furigana';
-import { getLyricsBySongId as getGenius, getSearchResults as searchGenius } from './genius';
 import { getLyricsBySongId as getLrcLib, getSearchResults as searchLrcLib } from './lrclib';
 import { getLyricsBySongId as getNetease, getSearchResults as searchNetease } from './netease';
 import { orderSearchResults } from './shared';
@@ -21,7 +20,6 @@ import log from '/@/main/logger';
 import { Song } from '/@/shared/types/domain-types';
 
 export enum LyricSource {
-    GENIUS = 'Genius',
     LRCLIB = 'lrclib.net',
     NETEASE = 'NetEase',
     SIMPMUSIC = 'SimpMusic',
@@ -76,17 +74,21 @@ type SearchFetcher = (
 ) => Promise<InternetProviderLyricSearchResponse[] | null>;
 
 const SEARCH_FETCHERS: Record<LyricSource, SearchFetcher> = {
-    [LyricSource.GENIUS]: searchGenius,
     [LyricSource.LRCLIB]: searchLrcLib,
     [LyricSource.NETEASE]: searchNetease,
     [LyricSource.SIMPMUSIC]: searchSimpMusic,
 };
 
 const GET_FETCHERS: Record<LyricSource, GetFetcher> = {
-    [LyricSource.GENIUS]: getGenius,
     [LyricSource.LRCLIB]: getLrcLib,
     [LyricSource.NETEASE]: getNetease,
     [LyricSource.SIMPMUSIC]: getSimpMusic,
+};
+
+const getConfiguredSources = (): LyricSource[] => {
+    const raw = store.get('lyrics', []);
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((source): source is LyricSource => source in SEARCH_FETCHERS);
 };
 
 const MAX_CACHED_ITEMS = 10;
@@ -96,7 +98,7 @@ const lyricCache = new Map<string, CachedLyrics>();
 const searchAllSources = async (
     params: LyricSearchQuery,
 ): Promise<InternetProviderLyricSearchResponse[]> => {
-    const sources = store.get('lyrics', []) as LyricSource[];
+    const sources = getConfiguredSources();
 
     const searchPromises = sources.map((source) =>
         SEARCH_FETCHERS[source](params).then((searchResults) => ({ searchResults, source })),
@@ -118,7 +120,7 @@ const searchAllSources = async (
 };
 
 const getRemoteLyrics = async (song: Song) => {
-    const sources = store.get('lyrics', []) as LyricSource[];
+    const sources = getConfiguredSources();
 
     const cached = lyricCache.get(song.id.toString());
 
@@ -207,7 +209,6 @@ const searchRemoteLyrics = async (params: LyricSearchQuery) => {
     const allSearchResults = await searchAllSources(params);
 
     const results: Record<LyricSource, InternetProviderLyricSearchResponse[]> = {
-        [LyricSource.GENIUS]: [],
         [LyricSource.LRCLIB]: [],
         [LyricSource.NETEASE]: [],
         [LyricSource.SIMPMUSIC]: [],
@@ -220,7 +221,12 @@ const searchRemoteLyrics = async (params: LyricSearchQuery) => {
 
 const getRemoteLyricsById = async (params: LyricGetQuery): Promise<null | string> => {
     const { remoteSongId, remoteSource } = params;
-    const response = await GET_FETCHERS[remoteSource](remoteSongId);
+    const fetcher = GET_FETCHERS[remoteSource];
+    if (!fetcher) {
+        return null;
+    }
+
+    const response = await fetcher(remoteSongId);
 
     if (!response) {
         return null;

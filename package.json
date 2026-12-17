@@ -101,7 +101,6 @@
         "axios": "^1.21.0",
         "bonjour-service": "1.4.4",
         "castv2-client": "1.2.0",
-        "cheerio": "^1.2.0",
         "clsx": "^2.1.1",
         "cmdk": "^1.1.1",
         "dayjs": "^1.11.23",

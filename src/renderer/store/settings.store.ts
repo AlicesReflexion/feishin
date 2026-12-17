@@ -2728,10 +2728,17 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     );
                 }
 
+                if (version < 37) {
+                    const validSources = new Set<string>(Object.values(LyricSource));
+                    state.lyrics.sources = (state.lyrics.sources ?? []).filter((source) =>
+                        validSources.has(source),
+                    );
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 36,
+            version: 37,
         },
     ),
 );

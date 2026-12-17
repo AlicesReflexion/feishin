@@ -1562,7 +1562,6 @@ export const instanceOfCancellationError = (error: any) => {
 };
 
 export enum LyricSource {
-    GENIUS = 'Genius',
     LRCLIB = 'lrclib.net',
     NETEASE = 'NetEase',
     SIMPMUSIC = 'SimpMusic',
