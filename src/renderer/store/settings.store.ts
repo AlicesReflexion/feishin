@@ -181,10 +181,6 @@ const BindingActionsSchema = z.enum([
     'listShowPlayingSong',
 ]);
 
-const DiscordDisplayTypeSchema = z.enum(['artist', 'feishin', 'song']);
-
-const DiscordLinkTypeSchema = z.enum(['last_fm', 'musicbrainz', 'musicbrainz_last_fm', 'none']);
-
 const GenreTargetSchema = z.enum(['album', 'track']);
 
 const PlaylistTargetSchema = z.enum(['album', 'track']);
@@ -318,17 +314,6 @@ const CssSettingsSchema = z.object({
     enabled: z.boolean(),
 });
 
-const DiscordSettingsSchema = z.object({
-    clientId: z.string(),
-    displayType: DiscordDisplayTypeSchema,
-    enabled: z.boolean(),
-    linkType: DiscordLinkTypeSchema,
-    showAsListening: z.boolean(),
-    showPaused: z.boolean(),
-    showServerImage: z.boolean(),
-    showStateIcon: z.boolean(),
-});
-
 const FontSettingsSchema = z.object({
     builtIn: FontValueSchema,
     custom: z.string().nullable(),
@@ -428,7 +413,6 @@ export const GeneralSettingsSchema = z.object({
     }),
     language: z.string(),
     lastFM: z.boolean(),
-    lastfmApiKey: z.string(),
     listenBrainz: z.boolean(),
     microtonalPitchControls: z.boolean(),
     musicBrainz: z.boolean(),
@@ -716,7 +700,6 @@ export type ScrobbleMinimumMode = (typeof ScrobbleMinimumMode)[keyof typeof Scro
 export const ValidationSettingsStateSchema = z.object({
     autoDJ: AutoDJSettingsSchema,
     css: CssSettingsSchema,
-    discord: DiscordSettingsSchema,
     font: FontSettingsSchema,
     general: GeneralSettingsSchema,
     hotkeys: HotkeysSettingsSchema,
@@ -835,19 +818,6 @@ export enum BindingActions {
     VOLUME_UP = 'volumeUp',
     ZOOM_IN = 'zoomIn',
     ZOOM_OUT = 'zoomOut',
-}
-
-export enum DiscordDisplayType {
-    ARTIST_NAME = 'artist',
-    FEISHIN = 'feishin',
-    SONG_NAME = 'song',
-}
-
-export enum DiscordLinkType {
-    LAST_FM = 'last_fm',
-    MBZ = 'musicbrainz',
-    MBZ_LAST_FM = 'musicbrainz_last_fm',
-    NONE = 'none',
 }
 
 export enum GenreTarget {
@@ -1188,16 +1158,6 @@ const initialState: SettingsState = {
         content: '',
         enabled: false,
     },
-    discord: {
-        clientId: '1165957668758900787',
-        displayType: DiscordDisplayType.FEISHIN,
-        enabled: false,
-        linkType: DiscordLinkType.NONE,
-        showAsListening: false,
-        showPaused: true,
-        showServerImage: false,
-        showStateIcon: true,
-    },
     font: {
         builtIn: 'Inter',
         custom: null,
@@ -1246,7 +1206,6 @@ const initialState: SettingsState = {
         },
         language: 'en',
         lastFM: true,
-        lastfmApiKey: '',
         listenBrainz: true,
         microtonalPitchControls: false,
         musicBrainz: true,
@@ -2735,10 +2694,18 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     );
                 }
 
+                if (version < 38) {
+                    const legacy = state as unknown as Record<string, unknown> & {
+                        general?: Record<string, unknown>;
+                    };
+                    delete legacy.discord;
+                    delete legacy.general?.lastfmApiKey;
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 37,
+            version: 38,
         },
     ),
 );
@@ -2793,8 +2760,6 @@ export const useLyricsDisplaySettings = (key: string = 'default') =>
 export const useRemoteSettings = () => useSettingsStore((state) => state.remote, shallow);
 
 export const useFontSettings = () => useSettingsStore((state) => state.font, shallow);
-
-export const useDiscordSettings = () => useSettingsStore((state) => state.discord, shallow);
 
 export const useCssSettings = () => useSettingsStore((state) => state.css, shallow);
 
@@ -3007,9 +2972,6 @@ export const usePathReplace = () =>
         }),
         shallow,
     );
-
-export const useLastfmApiKey = () =>
-    useSettingsStore((state) => state.general.lastfmApiKey, shallow);
 
 export const useSidebarPanelOrder = () =>
     useSettingsStore((state) => state.general.sidebarPanelOrder, shallow);

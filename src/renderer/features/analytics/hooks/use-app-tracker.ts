@@ -71,7 +71,6 @@ type SettingsProperties = {
     'settings.autoDJTiming': number;
     'settings.customCss': boolean;
     'settings.disableAutoUpdate': boolean;
-    'settings.discord': boolean;
     'settings.exitToTray': boolean;
     'settings.followSystemTheme': boolean;
     'settings.fontType': FontType;
@@ -143,7 +142,6 @@ const getSettingsProperties = (): SettingsProperties => {
         'settings.autoDJTiming': settings.autoDJ.timing,
         'settings.customCss': settings.css.enabled,
         'settings.disableAutoUpdate': ignoreWeb(settings.window.disableAutoUpdate),
-        'settings.discord': ignoreWeb(settings.discord.enabled),
         'settings.exitToTray': ignoreWeb(settings.window.exitToTray),
         'settings.followSystemTheme': settings.general.followSystemTheme,
         'settings.fontType': settings.font.type,
