@@ -1,32 +1,41 @@
+import { ipcMain, net } from 'electron';
+
 // Windows media controls (SMTC) for the mpv backend. With the web player, Chromium's media
 // session covers this; mpv plays outside Chromium, so Feishin publishes the session itself.
 // Fed by the same renderer IPC as the Linux MPRIS service (see use-mpris.ts).
-import { ipcMain, net } from 'electron';
+import type { Smtc } from './smtc-native';
 
 import { isNativeMediaControlsEnabled } from '../core/player/media-keys';
 import { store } from '../core/settings';
-import { createSmtc, Smtc, SmtcButton, SmtcStatus } from './smtc-native';
 
 import { getMainWindow } from '/@/main/index';
 import log from '/@/main/logger';
 import { QueueSong } from '/@/shared/types/domain-types';
 import { PlayerStatus } from '/@/shared/types/types';
 
-const BUTTON_CHANNELS: Partial<Record<SmtcButton, string>> = {
-    [SmtcButton.NEXT]: 'renderer-player-next',
-    [SmtcButton.PAUSE]: 'renderer-player-pause',
-    [SmtcButton.PLAY]: 'renderer-player-play',
-    [SmtcButton.PREVIOUS]: 'renderer-player-previous',
-    [SmtcButton.STOP]: 'renderer-player-stop',
+// Must match SmtcButton and SmtcStatus values in ./smtc-native.ts so koffi is only loaded
+// when native Windows media controls are actually enabled (mpv backend).
+const BUTTON_CHANNELS: Partial<Record<number, string>> = {
+    0: 'renderer-player-play',
+    1: 'renderer-player-pause',
+    2: 'renderer-player-stop',
+    6: 'renderer-player-next',
+    7: 'renderer-player-previous',
 };
 
-const STATUS: Record<PlayerStatus, SmtcStatus> = {
-    [PlayerStatus.PAUSED]: SmtcStatus.PAUSED,
-    [PlayerStatus.PLAYING]: SmtcStatus.PLAYING,
-    [PlayerStatus.STOPPED]: SmtcStatus.STOPPED,
+const SMTC_STATUS_CLOSED = 0;
+const SMTC_STATUS_STOPPED = 2;
+const SMTC_STATUS_PLAYING = 3;
+const SMTC_STATUS_PAUSED = 4;
+
+const STATUS: Record<PlayerStatus, number> = {
+    [PlayerStatus.PAUSED]: SMTC_STATUS_PAUSED,
+    [PlayerStatus.PLAYING]: SMTC_STATUS_PLAYING,
+    [PlayerStatus.STOPPED]: SMTC_STATUS_STOPPED,
 };
 
 let smtc: null | Smtc = null;
+let smtcInitPromise: null | Promise<null | Smtc> = null;
 let initFailed = false;
 let enabled = false;
 let durationSeconds = 0;
@@ -75,51 +84,67 @@ const send = (channel: string, ...args: unknown[]) => {
 
 // Created lazily: the session is bound to the main window, which exists once the renderer reports
 // state. Re-checked on every call because the playback type can change without a restart.
-const getSmtc = (): null | Smtc => {
+const getSmtc = async (): Promise<null | Smtc> => {
     const wanted = isNativeMediaControlsEnabled();
 
     if (!smtc && wanted && !initFailed) {
-        const window = getMainWindow();
-        if (!window) {
-            return null;
-        }
+        if (!smtcInitPromise) {
+            const window = getMainWindow();
+            if (!window) {
+                return null;
+            }
 
-        try {
-            smtc = createSmtc(window.getNativeWindowHandle(), {
-                onButton: (button) => {
-                    const channel = BUTTON_CHANNELS[button];
-                    if (channel) {
-                        send(channel);
+            smtcInitPromise = import('./smtc-native')
+                .then(({ createSmtc }) => {
+                    const currentWindow = getMainWindow();
+                    if (!currentWindow || currentWindow.isDestroyed()) {
+                        return null;
                     }
-                },
-                onSeek: (position) => send('request-position', { position }),
-            });
-            enabled = true;
-            log.info('Windows media controls initialized');
-        } catch (error) {
-            initFailed = true;
-            log.error('Windows media controls failed to initialize', error);
-            return null;
+                    smtc = createSmtc(currentWindow.getNativeWindowHandle(), {
+                        onButton: (button) => {
+                            const channel = BUTTON_CHANNELS[button];
+                            if (channel) {
+                                send(channel);
+                            }
+                        },
+                        onSeek: (position) => send('request-position', { position }),
+                    });
+                    enabled = true;
+                    log.info('Windows media controls initialized');
+                    return smtc;
+                })
+                .catch((error) => {
+                    initFailed = true;
+                    log.error('Windows media controls failed to initialize', error);
+                    return null;
+                })
+                .finally(() => {
+                    smtcInitPromise = null;
+                });
         }
+
+        await smtcInitPromise;
     }
 
-    if (smtc && enabled !== wanted) {
-        smtc.setEnabled(wanted);
-        enabled = wanted;
+    const latestWanted = isNativeMediaControlsEnabled();
+    if (smtc && enabled !== latestWanted) {
+        smtc.setEnabled(latestWanted);
+        enabled = latestWanted;
     }
 
-    return wanted ? smtc : null;
+    return latestWanted ? smtc : null;
 };
 
 const withSmtc = (action: string, fn: (controls: Smtc) => void) => {
-    try {
-        const controls = getSmtc();
-        if (controls) {
-            fn(controls);
-        }
-    } catch (error) {
-        log.warn(`Windows media controls: ${action} failed`, error);
-    }
+    void getSmtc()
+        .then((controls) => {
+            if (controls) {
+                fn(controls);
+            }
+        })
+        .catch((error) => {
+            log.warn(`Windows media controls: ${action} failed`, error);
+        });
 };
 
 store.onDidChange('playbackType', () => withSmtc('toggle', () => {}));
@@ -134,7 +159,7 @@ ipcMain.on('update-song', (_event, song: QueueSong | undefined, imageUrl?: null 
         if (!song?.id) {
             durationSeconds = 0;
             controls.clear();
-            controls.setStatus(SmtcStatus.CLOSED);
+            controls.setStatus(SMTC_STATUS_CLOSED);
             return;
         }
 
@@ -174,7 +199,7 @@ ipcMain.on('prefetch-artwork', (_event, urls: string[]) => {
 
 ipcMain.on('update-playback', (_event, status: PlayerStatus) => {
     withSmtc('update status', (controls) =>
-        controls.setStatus(STATUS[status] ?? SmtcStatus.STOPPED),
+        controls.setStatus(STATUS[status] ?? SMTC_STATUS_STOPPED),
     );
 });
 

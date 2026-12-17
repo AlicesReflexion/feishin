@@ -1,13 +1,13 @@
 // Google Cast backend for the casting player. It answers the same `dlna-*` IPC channels the
 // renderer's cast engine already uses, so the player and its UI did not need to change.
-import { Bonjour } from 'bonjour-service';
-import {
+import type {
     CastMediaStatus,
     CastSession,
     CastVolume,
     Client,
     DefaultMediaReceiver,
 } from 'castv2-client';
+
 import { ChildProcess, execSync, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { ipcMain } from 'electron';
@@ -117,7 +117,8 @@ function attachPlayer(p: DefaultMediaReceiver) {
 
 // Queries every LAN adapter separately. Without an explicit interface the OS sends the mDNS
 // query out whichever adapter it ranks first for multicast, which is often one with no network.
-function discoverDevices(timeoutMs = 4000): Promise<CastDevice[]> {
+async function discoverDevices(timeoutMs = 4000): Promise<CastDevice[]> {
+    const { Bonjour } = await import('bonjour-service');
     return new Promise((resolve) => {
         const found = new Map<string, CastDevice>();
         const ips = getLanInterfaceIps();
@@ -161,8 +162,10 @@ function discoverDevices(timeoutMs = 4000): Promise<CastDevice[]> {
 
 async function ensurePlayer(): Promise<DefaultMediaReceiver> {
     if (player) return player;
-    if (!client) throw new Error('Not connected');
     const c = client;
+    if (!c) throw new Error('Not connected');
+    const { DefaultMediaReceiver } = await import('castv2-client');
+    if (client !== c) throw new Error('Disconnected');
     const p = await call<DefaultMediaReceiver>((cb) => c.launch(DefaultMediaReceiver, cb), 20000);
     attachPlayer(p);
     return p;
@@ -334,6 +337,7 @@ ipcMain.handle('dlna-discover', async () => {
 
 ipcMain.handle('dlna-connect', async (_event, device: CastDevice) => {
     await teardown(false);
+    const { Client, DefaultMediaReceiver } = await import('castv2-client');
     const c = new Client();
     let stage = 'opening the connection';
     try {

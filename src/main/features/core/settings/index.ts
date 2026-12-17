@@ -10,9 +10,10 @@ import {
     safeStorage,
     shell,
 } from 'electron';
-import Store from 'electron-store';
 import { promises as fs, watch as fsWatch } from 'fs';
 import path from 'path';
+
+import { JsonStore } from './json-store';
 
 import log from '/@/main/logger';
 import { Platform, type TitleTheme } from '/@/shared/types/types';
@@ -82,7 +83,7 @@ const scheduleCustomCssUpdate = () => {
     }, 100);
 };
 
-const startCustomCssWatcher = async () => {
+export const startCustomCssWatcher = async () => {
     if (customCssWatcher) return;
 
     try {
@@ -100,10 +101,7 @@ const startCustomCssWatcher = async () => {
     }
 };
 
-export const store = new Store<any>({
-    beforeEachMigration: (_store, context) => {
-        log.info(`settings migrate from ${context.fromVersion} → ${context.toVersion}`);
-    },
+export const store = new JsonStore({
     cwd: storePath,
     defaults: {
         disable_auto_updates: false,
@@ -120,14 +118,7 @@ export const store = new Store<any>({
         window_start_minimized: false,
         window_window_bar_style: getFrame(),
     },
-    migrations: {
-        '>=0.21.2': (store) => {
-            store.set('window_bar_style', 'linux');
-        },
-        '>=1.0.0': (store) => {
-            store.clear();
-        },
-    },
+    logger: log,
 });
 
 ipcMain.handle('settings-get', (_event, data: { property: string }) => {
@@ -229,10 +220,6 @@ ipcMain.handle('custom-css-open-folder', async () => {
     await shell.openPath(storePath);
     return true;
 });
-
-app.whenReady()
-    .then(() => startCustomCssWatcher())
-    .catch((error) => log.error('Failed to start custom css watcher', error));
 
 app.on('before-quit', () => {
     if (customCssWatcher) {

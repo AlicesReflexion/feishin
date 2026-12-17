@@ -1,20 +1,6 @@
 import { ipcMain } from 'electron';
 
 import { store } from '../settings';
-import {
-    convertFurigana,
-    convertFuriganaFragment,
-    convertRomaji,
-    convertRomajiTokens,
-    parseLyricsTextTokens,
-} from './furigana';
-import { getLyricsBySongId as getLrcLib, getSearchResults as searchLrcLib } from './lrclib';
-import { getLyricsBySongId as getNetease, getSearchResults as searchNetease } from './netease';
-import { orderSearchResults } from './shared';
-import {
-    getLyricsBySongId as getSimpMusic,
-    getSearchResults as searchSimpMusic,
-} from './simpmusic';
 
 import log from '/@/main/logger';
 import { Song } from '/@/shared/types/domain-types';
@@ -74,15 +60,16 @@ type SearchFetcher = (
 ) => Promise<InternetProviderLyricSearchResponse[] | null>;
 
 const SEARCH_FETCHERS: Record<LyricSource, SearchFetcher> = {
-    [LyricSource.LRCLIB]: searchLrcLib,
-    [LyricSource.NETEASE]: searchNetease,
-    [LyricSource.SIMPMUSIC]: searchSimpMusic,
+    [LyricSource.LRCLIB]: async (params) => (await import('./lrclib')).getSearchResults(params),
+    [LyricSource.NETEASE]: async (params) => (await import('./netease')).getSearchResults(params),
+    [LyricSource.SIMPMUSIC]: async (params) =>
+        (await import('./simpmusic')).getSearchResults(params),
 };
 
 const GET_FETCHERS: Record<LyricSource, GetFetcher> = {
-    [LyricSource.LRCLIB]: getLrcLib,
-    [LyricSource.NETEASE]: getNetease,
-    [LyricSource.SIMPMUSIC]: getSimpMusic,
+    [LyricSource.LRCLIB]: async (id) => (await import('./lrclib')).getLyricsBySongId(id),
+    [LyricSource.NETEASE]: async (id) => (await import('./netease')).getLyricsBySongId(id),
+    [LyricSource.SIMPMUSIC]: async (id) => (await import('./simpmusic')).getLyricsBySongId(id),
 };
 
 const getConfiguredSources = (): LyricSource[] => {
@@ -148,6 +135,7 @@ const getRemoteLyrics = async (song: Song) => {
         return null;
     }
 
+    const { orderSearchResults } = await import('./shared');
     const rankedResults = orderSearchResults({
         params,
         results: allSearchResults,
@@ -251,21 +239,21 @@ ipcMain.handle('lyric-by-remote-id', async (_event, params: LyricGetQuery) => {
 });
 
 ipcMain.handle('lyric-convert-furigana', async (_event, text: string) => {
-    return await convertFurigana(text);
+    return (await import('./furigana')).convertFurigana(text);
 });
 
 ipcMain.handle('lyric-convert-furigana-fragment', async (_event, text: string) => {
-    return await convertFuriganaFragment(text);
+    return (await import('./furigana')).convertFuriganaFragment(text);
 });
 
 ipcMain.handle('lyric-parse-text-tokens', async (_event, text: string) => {
-    return await parseLyricsTextTokens(text);
+    return (await import('./furigana')).parseLyricsTextTokens(text);
 });
 
 ipcMain.handle('lyric-convert-romaji', async (_event, text: string) => {
-    return await convertRomaji(text);
+    return (await import('./furigana')).convertRomaji(text);
 });
 
 ipcMain.handle('lyric-convert-romaji-tokens', async (_event, text: string) => {
-    return await convertRomajiTokens(text);
+    return (await import('./furigana')).convertRomajiTokens(text);
 });

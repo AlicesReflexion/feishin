@@ -1,6 +1,7 @@
+import type MpvAPI from 'node-mpv';
+
 import { app, ipcMain, powerMonitor } from 'electron';
 import { access, rm } from 'fs/promises';
-import MpvAPI from 'node-mpv';
 import { pid } from 'node:process';
 import process from 'process';
 
@@ -196,6 +197,7 @@ const createMpv = async (data: MpvOptions, temporary = false): Promise<MpvAPI> =
         ]),
     );
 
+    const { default: MpvAPI } = await import('node-mpv');
     const mpv = new MpvAPI(
         {
             audio_only: true,

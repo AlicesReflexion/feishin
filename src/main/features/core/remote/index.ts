@@ -1,11 +1,11 @@
-import axios from 'axios';
+import type { WebSocket, Server as WsServer } from 'ws';
+
 import { createHash } from 'crypto';
 import { app, ipcMain } from 'electron';
 import { promises, Stats } from 'fs';
 import { readFile } from 'fs/promises';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 import { join } from 'path';
-import { WebSocket, WebSocketServer, Server as WsServer } from 'ws';
 import { deflate, gzip } from 'zlib';
 
 import manifest from './manifest.json';
@@ -26,16 +26,10 @@ import {
 } from '/@/shared/types/remote-types';
 import { PlayerRepeat, PlayerStatus, SongState } from '/@/shared/types/types';
 
+const WS_OPEN = 1;
+
 let mprisPlayer: any | undefined;
-
-async function initMpris() {
-    if (isLinux()) {
-        const mpris = await import('../../linux/mpris');
-        mprisPlayer = mpris.mprisPlayer;
-    }
-}
-
-initMpris();
+let mprisListenersAttached = false;
 
 interface MimeType {
     css: string;
@@ -55,6 +49,43 @@ interface RemoteConfig {
 declare class StatefulWebSocket extends WebSocket {
     alive: boolean;
     auth: boolean;
+}
+
+async function initMpris() {
+    if (!isLinux() || mprisPlayer) return;
+    const mpris = await import('../../linux/mpris');
+    mprisPlayer = mpris.mprisPlayer;
+
+    if (mprisPlayer && !mprisListenersAttached) {
+        mprisListenersAttached = true;
+
+        mprisPlayer.on('loopStatus', (event: string) => {
+            const repeat = event === 'Playlist' ? 'all' : event === 'Track' ? 'one' : 'none';
+
+            currentState.repeat = repeat as PlayerRepeat;
+            broadcast({ data: repeat, event: 'repeat' } as ServerEvent);
+        });
+
+        mprisPlayer.on('shuffle', (shuffle: boolean) => {
+            currentState.shuffle = shuffle;
+            broadcast({ data: shuffle, event: 'shuffle' });
+        });
+
+        mprisPlayer.on('volume', (vol: number) => {
+            let volume = Math.round(vol * 100);
+
+            if (volume > 100) {
+                volume = 100;
+            } else if (volume < 0) {
+                volume = 0;
+            }
+            currentState.volume = volume;
+            broadcast({ data: volume, event: 'volume' });
+            getMainWindow()?.webContents.send('request-volume', {
+                volume,
+            });
+        });
+    }
 }
 
 let server: Server | undefined;
@@ -79,14 +110,14 @@ function broadcast(message: ServerEvent): void {
     // on every queue mutation.
     const payload = JSON.stringify(message);
     for (const client of wsServer.clients) {
-        if (client.readyState === WebSocket.OPEN && client.alive && client.auth) {
+        if (client.readyState === WS_OPEN && client.alive && client.auth) {
             client.send(payload);
         }
     }
 }
 
 function send({ client, data, event }: SendData): void {
-    if (client.readyState === WebSocket.OPEN) {
+    if (client.readyState === WS_OPEN) {
         if (client.alive && client.auth) {
             client.send(JSON.stringify({ data, event }));
         }
@@ -170,7 +201,7 @@ let currentAccentColor: null | { dark: string; light: string } = null;
 // this unconditionally on every connection would leak playback state, the
 // full queue, and radio status to a client that hadn't authenticated yet.
 function sendInitialState(client: StatefulWebSocket): void {
-    if (client.readyState !== WebSocket.OPEN) return;
+    if (client.readyState !== WS_OPEN) return;
 
     client.send(JSON.stringify({ data: currentState, event: 'state' }));
     client.send(JSON.stringify({ data: currentQueueState, event: 'queue-state' }));
@@ -240,6 +271,7 @@ async function serveProxyImage(req: IncomingMessage, res: ServerResponse): Promi
     res.on('close', () => controller.abort());
 
     try {
+        const { default: axios } = await import('axios');
         const resp = await axios.get<ArrayBuffer>(url, {
             responseType: 'arraybuffer',
             signal: controller.signal,
@@ -445,7 +477,10 @@ function setOk(
     res.end(data);
 }
 
-const enableServer = (config: RemoteConfig): Promise<void> => {
+const enableServer = async (config: RemoteConfig): Promise<void> => {
+    void initMpris().catch((error) => log.error('Failed to initialize MPRIS for remote', error));
+    const { WebSocketServer } = await import('ws');
+    if (!config.enabled) return;
     return new Promise<void>((resolve, reject) => {
         try {
             // 4002, not the shutdownServer() default of 4000 — this is a
@@ -720,8 +755,10 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
 
                                 if (!toFetch) return;
 
-                                axios
-                                    .get(toFetch, { responseType: 'arraybuffer' })
+                                import('axios')
+                                    .then(({ default: axios }) =>
+                                        axios.get(toFetch, { responseType: 'arraybuffer' }),
+                                    )
                                     .then((resp) => {
                                         // Subsonic servers report errors (e.g. "no cover
                                         // found") as XML/JSON with HTTP 200 - relaying that
@@ -734,7 +771,7 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                                             return null;
                                         }
 
-                                        if (ws.readyState === WebSocket.OPEN) {
+                                        if (ws.readyState === WS_OPEN) {
                                             send({
                                                 client: ws,
                                                 data: Buffer.from(resp.data, 'binary').toString(
@@ -746,7 +783,7 @@ const enableServer = (config: RemoteConfig): Promise<void> => {
                                         return null;
                                     })
                                     .catch((error) => {
-                                        if (ws.readyState === WebSocket.OPEN) {
+                                        if (ws.readyState === WS_OPEN) {
                                             send({
                                                 client: ws,
                                                 data: error.message,
@@ -1078,35 +1115,6 @@ ipcMain.on('update-accent-color', (_event, color: { dark: string; light: string 
     currentAccentColor = color;
     broadcast({ data: color, event: 'accent-color' });
 });
-
-if (mprisPlayer) {
-    mprisPlayer.on('loopStatus', (event: string) => {
-        const repeat = event === 'Playlist' ? 'all' : event === 'Track' ? 'one' : 'none';
-
-        currentState.repeat = repeat as PlayerRepeat;
-        broadcast({ data: repeat, event: 'repeat' } as ServerEvent);
-    });
-
-    mprisPlayer.on('shuffle', (shuffle: boolean) => {
-        currentState.shuffle = shuffle;
-        broadcast({ data: shuffle, event: 'shuffle' });
-    });
-
-    mprisPlayer.on('volume', (vol: number) => {
-        let volume = Math.round(vol * 100);
-
-        if (volume > 100) {
-            volume = 100;
-        } else if (volume < 0) {
-            volume = 0;
-        }
-        currentState.volume = volume;
-        broadcast({ data: volume, event: 'volume' });
-        getMainWindow()?.webContents.send('request-volume', {
-            volume,
-        });
-    });
-}
 
 ipcMain.on('update-position', (_event, position: number) => {
     currentState.position = position;

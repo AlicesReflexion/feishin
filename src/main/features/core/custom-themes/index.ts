@@ -3,7 +3,6 @@ import type { FSWatcher } from 'fs';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { promises as fs, watch as fsWatch } from 'fs';
 import path from 'path';
-import { validateHTMLColor } from 'validate-color';
 
 import log from '/@/main/logger';
 
@@ -26,9 +25,31 @@ const RELOAD_DEBOUNCE_MS = 150;
 // cycle or a mistake and bail out, rather than looping forever.
 const MAX_EXTENDS_DEPTH = 10;
 
+let validateHTMLColorFn: ((color: string) => boolean) | null = null;
+
+const loadColorValidator = async (): Promise<(color: string) => boolean> => {
+    if (validateHTMLColorFn) return validateHTMLColorFn;
+
+    const mod = await import('validate-color');
+    const fn =
+        mod.validateHTMLColor ??
+        (mod as unknown as { default?: { validateHTMLColor?: (color: string) => boolean } }).default
+            ?.validateHTMLColor;
+
+    if (typeof fn !== 'function') {
+        throw new Error('Failed to load validate-color validator');
+    }
+
+    validateHTMLColorFn = fn;
+    return fn;
+};
+
 const isValidCssColor = (value: unknown): value is string => {
     if (typeof value !== 'string' || !value.trim()) return false;
-    return validateHTMLColor(value); // treats color names as invalid
+    if (!validateHTMLColorFn) {
+        throw new Error('Color validator not initialized');
+    }
+    return validateHTMLColorFn(value); // treats color names as invalid
 };
 
 // Validates every value in a theme's `colors` object, dropping (and
@@ -258,6 +279,10 @@ const loadThemesFromDisk = async (): Promise<CustomTheme[]> => {
         }
     }
 
+    if (jsonFiles.length > 0) {
+        await loadColorValidator();
+    }
+
     const byId = new Map<string, RawCustomTheme & { themeDir: string }>();
     const parseErrors = new Map<string, string>();
 
@@ -320,6 +345,7 @@ const broadcastThemes = (themes: CustomTheme[]) => {
 
 const reloadThemes = async () => {
     try {
+        await startWatcher();
         cache = await loadThemesFromDisk();
         broadcastThemes(cache);
         // Only after success, so a transient startup error is retried on the next request
@@ -340,6 +366,7 @@ const startWatcher = async () => {
     if (watcher) return;
 
     await fs.mkdir(themesPath, { recursive: true });
+    if (watcher) return;
 
     try {
         watcher = fsWatch(themesPath, (_eventType, filename) => {
@@ -381,13 +408,6 @@ ipcMain.handle('custom-themes-reload', async () => {
     await reloadThemes();
     return cache;
 });
-
-app.whenReady()
-    .then(async () => {
-        await startWatcher();
-        await reloadThemes();
-    })
-    .catch((error) => log.error('Failed to initialize custom themes', error));
 
 app.on('before-quit', () => {
     if (watcher) {
