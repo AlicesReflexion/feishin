@@ -1,14 +1,18 @@
 import isElectron from 'is-electron';
-import { useCallback, useEffect, useMemo } from 'react';
+import {
+    type ComponentType,
+    createElement,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+} from 'react';
 import { useNavigate } from 'react-router';
 
-import { useAppTracker } from '/@/renderer/features/analytics/hooks/use-app-tracker';
-import { CommandPalette } from '/@/renderer/features/search/components/command-palette';
 import { useGarbageCollection } from '/@/renderer/hooks/use-garbage-collection';
 import { HotkeyItem, useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { DefaultLayout } from '/@/renderer/layouts/default-layout';
-import { MobileLayout } from '/@/renderer/layouts/mobile-layout/mobile-layout';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useCommandPaletteState,
@@ -17,6 +21,36 @@ import {
     useSettingsStoreActions,
     useZoomFactor,
 } from '/@/renderer/store';
+import { createLazyLoader, useLazyValue } from '/@/renderer/utils/lazy-loader';
+import { Spinner } from '/@/shared/components/spinner/spinner';
+
+type CommandPaletteComponent = ComponentType<{
+    modalProps: {
+        handlers: { close: () => void; open: () => void; toggle: () => void };
+        opened: boolean;
+    };
+}>;
+type MobileLayoutComponent = ComponentType<{ shell?: boolean }>;
+
+const mobileLayoutLoader = createLazyLoader<MobileLayoutComponent>(() =>
+    import('/@/renderer/layouts/mobile-layout/mobile-layout').then((module) => module.MobileLayout),
+);
+
+const commandPaletteLoader = createLazyLoader<CommandPaletteComponent>(() =>
+    import('/@/renderer/features/search/components/command-palette').then(
+        (module) => module.CommandPalette,
+    ),
+);
+
+const appTrackerLoader = createLazyLoader<ComponentType>(() =>
+    import('/@/renderer/features/analytics/hooks/use-app-tracker').then((module) => {
+        const AppTracker: ComponentType = () => {
+            module.useAppTracker();
+            return null;
+        };
+        return AppTracker;
+    }),
+);
 
 interface ResponsiveLayoutProps {
     shell?: boolean;
@@ -24,19 +58,44 @@ interface ResponsiveLayoutProps {
 
 const ResponsiveLayoutBase = ({ shell }: ResponsiveLayoutProps) => {
     const isMobile = useIsMobile();
+    const MobileLayout = useLazyValue(mobileLayoutLoader, {
+        enabled: isMobile,
+        label: 'mobile layout',
+    });
 
     if (isMobile) {
-        return <MobileLayout shell={shell} />;
+        return MobileLayout ? createElement(MobileLayout, { shell }) : <Spinner container />;
     }
 
     return <DefaultLayout shell={shell} />;
 };
 
-export const ResponsiveLayout = ({ shell }: ResponsiveLayoutProps) => {
-    useAppTracker();
+const DeferredAppTracker = () => {
+    const [umamiReady, setUmamiReady] = useState(() => {
+        const win = window as Window & { __feishinUmamiLoaded?: boolean; umami?: unknown };
+        return Boolean(win.umami || win.__feishinUmamiLoaded);
+    });
 
+    useEffect(() => {
+        if (umamiReady) return undefined;
+
+        const handleLoaded = () => setUmamiReady(true);
+        window.addEventListener('feishin:umami-loaded', handleLoaded, { once: true });
+        return () => window.removeEventListener('feishin:umami-loaded', handleLoaded);
+    }, [umamiReady]);
+
+    const Tracker = useLazyValue(appTrackerLoader, {
+        enabled: umamiReady,
+        label: 'analytics tracker',
+    });
+
+    return Tracker ? createElement(Tracker) : null;
+};
+
+export const ResponsiveLayout = ({ shell }: ResponsiveLayoutProps) => {
     return (
         <>
+            <DeferredAppTracker />
             <ResponsiveLayoutBase shell={shell} />
             <LayoutHotkeys />
             <GarbageCollection />
@@ -54,6 +113,14 @@ const LayoutHotkeys = () => {
     // Fallback '/' search key, unless the user already bound '/' to something
     const slashBound = Object.values(useHotkeyBindings()).some((binding) => binding.hotkey === '/');
     const { close, open, opened, toggle } = useCommandPaletteState();
+
+    // Preload and mount CommandPalette with opened={false} on idle so first open has
+    // zero Suspense delay and preserves Mantine's initial transition and focus return.
+    const Palette = useLazyValue(commandPaletteLoader, {
+        enabled: opened,
+        idle: true,
+        label: 'command palette',
+    });
 
     const handlers = useMemo(
         () => ({
@@ -112,7 +179,7 @@ const LayoutHotkeys = () => {
 
     useHotkeys(hotkeys);
 
-    return <CommandPalette modalProps={modalProps} />;
+    return Palette ? createElement(Palette, { modalProps }) : null;
 };
 
 const GarbageCollection = () => {

@@ -8,9 +8,9 @@ import {
     type SettingsState,
     useSettingsForExport,
     useSettingsStoreActions,
-    ValidationSettingsStateSchema,
     VersionedSettings,
 } from '/@/renderer/store';
+import { ValidationSettingsStateSchema } from '/@/renderer/store/settings-schema';
 import { Button } from '/@/shared/components/button/button';
 import { DragDropZone } from '/@/shared/components/drag-drop-zone/drag-drop-zone';
 import { Stack } from '/@/shared/components/stack/stack';

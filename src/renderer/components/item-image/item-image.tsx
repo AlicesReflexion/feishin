@@ -1,9 +1,10 @@
+import type { GeneralSettingsSchema } from '/@/renderer/store/settings-schema';
+import type z from 'zod';
+
 import { memo, useMemo } from 'react';
-import z from 'zod';
 
 import { api } from '/@/renderer/api';
 import {
-    GeneralSettingsSchema,
     getServerById,
     useAuthStore,
     useCurrentServerId,

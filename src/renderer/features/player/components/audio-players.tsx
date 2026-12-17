@@ -1,13 +1,9 @@
 import isElectron from 'is-electron';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 
 import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { UserFavoriteEventPayload, UserRatingEventPayload } from '/@/renderer/events/events';
-import { DlnaPlayer } from '/@/renderer/features/player/audio-player/dlna-player';
 import { MainPlayerListenerHook } from '/@/renderer/features/player/audio-player/hooks/use-main-player-listener';
-import { JukeboxPlayer } from '/@/renderer/features/player/audio-player/jukebox-player';
-import { MpvPlayer } from '/@/renderer/features/player/audio-player/mpv-player';
-import { WebPlayer } from '/@/renderer/features/player/audio-player/web-player';
 import { SleepTimerHook } from '/@/renderer/features/player/components/sleep-timer-button';
 import { AutoDJHook } from '/@/renderer/features/player/hooks/use-auto-dj';
 import { AutosaveHook } from '/@/renderer/features/player/hooks/use-autosave';
@@ -23,8 +19,6 @@ import { ResumePositionHook } from '/@/renderer/features/player/hooks/use-resume
 import { ScrobbleHook } from '/@/renderer/features/player/hooks/use-scrobble';
 import { UpdateCurrentSongHook } from '/@/renderer/features/player/hooks/use-update-current-song';
 import { useWebAudio } from '/@/renderer/features/player/hooks/use-webaudio';
-import { RadioDlnaPlayer } from '/@/renderer/features/radio/components/radio-dlna-player';
-import { RadioWebPlayer } from '/@/renderer/features/radio/components/radio-web-player';
 import {
     RadioAudioInstanceHook,
     RadioMetadataHook,
@@ -49,6 +43,37 @@ import { logger } from '/@/renderer/utils/logger';
 import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
 import { PlayerType } from '/@/shared/types/types';
+
+const DlnaPlayer = lazy(() =>
+    import('/@/renderer/features/player/audio-player/dlna-player').then((m) => ({
+        default: m.DlnaPlayer,
+    })),
+);
+const JukeboxPlayer = lazy(() =>
+    import('/@/renderer/features/player/audio-player/jukebox-player').then((m) => ({
+        default: m.JukeboxPlayer,
+    })),
+);
+const MpvPlayer = lazy(() =>
+    import('/@/renderer/features/player/audio-player/mpv-player').then((m) => ({
+        default: m.MpvPlayer,
+    })),
+);
+const WebPlayer = lazy(() =>
+    import('/@/renderer/features/player/audio-player/web-player').then((m) => ({
+        default: m.WebPlayer,
+    })),
+);
+const RadioDlnaPlayer = lazy(() =>
+    import('/@/renderer/features/radio/components/radio-dlna-player').then((m) => ({
+        default: m.RadioDlnaPlayer,
+    })),
+);
+const RadioWebPlayer = lazy(() =>
+    import('/@/renderer/features/radio/components/radio-web-player').then((m) => ({
+        default: m.RadioWebPlayer,
+    })),
+);
 const CODEC_PROBES = [
     { codec: 'mp3', container: 'mp3', mime: 'audio/mpeg' },
 
@@ -82,17 +107,23 @@ const DIRECT_PLAY_PROFILES: {
     containers: string[];
     protocols: string[];
 }[] = [];
+let browserProfileDetected = false;
 
 export function getDefaultTranscodingProfiles() {
     return isSafari() ? SAFARI_TRANSCODING_PROFILES : DEFAULT_TRANSCODING_PROFILES;
 }
 
 export function getDirectPlayProfiles() {
+    if (!browserProfileDetected) {
+        detectBrowserProfile();
+    }
     return DIRECT_PLAY_PROFILES;
 }
 
 // Shamelessly taken from NavidromeUI
 function detectBrowserProfile() {
+    browserProfileDetected = true;
+
     const audio = new Audio();
 
     for (const { codec, container, mime } of CODEC_PROBES) {
@@ -125,9 +156,7 @@ export const AudioPlayers = () => {
         webAudio,
     } = usePlaybackSettings();
     const { setWebAudio, webAudio: audioContext } = useWebAudio();
-    useEffect(() => {
-        detectBrowserProfile();
-    }, []);
+
     return (
         <>
             <SleepTimerHook />
@@ -369,27 +398,55 @@ const AudioPlayersContent = ({
     }, [serverId]);
 
     if (playbackType === PlayerType.LOCAL) {
-        return <MpvPlayer />;
+        return (
+            <ComponentErrorBoundary key="mpv">
+                <Suspense fallback={null}>
+                    <MpvPlayer />
+                </Suspense>
+            </ComponentErrorBoundary>
+        );
     }
 
     if (playbackType === PlayerType.WEB) {
-        if (isRadioActive) {
-            return <RadioWebPlayer />;
-        }
-
-        return <WebPlayer />;
+        return isRadioActive ? (
+            <ComponentErrorBoundary key="radio-web">
+                <Suspense fallback={null}>
+                    <RadioWebPlayer />
+                </Suspense>
+            </ComponentErrorBoundary>
+        ) : (
+            <ComponentErrorBoundary key="web">
+                <Suspense fallback={null}>
+                    <WebPlayer />
+                </Suspense>
+            </ComponentErrorBoundary>
+        );
     }
 
     if (playbackType === PlayerType.DLNA) {
-        return (
-            <ComponentErrorBoundary>
-                {isRadioActive ? <RadioDlnaPlayer /> : <DlnaPlayer />}
+        return isRadioActive ? (
+            <ComponentErrorBoundary key="radio-dlna">
+                <Suspense fallback={null}>
+                    <RadioDlnaPlayer />
+                </Suspense>
+            </ComponentErrorBoundary>
+        ) : (
+            <ComponentErrorBoundary key="dlna">
+                <Suspense fallback={null}>
+                    <DlnaPlayer />
+                </Suspense>
             </ComponentErrorBoundary>
         );
     }
 
     if (playbackType === PlayerType.JUKEBOX) {
-        return <JukeboxPlayer />;
+        return (
+            <ComponentErrorBoundary key="jukebox">
+                <Suspense fallback={null}>
+                    <JukeboxPlayer />
+                </Suspense>
+            </ComponentErrorBoundary>
+        );
     }
 
     return null;

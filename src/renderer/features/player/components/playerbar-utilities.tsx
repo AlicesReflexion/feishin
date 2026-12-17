@@ -1,13 +1,9 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './playerbar-utilities.module.css';
 
-import { PlayQueuePanel } from '/@/renderer/features/now-playing/components/popover-play-queue';
-import { AutoDJPanel } from '/@/renderer/features/player/components/auto-dj-panel';
 import { DlnaCastButton } from '/@/renderer/features/player/components/dlna-cast-button';
-import { PlayerConfigPanel } from '/@/renderer/features/player/components/player-config';
-import { openShuffleAllModal } from '/@/renderer/features/player/components/shuffle-all-modal';
 import { SleepTimerPanel } from '/@/renderer/features/player/components/sleep-timer-button';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { useIsRadioActive } from '/@/renderer/features/radio/hooks/use-radio-player';
@@ -26,12 +22,30 @@ import {
     useVolumeWheelStep,
 } from '/@/renderer/store';
 import { useSleepTimerActive } from '/@/renderer/store/sleep-timer.store';
+import { logger } from '/@/renderer/utils/logger';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { Popover } from '/@/shared/components/popover/popover';
+import { Spinner } from '/@/shared/components/spinner/spinner';
 import { useThrottledCallback } from '/@/shared/hooks/use-throttled-callback';
 import { LibraryItem, QueueSong } from '/@/shared/types/domain-types';
 import { PlayerRepeat, PlayerShuffle } from '/@/shared/types/types';
+
+const PlayQueuePanel = lazy(() =>
+    import('/@/renderer/features/now-playing/components/popover-play-queue').then((m) => ({
+        default: m.PlayQueuePanel,
+    })),
+);
+const AutoDJPanel = lazy(() =>
+    import('/@/renderer/features/player/components/auto-dj-panel').then((m) => ({
+        default: m.AutoDJPanel,
+    })),
+);
+const PlayerConfigPanel = lazy(() =>
+    import('/@/renderer/features/player/components/player-config').then((m) => ({
+        default: m.PlayerConfigPanel,
+    })),
+);
 
 export const PlayerbarUtilities = () => (
     <div className={styles.utilities}>
@@ -226,10 +240,12 @@ const OverflowMenu = () => {
                             <span>{titles[view]}</span>
                         </div>
                         <div className={styles.panelBody}>
-                            {view === 'queue' && <PlayQueuePanel />}
-                            {view === 'sleep' && <SleepTimerPanel onDone={close} />}
-                            {view === 'autodj' && <AutoDJPanel />}
-                            {view === 'config' && <PlayerConfigPanel />}
+                            <Suspense fallback={<Spinner container />}>
+                                {view === 'queue' && <PlayQueuePanel />}
+                                {view === 'sleep' && <SleepTimerPanel onDone={close} />}
+                                {view === 'autodj' && <AutoDJPanel />}
+                                {view === 'config' && <PlayerConfigPanel />}
+                            </Suspense>
                         </div>
                     </div>
                 )}
@@ -289,7 +305,13 @@ const OverflowMenuItems = ({
                 label={t('form.shuffleAll.title')}
                 onClick={() => {
                     onClose();
-                    openShuffleAllModal();
+                    void import('/@/renderer/features/player/components/shuffle-all-modal')
+                        .then(({ openShuffleAllModal }) => openShuffleAllModal())
+                        .catch((error) =>
+                            logger.error('Failed to load shuffle all modal', {
+                                error: String(error),
+                            }),
+                        );
                 }}
             />
             <MenuItem

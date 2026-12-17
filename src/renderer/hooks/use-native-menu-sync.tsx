@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import packageJson from '../../../package.json';
 
-import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
 import { openReleaseNotesModal } from '/@/renderer/release-notes-modal';
@@ -19,6 +18,7 @@ import {
     usePlayerShuffle,
     usePlayerStatus,
 } from '/@/renderer/store';
+import { logger } from '/@/renderer/utils/logger';
 import { PlayerShuffle } from '/@/shared/types/types';
 
 const ipc = isElectron() ? window.api.ipc : null;
@@ -68,7 +68,13 @@ export const useNativeMenuSync = () => {
         }
 
         window.api.utils.rendererOpenCreatePlaylist(() => {
-            openCreatePlaylistModal(server);
+            void import('/@/renderer/features/playlists/components/create-playlist-form')
+                .then(({ openCreatePlaylistModal }) => openCreatePlaylistModal(server))
+                .catch((error) =>
+                    logger.error('Failed to load create playlist modal', {
+                        error: String(error),
+                    }),
+                );
         });
 
         return () => {

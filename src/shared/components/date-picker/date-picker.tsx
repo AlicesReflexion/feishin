@@ -3,6 +3,7 @@ import type {
     DateTimePickerProps as MantineDateTimeInputProps,
 } from '@mantine/dates';
 
+import '@mantine/dates/styles.css';
 import {
     DateInput as MantineDateInput,
     DateTimePicker as MantineDateTimeInput,

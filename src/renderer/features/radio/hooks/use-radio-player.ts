@@ -1,4 +1,5 @@
-import IcecastMetadataStats from 'icecast-metadata-stats';
+import type IcecastMetadataStats from 'icecast-metadata-stats';
+
 import isElectron from 'is-electron';
 import React, { useEffect } from 'react';
 import { createWithEqualityFn } from 'zustand/traditional';
@@ -247,49 +248,57 @@ export const useRadioMetadata = () => {
             };
         }
 
-        // Otherwise, use IcecastMetadataStats for web player
+        // Otherwise, use IcecastMetadataStats for web player (loaded lazily only during radio playback)
+        let cancelled = false;
         let statsListener: IcecastMetadataStats | null = null;
 
-        try {
-            statsListener = new IcecastMetadataStats(currentStreamUrl, {
-                interval: 12,
-                onStats: (stats) => {
-                    // Parse ICY metadata - typically in format "Artist - Title" or just "Title"
-                    let streamTitle: null | string = null;
+        import('icecast-metadata-stats')
+            .then(({ default: IcecastMetadataStatsCtor }) => {
+                if (cancelled) return;
+                statsListener = new IcecastMetadataStatsCtor(currentStreamUrl, {
+                    interval: 12,
+                    onStats: (stats) => {
+                        if (cancelled) return;
+                        // Parse ICY metadata - typically in format "Artist - Title" or just "Title"
+                        let streamTitle: null | string = null;
 
-                    if (stats.StreamTitle) {
-                        streamTitle = stats.StreamTitle;
-                    } else if (stats.icy?.StreamTitle) {
-                        streamTitle = stats.icy.StreamTitle;
-                    }
-
-                    // Parse the combined format into title and artist
-                    let artist: null | string = null;
-                    let title: null | string = null;
-
-                    if (streamTitle) {
-                        // Try to parse "Artist - Title" format
-                        const match = streamTitle.match(/^(.*?)\s*[-–—]\s*(.+)$/);
-                        if (match) {
-                            artist = match[1].trim() || null;
-                            title = match[2].trim() || null;
-                        } else {
-                            // If no separator found, treat the whole thing as title
-                            title = streamTitle;
+                        if (stats.StreamTitle) {
+                            streamTitle = stats.StreamTitle;
+                        } else if (stats.icy?.StreamTitle) {
+                            streamTitle = stats.icy.StreamTitle;
                         }
-                    }
 
-                    setMetadata(title || artist ? { artist, title } : null);
-                },
-                sources: ['icy'],
+                        // Parse the combined format into title and artist
+                        let artist: null | string = null;
+                        let title: null | string = null;
+
+                        if (streamTitle) {
+                            // Try to parse "Artist - Title" format
+                            const match = streamTitle.match(/^(.*?)\s*[-–—]\s*(.+)$/);
+                            if (match) {
+                                artist = match[1].trim() || null;
+                                title = match[2].trim() || null;
+                            } else {
+                                // If no separator found, treat the whole thing as title
+                                title = streamTitle;
+                            }
+                        }
+
+                        setMetadata(title || artist ? { artist, title } : null);
+                    },
+                    sources: ['icy'],
+                });
+
+                statsListener.start();
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setMetadata(null);
+                }
             });
 
-            statsListener.start();
-        } catch {
-            setMetadata(null);
-        }
-
         return () => {
+            cancelled = true;
             if (statsListener) {
                 statsListener.stop();
             }

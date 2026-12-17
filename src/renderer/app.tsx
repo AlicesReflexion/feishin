@@ -4,7 +4,6 @@ import { Notifications } from '@mantine/notifications';
 import 'overlayscrollbars/overlayscrollbars.css';
 import '/styles/overlayscrollbars.css';
 import '@mantine/core/styles.css';
-import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
 import isElectron from 'is-electron';
 import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -63,9 +62,22 @@ export const App = () => {
     useEffect(() => {
         if (!isElectron()) return;
 
-        initCustomThemes()
-            .catch((error) => console.error('Failed to load custom themes', error))
-            .finally(() => setCustomThemesReady(true));
+        const loadThemes = () => {
+            initCustomThemes()
+                .catch((error) => console.error('Failed to load custom themes', error))
+                .finally(() => setCustomThemesReady(true));
+        };
+
+        // Only load immediately when blocking first render for a selected custom theme;
+        // built-in themes can defer the IPC + disk scan until after first paint.
+        if (!customThemesReady) {
+            loadThemes();
+            return;
+        }
+
+        const timer = setTimeout(loadThemes, 0);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     if (!customThemesReady) {
@@ -146,10 +158,21 @@ const SyncSettingsEffect = () => {
     return null;
 };
 
-const UpdateCheckEffect = () => {
+const UpdateCheckEffectInner = () => {
     useCheckForUpdates();
 
     return null;
+};
+
+const UpdateCheckEffect = () => {
+    const [ready, setReady] = useState(false);
+
+    useEffect(() => {
+        const timer = setTimeout(() => setReady(true), 5000);
+        return () => clearTimeout(timer);
+    }, []);
+
+    return ready ? <UpdateCheckEffectInner /> : null;
 };
 
 const CssSettingsEffect = () => {

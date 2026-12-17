@@ -1,15 +1,30 @@
 import clsx from 'clsx';
-import { Suspense } from 'react';
+import { type ComponentType, type ReactNode, Suspense } from 'react';
 import { Outlet } from 'react-router';
 
 import styles from './main-content.module.css';
 
-import { ExpandedListContainer } from '/@/renderer/components/item-list/expanded-list-container';
-import { ExpandedListItem } from '/@/renderer/components/item-list/expanded-list-item';
 import { FullScreenOverlay } from '/@/renderer/layouts/default-layout/full-screen-overlay';
 import { LeftSidebar } from '/@/renderer/layouts/default-layout/left-sidebar';
 import { useGlobalExpanded } from '/@/renderer/store';
+import { createLazyLoader, useLazyValue } from '/@/renderer/utils/lazy-loader';
 import { Spinner } from '/@/shared/components/spinner/spinner';
+import { LibraryItem } from '/@/shared/types/domain-types';
+
+type ExpandedPanelModules = {
+    ExpandedListContainer: ComponentType<{ children: ReactNode }>;
+    ExpandedListItem: ComponentType<{ item: any; itemType: LibraryItem }>;
+};
+
+const expandedModulesLoader = createLazyLoader<ExpandedPanelModules>(() =>
+    Promise.all([
+        import('/@/renderer/components/item-list/expanded-list-container'),
+        import('/@/renderer/components/item-list/expanded-list-item'),
+    ]).then(([containerMod, itemMod]) => ({
+        ExpandedListContainer: containerMod.ExpandedListContainer,
+        ExpandedListItem: itemMod.ExpandedListItem,
+    })),
+);
 
 export const MainContent = ({ shell }: { shell?: boolean }) => {
     return (
@@ -30,8 +45,14 @@ export const MainContent = ({ shell }: { shell?: boolean }) => {
 
 function GlobalExpandedPanel() {
     const globalExpanded = useGlobalExpanded();
+    const modules = useLazyValue(expandedModulesLoader, {
+        enabled: Boolean(globalExpanded),
+        label: 'expanded list panel',
+    });
 
-    if (!globalExpanded) return null;
+    if (!globalExpanded || !modules) return null;
+
+    const { ExpandedListContainer, ExpandedListItem } = modules;
 
     return (
         <ExpandedListContainer>
