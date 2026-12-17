@@ -6,8 +6,6 @@ allowBuilds:
     koffi: false
     protobufjs: false
 minimumReleaseAge: 1440
-minimumReleaseAgeExclude:
-    - 'taglib-wasm@1.5.1'
 overrides:
     'xml2js': '0.5.0'
 # koffi ships prebuilds as per-arch optional packages (listed directly in package.json

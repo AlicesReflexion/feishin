@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
-import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { useCurrentServerId } from '/@/renderer/store';
 
@@ -88,10 +87,6 @@ const finishScanWatch = (queryClient: QueryClient, serverId: string) => {
     setIsWatchingScan(false);
     invalidateLibraryQueriesAfterScan(queryClient, serverId);
 };
-
-eventEmitter.on('TAG_EDITED', () => {
-    startScanWatch();
-});
 
 export const useScanStatus = () => {
     const serverId = useCurrentServerId();

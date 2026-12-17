@@ -166,18 +166,6 @@ const ShareItemContextModal = (props: any) => (
     </Suspense>
 );
 
-const LazySongEditContextModal = lazy(() =>
-    import('/@/renderer/features/tag-editor/components/song-edit-context-modal').then((module) => ({
-        default: module.SongEditContextModal,
-    })),
-);
-
-const SongEditContextModal = (props: any) => (
-    <Suspense fallback={<Spinner container />}>
-        <LazySongEditContextModal {...props} />
-    </Suspense>
-);
-
 const LazyFullScreenPlayerSettingsContextModal = lazy(() =>
     import('/@/renderer/features/player/components/full-screen-player-settings-modal').then(
         (module) => ({
@@ -195,7 +183,6 @@ const FullScreenPlayerSettingsContextModal = (props: any) => (
 const appRouterModals = {
     addToPlaylist: AddToPlaylistContextModal,
     base: BaseContextModal,
-    editMetadata: SongEditContextModal,
     fullScreenPlayerSettings: FullScreenPlayerSettingsContextModal,
     listConfigSettings: ListConfigSettingsContextModal,
     lyricsSettings: LyricsSettingsContextModal,
