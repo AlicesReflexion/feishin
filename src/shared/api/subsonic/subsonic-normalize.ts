@@ -18,6 +18,8 @@ import {
     Song,
 } from '/@/shared/types/domain-types';
 
+const getSortName = (value?: string) => (typeof value === 'string' && value.trim()) || undefined;
+
 const getArtistList = (
     artists?: typeof ssType._response.song._type.artists,
     artistId?: number | string,
@@ -256,7 +258,7 @@ const normalizeSong = (
         releaseYear,
         sampleRate: item.samplingRate || null,
         size: item.size,
-        sortName: item.title,
+        sortName: getSortName(item.sortName) || item.title,
         tags: null,
         thumbHash: null,
         trackNumber: item.track || 1,
@@ -311,6 +313,7 @@ const normalizeAlbumArtist = (
                 userRating: artist.userRating || null,
             })) || [],
         songCount: null,
+        sortName: getSortName(item.sortName),
         starredAt: item.starred || null,
         thumbHash: null,
         userFavorite: Boolean(item.starred) || false,
@@ -335,6 +338,7 @@ const normalizeAlbum = (
     item: z.infer<typeof ssType._response.album> | z.infer<typeof ssType._response.albumListEntry>,
     server?: null | ServerListItemWithCredential,
 ): Album => {
+    const name = item.name || item.title || item.album || '';
     const discTitleMap = new Map<number, string>();
 
     (item as z.infer<typeof ssType._response.album>).discTitles?.forEach((discTitle) => {
@@ -374,7 +378,7 @@ const normalizeAlbum = (
         mbzId: null,
         mbzReleaseGroupId: null,
         missing: null,
-        name: item.name || item.title || item.album || '',
+        name,
         originalDate: releaseDate,
         originalYear: releaseYear,
         participants: getParticipants(item),
@@ -392,7 +396,7 @@ const normalizeAlbum = (
             (item as z.infer<typeof ssType._response.album>).song?.map((song) =>
                 normalizeSong(song, server, undefined, discTitleMap),
             ) || [],
-        sortName: item.title,
+        sortName: getSortName(item.sortName) || name,
         starredAt: null,
         tags: null,
         thumbHash: null,

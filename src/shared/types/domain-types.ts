@@ -242,6 +242,7 @@ export type AlbumArtist = {
     ratedAt: null | string;
     similarArtists: null | RelatedArtist[];
     songCount: null | number;
+    sortName?: string;
     starredAt: null | string;
     thumbHash: null | string;
     uploadedImage?: string;

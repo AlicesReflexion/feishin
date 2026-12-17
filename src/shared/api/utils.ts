@@ -16,6 +16,7 @@ import {
     LibraryItem,
     RadioListSort,
     ServerListItem,
+    ServerType,
     Song,
     SongListSort,
     SortOrder,
@@ -141,6 +142,12 @@ export const getClientType = (): string => {
 
 export const SEPARATOR_STRING = ' • ';
 
+// Keep client-side Name and Sort Name distinct for Jellyfin and Navidrome.
+const nameSortKey = (item: Album | AlbumArtist | Song) => {
+    const sortName = item._serverType === ServerType.SUBSONIC && item.sortName;
+    return (sortName || item.name || '').toLowerCase();
+};
+
 export const sortSongList = (songs: Song[], sortBy: SongListSort, sortOrder: SortOrder) => {
     let results: Song[] = songs;
 
@@ -213,7 +220,7 @@ export const sortSongList = (songs: Song[], sortBy: SongListSort, sortOrder: Sor
                 results,
                 [
                     'userFavorite',
-                    (v) => v.name.toLowerCase(),
+                    nameSortKey,
                     (v) => v.album?.toLowerCase(),
                     'discNumber',
                     'trackNumber',
@@ -246,7 +253,7 @@ export const sortSongList = (songs: Song[], sortBy: SongListSort, sortOrder: Sor
         case SongListSort.NAME:
             results = orderBy(
                 results,
-                [(v) => v.name.toLowerCase(), (v) => v.album?.toLowerCase()],
+                [nameSortKey, (v) => v.album?.toLowerCase()],
                 [order, order],
             );
             break;
@@ -268,7 +275,7 @@ export const sortSongList = (songs: Song[], sortBy: SongListSort, sortOrder: Sor
                 results,
                 [
                     'userRating',
-                    (v) => v.name.toLowerCase(),
+                    nameSortKey,
                     (v) => v.album?.toLowerCase(),
                     'discNumber',
                     'trackNumber',
@@ -438,7 +445,7 @@ export const sortAlbumArtistList = (
 
     switch (sortBy) {
         case AlbumArtistListSort.ALBUM_COUNT:
-            results = orderBy(artists, ['albumCount', (v) => v.name.toLowerCase()], [order, 'asc']);
+            results = orderBy(artists, ['albumCount', nameSortKey], [order, 'asc']);
             break;
 
         case AlbumArtistListSort.FAVORITED:
@@ -446,7 +453,7 @@ export const sortAlbumArtistList = (
             break;
 
         case AlbumArtistListSort.NAME:
-            results = orderBy(artists, [(v) => v.name.toLowerCase()], [order]);
+            results = orderBy(artists, [nameSortKey], [order]);
             break;
 
         case AlbumArtistListSort.RATING:
@@ -467,11 +474,7 @@ export const sortAlbumList = (albums: Album[], sortBy: AlbumListSort, sortOrder:
 
     switch (sortBy) {
         case AlbumListSort.ALBUM_ARTIST:
-            results = orderBy(
-                results,
-                ['albumArtistName', (v) => v.name.toLowerCase()],
-                [order, 'asc'],
-            );
+            results = orderBy(results, ['albumArtistName', nameSortKey], [order, 'asc']);
             break;
         case AlbumListSort.DURATION:
             results = orderBy(results, ['duration'], [order]);
@@ -483,7 +486,7 @@ export const sortAlbumList = (albums: Album[], sortBy: AlbumListSort, sortOrder:
             results = sortOrder === SortOrder.DESC ? [...results].reverse() : results;
             break;
         case AlbumListSort.NAME:
-            results = orderBy(results, [(v) => v.name.toLowerCase()], [order]);
+            results = orderBy(results, [nameSortKey], [order]);
             break;
         case AlbumListSort.PLAY_COUNT:
             results = orderBy(results, ['playCount'], [order]);
@@ -526,7 +529,7 @@ export const sortAlbumList = (albums: Album[], sortBy: AlbumListSort, sortOrder:
                         }
                         return 0;
                     },
-                    (v) => v.name.toLowerCase(),
+                    nameSortKey,
                 ],
                 [order, order, 'asc'],
             );

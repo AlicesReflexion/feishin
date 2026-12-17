@@ -361,6 +361,10 @@ function buildGetTranscodeStreamUrl(
     return `${server?.url}/rest/getTranscodeStream.view?${params.toString()}&${server?.credential}`;
 }
 
+const matchesName = (item: { name: string; sortName?: string }, term: string) =>
+    item.name?.toLowerCase().includes(term) ||
+    (item.sortName !== item.name && item.sortName?.toLowerCase().includes(term));
+
 function sortAndPaginate<T>(
     items: T[],
     options: {
@@ -644,11 +648,8 @@ export const SubsonicController: InternalControllerEndpoint = {
         );
 
         if (query.searchTerm) {
-            const searchResults = filter(results, (artist) => {
-                return artist.name.toLowerCase().includes(query.searchTerm!.toLowerCase());
-            });
-
-            results = searchResults;
+            const term = query.searchTerm.toLowerCase();
+            results = results.filter((artist) => matchesName(artist, term));
         }
 
         if (query.favorite) {
@@ -797,7 +798,7 @@ export const SubsonicController: InternalControllerEndpoint = {
             const matches = term
                 ? allResults.filter(
                       (album) =>
-                          album.name.toLowerCase().includes(term) ||
+                          matchesName(album, term) ||
                           album.albumArtistName?.toLowerCase().includes(term) ||
                           album.albumArtists.some((artist) =>
                               artist.name.toLowerCase().includes(term),
@@ -848,6 +849,8 @@ export const SubsonicController: InternalControllerEndpoint = {
             }
         }
 
+        // Only the server can order alphabeticalByName across pages without
+        // downloading the entire library. Reordering one page would break that order.
         const res = await ssApiClient(apiClientProps).getAlbumList2({
             query: {
                 fromYear,
@@ -1057,11 +1060,8 @@ export const SubsonicController: InternalControllerEndpoint = {
         );
 
         if (query.searchTerm) {
-            const searchResults = filter(results, (artist) => {
-                return artist.name.toLowerCase().includes(query.searchTerm!.toLowerCase());
-            });
-
-            results = searchResults;
+            const term = query.searchTerm.toLowerCase();
+            results = results.filter((artist) => matchesName(artist, term));
         }
 
         return sortAndPaginate(results, {
@@ -1246,11 +1246,10 @@ export const SubsonicController: InternalControllerEndpoint = {
                 f.name.toLowerCase().includes(searchTermLower),
             );
             filteredSongs = filter(filteredSongs, (s) => {
-                const name = s.name?.toLowerCase() || '';
                 const album = s.album?.toLowerCase() || '';
                 const artist = s.artistName?.toLowerCase() || '';
                 return (
-                    name.includes(searchTermLower) ||
+                    matchesName(s, searchTermLower) ||
                     album.includes(searchTermLower) ||
                     artist.includes(searchTermLower)
                 );

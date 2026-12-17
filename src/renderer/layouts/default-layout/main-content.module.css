@@ -21,11 +21,13 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
+
+    /* An opaque end stop lets Chromium dither the final colors before compositing. */
     background:
         radial-gradient(
-            ellipse at 38% -10%,
+            ellipse at 38% -10% in srgb,
             color-mix(in srgb, var(--theme-colors-surface) 70%, var(--theme-colors-background)) 0,
-            transparent 60%
+            var(--theme-colors-background) 60%
         ),
         var(--theme-colors-background);
 }

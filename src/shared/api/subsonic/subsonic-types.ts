@@ -207,6 +207,7 @@ const song = z.object({
     replayGain: songGain.optional(),
     samplingRate: z.number().optional(),
     size: z.number(),
+    sortName: z.string().optional(),
     starred: z.boolean().optional(),
     suffix: z.string(),
     title: z.string(),
@@ -251,6 +252,7 @@ const album = z.object({
     releaseTypes: z.array(z.string()).optional(),
     song: z.array(song),
     songCount: z.number(),
+    sortName: z.string().optional(),
     starred: z.boolean().optional(),
     title: z.string(),
     userRating: z.number().optional(),
@@ -282,6 +284,7 @@ const albumArtist = z.object({
     id,
     name: z.string(),
     roles: z.array(z.string()).optional(),
+    sortName: z.string().optional(),
     starred: z.string().optional(),
 });
 
@@ -296,6 +299,7 @@ const artistListEntry = albumArtist.pick({
     id: true,
     name: true,
     roles: true,
+    sortName: true,
     starred: true,
 });
 

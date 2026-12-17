@@ -7,12 +7,14 @@ import styles from './command-palette.module.css';
 
 import { api } from '/@/renderer/api';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { artistPageQuery, artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import {
     ContextMenuCommand,
     ContextMenuController,
 } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { searchQueries } from '/@/renderer/features/search/api/search-api';
+import { ARTIST_LIMIT, artistMatches, nameRank } from '/@/renderer/features/search/artist-matches';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore, useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -21,7 +23,7 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { toast } from '/@/shared/components/toast/toast';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
-import { Album, AlbumArtist, LibraryItem, Song } from '/@/shared/types/domain-types';
+import { Album, AlbumArtist, LibraryItem, ServerType, Song } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 interface CommandPaletteProps {
@@ -83,18 +85,11 @@ const writeRecent = (serverId: string, hits: Hit[]) => {
     }
 };
 
-// 0: name starts with query, 1: name contains it, 2: only metadata matched
-const rank = (hit: Hit, q: string) => {
-    const name = hit.name.toLowerCase();
-    if (name.startsWith(q)) return 0;
-    if (name.includes(q)) return 1;
-    return 2;
-};
-
 export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const serverId = useCurrentServerId();
+    const subsonic = useAuthStore((state) => state.currentServer?.type === ServerType.SUBSONIC);
     const { addToQueueByData } = usePlayer();
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
@@ -113,7 +108,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     const { data, isError, isFetching } = useQuery({
         ...searchQueries.search({
             query: {
-                albumArtistLimit: 8,
+                albumArtistLimit: ARTIST_LIMIT,
                 albumArtistStartIndex: 0,
                 albumLimit: 10,
                 albumStartIndex: 0,
@@ -127,11 +122,27 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         retry: 1,
     });
 
+    // Share the unfiltered Artists grid query across searches.
+    const searchAliases = Boolean(subsonic && serverId && modalProps.opened && debounced);
+    const { data: library, isLoading: loadingArtists } = useQuery({
+        ...artistsQueries.albumArtistList({
+            query: { ...artistPageQuery('name', 0), limit: undefined },
+            serverId,
+        }),
+        enabled: searchAliases,
+        retry: false,
+        staleTime: 30 * 60_000,
+        subscribed: searchAliases,
+        throwOnError: false,
+    });
+
     const results = useMemo<Hit[]>(() => {
-        if (!data || !debounced) return [];
+        if (!debounced || (!data && !isError)) return [];
         const q = debounced.toLowerCase();
-        const hits: Hit[] = [
-            ...data.albumArtists.map((a) => ({
+        const artists = data?.albumArtists ?? [];
+        const matches = subsonic && library ? artistMatches(artists, library.items, q) : artists;
+        const hits = [
+            ...matches.map((a) => ({
                 id: a.id,
                 imageId: a.imageId,
                 imageUrl: a.imageUrl,
@@ -141,7 +152,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 subtitle:
                     a.albumCount != null ? t('entity.albumWithCount', { count: a.albumCount }) : '',
             })),
-            ...data.albums.map((a) => ({
+            ...(data?.albums ?? []).map((a) => ({
                 id: a.id,
                 imageId: a.imageId,
                 imageUrl: a.imageUrl,
@@ -150,7 +161,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 name: a.name,
                 subtitle: a.albumArtistName,
             })),
-            ...data.songs.map((s) => ({
+            ...(data?.songs ?? []).map((s) => ({
                 albumId: s.albumId,
                 id: s.id,
                 imageId: s.imageId,
@@ -163,14 +174,16 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         ];
         return hits.sort(
             (a, b) =>
-                rank(a, q) - rank(b, q) ||
+                nameRank(a.item, q) - nameRank(b.item, q) ||
                 TYPE_ORDER.indexOf(a.itemType) - TYPE_ORDER.indexOf(b.itemType),
         );
-    }, [data, debounced, t]);
+    }, [data, debounced, isError, library, subsonic, t]);
 
     const showRecent = !trimmed;
     // Hide the previous query's hits until the new one settles so Enter can't pick them
-    const waiting = !showRecent && (trimmed !== debounced || (isFetching && !data));
+    const waiting =
+        !showRecent &&
+        (trimmed !== debounced || (isFetching && !data) || (loadingArtists && !results.length));
     const items = showRecent ? recent : waiting ? NO_HITS : results;
 
     useEffect(() => {
