@@ -2,6 +2,8 @@ import { ipcRenderer } from 'electron';
 
 import { disableAutoUpdates, isLinux, isMacOS, isWindows } from '../main/env';
 
+import { type RendererStartupMarks } from '/@/shared/types/types';
+
 const openItem = async (path: string) => {
     return ipcRenderer.invoke('open-item', path);
 };
@@ -98,6 +100,10 @@ const setInputFocused = (focused: boolean) => {
     ipcRenderer.send('input-focus-state', focused);
 };
 
+const notifyStartupInteractive = (marks?: RendererStartupMarks) => {
+    ipcRenderer.send('startup-interactive', marks);
+};
+
 const rendererOpenSettings = (cb: () => void) => {
     ipcRenderer.on('renderer-open-settings', () => cb());
 };
@@ -138,6 +144,7 @@ export const utils = {
     isMacOS,
     isWindows,
     mainMessageListener,
+    notifyStartupInteractive,
     openApplicationDirectory,
     openCustomCssFolder,
     openItem,

@@ -136,6 +136,7 @@ const AppEffects = () => (
         <FullscreenToggleEffect />
         <FullscreenAutoOpenEffect />
         <InputFocusEffect />
+        <StartupTimingEffect />
     </>
 );
 
@@ -324,6 +325,30 @@ const InputFocusEffect = () => {
         return () => {
             document.removeEventListener('focusin', handleFocusIn);
             document.removeEventListener('focusout', handleFocusOut);
+        };
+    }, []);
+
+    return null;
+};
+
+const StartupTimingEffect = () => {
+    useEffect(() => {
+        if (!isElectron() || !utils?.notifyStartupInteractive) return;
+
+        const reactMountedMs = Math.round(performance.now() * 10) / 10;
+        const timeoutId = setTimeout(() => {
+            const fcp = performance
+                .getEntriesByType('paint')
+                .find((entry) => entry.name === 'first-contentful-paint');
+
+            utils.notifyStartupInteractive({
+                ...(fcp ? { firstContentfulPaintMs: Math.round(fcp.startTime * 10) / 10 } : {}),
+                reactMountedMs,
+            });
+        }, 0);
+
+        return () => {
+            clearTimeout(timeoutId);
         };
     }, []);
 

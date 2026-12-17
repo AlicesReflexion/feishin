@@ -35,12 +35,21 @@ import './features';
 import { hotkeyToElectronAccelerator } from './utils';
 
 import { disableAutoUpdates, isLinux, isMacOS, isWindows } from '/@/main/env';
+import { finishStartupTiming, markStartup } from '/@/main/utils/startup-timing';
 import {
     clampWindowBoundsToDisplay,
     DEFAULT_WINDOW_BOUNDS,
     resolveWindowBounds,
 } from '/@/main/utils/window-bounds';
-import { PlayerRepeat, PlayerStatus, PlayerType, TitleTheme } from '/@/shared/types/types';
+import {
+    PlayerRepeat,
+    PlayerStatus,
+    PlayerType,
+    type RendererStartupMarks,
+    TitleTheme,
+} from '/@/shared/types/types';
+
+markStartup('mainLoaded');
 
 const ALPHA_UPDATER_CONFIG: {
     bucket: string;
@@ -676,6 +685,7 @@ async function createWindow(first = true): Promise<void> {
         ...DEFAULT_WINDOW_BOUNDS,
         ...windowBounds,
     });
+    markStartup('windowCreated');
 
     electronLocalShortcut.register(mainWindow, 'Ctrl+Shift+I', () => {
         mainWindow?.webContents.openDevTools();
@@ -753,6 +763,7 @@ async function createWindow(first = true): Promise<void> {
     const startWindowMinimized = store.get('window_start_minimized', false) as boolean;
 
     mainWindow.on('ready-to-show', () => {
+        markStartup('readyToShow');
         // mainWindow.show()
 
         if (!mainWindow) {
@@ -772,6 +783,8 @@ async function createWindow(first = true): Promise<void> {
 
             mainWindow.show();
             createWinThumbarButtons();
+        } else {
+            markStartup('startedHidden');
         }
 
         log.info('Main window created', { startMinimized: startWindowMinimized && first });
@@ -871,6 +884,7 @@ async function createWindow(first = true): Promise<void> {
     } else {
         mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
     }
+    markStartup('loadCalled');
 }
 
 // Only allow hardware media key handling if:
@@ -1096,6 +1110,7 @@ if (!singleInstance) {
 
     app.whenReady()
         .then(() => {
+            markStartup('appReady');
             log.info('App ready', {
                 arch: process.arch,
                 electron: process.versions.electron,
@@ -1240,6 +1255,11 @@ ipcMain.on('update-shuffle', (_event, shuffle: boolean) => {
     if (!isMacOS()) return;
 
     updateMainMenu();
+});
+
+ipcMain.on('startup-interactive', (event, marks?: RendererStartupMarks) => {
+    if (event.sender !== getMainWindow()?.webContents) return;
+    finishStartupTiming(marks);
 });
 
 ipcMain.on('update-private-mode', (_event, privateMode: boolean) => {

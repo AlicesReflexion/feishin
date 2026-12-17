@@ -259,6 +259,11 @@ export type QueryBuilderRule = {
     value?: any | Date | null | number | string | undefined;
 };
 
+export type RendererStartupMarks = {
+    firstContentfulPaintMs?: number;
+    reactMountedMs?: number;
+};
+
 export type ServerListItem = {
     credential: string;
     features?: ServerFeatures;
