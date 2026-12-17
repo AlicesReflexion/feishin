@@ -28,7 +28,8 @@ export function MpvPlayer() {
     const { speed } = usePlayerProperties();
     const isMuted = usePlayerMuted();
     const volume = usePlayerVolume();
-    const { audioFadeOnStatusChange, preservePitch } = usePlaybackSettings();
+    const { audioFadeOnStatusChange, mpvProperties, preservePitch } = usePlaybackSettings();
+    const isExclusive = mpvProperties.audioExclusiveMode === 'yes';
 
     const [localPlayerStatus, setLocalPlayerStatus] = useState<PlayerStatus>(status);
     const [isTransitioning, setIsTransitioning] = useState(false);
@@ -109,6 +110,11 @@ export function MpvPlayer() {
             },
             onPlayerStatus: async (properties) => {
                 const status = properties.status;
+                if (isExclusive) {
+                    setLocalPlayerStatus(status);
+                    return;
+                }
+
                 const volume = usePlayerStore.getState().player.volume;
                 if (audioFadeOnStatusChange) {
                     if (status === PlayerStatus.PLAYING) {
@@ -134,7 +140,7 @@ export function MpvPlayer() {
                 player.mediaStop();
             },
         },
-        [volume, fadeAndSetStatus, audioFadeOnStatusChange],
+        [volume, fadeAndSetStatus, audioFadeOnStatusChange, isExclusive],
     );
 
     // Cleanup fade interval on unmount

@@ -53,10 +53,13 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
         playerStatus,
         preservePitch,
         speed,
-        volume,
     } = props;
 
-    const [internalVolume, setInternalVolume] = useState(volume / 100 || 0);
+    const { mpvAudioDeviceId, mpvProperties, transcode } = usePlaybackSettings();
+    // Keep the DAC at full scale without writing 100 back to the shared volume used for casting.
+    const isExclusive = mpvProperties.audioExclusiveMode === 'yes';
+    const volume = isExclusive ? 100 : props.volume;
+    const internalVolume = useRef(volume);
     const isInitialized = useMpvInitialized();
     const currentSong = usePlayerSong();
 
@@ -65,9 +68,7 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
     const isMountedRef = useRef<boolean>(true);
     const [initializationTick, setInitializationTick] = useState(0);
 
-    const { mpvAudioDeviceId, transcode } = usePlaybackSettings();
     const mpvExtraParameters = useSettingsStore((store) => store.playback.mpvExtraParameters);
-    const mpvProperties = useSettingsStore((store) => store.playback.mpvProperties);
     const [reloadTrigger, setReloadTrigger] = useState(0);
 
     useEffect(() => {
@@ -223,10 +224,7 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
             return;
         }
 
-        const vol = volume / 100 || 0;
-        queueMicrotask(() => {
-            setInternalVolume(vol);
-        });
+        internalVolume.current = volume;
         mpvPlayer.volume(volume);
     }, [isInitialized, volume]);
 
@@ -383,20 +381,18 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
         [transcode],
     );
 
+    const setVolume = (vol: number) => {
+        if (isExclusive) return;
+        internalVolume.current = vol;
+        mpvPlayer?.volume(vol);
+    };
+
     useImperativeHandle<MpvPlayerEngineHandle, MpvPlayerEngineHandle>(playerRef, () => ({
         decreaseVolume(by: number) {
-            const newVol = Math.max(0, internalVolume - by / 100);
-            setInternalVolume(newVol);
-            if (mpvPlayer) {
-                mpvPlayer.volume(newVol * 100);
-            }
+            setVolume(Math.max(0, internalVolume.current - by));
         },
         increaseVolume(by: number) {
-            const newVol = Math.min(1, internalVolume + by / 100);
-            setInternalVolume(newVol);
-            if (mpvPlayer) {
-                mpvPlayer.volume(newVol * 100);
-            }
+            setVolume(Math.min(100, internalVolume.current + by));
         },
         pause() {
             if (mpvPlayer) {
@@ -413,13 +409,7 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
                 mpvPlayer.seekTo(seekTo);
             }
         },
-        setVolume(vol: number) {
-            const volDecimal = vol / 100 || 0;
-            setInternalVolume(volDecimal);
-            if (mpvPlayer) {
-                mpvPlayer.volume(vol);
-            }
-        },
+        setVolume,
     }));
 
     return <div id="mpv-player-engine" style={{ display: 'none' }} />;

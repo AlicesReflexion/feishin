@@ -931,7 +931,7 @@
         "audioDeviceDefault": "System default",
         "audioDevice_description": "Select the audio device to use for playback",
         "audioDevice": "Audio device",
-        "audioExclusiveMode_description": "Enable exclusive output mode. In this mode, the system is usually locked out, and only mpv will be able to output audio",
+        "audioExclusiveMode_description": "Lock MPV volume at 100% and use your DAC or amplifier to adjust the level. Exclusive mode usually prevents other apps from playing audio. Casting volume stays independent.",
         "audioExclusiveMode": "Audio exclusive mode",
         "audioPlayer_description": "Select the audio player to use for playback",
         "audioPlayer": "Audio player",
