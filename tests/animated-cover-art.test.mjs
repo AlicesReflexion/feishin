@@ -75,6 +75,8 @@ test('grid videos share slots, rotate after a loop and release their sources', a
     cleanup[7]();
     t.mock.timers.tick(150);
     assert.equal(videos.filter((video) => video.src).length, 1);
+    videos[0].dispatchEvent(new Event('seeked'));
+    assert.equal(videos[0].src, '0');
     for (let i = 0; i < 6; i++) t.mock.timers.tick(100);
     assert.equal(videos.filter((video) => video.src).length, 6);
     videos[0].dispatchEvent(new Event('seeked'));

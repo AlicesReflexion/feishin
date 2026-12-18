@@ -204,6 +204,7 @@ export function AnimatedCover({
             aria-hidden
             autoPlay
             className={styles.video}
+            data-contain={contain || undefined}
             disablePictureInPicture
             disableRemotePlayback
             key={url}

@@ -26,7 +26,13 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
     // Native loop playback seeks to the beginning. Give waiting tiles a turn
     // between loops, leaving the cover under the pointer uninterrupted.
     const loop = () => {
-        if (waiting.size && active.has(video) && !tile?.matches(':hover')) {
+        if (
+            waiting.size &&
+            active.size === GRID_LIMIT &&
+            nextStart === undefined &&
+            active.has(video) &&
+            !tile?.matches(':hover')
+        ) {
             requeue(video);
             startNext();
         }

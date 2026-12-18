@@ -26,6 +26,13 @@
     box-shadow: 0 5px 15px rgb(0 0 0 / 35%);
 }
 
+.image-container > video[data-contain] {
+    width: auto;
+    max-width: 100%;
+    box-shadow: none;
+    filter: drop-shadow(rgb(0 0 0 / 35%) 0 5px 15px);
+}
+
 .metadata-container {
     display: flex;
     justify-content: center;
