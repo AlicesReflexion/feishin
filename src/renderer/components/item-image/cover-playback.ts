@@ -2,10 +2,12 @@
 const GRID_LIMIT = 6;
 const active = new Set<HTMLVideoElement>();
 const waiting = new Map<HTMLVideoElement, string>();
+let nextStart: number | undefined;
 
 export function mountCover(video: HTMLVideoElement, url: string, immediate: boolean) {
-    const tile = immediate ? null : video.parentElement;
+    const tile = immediate ? null : (video.closest('a') ?? video.parentElement);
     let timer: number;
+    let hoverTimer: number;
 
     const prioritize = () => {
         if (!waiting.delete(video)) return;
@@ -15,6 +17,11 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
         }
         active.add(video);
         video.src = url;
+    };
+    const cancelHover = () => window.clearTimeout(hoverTimer);
+    const hover = () => {
+        cancelHover();
+        hoverTimer = window.setTimeout(prioritize, 120);
     };
     // Native loop playback seeks to the beginning. Give waiting tiles a turn
     // between loops, leaving the cover under the pointer uninterrupted.
@@ -27,12 +34,17 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
     const update = () => {
         window.clearTimeout(timer);
         if (document.hidden) {
+            cancelHover();
             waiting.delete(video);
             video.pause();
+            // Keep a quick tab switch seamless, but release decoders when minimized.
+            timer = window.setTimeout(() => {
+                active.delete(video);
+                if (video.hasAttribute('src')) unload(video);
+            }, 15000);
         } else if (video.hasAttribute('src')) {
             void video.play().catch(() => {
-                // A blocked resume should reveal the still cover.
-                if (video.paused) delete video.dataset.playing;
+                if (!document.hidden && video.paused && video.hasAttribute('src')) cleanup();
             });
         } else if (immediate) {
             video.src = url;
@@ -40,15 +52,17 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
             // Skip covers passing through the viewport during fast scrolling.
             timer = window.setTimeout(() => {
                 waiting.set(video, url);
-                if (tile?.matches(':hover')) prioritize();
-                else startNext();
+                startNext();
+                if (waiting.has(video) && tile?.matches(':hover')) hover();
             }, 150);
         }
     };
     const cleanup = () => {
         window.clearTimeout(timer);
+        cancelHover();
         document.removeEventListener('visibilitychange', update);
-        tile?.removeEventListener('pointerenter', prioritize);
+        tile?.removeEventListener('pointerenter', hover);
+        tile?.removeEventListener('pointerleave', cancelHover);
         video.removeEventListener('seeked', loop);
         video.removeEventListener('error', cleanup);
         waiting.delete(video);
@@ -56,8 +70,9 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
         if (active.delete(video)) queueMicrotask(startNext);
     };
     document.addEventListener('visibilitychange', update);
-    tile?.addEventListener('pointerenter', prioritize);
-    video.addEventListener('seeked', loop);
+    tile?.addEventListener('pointerenter', hover);
+    tile?.addEventListener('pointerleave', cancelHover);
+    if (!immediate) video.addEventListener('seeked', loop);
     video.addEventListener('error', cleanup);
     update();
     return cleanup;
@@ -70,13 +85,18 @@ function requeue(video: HTMLVideoElement) {
 }
 
 function startNext() {
-    if (document.hidden || active.size >= GRID_LIMIT) return;
+    if (nextStart !== undefined || document.hidden || active.size >= GRID_LIMIT) return;
     const next = waiting.entries().next().value;
     if (!next) return;
     const [video, url] = next;
     waiting.delete(video);
     active.add(video);
     video.src = url;
+    // Spread decoder startup across frames when a new grid comes into view.
+    nextStart = window.setTimeout(() => {
+        nextStart = undefined;
+        startNext();
+    }, 100);
 }
 
 function unload(video: HTMLVideoElement) {

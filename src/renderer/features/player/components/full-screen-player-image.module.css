@@ -21,12 +21,9 @@
     border-radius: 5px;
 }
 
-.image-container:has(video) {
-    align-items: center;
-}
-
 .image-container > video {
-    filter: drop-shadow(rgb(0 0 0 / 35%) 0 5px 15px);
+    inset: auto;
+    box-shadow: 0 5px 15px rgb(0 0 0 / 35%);
 }
 
 .metadata-container {

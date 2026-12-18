@@ -90,7 +90,7 @@ const BaseItemImage = (
             overlay={
                 animatedImageId && !isExplicit ? (
                     <AnimatedCover
-                        eager={props.enableViewport === false}
+                        eager={props.fetchPriority === 'high'}
                         id={animatedImageId}
                         serverId={serverId || undefined}
                     />

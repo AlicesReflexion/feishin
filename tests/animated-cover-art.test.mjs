@@ -59,19 +59,53 @@ test('grid videos share slots, rotate after a loop and release their sources', a
     });
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const videos = Array.from({ length: 8 }, () => Object.assign(new EventTarget(), {
+        closest() { return this.tile; },
         dataset: {},
         hasAttribute(name) { return name in this; },
         load() {},
+        pause() { this.paused = true; },
+        async play() {
+            if (this.blocked) throw new Error('blocked');
+            this.paused = false;
+        },
         removeAttribute(name) { delete this[name]; },
+        tile: Object.assign(new EventTarget(), { matches: () => false }),
     }));
     const cleanup = videos.map((video, index) => mountCover(video, String(index), false));
     cleanup[7]();
     t.mock.timers.tick(150);
+    assert.equal(videos.filter((video) => video.src).length, 1);
+    for (let i = 0; i < 6; i++) t.mock.timers.tick(100);
     assert.equal(videos.filter((video) => video.src).length, 6);
     videos[0].dispatchEvent(new Event('seeked'));
     assert.equal(videos[0].src, undefined);
     assert.equal(videos[6].src, '6');
     assert.equal(videos[7].src, undefined);
+    videos[0].tile.dispatchEvent(new Event('pointerenter'));
+    videos[0].tile.dispatchEvent(new Event('pointerleave'));
+    t.mock.timers.tick(120);
+    assert.equal(videos[0].src, undefined);
+    videos[0].tile.dispatchEvent(new Event('pointerenter'));
+    t.mock.timers.tick(120);
+    assert.equal(videos[0].src, '0');
+    assert.equal(videos[1].src, undefined);
+    videos[0].dispatchEvent(new Event('error'));
+    await Promise.resolve();
+    assert.equal(videos[0].src, undefined);
+    assert.equal(videos[1].src, '1');
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.ok(videos[1].paused);
+    videos[1].blocked = true;
+    document.hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await Promise.resolve();
+    assert.equal(videos[1].src, undefined);
+    assert.equal(videos[2].paused, false);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    t.mock.timers.tick(15000);
+    assert.ok(videos.every((video) => !video.src));
     cleanup.forEach((release) => release());
     await Promise.resolve();
     assert.ok(videos.every((video) => !video.src));
