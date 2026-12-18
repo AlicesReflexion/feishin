@@ -24,7 +24,7 @@ import { WalnutExternalLinks } from '/@/renderer/features/shared/components/waln
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useCurrentServerId, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
+import { useCurrentServerId, useImageRes, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
 import { formatDurationStringShort } from '/@/renderer/utils';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
@@ -177,6 +177,9 @@ const AlbumDetailRoute = () => {
     const { t } = useTranslation();
     const { albumId } = useParams() as { albumId: string };
     const previewTarget = useRef<HTMLDivElement>(null);
+    const { header } = useImageRes();
+    // Match the largest .cover width at the display's pixel density. Zero requests native art.
+    const coverSize = header === 0 ? 0 : Math.max(header, Math.ceil(342 * window.devicePixelRatio));
     const serverId = useCurrentServerId();
     const { addToQueueByData, addToQueueByFetch } = usePlayer();
     const setFavorite = useSetFavorite();
@@ -230,9 +233,9 @@ const AlbumDetailRoute = () => {
                                     id={album.imageId}
                                     itemType={LibraryItem.ALBUM}
                                     serverId={album._serverId}
+                                    size={coverSize}
                                     src={album.imageUrl}
                                     thumbHash={album.thumbHash}
-                                    type="itemCard"
                                 />
                             </div>
                             <div className={styles.profileText}>
