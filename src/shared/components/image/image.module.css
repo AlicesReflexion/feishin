@@ -37,6 +37,11 @@
     overflow: hidden;
 }
 
+.image-container:has(> video[data-playing]) > :is(.image, .hash, .unloader, .skeleton-container) {
+    visibility: hidden;
+    transition: visibility 0s 180ms;
+}
+
 .hash {
     position: absolute;
     inset: 0;

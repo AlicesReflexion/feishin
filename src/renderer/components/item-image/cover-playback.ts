@@ -42,6 +42,7 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
         if (document.hidden) {
             cancelHover();
             waiting.delete(video);
+            if (!video.hasAttribute('src')) return;
             video.pause();
             // Keep a quick tab switch seamless, but release decoders when minimized.
             timer = window.setTimeout(() => {

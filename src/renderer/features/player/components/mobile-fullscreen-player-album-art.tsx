@@ -60,6 +60,7 @@ const ImageWithPlaceholder = ({
     if (!props.src) {
         return (
             <Center
+                data-cover-still
                 style={{
                     background: 'var(--theme-colors-surface)',
                     borderRadius: '12px',
@@ -79,6 +80,7 @@ const ImageWithPlaceholder = ({
     return (
         <MotionImage
             className={clsx(styles.albumImage, className)}
+            data-cover-still
             style={{
                 objectFit: useImageAspectRatio ? 'contain' : 'cover',
             }}

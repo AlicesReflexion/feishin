@@ -16,7 +16,7 @@
 }
 
 /* A contained video can leave the still image visible around its edges. */
-:has(> .video[data-playing]) > :not(video) {
+[data-cover-still]:has(~ .video[data-playing]) {
     visibility: hidden;
     transition: visibility 0s 180ms;
 }

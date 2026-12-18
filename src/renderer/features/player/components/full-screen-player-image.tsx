@@ -68,6 +68,7 @@ const ImageWithPlaceholder = ({
     if (!props.src) {
         return (
             <Center
+                data-cover-still
                 style={{
                     background: 'var(--theme-colors-surface)',
                     borderRadius: 'var(--theme-card-default-radius)',
@@ -85,6 +86,7 @@ const ImageWithPlaceholder = ({
             className={clsx(styles.image, className, {
                 [styles.censored]: explicit,
             })}
+            data-cover-still
             style={{
                 objectFit: nativeAspectRatio || useImageAspectRatio ? 'contain' : 'cover',
                 width: nativeAspectRatio || useImageAspectRatio ? 'auto' : '100%',
