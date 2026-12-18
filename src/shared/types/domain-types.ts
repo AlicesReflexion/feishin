@@ -177,6 +177,7 @@ export type Album = {
     _serverType: ServerType;
     albumArtistName: string;
     albumArtists: RelatedArtist[];
+    animatedImageId?: string;
     artists: RelatedArtist[];
     blurHash: null | string;
     comment: null | string;
@@ -398,6 +399,7 @@ export type Song = {
     albumArtistName: string;
     albumArtists: RelatedArtist[];
     albumId: string;
+    animatedImageId?: string;
     artistName: string;
     artists: RelatedArtist[];
     bitDepth: null | number;
@@ -1732,6 +1734,7 @@ export type ImageArgs = BaseEndpointArgs & {
 };
 
 export type ImageQuery = {
+    animated?: boolean;
     id: string;
     itemType: LibraryItem;
     size?: number;

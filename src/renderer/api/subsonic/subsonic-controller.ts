@@ -60,6 +60,13 @@ const getSubsonicImageRequest = ({
         return null;
     }
 
+    if (query.animated) {
+        return {
+            cacheKey: ['subsonic-video', server.id, baseUrl || '', id].join(':'),
+            url: `${url}/rest/getAnimatedCoverArt.view?id=${encodeURIComponent(id)}&${server.credential}&v=1.13.0&c=Feishin`,
+        };
+    }
+
     // Check for default placeholder image ID
     if (id.match('2a96cbd8b46e442fc41c2b86b821562f')) {
         return null;

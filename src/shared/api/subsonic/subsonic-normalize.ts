@@ -172,6 +172,14 @@ const subsonicTrackYearField = (item: {
     return { date: null, year: null };
 };
 
+const getAnimatedImageId = (covers: z.infer<typeof ssType._response.song>['animatedCoverArt']) =>
+    Array.isArray(covers)
+        ? covers.find(
+              (cover) =>
+                  cover?.contentType === 'video/mp4' && typeof cover.id === 'string' && cover.id,
+          )?.id
+        : undefined;
+
 const normalizeSong = (
     item: z.infer<typeof ssType._response.song>,
     server?: null | ServerListItemWithCredential,
@@ -196,6 +204,7 @@ const normalizeSong = (
         albumArtistName,
         albumArtists: albumArtistsList,
         albumId: item.albumId?.toString() || '',
+        animatedImageId: getAnimatedImageId(item.animatedCoverArt),
         artistName: item.artist || '',
         artists: getArtistList(item.artists, item.artistId, item.artist, participants),
         bitDepth: item.bitDepth || null,
@@ -355,6 +364,7 @@ const normalizeAlbum = (
         _serverType: ServerType.SUBSONIC,
         albumArtistName: item.artist,
         albumArtists: getArtistList(item.artists, item.artistId, item.artist),
+        animatedImageId: getAnimatedImageId(item.animatedCoverArt),
         artists: [],
         blurHash: null,
         comment: null,

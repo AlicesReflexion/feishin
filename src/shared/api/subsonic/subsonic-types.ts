@@ -176,10 +176,13 @@ const contributor = z.object({
     subRole: z.string().optional(),
 });
 
+const animatedCoverArt = z.array(z.object({ contentType: z.string(), id: z.string() })).optional();
+
 const song = z.object({
     album: z.string().optional(),
     albumArtists: z.array(simpleArtist),
     albumId: id.optional(),
+    animatedCoverArt,
     artist: z.string().optional(),
     artistId: id.optional(),
     artists: z.array(simpleArtist),
@@ -223,6 +226,7 @@ const recordLabel = z.object({
 
 const album = z.object({
     album: z.string(),
+    animatedCoverArt,
     artist: z.string(),
     artistId: id,
     artists: z.array(simpleArtist),
