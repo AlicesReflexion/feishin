@@ -107,7 +107,7 @@ const AlbumArtistDetailRoute = () => {
         discography = (
             <div className={styles.discography}>
                 {ownAlbums.map((album) => (
-                    <WalnutAlbumTile album={album} key={album.id} showYear />
+                    <WalnutAlbumTile album={album} animate key={album.id} showYear />
                 ))}
             </div>
         );
@@ -243,7 +243,12 @@ const AlbumArtistDetailRoute = () => {
                             </h2>
                             <div className={styles.discography}>
                                 {appearsOn.map((album) => (
-                                    <WalnutAlbumTile album={album} key={album.id} showYear />
+                                    <WalnutAlbumTile
+                                        album={album}
+                                        animate
+                                        key={album.id}
+                                        showYear
+                                    />
                                 ))}
                             </div>
                         </>
