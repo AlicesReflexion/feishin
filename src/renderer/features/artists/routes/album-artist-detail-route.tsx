@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ReactNode, useMemo, useState } from 'react';
+import { ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 
@@ -12,6 +12,10 @@ import { ContextMenuController } from '/@/renderer/features/context-menu/context
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import {
+    plainBiography,
+    WalnutBiography,
+} from '/@/renderer/features/shared/components/walnut/walnut-biography';
 import {
     artistPath,
     WalnutAlbumTile,
@@ -28,58 +32,9 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
-const BIO_CLAMP_CHARS = 420;
-
 const SKELETONS = Array.from({ length: 5 }, (_, i) => <WalnutTileSkeleton key={i} />);
 
-// Biographies arrive as HTML (Last.fm via Navidrome / Subsonic, plain overviews on Jellyfin).
-// DOMParser never runs scripts, and textContent drops every tag, so this renders as plain text.
-// Last.fm appends a "Read more on Last.fm" link and a licence line, which read as noise here.
-// Inline Last.fm links (other artist names) keep their text. Breaks survive via pre-line.
-const plainBiography = (html?: null | string) => {
-    if (!html) return '';
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll('a[href*="last.fm"]').forEach((link) => {
-        if (/read more|last\.fm/i.test(link.textContent ?? '')) link.remove();
-    });
-    doc.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
-    doc.querySelectorAll('p').forEach((p) => p.append('\n\n'));
-    return (doc.body.textContent ?? '')
-        .replace(/User-contributed text is available under[\s\S]*$/i, '')
-        .replace(/[ \t]+/g, ' ')
-        .replace(/\s*\n\s*\n\s*/g, '\n\n')
-        .trim();
-};
-
 const releaseKey = (album: Album) => album.releaseDate || String(album.releaseYear ?? '');
-
-const Biography = ({ text }: { text: string }) => {
-    const { t } = useTranslation();
-    const [expanded, setExpanded] = useState(false);
-    const long = text.length > BIO_CLAMP_CHARS;
-
-    return (
-        <div className={styles.biographyBlock}>
-            <p className={styles.biography} data-clamped={(long && !expanded) || undefined}>
-                {text}
-            </p>
-            {long && (
-                <button
-                    aria-expanded={expanded}
-                    className={styles.readMore}
-                    onClick={() => setExpanded((value) => !value)}
-                    type="button"
-                >
-                    {t(
-                        expanded
-                            ? 'page.albumArtistDetail.showLess'
-                            : 'page.albumArtistDetail.readMore',
-                    )}
-                </button>
-            )}
-        </div>
-    );
-};
 
 const AlbumArtistDetailRoute = () => {
     const { t } = useTranslation();
@@ -198,17 +153,26 @@ const AlbumArtistDetailRoute = () => {
                             />
                         </div>
                         <div className={styles.profileText}>
-                            <h1
-                                className={walnut.title}
-                                data-compact={artist.name.length > 27 || undefined}
-                            >
-                                {artist.name}
-                            </h1>
-                            {albumCount != null && (
-                                <div className={styles.sub}>
-                                    {t('entity.albumWithCount', { count: albumCount })}
+                            <div className={walnut.heroHead}>
+                                <div>
+                                    <h1
+                                        className={walnut.title}
+                                        data-compact={artist.name.length > 27 || undefined}
+                                    >
+                                        {artist.name}
+                                    </h1>
+                                    {albumCount != null && (
+                                        <div className={styles.sub}>
+                                            {t('entity.albumWithCount', { count: albumCount })}
+                                        </div>
+                                    )}
                                 </div>
-                            )}
+                                <WalnutExternalLinks
+                                    artistName={artist.name}
+                                    kind="artist"
+                                    mbzId={artist.mbz}
+                                />
+                            </div>
                             <div className={styles.actions}>
                                 <button
                                     className={walnut.primaryButton}
@@ -267,14 +231,9 @@ const AlbumArtistDetailRoute = () => {
                                     <Icon icon="ellipsisHorizontal" size={20} />
                                 </button>
                             </div>
-                            <WalnutExternalLinks
-                                artistName={artist.name}
-                                kind="artist"
-                                mbzId={artist.mbz}
-                            />
                         </div>
                     </div>
-                    {biography && <Biography text={biography} />}
+                    {biography && <WalnutBiography text={biography} />}
                     <h2 className={walnut.heading}>{t('entity.album', { count: 2 })}</h2>
                     {discography}
                     {appearsOn.length > 0 && (

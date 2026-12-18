@@ -10,8 +10,6 @@ interface OutLink {
     href: string;
     icon: AppIconSelection;
     label: string;
-    // spotify: URIs open the desktop app, so they stay in this window
-    native?: boolean;
 }
 
 type WalnutExternalLinksProps =
@@ -68,32 +66,11 @@ export const WalnutExternalLinks = (props: WalnutExternalLinksProps) => {
                 icon: 'brandListenBrainz',
                 label: t('action.openIn.listenbrainz'),
             },
-        settings.qobuz &&
-            !!search && {
-                href: `https://www.qobuz.com/us-en/search/${searchKind}/${enc(search)}`,
-                icon: 'brandQobuz',
-                label: t('action.openIn.qobuz'),
-            },
         settings.rateYourMusic &&
             !!search && {
                 href: `https://rateyourmusic.com/search?searchterm=${enc(search)}&searchtype=${isAlbum ? 'l' : 'a'}`,
                 icon: 'brandRateYourMusic',
                 label: t('action.openIn.rateyourmusic'),
-            },
-        settings.spotify &&
-            !!search && {
-                href: settings.nativeSpotify
-                    ? `spotify:search:${[artist, album]
-                          .filter(Boolean)
-                          .map((part) => enc(part).replaceAll('%20', '+'))
-                          .join('+')}`
-                    : `https://open.spotify.com/search/${[artist, album]
-                          .filter(Boolean)
-                          .map(enc)
-                          .join('%20')}`,
-                icon: 'brandSpotify',
-                label: t('action.openIn.spotify'),
-                native: settings.nativeSpotify,
             },
     ];
 
@@ -109,7 +86,7 @@ export const WalnutExternalLinks = (props: WalnutExternalLinksProps) => {
                         className={styles.outlink}
                         href={link.href}
                         rel="noopener noreferrer"
-                        target={link.native ? undefined : '_blank'}
+                        target="_blank"
                     >
                         <Icon icon={link.icon} size={22} />
                     </a>

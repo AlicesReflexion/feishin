@@ -31,9 +31,13 @@
     margin-bottom: 28px;
 }
 
-.cover {
+.cover-column {
     flex: none;
     width: 342px;
+}
+
+.cover {
+    width: 100%;
     aspect-ratio: 1;
     content-visibility: var(--album-cover-visibility, visible);
     overflow: hidden;
@@ -74,10 +78,23 @@
 
 .actions {
     display: flex;
-    flex-wrap: wrap;
     gap: 16px;
     align-items: center;
-    margin-top: 15px;
+    justify-content: space-between;
+    margin-top: 18px;
+}
+
+.secondary-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.description {
+    margin: 20px 0 0;
+}
+
+.description p {
+    font-size: 18px;
 }
 
 .round {
@@ -195,7 +212,7 @@
 }
 
 @container (width < 600px) {
-    .cover {
+    .cover-column {
         width: min(278px, 100%);
     }
 

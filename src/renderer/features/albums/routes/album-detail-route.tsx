@@ -7,6 +7,7 @@ import styles from './album-detail-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
+import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumFiles } from '/@/renderer/features/albums/components/album-files';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
@@ -15,6 +16,10 @@ import { ContextMenuController } from '/@/renderer/features/context-menu/context
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import {
+    plainBiography,
+    WalnutBiography,
+} from '/@/renderer/features/shared/components/walnut/walnut-biography';
 import {
     artistPath,
     WalnutAlbumTile,
@@ -29,7 +34,7 @@ import { formatDurationStringShort } from '/@/renderer/utils';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Album, LibraryItem, RelatedArtist, Song } from '/@/shared/types/domain-types';
+import { Album, LibraryItem, RelatedArtist, ServerType, Song } from '/@/shared/types/domain-types';
 import { Play, PlayerStatus } from '/@/shared/types/types';
 
 const DEFAULT_HEADER_IMAGE_RES = 300;
@@ -196,6 +201,13 @@ const AlbumDetailRoute = () => {
     // Shared by Play and the track list so both queue the same order
     const albumSongs = album?.songs;
     const songs = useMemo(() => albumSongs && sortTracks(albumSongs), [albumSongs]);
+    // Last.fm wiki via getAlbumInfo2; Jellyfin has no such endpoint
+    const infoQuery = useQuery({
+        ...albumQueries.info({ query: { id: albumId }, serverId }),
+        enabled: !!album && album._serverType !== ServerType.JELLYFIN,
+    });
+    const notes = infoQuery.data?.notes;
+    const description = useMemo(() => plainBiography(notes), [notes]);
 
     if (!album) {
         if (detailQuery.isError) throw detailQuery.error;
@@ -229,49 +241,21 @@ const AlbumDetailRoute = () => {
                             </Link>
                         </div>
                         <div className={styles.intro}>
-                            <div className={styles.cover}>
-                                <ItemImage
-                                    animatedImageId={album.animatedImageId}
-                                    enableDebounce={false}
-                                    enableViewport={false}
-                                    explicitStatus={album.explicitStatus}
-                                    fetchPriority="high"
-                                    id={album.imageId}
-                                    itemType={LibraryItem.ALBUM}
-                                    serverId={album._serverId}
-                                    size={coverSize}
-                                    src={album.imageUrl}
-                                    thumbHash={album.thumbHash}
-                                />
-                            </div>
-                            <div className={styles.profileText}>
-                                <h1
-                                    className={walnut.title}
-                                    data-compact={album.name.length > 27 || undefined}
-                                >
-                                    {album.name}
-                                </h1>
-                                <div className={styles.sub}>
-                                    <JoinedArtists
-                                        artistName={album.albumArtistName}
-                                        artists={album.albumArtists}
-                                        {...ARTIST_LINK_PROPS}
+                            <div className={styles.coverColumn}>
+                                <div className={styles.cover}>
+                                    <ItemImage
+                                        animatedImageId={album.animatedImageId}
+                                        enableDebounce={false}
+                                        enableViewport={false}
+                                        explicitStatus={album.explicitStatus}
+                                        fetchPriority="high"
+                                        id={album.imageId}
+                                        itemType={LibraryItem.ALBUM}
+                                        serverId={album._serverId}
+                                        size={coverSize}
+                                        src={album.imageUrl}
+                                        thumbHash={album.thumbHash}
                                     />
-                                    {meta.map((part) => (
-                                        <span key={String(part)}>
-                                            <span aria-hidden="true" className={styles.dot}>
-                                                ·
-                                            </span>
-                                            {part}
-                                        </span>
-                                    ))}
-                                    {songs?.length ? (
-                                        <AlbumFiles
-                                            previewTarget={previewTarget}
-                                            serverId={album._serverId}
-                                            songs={songs}
-                                        />
-                                    ) : null}
                                 </div>
                                 <div className={styles.actions}>
                                     <button
@@ -282,51 +266,96 @@ const AlbumDetailRoute = () => {
                                         <Icon fill="inherit" icon="mediaPlay" size={18} />
                                         {t('player.play')}
                                     </button>
-                                    <button
-                                        aria-label={t(
-                                            favorite
-                                                ? 'action.removeFromFavorites'
-                                                : 'action.addToFavorites',
-                                        )}
-                                        className={styles.round}
-                                        data-liked={favorite || undefined}
-                                        onClick={() =>
-                                            setFavorite(
-                                                album._serverId,
-                                                [album.id],
-                                                LibraryItem.ALBUM,
-                                                !favorite,
-                                            )
-                                        }
-                                        type="button"
-                                    >
-                                        <Icon
-                                            fill={favorite ? 'primary' : undefined}
-                                            icon="favorite"
-                                            size={20}
-                                        />
-                                    </button>
-                                    <button
-                                        aria-label={t('player.more')}
-                                        className={styles.round}
-                                        onClick={(event) =>
-                                            ContextMenuController.call({
-                                                cmd: { items: [album], type: LibraryItem.ALBUM },
-                                                event,
-                                            })
-                                        }
-                                        type="button"
-                                    >
-                                        <Icon icon="ellipsisHorizontal" size={20} />
-                                    </button>
+                                    <div className={styles.secondaryActions}>
+                                        <button
+                                            aria-label={t(
+                                                favorite
+                                                    ? 'action.removeFromFavorites'
+                                                    : 'action.addToFavorites',
+                                            )}
+                                            className={styles.round}
+                                            data-liked={favorite || undefined}
+                                            onClick={() =>
+                                                setFavorite(
+                                                    album._serverId,
+                                                    [album.id],
+                                                    LibraryItem.ALBUM,
+                                                    !favorite,
+                                                )
+                                            }
+                                            type="button"
+                                        >
+                                            <Icon
+                                                fill={favorite ? 'primary' : undefined}
+                                                icon="favorite"
+                                                size={20}
+                                            />
+                                        </button>
+                                        <button
+                                            aria-label={t('player.more')}
+                                            className={styles.round}
+                                            onClick={(event) =>
+                                                ContextMenuController.call({
+                                                    cmd: {
+                                                        items: [album],
+                                                        type: LibraryItem.ALBUM,
+                                                    },
+                                                    event,
+                                                })
+                                            }
+                                            type="button"
+                                        >
+                                            <Icon icon="ellipsisHorizontal" size={20} />
+                                        </button>
+                                    </div>
                                 </div>
-                                <WalnutExternalLinks
-                                    albumArtist={album.albumArtistName}
-                                    albumName={album.name}
-                                    kind="album"
-                                    mbzId={album.mbzId}
-                                    mbzReleaseGroupId={album.mbzReleaseGroupId}
-                                />
+                            </div>
+                            <div className={styles.profileText}>
+                                <div className={walnut.heroHead}>
+                                    <div>
+                                        <h1
+                                            className={walnut.title}
+                                            data-compact={album.name.length > 27 || undefined}
+                                        >
+                                            {album.name}
+                                        </h1>
+                                        <div className={styles.sub}>
+                                            <JoinedArtists
+                                                artistName={album.albumArtistName}
+                                                artists={album.albumArtists}
+                                                {...ARTIST_LINK_PROPS}
+                                            />
+                                            {meta.map((part) => (
+                                                <span key={String(part)}>
+                                                    <span aria-hidden="true" className={styles.dot}>
+                                                        ·
+                                                    </span>
+                                                    {part}
+                                                </span>
+                                            ))}
+                                            {songs?.length ? (
+                                                <AlbumFiles
+                                                    previewTarget={previewTarget}
+                                                    serverId={album._serverId}
+                                                    songs={songs}
+                                                />
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                    <WalnutExternalLinks
+                                        albumArtist={album.albumArtistName}
+                                        albumName={album.name}
+                                        kind="album"
+                                        mbzId={album.mbzId}
+                                        mbzReleaseGroupId={album.mbzReleaseGroupId}
+                                    />
+                                </div>
+                                {description && (
+                                    <WalnutBiography
+                                        className={styles.description}
+                                        text={description}
+                                    />
+                                )}
                             </div>
                         </div>
                         {songs ? (

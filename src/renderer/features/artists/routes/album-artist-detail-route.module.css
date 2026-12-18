@@ -77,50 +77,6 @@
     outline-offset: 3px;
 }
 
-/* Biography: prominent warm serif right under the hero, clamped when long */
-
-.biography-block {
-    max-width: 852px;
-    margin: 0 0 28px;
-}
-
-.biography {
-    margin: 0;
-    font: 400 20px/1.48 var(--theme-font-serif);
-    color: var(--theme-colors-foreground);
-    letter-spacing: -0.008em;
-    text-wrap: pretty;
-    white-space: pre-line;
-}
-
-.biography[data-clamped] {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-line-clamp: 5;
-    -webkit-box-orient: vertical;
-}
-
-.read-more {
-    padding: 0;
-    margin-top: 8px;
-    font: inherit;
-    font-size: 15px;
-    color: var(--theme-colors-foreground-muted);
-    cursor: pointer;
-    background: none;
-    border: 0;
-    border-radius: 4px;
-}
-
-.read-more:hover {
-    color: var(--theme-colors-foreground);
-}
-
-.read-more:focus-visible {
-    outline: 2px solid var(--theme-colors-primary);
-    outline-offset: 3px;
-}
-
 /* Discography */
 
 .discography {

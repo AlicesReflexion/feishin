@@ -163,6 +163,8 @@ export const queryKeys: Record<
 
             return [serverId, 'albums', 'infiniteList'] as const;
         },
+        info: (serverId: string, query: AlbumDetailQuery) =>
+            [serverId, 'albums', 'info', query] as const,
         list: (serverId: string, query?: AlbumListQuery, artistId?: string) => {
             const { filter, pagination } = splitPaginatedQuery(query);
 
