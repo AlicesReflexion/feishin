@@ -166,7 +166,7 @@ const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
             </h2>
             <div className={styles.moreGrid}>
                 {moreAlbums.map((item) => (
-                    <WalnutAlbumTile album={item} key={item.id} showYear />
+                    <WalnutAlbumTile album={item} animate key={item.id} showYear />
                 ))}
             </div>
         </section>
