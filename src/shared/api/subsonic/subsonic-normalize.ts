@@ -176,7 +176,9 @@ const getAnimatedImageId = (covers: z.infer<typeof ssType._response.song>['anima
     Array.isArray(covers)
         ? covers.find(
               (cover) =>
-                  cover?.contentType === 'video/mp4' && typeof cover.id === 'string' && cover.id,
+                  typeof cover?.id === 'string' &&
+                  cover.id &&
+                  /^\s*video\/mp4\s*(?:;|$)/i.test(cover.contentType),
           )?.id
         : undefined;
 

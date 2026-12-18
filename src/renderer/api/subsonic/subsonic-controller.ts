@@ -7,6 +7,7 @@ import md5 from 'md5';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { isExpectedSubsonicError, ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
+import { getSubsonicImageRequest } from '/@/renderer/api/subsonic/subsonic-image-request';
 import { mapStructuredLyric } from '/@/renderer/api/subsonic/subsonic-structured-lyrics';
 import {
     getDefaultTranscodingProfiles,
@@ -29,12 +30,9 @@ import {
     Album,
     AlbumListSort,
     GenreListSort,
-    ImageArgs,
-    ImageRequest,
     InternalControllerEndpoint,
     LibraryItem,
     PlaylistListSort,
-    ReplaceApiClientProps,
     ServerType,
     Song,
     SongListSort,
@@ -44,45 +42,6 @@ import { ServerFeature, ServerFeatures } from '/@/shared/types/features-types';
 
 // 50: feature disabled, 70: not found / folder without tracks
 const ALBUM_FILES_EXPECTED_ERROR_CODES = [50, 70] as const;
-
-const getSubsonicImageRequest = ({
-    apiClientProps: { server },
-    baseUrl,
-    query,
-}: ReplaceApiClientProps<ImageArgs>): ImageRequest | null => {
-    const { id, size } = query;
-    // Share a cached URL only between near-identical small tiers (e.g. 80 and 96 -> 100,
-    // 200 -> 300). Larger sizes and full-res (0/undefined) are passed through unchanged.
-    const imageSize = size && size > 0 ? (size <= 100 ? 100 : size <= 300 ? 300 : size) : size;
-    const url = baseUrl || getServerUrl(server);
-
-    if (!url || !server?.credential) {
-        return null;
-    }
-
-    if (query.animated) {
-        return {
-            cacheKey: ['subsonic-video', server.id, baseUrl || '', id].join(':'),
-            url: `${url}/rest/getAnimatedCoverArt.view?id=${encodeURIComponent(id)}&${server.credential}&v=1.13.0&c=Feishin`,
-        };
-    }
-
-    // Check for default placeholder image ID
-    if (id.match('2a96cbd8b46e442fc41c2b86b821562f')) {
-        return null;
-    }
-
-    return {
-        cacheKey: ['subsonic', server.id, baseUrl || '', id, imageSize || ''].join(':'),
-        url:
-            `${url}/rest/getCoverArt.view` +
-            `?id=${id}` +
-            `&${server.credential}` +
-            '&v=1.13.0' +
-            '&c=Feishin' +
-            (imageSize ? `&size=${imageSize}` : ''),
-    };
-};
 
 const ALBUM_LIST_SORT_MAPPING: Record<AlbumListSort, AlbumListSortType | undefined> = {
     [AlbumListSort.ALBUM_ARTIST]: AlbumListSortType.ALPHABETICAL_BY_ARTIST,

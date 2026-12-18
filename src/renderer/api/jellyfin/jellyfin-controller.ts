@@ -78,7 +78,7 @@ const getJellyfinImageRequest = ({
     const { id, size } = query;
     const imageSize = size;
 
-    if (!server) {
+    if (!server || query.animated) {
         return null;
     }
 

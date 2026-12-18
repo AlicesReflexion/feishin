@@ -176,7 +176,17 @@ const contributor = z.object({
     subRole: z.string().optional(),
 });
 
-const animatedCoverArt = z.array(z.object({ contentType: z.string(), id: z.string() })).optional();
+const animatedCoverArt = z
+    .array(
+        z.object({
+            aspectRatio: z.string().optional(),
+            contentType: z.string(),
+            height: z.number().optional(),
+            id: z.string(),
+            width: z.number().optional(),
+        }),
+    )
+    .optional();
 
 const song = z.object({
     album: z.string().optional(),
