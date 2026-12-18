@@ -47,7 +47,7 @@ test('animated covers use an authenticated, unsized URL and a separate cache key
     assert.ok(!video.cacheKey.includes('token'));
 });
 
-test('grid videos share slots, rotate after a loop and release their sources', async (t) => {
+test('grid videos share slots, play twice before rotating and release their sources', async (t) => {
     const { mountCover } = (
         await runnerImport('./src/renderer/components/item-image/cover-playback.ts', config)
     ).module;
@@ -79,6 +79,8 @@ test('grid videos share slots, rotate after a loop and release their sources', a
     assert.equal(videos[0].src, '0');
     for (let i = 0; i < 6; i++) t.mock.timers.tick(100);
     assert.equal(videos.filter((video) => video.src).length, 6);
+    videos[1].dispatchEvent(new Event('seeked'));
+    assert.equal(videos[1].src, '1');
     videos[0].dispatchEvent(new Event('seeked'));
     assert.equal(videos[0].src, undefined);
     assert.equal(videos[6].src, '6');

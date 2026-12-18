@@ -1,21 +1,35 @@
 // Leave room for music playback on grids with many full-resolution MP4s.
 const GRID_LIMIT = 6;
-const active = new Set<HTMLVideoElement>();
+const active = new Map<HTMLVideoElement, number>();
 const waiting = new Map<HTMLVideoElement, string>();
 let nextStart: number | undefined;
 
 export function mountCover(video: HTMLVideoElement, url: string, immediate: boolean) {
+    if (immediate) return connectCover(video, url, true);
+
+    // Skip event listeners and media setup for tiles that scroll past quickly.
+    let disconnect: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+        disconnect = connectCover(video, url, false);
+    }, 150);
+    return () => {
+        window.clearTimeout(timer);
+        disconnect?.();
+    };
+}
+
+function connectCover(video: HTMLVideoElement, url: string, immediate: boolean) {
     const tile = immediate ? null : (video.closest('a') ?? video.parentElement);
     let timer: number;
     let hoverTimer: number;
 
     const prioritize = () => {
         if (!waiting.delete(video)) return;
-        const oldest = active.values().next().value;
+        const oldest = active.keys().next().value;
         if (oldest && active.size >= GRID_LIMIT) {
             requeue(oldest);
         }
-        active.add(video);
+        active.set(video, 0);
         video.src = url;
     };
     const cancelHover = () => window.clearTimeout(hoverTimer);
@@ -23,14 +37,17 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
         cancelHover();
         hoverTimer = window.setTimeout(prioritize, 120);
     };
-    // Native loop playback seeks to the beginning. Give waiting tiles a turn
-    // between loops, leaving the cover under the pointer uninterrupted.
+    // Native loop playback seeks to the beginning. Reuse the decoder for at
+    // least two loops and leave the cover under the pointer uninterrupted.
     const loop = () => {
+        const completed = active.get(video);
+        if (completed === undefined) return;
+        active.set(video, completed + 1);
         if (
+            completed + 1 >= 2 &&
             waiting.size &&
             active.size === GRID_LIMIT &&
             nextStart === undefined &&
-            active.has(video) &&
             !tile?.matches(':hover')
         ) {
             requeue(video);
@@ -56,12 +73,9 @@ export function mountCover(video: HTMLVideoElement, url: string, immediate: bool
         } else if (immediate) {
             video.src = url;
         } else {
-            // Skip covers passing through the viewport during fast scrolling.
-            timer = window.setTimeout(() => {
-                waiting.set(video, url);
-                startNext();
-                if (waiting.has(video) && tile?.matches(':hover')) hover();
-            }, 150);
+            waiting.set(video, url);
+            startNext();
+            if (waiting.has(video) && tile?.matches(':hover')) hover();
         }
     };
     const cleanup = () => {
@@ -97,7 +111,7 @@ function startNext() {
     if (!next) return;
     const [video, url] = next;
     waiting.delete(video);
-    active.add(video);
+    active.set(video, 0);
     video.src = url;
     // Spread decoder startup across frames when a new grid comes into view.
     nextStart = window.setTimeout(() => {
