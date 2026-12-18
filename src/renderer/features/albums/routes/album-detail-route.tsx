@@ -32,6 +32,8 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, LibraryItem, RelatedArtist, Song } from '/@/shared/types/domain-types';
 import { Play, PlayerStatus } from '/@/shared/types/types';
 
+const DEFAULT_HEADER_IMAGE_RES = 300;
+const DETAIL_COVER_WIDTH = 342;
 const MORE_FROM_ARTIST_COUNT = 4;
 
 const releaseKey = (album: Album) => album.releaseDate || String(album.releaseYear ?? '');
@@ -178,8 +180,12 @@ const AlbumDetailRoute = () => {
     const { albumId } = useParams() as { albumId: string };
     const previewTarget = useRef<HTMLDivElement>(null);
     const { header } = useImageRes();
-    // Match the largest .cover width at the display's pixel density. Zero requests native art.
-    const coverSize = header === 0 ? 0 : Math.max(header, Math.ceil(342 * window.devicePixelRatio));
+    // Respect custom header settings (0 = native); bucket the default 300px to 100px DPR steps.
+    const coverSize = useMemo(() => {
+        if (header !== DEFAULT_HEADER_IMAGE_RES) return header;
+        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+        return Math.ceil((DETAIL_COVER_WIDTH * dpr) / 100) * 100;
+    }, [header]);
     const serverId = useCurrentServerId();
     const { addToQueueByData, addToQueueByFetch } = usePlayer();
     const setFavorite = useSetFavorite();

@@ -190,12 +190,13 @@
 @container (width < 720px) {
     .intro {
         flex-direction: column;
+        gap: 24px;
     }
 }
 
 @container (width < 600px) {
     .cover {
-        width: min(277.5px, 100%);
+        width: min(278px, 100%);
     }
 
     .profile-text h1,
