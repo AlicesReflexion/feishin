@@ -17,6 +17,8 @@ export const getSubsonicImageRequest = ({
     }
 
     if (query.animated) {
+        if (!id.trim()) return null;
+
         return {
             cacheKey: ['subsonic-video', server.id, baseUrl || '', id].join(':'),
             url: `${url}/rest/getAnimatedCoverArt.view?id=${encodeURIComponent(id)}&${server.credential}&v=1.13.0&c=Feishin`,

@@ -18,11 +18,13 @@ test('Subsonic albums and songs retain static art and select only advertised MP4
     for (const normalize of [ssNormalize.album, ssNormalize.song]) {
         assert.equal(normalize(item).animatedImageId, undefined);
         assert.equal(normalize({ ...item, animatedCoverArt: [webm] }).animatedImageId, undefined);
-        const result = normalize({ ...item, animatedCoverArt: [webm, mp4] });
+        const result = normalize({ ...item, animatedCoverArt: [webm, { ...mp4, id: ' ' }, mp4] });
         assert.equal(result.animatedImageId, mp4.id);
         assert.equal(result.imageId, 'still');
         const withCodec = { ...mp4, contentType: 'video/MP4; codecs="avc1"' };
         assert.equal(normalize({ ...item, animatedCoverArt: [withCodec] }).animatedImageId, mp4.id);
+        const square = { ...mp4, aspectRatio: '1:1', id: 'square' };
+        assert.equal(normalize({ ...item, animatedCoverArt: [mp4, square] }).animatedImageId, 'square');
     }
 });
 
@@ -36,6 +38,9 @@ test('animated covers use an authenticated, unsized URL and a separate cache key
     assert.equal(url.searchParams.get('id'), query.id);
     assert.equal(url.searchParams.get('t'), 'token');
     assert.equal(url.searchParams.has('size'), false);
+    assert.equal(getSubsonicImageRequest({ ...args, query: { animated: true, id: ' ' } }), null);
+    const full = getSubsonicImageRequest({ ...args, query: { animated: true, id: query.id } });
+    assert.deepEqual(video, full);
     assert.notEqual(video.cacheKey, getSubsonicImageRequest(args).cacheKey);
     assert.ok(!video.cacheKey.includes('token'));
 });

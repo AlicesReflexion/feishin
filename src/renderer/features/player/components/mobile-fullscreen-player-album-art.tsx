@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import styles from './mobile-fullscreen-player.module.css';
 
-import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
+import { AnimatedCover, useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import {
     useIsRadioActive,
     useRadioPlayer,
@@ -14,12 +14,13 @@ import {
     useImageRes,
     usePlayerData,
     usePlayerSong,
+    useSettingsStore,
 } from '/@/renderer/store';
 import { Center } from '/@/shared/components/center/center';
 import { Icon } from '/@/shared/components/icon/icon';
 import { PlaybackSelectors } from '/@/shared/constants/playback-selectors';
 import { useSetState } from '/@/shared/hooks/use-set-state';
-import { LibraryItem } from '/@/shared/types/domain-types';
+import { ExplicitStatus, LibraryItem } from '/@/shared/types/domain-types';
 
 const imageVariants: Variants = {
     closed: {
@@ -91,7 +92,8 @@ export const MobileFullscreenPlayerAlbumArt = () => {
     const [mainImageDimensions, setMainImageDimensions] = useState({ idealSize: 1000 });
 
     const { fullScreenPlayer: albumArtRes } = useImageRes();
-    const { useImageAspectRatio } = useFullScreenPlayerStore();
+    const { activeTab, useImageAspectRatio } = useFullScreenPlayerStore();
+    const blurExplicitImages = useSettingsStore((state) => state.general.blurExplicitImages);
     const isRadioActive = useIsRadioActive();
     const { currentStationArt: currentRadioStationArt } = useRadioPlayer();
     const currentSong = usePlayerSong();
@@ -226,6 +228,20 @@ export const MobileFullscreenPlayerAlbumArt = () => {
                         </>
                     )}
                 </AnimatePresence>
+                {!isRadioActive &&
+                    activeTab !== 'queue' &&
+                    activeTab !== 'lyrics' &&
+                    currentSong?.animatedImageId &&
+                    !(
+                        blurExplicitImages && currentSong.explicitStatus === ExplicitStatus.EXPLICIT
+                    ) && (
+                        <AnimatedCover
+                            contain={useImageAspectRatio}
+                            fullscreen
+                            id={currentSong.animatedImageId}
+                            serverId={currentSong._serverId}
+                        />
+                    )}
             </div>
         </div>
     );

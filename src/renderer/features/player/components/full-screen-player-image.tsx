@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './full-screen-player-image.module.css';
 
-import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
+import { AnimatedCover, useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { SharedFullscreenPlayerMetadata } from '/@/renderer/features/player/components/shared-full-screen-player-metadata';
 import {
     useIsRadioActive,
@@ -105,7 +105,9 @@ export const FullScreenPlayerImage = () => {
     const currentSong = usePlayerSong();
     const { nextSong } = usePlayerData();
     const { blurExplicitImages, playerItems } = useGeneralSettings();
-    const { coverArtSize, titleDisplayType, titleLineCount } = useFullScreenPlayerStore();
+    const { coverArtSize, titleDisplayType, titleLineCount, useImageAspectRatio } =
+        useFullScreenPlayerStore();
+    const nativeAspectRatio = useNativeAspectRatio();
 
     const currentImageUrl = useItemImageUrl({
         id: currentSong?.imageId || undefined,
@@ -320,6 +322,18 @@ export const FullScreenPlayerImage = () => {
                         />
                     )}
                 </AnimatePresence>
+                {!isRadioActive &&
+                    currentSong?.animatedImageId &&
+                    !(
+                        blurExplicitImages && currentSong.explicitStatus === ExplicitStatus.EXPLICIT
+                    ) && (
+                        <AnimatedCover
+                            contain={nativeAspectRatio || useImageAspectRatio}
+                            fullscreen
+                            id={currentSong.animatedImageId}
+                            serverId={currentSong._serverId}
+                        />
+                    )}
             </div>
             <SharedFullscreenPlayerMetadata imageContainerWidth={imageContainerWidth} />
         </Flex>

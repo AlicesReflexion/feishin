@@ -762,6 +762,7 @@ const getMusicDirectoryParameters = z.object({
 });
 
 const directory = z.object({
+    animatedCoverArt,
     artist: z.string().optional(),
     child: z.array(song).optional(),
     coverArt: z.string().optional(),

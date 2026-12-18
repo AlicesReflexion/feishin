@@ -46,6 +46,7 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
         >
             <span className={styles.cover}>
                 <ItemImage
+                    animatedImageId={album.animatedImageId}
                     explicitStatus={album.explicitStatus}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}

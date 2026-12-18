@@ -172,15 +172,27 @@ const subsonicTrackYearField = (item: {
     return { date: null, year: null };
 };
 
-const getAnimatedImageId = (covers: z.infer<typeof ssType._response.song>['animatedCoverArt']) =>
-    Array.isArray(covers)
-        ? covers.find(
-              (cover) =>
-                  typeof cover?.id === 'string' &&
-                  cover.id &&
-                  /^\s*video\/mp4\s*(?:;|$)/i.test(cover.contentType),
-          )?.id
-        : undefined;
+const MP4_TYPE = /^\s*video\/mp4\s*(?:;|$)/i;
+
+const getAnimatedImageId = (covers: z.infer<typeof ssType._response.song>['animatedCoverArt']) => {
+    if (!Array.isArray(covers)) return undefined;
+
+    let fallback: string | undefined;
+    for (const cover of covers) {
+        if (
+            typeof cover?.id !== 'string' ||
+            !cover.id.trim() ||
+            !MP4_TYPE.test(cover.contentType)
+        ) {
+            continue;
+        }
+        if (cover.aspectRatio === '1:1' || (cover.width && cover.width === cover.height)) {
+            return cover.id;
+        }
+        fallback ??= cover.id;
+    }
+    return fallback;
+};
 
 const normalizeSong = (
     item: z.infer<typeof ssType._response.song>,

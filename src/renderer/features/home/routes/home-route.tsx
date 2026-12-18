@@ -205,6 +205,7 @@ const HomeAlbum = memo(function HomeAlbum({
         >
             <span className={played ? clsx(walnut.cover, styles.sleeve) : styles.compactCover}>
                 <ItemImage
+                    animatedImageId={played ? album.animatedImageId : undefined}
                     explicitStatus={album.explicitStatus}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}

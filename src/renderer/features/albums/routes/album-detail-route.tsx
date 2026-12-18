@@ -222,6 +222,7 @@ const AlbumDetailRoute = () => {
                         <div className={styles.intro}>
                             <div className={styles.cover}>
                                 <ItemImage
+                                    animatedImageId={album.animatedImageId}
                                     enableDebounce={false}
                                     enableViewport={false}
                                     explicitStatus={album.explicitStatus}

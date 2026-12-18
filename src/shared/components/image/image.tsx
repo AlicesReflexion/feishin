@@ -46,6 +46,7 @@ export interface ImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 's
     includeLoader?: boolean;
     includeUnloader?: boolean;
     isExplicit?: boolean;
+    overlay?: ReactNode;
     src: string | undefined;
     unloaderIcon?: keyof typeof AppIcon;
 }
@@ -83,6 +84,7 @@ export function BaseImage({
     isExplicit = false,
     onError,
     onLoad,
+    overlay,
     src,
     unloaderIcon = 'emptyImage',
     ...props
@@ -178,7 +180,7 @@ export function BaseImage({
             {...restContainerProps}
             hashUrl={hashUrl}
             isExplicit={isExplicit}
-            ref={ref}
+            ref={overlay ? viewport.ref : ref}
         >
             {displaySrc ? (
                 <img
@@ -201,6 +203,7 @@ export function BaseImage({
             ) : hashUrl ? null : includeLoader ? (
                 <ImageLoader className={className} />
             ) : null}
+            {viewport.inViewport && overlay}
         </ImageContainer>
     );
 }
