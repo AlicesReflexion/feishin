@@ -224,6 +224,7 @@ const Compilations = () => {
                 render={(album) => (
                     <WalnutAlbumTile
                         album={album}
+                        animate
                         subtitle={[
                             album.releaseYear,
                             album.songCount != null &&

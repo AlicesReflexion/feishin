@@ -107,11 +107,6 @@
     box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
 }
 
-.image:has(video[data-playing]) > :not(video) {
-    visibility: hidden;
-    transition: visibility 0s 180ms;
-}
-
 .image-native-aspect-ratio {
     height: auto;
     max-height: 100%;

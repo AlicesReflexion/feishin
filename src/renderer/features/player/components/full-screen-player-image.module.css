@@ -21,9 +21,12 @@
     border-radius: 5px;
 }
 
-.image-container:has(video[data-playing]) > :not(video) {
-    visibility: hidden;
-    transition: visibility 0s 180ms;
+.image-container:has(video) {
+    align-items: center;
+}
+
+.image-container > video {
+    filter: drop-shadow(rgb(0 0 0 / 35%) 0 5px 15px);
 }
 
 .metadata-container {

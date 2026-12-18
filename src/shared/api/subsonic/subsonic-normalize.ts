@@ -186,7 +186,10 @@ const getAnimatedImageId = (covers: z.infer<typeof ssType._response.song>['anima
         ) {
             continue;
         }
-        if (cover.aspectRatio === '1:1' || (cover.width && cover.width === cover.height)) {
+        if (
+            cover.aspectRatio === '1:1' ||
+            ((cover.width ?? 0) > 0 && cover.width === cover.height)
+        ) {
             return cover.id;
         }
         fallback ??= cover.id;

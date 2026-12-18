@@ -25,6 +25,8 @@ test('Subsonic albums and songs retain static art and select only advertised MP4
         assert.equal(normalize({ ...item, animatedCoverArt: [withCodec] }).animatedImageId, mp4.id);
         const square = { ...mp4, aspectRatio: '1:1', id: 'square' };
         assert.equal(normalize({ ...item, animatedCoverArt: [mp4, square] }).animatedImageId, 'square');
+        const sized = { ...mp4, height: 640, id: 'sized', width: 640 };
+        assert.equal(normalize({ ...item, animatedCoverArt: [mp4, sized] }).animatedImageId, 'sized');
     }
 });
 
@@ -43,4 +45,34 @@ test('animated covers use an authenticated, unsized URL and a separate cache key
     assert.deepEqual(video, full);
     assert.notEqual(video.cacheKey, getSubsonicImageRequest(args).cacheKey);
     assert.ok(!video.cacheKey.includes('token'));
+});
+
+test('grid videos share slots, rotate after a loop and release their sources', async (t) => {
+    const { mountCover } = (
+        await runnerImport('./src/renderer/components/item-image/cover-playback.ts', config)
+    ).module;
+    globalThis.document = new EventTarget();
+    globalThis.window = globalThis;
+    t.after(() => {
+        delete globalThis.document;
+        delete globalThis.window;
+    });
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const videos = Array.from({ length: 8 }, () => Object.assign(new EventTarget(), {
+        dataset: {},
+        hasAttribute(name) { return name in this; },
+        load() {},
+        removeAttribute(name) { delete this[name]; },
+    }));
+    const cleanup = videos.map((video, index) => mountCover(video, String(index), false));
+    cleanup[7]();
+    t.mock.timers.tick(150);
+    assert.equal(videos.filter((video) => video.src).length, 6);
+    videos[0].dispatchEvent(new Event('seeked'));
+    assert.equal(videos[0].src, undefined);
+    assert.equal(videos[6].src, '6');
+    assert.equal(videos[7].src, undefined);
+    cleanup.forEach((release) => release());
+    await Promise.resolve();
+    assert.ok(videos.every((video) => !video.src));
 });

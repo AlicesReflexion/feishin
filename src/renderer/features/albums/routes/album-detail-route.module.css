@@ -12,11 +12,19 @@
 
 .layout > div:has(+ aside[data-expanded]) {
     visibility: hidden;
+
+    .cover {
+        content-visibility: hidden;
+    }
 }
 
 @container (width < 790px) {
     .layout > div:has(+ aside) {
         visibility: hidden;
+
+        .cover {
+            content-visibility: hidden;
+        }
     }
 }
 

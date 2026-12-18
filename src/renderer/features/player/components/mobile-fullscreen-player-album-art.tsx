@@ -102,6 +102,7 @@ export const MobileFullscreenPlayerAlbumArt = () => {
     const currentImageUrl = useItemImageUrl({
         id: currentSong?.imageId || undefined,
         itemType: LibraryItem.SONG,
+        serverId: currentSong?._serverId,
         size: mainImageDimensions.idealSize,
         type: 'fullScreenPlayer',
     });
@@ -109,6 +110,7 @@ export const MobileFullscreenPlayerAlbumArt = () => {
     const nextImageUrl = useItemImageUrl({
         id: nextSong?.imageId || undefined,
         itemType: LibraryItem.SONG,
+        serverId: nextSong?._serverId,
         size: mainImageDimensions.idealSize,
         type: 'fullScreenPlayer',
     });
@@ -170,7 +172,8 @@ export const MobileFullscreenPlayerAlbumArt = () => {
         <div className={styles.imageContainer} ref={mainImageRef}>
             <div
                 className={clsx(styles.image, {
-                    [styles.imageNativeAspectRatio]: useImageAspectRatio,
+                    [styles.imageNativeAspectRatio]:
+                        useImageAspectRatio && (isRadioActive || currentImageUrl),
                 })}
             >
                 <AnimatePresence initial={false} mode="sync">

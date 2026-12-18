@@ -4,6 +4,7 @@ import type z from 'zod';
 import { useReducedMotion } from 'motion/react';
 import { memo, useEffect, useMemo, useRef } from 'react';
 
+import { mountCover } from './cover-playback';
 import styles from './item-image.module.css';
 
 import { api } from '/@/renderer/api';
@@ -88,7 +89,11 @@ const BaseItemImage = (
             isExplicit={isExplicit}
             overlay={
                 animatedImageId && !isExplicit ? (
-                    <AnimatedCover id={animatedImageId} serverId={serverId || undefined} />
+                    <AnimatedCover
+                        eager={props.enableViewport === false}
+                        id={animatedImageId}
+                        serverId={serverId || undefined}
+                    />
                 ) : undefined
             }
             src={imageRequest?.url}
@@ -163,11 +168,13 @@ export const useItemImageUrl = (args: UseItemImageUrlProps & { animated?: boolea
 
 export function AnimatedCover({
     contain,
+    eager = false,
     fullscreen = false,
     id,
     serverId,
 }: {
     contain?: boolean;
+    eager?: boolean;
     fullscreen?: boolean;
     id: string;
     serverId?: string;
@@ -187,35 +194,8 @@ export function AnimatedCover({
         const video = ref.current;
         if (!video || !url || !active) return;
 
-        let timer: number;
-        const unload = () => {
-            window.clearTimeout(timer);
-            if (video.hasAttribute('src')) {
-                delete video.dataset.playing;
-                video.removeAttribute('src');
-                video.load();
-            }
-        };
-        const update = () => {
-            if (document.hidden) {
-                unload();
-                return;
-            }
-            // Skip covers passing through the viewport during fast scrolling.
-            timer = window.setTimeout(
-                () => {
-                    video.src = url;
-                },
-                fullscreen ? 0 : 150,
-            );
-        };
-        update();
-        document.addEventListener('visibilitychange', update);
-        return () => {
-            document.removeEventListener('visibilitychange', update);
-            unload();
-        };
-    }, [active, fullscreen, url]);
+        return mountCover(video, url, eager || fullscreen);
+    }, [active, eager, fullscreen, url]);
 
     if (!active || !url) return null;
 
@@ -230,7 +210,6 @@ export function AnimatedCover({
             loop
             muted
             onError={({ currentTarget }) => {
-                delete currentTarget.dataset.playing;
                 logger.debug('Animated cover unavailable', { code: currentTarget.error?.code });
             }}
             onPlaying={({ currentTarget }) => {
@@ -238,7 +217,7 @@ export function AnimatedCover({
             }}
             playsInline
             ref={ref}
-            style={contain ? { objectFit: 'contain' } : undefined}
+            style={fullscreen ? { objectFit: contain ? 'contain' : 'cover' } : undefined}
         />
     );
 }

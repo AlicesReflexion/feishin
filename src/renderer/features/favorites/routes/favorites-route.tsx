@@ -255,7 +255,7 @@ const FavoriteAlbums = ({ count, serverId }: PagedProps) => {
         <>
             <div className={walnut.albumGrid}>
                 {albums.items.map((album) => (
-                    <WalnutAlbumTile album={album} key={album.id} />
+                    <WalnutAlbumTile album={album} animate key={album.id} />
                 ))}
             </div>
             <LoadMore onMore={() => setPages((p) => p + 1)} paged={albums} total={count} />

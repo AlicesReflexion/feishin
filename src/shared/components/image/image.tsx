@@ -90,7 +90,8 @@ export function BaseImage({
     ...props
 }: ImageProps) {
     const viewport = useInViewport();
-    const { inViewport, ref } = enableViewport ? viewport : { inViewport: true, ref: undefined };
+    // An eager still can have an overlay that should only play while visible.
+    const ref = enableViewport || overlay ? viewport.ref : undefined;
     const { className: containerPropsClassName, ...restContainerProps } = imageContainerProps || {};
 
     const rawImageRequest = useMemo(
@@ -114,7 +115,7 @@ export function BaseImage({
 
     const shouldLoadImage = Boolean(
         effectiveImageRequest &&
-        (!enableViewport || isInSessionCache || inViewport || hasLoadedInInstance),
+        (!enableViewport || isInSessionCache || viewport.inViewport || hasLoadedInInstance),
     );
 
     // Only requests that need custom headers (e.g. Jellyfin auth) go through fetch() + blob URL.
@@ -180,7 +181,7 @@ export function BaseImage({
             {...restContainerProps}
             hashUrl={hashUrl}
             isExplicit={isExplicit}
-            ref={overlay ? viewport.ref : ref}
+            ref={ref}
         >
             {displaySrc ? (
                 <img

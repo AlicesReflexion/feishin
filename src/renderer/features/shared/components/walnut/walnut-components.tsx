@@ -22,12 +22,14 @@ export const artistPath = (albumArtistId: string) =>
 
 interface WalnutAlbumTileProps {
     album: Album;
+    animate?: boolean;
     showYear?: boolean;
     subtitle?: string;
 }
 
 export const WalnutAlbumTile = memo(function WalnutAlbumTile({
     album,
+    animate,
     showYear,
     subtitle,
 }: WalnutAlbumTileProps) {
@@ -46,7 +48,7 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
         >
             <span className={styles.cover}>
                 <ItemImage
-                    animatedImageId={album.animatedImageId}
+                    animatedImageId={animate ? album.animatedImageId : undefined}
                     explicitStatus={album.explicitStatus}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}
