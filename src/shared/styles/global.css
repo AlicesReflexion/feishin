@@ -229,9 +229,39 @@ button {
 }
 
 @font-face {
+    font-family: 'Shippori Mincho';
+    font-weight: 500;
+    src: url('../../../assets/fonts/ShipporiMincho-Medium.woff2');
+    font-display: swap;
+    unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+        U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
+    size-adjust: 88%;
+}
+
+@font-face {
     font-family: 'IBM Plex Sans JP';
     font-weight: 400;
     src: url('../../../assets/fonts/IBMPlexSansJP.woff2');
+    font-display: swap;
+    unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+        U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
+    size-adjust: 88%;
+}
+
+@font-face {
+    font-family: 'IBM Plex Sans JP';
+    font-weight: 500;
+    src: url('../../../assets/fonts/IBMPlexSansJP-Medium.woff2');
+    font-display: swap;
+    unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+        U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
+    size-adjust: 88%;
+}
+
+@font-face {
+    font-family: 'IBM Plex Sans JP';
+    font-weight: 600;
+    src: url('../../../assets/fonts/IBMPlexSansJP-SemiBold.woff2');
     font-display: swap;
     unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
         U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
