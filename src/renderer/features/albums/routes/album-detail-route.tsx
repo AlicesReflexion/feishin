@@ -27,9 +27,10 @@ import {
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
+import { useDetailCoverSize } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useCurrentServerId, useImageRes, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
+import { useCurrentServerId, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
 import { formatDurationStringShort } from '/@/renderer/utils';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
@@ -37,8 +38,6 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, LibraryItem, RelatedArtist, ServerType, Song } from '/@/shared/types/domain-types';
 import { Play, PlayerStatus } from '/@/shared/types/types';
 
-const DEFAULT_HEADER_IMAGE_RES = 300;
-const DETAIL_COVER_WIDTH = 342;
 const MORE_FROM_ARTIST_COUNT = 4;
 
 const releaseKey = (album: Album) => album.releaseDate || String(album.releaseYear ?? '');
@@ -184,13 +183,7 @@ const AlbumDetailRoute = () => {
     const { t } = useTranslation();
     const { albumId } = useParams() as { albumId: string };
     const previewTarget = useRef<HTMLDivElement>(null);
-    const { header } = useImageRes();
-    // Respect custom header settings (0 = native); bucket the default 300px to 100px DPR steps.
-    const coverSize = useMemo(() => {
-        if (header !== DEFAULT_HEADER_IMAGE_RES) return header;
-        const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
-        return Math.ceil((DETAIL_COVER_WIDTH * dpr) / 100) * 100;
-    }, [header]);
+    const coverSize = useDetailCoverSize();
     const serverId = useCurrentServerId();
     const { addToQueueByData, addToQueueByFetch } = usePlayer();
     const setFavorite = useSetFavorite();

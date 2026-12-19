@@ -1,17 +1,21 @@
-.hero {
+.intro {
     display: flex;
-    gap: 34px;
-    align-items: center;
-    margin-bottom: 24px;
+    gap: 36px;
+    align-items: flex-start;
+    margin-bottom: 28px;
+}
+
+.cover-column {
+    flex: none;
+    width: 342px;
 }
 
 .avatar {
-    flex: none;
-    width: 174px;
-    height: 174px;
+    width: 100%;
+    aspect-ratio: 1;
     overflow: hidden;
     border-radius: 50%;
-    box-shadow: 0 15px 35px rgb(19 9 2 / 35%);
+    box-shadow: 0 18px 40px rgb(19 9 2 / 38%);
 }
 
 .avatar img {
@@ -40,10 +44,23 @@
 
 .actions {
     display: flex;
-    flex-wrap: wrap;
     gap: 16px;
     align-items: center;
-    margin-top: 15px;
+    justify-content: space-between;
+    margin-top: 18px;
+}
+
+.secondary-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.description {
+    margin: 20px 0 0;
+}
+
+.description p {
+    font-size: 18px;
 }
 
 .round {
@@ -153,10 +170,16 @@
     border-radius: 0;
 }
 
-@container (width < 600px) {
-    .hero {
+@container (width < 720px) {
+    .intro {
         flex-direction: column;
-        align-items: flex-start;
+        gap: 24px;
+    }
+}
+
+@container (width < 600px) {
+    .cover-column {
+        width: min(278px, 100%);
     }
 
     .profile-text h1,
