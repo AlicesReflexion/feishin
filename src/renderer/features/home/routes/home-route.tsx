@@ -226,6 +226,7 @@ const HomeAlbum = memo(function HomeAlbum({
 
 const HomeRoute = () => {
     const { t } = useTranslation();
+    const [refreshKey, setRefreshKey] = useState(0);
     const server = useCurrentServer();
     const serverId = server?.id ?? '';
 
@@ -280,7 +281,7 @@ const HomeRoute = () => {
                                     {t('page.home.recentlyPlayed')}
                                     <Icon
                                         className={styles.sectionChevron}
-                                        icon="arrowRightS"
+                                        icon="sectionArrow"
                                         size={28}
                                     />
                                 </Link>
@@ -321,7 +322,7 @@ const HomeRoute = () => {
                                         {t('page.home.recentlyAdded')}
                                         <Icon
                                             className={styles.sectionChevron}
-                                            icon="arrowRightS"
+                                            icon="sectionArrow"
                                             size={22}
                                         />
                                     </Link>
@@ -349,22 +350,29 @@ const HomeRoute = () => {
                                         {t('page.home.randomAlbums')}
                                         <Icon
                                             className={styles.sectionChevron}
-                                            icon="arrowRightS"
+                                            icon="sectionArrow"
                                             size={22}
                                         />
                                     </Link>
                                 </h2>
                                 <button
+                                    aria-busy={randomAlbums.isFetching}
                                     aria-label={t('common.refresh')}
-                                    className={clsx(
-                                        styles.refreshButton,
-                                        randomAlbums.isFetching && styles.spinning,
-                                    )}
+                                    className={styles.refreshButton}
                                     disabled={randomAlbums.isFetching}
-                                    onClick={() => randomAlbums.refetch()}
+                                    onClick={() => {
+                                        // Finish one turn per click, independent of request duration.
+                                        setRefreshKey((key) => key + 1);
+                                        void randomAlbums.refetch();
+                                    }}
                                     type="button"
                                 >
-                                    <Icon icon="refresh" size={20} />
+                                    <Icon
+                                        className={refreshKey ? styles.refreshTurn : undefined}
+                                        icon="sectionRefresh"
+                                        key={refreshKey}
+                                        size={20}
+                                    />
                                 </button>
                             </div>
                             {randomAlbums.isError ? (

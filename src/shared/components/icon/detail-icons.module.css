@@ -1,0 +1,78 @@
+.heart {
+    transform-origin: 12px 12px;
+}
+
+.star,
+.ray {
+    opacity: 0;
+}
+
+.star {
+    fill: color-mix(in srgb, currentcolor 52%, var(--theme-colors-foreground));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-wink] .heart {
+        animation: wink var(--wink-duration) cubic-bezier(0.36, 0, 0.24, 1);
+    }
+
+    [data-wink] .star {
+        animation: twinkle var(--wink-duration) ease-out;
+    }
+
+    [data-wink] .ray {
+        animation: flash var(--wink-duration) ease-out;
+    }
+}
+
+@keyframes wink {
+    14% {
+        transform: translateY(0.4px) rotate(7deg) scale(0.95, 0.86);
+    }
+
+    35% {
+        transform: translate(-0.6px, var(--wink-lift)) rotate(var(--wink-turn)) scale(1.1, 1.15);
+    }
+
+    62% {
+        transform: translate(0.35px, -0.2px) rotate(5deg) scale(1, 0.96);
+    }
+}
+
+@keyframes twinkle {
+    0%,
+    23% {
+        opacity: 0;
+        transform: translateY(-15px) rotate(-40deg) scale(0.14);
+    }
+
+    39% {
+        opacity: 1;
+        transform: translateY(-19px) scale(1.05);
+    }
+
+    79%,
+    100% {
+        opacity: 0;
+        transform: translateY(-24px) rotate(60deg) scale(0.15);
+    }
+}
+
+@keyframes flash {
+    0%,
+    31% {
+        opacity: 0;
+        transform: translateY(-15px) scale(0.14);
+    }
+
+    46% {
+        opacity: 1;
+        transform: translateY(-18px);
+    }
+
+    81%,
+    100% {
+        opacity: 0;
+        transform: translateY(-23px) scale(0.15);
+    }
+}

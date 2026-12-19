@@ -83,6 +83,8 @@
 }
 
 .nav-item.active {
+    --sleeve-ink: var(--theme-colors-background);
+
     color: var(--theme-colors-primary);
     background: color-mix(in srgb, var(--theme-colors-primary) 12%, transparent);
     fill: currentcolor;

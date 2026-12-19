@@ -12,10 +12,10 @@ import { AlbumFiles } from '/@/renderer/features/albums/components/album-files';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
-import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { DetailActions } from '/@/renderer/features/shared/components/walnut/detail-actions';
 import { DetailBackButton } from '/@/renderer/features/shared/components/walnut/detail-back-button';
 import {
     plainBiography,
@@ -168,7 +168,7 @@ const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
                     {artist.name
                         ? t('page.albumDetail.moreFromGeneric', { item: artist.name })
                         : t('page.albumDetail.moreFromArtist')}
-                    <Icon className={styles.moreChevron} icon="arrowRightS" size={22} />
+                    <Icon className={styles.moreChevron} icon="sectionArrow" size={22} />
                 </Link>
             </h2>
             <div className={styles.moreGrid}>
@@ -187,7 +187,6 @@ const AlbumDetailRoute = () => {
     const coverSize = useDetailCoverSize();
     const serverId = useCurrentServerId();
     const { addToQueueByData, addToQueueByFetch } = usePlayer();
-    const setFavorite = useSetFavorite();
 
     // Not suspense: the clicked list item is placeholder data so the hero shows immediately
     const detailQuery = useAlbumDetailQuery(albumId, serverId);
@@ -208,7 +207,6 @@ const AlbumDetailRoute = () => {
         return <Spinner container />;
     }
 
-    const favorite = album.userFavorite;
     const meta = [
         album.releaseYear || null,
         album.songCount != null && t('entity.trackWithCount', { count: album.songCount }),
@@ -247,58 +245,7 @@ const AlbumDetailRoute = () => {
                                         thumbHash={album.thumbHash}
                                     />
                                 </div>
-                                <div className={styles.actions}>
-                                    <button
-                                        className={walnut.primaryButton}
-                                        onClick={playAlbum}
-                                        type="button"
-                                    >
-                                        <Icon fill="inherit" icon="mediaPlay" size={18} />
-                                        {t('player.play')}
-                                    </button>
-                                    <div className={styles.secondaryActions}>
-                                        <button
-                                            aria-label={t(
-                                                favorite
-                                                    ? 'action.removeFromFavorites'
-                                                    : 'action.addToFavorites',
-                                            )}
-                                            className={styles.round}
-                                            data-liked={favorite || undefined}
-                                            onClick={() =>
-                                                setFavorite(
-                                                    album._serverId,
-                                                    [album.id],
-                                                    LibraryItem.ALBUM,
-                                                    !favorite,
-                                                )
-                                            }
-                                            type="button"
-                                        >
-                                            <Icon
-                                                fill={favorite ? 'primary' : undefined}
-                                                icon="favorite"
-                                                size={20}
-                                            />
-                                        </button>
-                                        <button
-                                            aria-label={t('player.more')}
-                                            className={styles.round}
-                                            onClick={(event) =>
-                                                ContextMenuController.call({
-                                                    cmd: {
-                                                        items: [album],
-                                                        type: LibraryItem.ALBUM,
-                                                    },
-                                                    event,
-                                                })
-                                            }
-                                            type="button"
-                                        >
-                                            <Icon icon="ellipsisHorizontal" size={20} />
-                                        </button>
-                                    </div>
-                                </div>
+                                <DetailActions item={album} onPlay={playAlbum} />
                             </div>
                             <div className={styles.profileText}>
                                 <div className={walnut.heroHead}>

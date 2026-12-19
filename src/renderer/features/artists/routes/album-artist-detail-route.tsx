@@ -8,10 +8,10 @@ import styles from './album-artist-detail-route.module.css';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
-import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { DetailActions } from '/@/renderer/features/shared/components/walnut/detail-actions';
 import { DetailBackButton } from '/@/renderer/features/shared/components/walnut/detail-back-button';
 import {
     plainBiography,
@@ -25,11 +25,9 @@ import {
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useDetailCoverSize } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
-import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServerId } from '/@/renderer/store';
-import { Icon } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
@@ -47,7 +45,6 @@ const AlbumArtistDetailRoute = () => {
     const routeId = (artistId || albumArtistId) as string;
     const serverId = useCurrentServerId() ?? '';
     const { addToQueueByFetch } = usePlayer();
-    const setFavorite = useSetFavorite();
     const coverSize = useDetailCoverSize();
 
     // The clicked artist card (router state) is placeholder data so the hero renders on the
@@ -93,7 +90,6 @@ const AlbumArtistDetailRoute = () => {
         return <Navigate replace state={{ item: artist }} to={AppRoute.LIBRARY_COMPILATIONS} />;
     }
 
-    const favorite = artist.userFavorite;
     // Albums credited to someone else (compilations, features) go under "Appears on"
     const ownAlbums = albums?.filter(
         (album) =>
@@ -156,66 +152,18 @@ const AlbumArtistDetailRoute = () => {
                                     thumbHash={artist.thumbHash}
                                 />
                             </div>
-                            <div className={styles.actions}>
-                                <button
-                                    className={walnut.primaryButton}
-                                    onClick={() =>
-                                        addToQueueByFetch(
-                                            artist._serverId,
-                                            [routeId],
-                                            LibraryItem.ALBUM_ARTIST,
-                                            Play.NOW,
-                                        )
-                                    }
-                                    type="button"
-                                >
-                                    <Icon fill="inherit" icon="mediaPlay" size={18} />
-                                    {t('page.albumArtistDetail.playArtist')}
-                                </button>
-                                <div className={styles.secondaryActions}>
-                                    <button
-                                        aria-label={t(
-                                            favorite
-                                                ? 'action.removeFromFavorites'
-                                                : 'action.addToFavorites',
-                                        )}
-                                        className={styles.round}
-                                        data-liked={favorite || undefined}
-                                        disabled={detailQuery.isPlaceholderData}
-                                        onClick={() =>
-                                            setFavorite(
-                                                artist._serverId,
-                                                [artist.id],
-                                                LibraryItem.ALBUM_ARTIST,
-                                                !favorite,
-                                            )
-                                        }
-                                        type="button"
-                                    >
-                                        <Icon
-                                            fill={favorite ? 'primary' : undefined}
-                                            icon="favorite"
-                                            size={20}
-                                        />
-                                    </button>
-                                    <button
-                                        aria-label={t('player.more')}
-                                        className={styles.round}
-                                        onClick={(event) =>
-                                            ContextMenuController.call({
-                                                cmd: {
-                                                    items: [artist],
-                                                    type: LibraryItem.ALBUM_ARTIST,
-                                                },
-                                                event,
-                                            })
-                                        }
-                                        type="button"
-                                    >
-                                        <Icon icon="ellipsisHorizontal" size={20} />
-                                    </button>
-                                </div>
-                            </div>
+                            <DetailActions
+                                favoriteDisabled={detailQuery.isPlaceholderData}
+                                item={artist}
+                                onPlay={() =>
+                                    addToQueueByFetch(
+                                        artist._serverId,
+                                        [routeId],
+                                        LibraryItem.ALBUM_ARTIST,
+                                        Play.NOW,
+                                    )
+                                }
+                            />
                         </div>
                         <div className={styles.profileText}>
                             <div className={walnut.heroHead}>

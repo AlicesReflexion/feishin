@@ -159,7 +159,7 @@ import {
 } from 'react-icons/pi';
 import { RiPlayListAddLine, RiRepeat2Line, RiRepeatOneLine } from 'react-icons/ri';
 
-import albumoftheyearLogoIcon from './albumoftheyear_logo_icon.svg';
+import { DetailFavoriteIcon, DetailMoreIcon, DetailPlayIcon } from './detail-icons';
 import {
     FileCueIcon,
     FileGenericIcon,
@@ -169,11 +169,22 @@ import {
     FileTextIcon,
 } from './file-type-icons';
 import styles from './icon.module.css';
-import lastfmLogoIcon from './lastfm_logo_icon.png';
-import listenbrainzLogoIcon from './listenbrainz_logo_icon.svg';
+import {
+    AlbumOfTheYearLogoIcon,
+    LastfmLogoIcon,
+    ListenBrainzLogoIcon,
+    RateYourMusicLogoIcon,
+    SectionArrowIcon,
+    SectionRefreshIcon,
+    SidebarAlbumsIcon,
+    SidebarArtistsIcon,
+    SidebarCompilationsIcon,
+    SidebarGenresIcon,
+    SidebarHomeIcon,
+    SidebarTracksIcon,
+} from './library-icons';
 import musicbrainzLogoIcon from './musicbrainz_logo_icon.svg';
 import qobuzLogoIcon from './qobuz_logo_icon.png';
-import rateyourmusicLogoIcon from './rateyourmusic_logo_icon.svg';
 import spotifyLogoIcon from './spotify_logo_icon.svg';
 
 export type AppIconSelection = keyof typeof AppIcon;
@@ -185,19 +196,6 @@ function logoImgStyle(size: number | string | undefined): CSSProperties | undefi
     const dim = typeof size === 'number' ? `${size}px` : size;
     return { height: dim, width: dim };
 }
-
-const ListenBrainzLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
-    ({ className, size, style, ...props }, ref) => (
-        <img
-            alt="ListenBrainz"
-            className={className}
-            ref={ref}
-            src={listenbrainzLogoIcon}
-            style={logoImgStyle(size) ?? style}
-            {...props}
-        />
-    ),
-);
 
 const SpotifyLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
     ({ className, size, style, ...props }, ref) => (
@@ -232,45 +230,6 @@ const QobuzLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
             className={className}
             ref={ref}
             src={qobuzLogoIcon}
-            style={logoImgStyle(size) ?? style}
-            {...props}
-        />
-    ),
-);
-
-const LastfmLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
-    ({ className, size, style, ...props }, ref) => (
-        <img
-            alt="Last.fm"
-            className={className}
-            ref={ref}
-            src={lastfmLogoIcon}
-            style={logoImgStyle(size) ?? style}
-            {...props}
-        />
-    ),
-);
-
-const AlbumOfTheYearLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
-    ({ className, size, style, ...props }, ref) => (
-        <img
-            alt="Album of the Year"
-            className={className}
-            ref={ref}
-            src={albumoftheyearLogoIcon}
-            style={logoImgStyle(size) ?? style}
-            {...props}
-        />
-    ),
-);
-
-const RateYourMusicLogoIcon = forwardRef<HTMLImageElement, LogoImgProps>(
-    ({ className, size, style, ...props }, ref) => (
-        <img
-            alt="RateYourMusic"
-            className={className}
-            ref={ref}
-            src={rateyourmusicLogoIcon}
             style={logoImgStyle(size) ?? style}
             {...props}
         />
@@ -318,6 +277,9 @@ export const AppIcon = {
     collapseAll: LuChevronsDownUp,
     collection: LuPackage2,
     delete: LuTrash,
+    detailFavorite: DetailFavoriteIcon,
+    detailMore: DetailMoreIcon,
+    detailPlay: DetailPlayIcon,
     disc: LuDisc,
     download: LuDownload,
     dragHorizontal: LuGripHorizontal,
@@ -415,11 +377,19 @@ export const AppIcon = {
     remove: LuMinus,
     save: LuSave,
     search: LuSearch,
+    sectionArrow: SectionArrowIcon,
+    sectionRefresh: SectionRefreshIcon,
     server: LuHardDrive,
     settings: LuSettings2,
     settings2: LuSettings,
     share: LuShare2,
     shrink: LuShrink,
+    sidebarAlbums: SidebarAlbumsIcon,
+    sidebarArtists: SidebarArtistsIcon,
+    sidebarCompilations: SidebarCompilationsIcon,
+    sidebarGenres: SidebarGenresIcon,
+    sidebarHome: SidebarHomeIcon,
+    sidebarTracks: SidebarTracksIcon,
     signIn: LuLogIn,
     signOut: LuLogOut,
     sleepTimer: LuTimer,
