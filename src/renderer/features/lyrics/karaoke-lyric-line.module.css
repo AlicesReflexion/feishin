@@ -2,8 +2,9 @@
     width: 100%;
     max-width: 100%;
     padding: 0 1rem;
-    font-weight: 600;
-    line-height: 1.2;
+    font-family: var(--theme-font-body);
+    font-weight: 500;
+    line-height: 1.35;
     color: var(--theme-colors-foreground);
     word-break: normal;
     overflow-wrap: break-word;

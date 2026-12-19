@@ -261,7 +261,6 @@ const ExpandedAlbumListItemContent = ({ albumData }: ExpandedAlbumListItemConten
                         <div className={styles.headerTitle}>
                             <TextTitle
                                 className={clsx(styles.itemTitle, { [styles.dark]: color.isDark })}
-                                fw={700}
                                 order={4}
                             >
                                 {albumData.name}

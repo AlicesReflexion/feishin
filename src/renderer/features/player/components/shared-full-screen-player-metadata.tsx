@@ -131,7 +131,8 @@ export const SharedFullscreenPlayerMetadata = ({
                     {showTitle &&
                         (titleDisplayType === 'scroll' ? (
                             <TextScrolling
-                                fw={900}
+                                ff="heading"
+                                fw={500}
                                 gap={100}
                                 lh="1.2"
                                 pause={5}
@@ -144,7 +145,8 @@ export const SharedFullscreenPlayerMetadata = ({
                             </TextScrolling>
                         ) : (
                             <Text
-                                fw={900}
+                                ff="heading"
+                                fw={500}
                                 lh="1.2"
                                 size="4xl"
                                 style={{

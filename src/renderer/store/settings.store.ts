@@ -548,7 +548,7 @@ const initialState: SettingsState = {
         enabled: false,
     },
     font: {
-        builtIn: 'Inter',
+        builtIn: 'IBM Plex Sans',
         custom: null,
         system: null,
         type: FontType.BUILT_IN,
@@ -2030,10 +2030,18 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     delete legacy.tagEditor;
                 }
 
+                if (
+                    version < 40 &&
+                    state.font?.type === FontType.BUILT_IN &&
+                    state.font.builtIn === 'Inter'
+                ) {
+                    state.font.builtIn = initialState.font.builtIn;
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 39,
+            version: 40,
         },
     ),
 );

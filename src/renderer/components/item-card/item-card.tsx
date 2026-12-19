@@ -1547,6 +1547,7 @@ const ItemCardRow = memo(
         // All rows except the first one (index 0) should be muted
         const isMuted = index > 0 || row.isMuted;
         const isArtistRow = row.id === 'albumArtists' || row.id === 'artists';
+        const isTitle = index === 0 && row.id === 'name';
 
         const formattedContent = useMemo(() => {
             if (!data) {
@@ -1580,7 +1581,8 @@ const ItemCardRow = memo(
                     [styles.muted]: isMuted,
                     [styles.poster]: type === 'poster',
                 })}
-                size={index > 0 ? 'sm' : 'md'}
+                ff={isTitle ? 'heading' : undefined}
+                size={isTitle ? 'xl' : index > 0 ? 'sm' : 'md'}
             >
                 {formattedContent}
             </Text>

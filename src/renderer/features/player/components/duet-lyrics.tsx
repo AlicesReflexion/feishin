@@ -288,7 +288,10 @@ const SyncedDuet = ({
                 {entries.map((entry) => (
                     <motion.span
                         animate={entry.target}
-                        className={clsx(styles.stageLine, entry.active && styles.stageActive)}
+                        className={clsx(styles.stageLine, {
+                            [styles.stageActive]: entry.active,
+                            [styles.stageLyric]: entry.key !== 'album',
+                        })}
                         custom={direction}
                         exit="exit"
                         initial={getInitial(entry)}

@@ -74,26 +74,26 @@ const mantineTheme: MantineThemeOverride = createTheme({
     },
     fontSmoothing: true,
     headings: {
-        fontFamily: 'var(--theme-content-font-family)',
+        fontFamily: 'var(--theme-font-heading)',
         sizes: {
             h1: {
                 fontSize: rem('36px'),
-                fontWeight: '900',
+                fontWeight: '400',
                 lineHeight: rem('44px'),
             },
             h2: {
                 fontSize: rem('30px'),
-                fontWeight: '900',
+                fontWeight: '400',
                 lineHeight: rem('38px'),
             },
             h3: {
                 fontSize: rem('24px'),
-                fontWeight: '900',
+                fontWeight: '500',
                 lineHeight: rem('32px'),
             },
             h4: {
                 fontSize: rem('20px'),
-                fontWeight: '900',
+                fontWeight: '550',
                 lineHeight: rem('30px'),
             },
         },

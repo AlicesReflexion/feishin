@@ -47,7 +47,12 @@ export const ArtworkFullscreen = ({
                     {(title || artist || album) && (
                         <div className={styles.info}>
                             {title && (
-                                <Text className={styles['info-line']} fw={700} size="lg">
+                                <Text
+                                    className={styles['info-line']}
+                                    ff="heading"
+                                    fw={500}
+                                    size="2xl"
+                                >
                                     {title}
                                 </Text>
                             )}

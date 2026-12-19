@@ -92,6 +92,10 @@
     will-change: transform, opacity;
 }
 
+.stage-lyric {
+    font-family: var(--theme-font-body);
+}
+
 .stage-active {
     color: var(--theme-colors-foreground);
 }

@@ -110,8 +110,9 @@ export const RemoteContainer = () => {
                                 Radio
                             </Text>
                             <Text
-                                fw={700}
-                                size="xl"
+                                ff="heading"
+                                fw={500}
+                                size="3xl"
                                 style={{
                                     maxWidth: '100%',
                                     overflow: 'hidden',
@@ -136,8 +137,9 @@ export const RemoteContainer = () => {
                         >
                             <Stack align="center" gap={4}>
                                 <Text
-                                    fw={700}
-                                    size="xl"
+                                    ff="heading"
+                                    fw={500}
+                                    size="3xl"
                                     style={{
                                         maxWidth: '100%',
                                         overflow: 'hidden',

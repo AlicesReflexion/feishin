@@ -79,12 +79,12 @@
 }
 
 .name {
-    font-family: var(--theme-font-serif);
+    font-family: var(--theme-font-heading);
     font-size: 27px;
     font-weight: 400;
     line-height: 1.14;
     color: #fff3dd;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.01em;
 }
 
 .count {

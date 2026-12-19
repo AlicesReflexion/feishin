@@ -6,6 +6,7 @@ export type Font = {
 };
 
 export const FONT_OPTIONS: Font[] = [
+    { label: 'IBM Plex Sans', value: 'IBM Plex Sans' },
     { label: 'Inter', value: 'Inter' },
     { label: 'Poppins', value: 'Poppins' },
 ];

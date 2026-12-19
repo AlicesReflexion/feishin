@@ -264,9 +264,9 @@ const AlbumArtistDetailRoute = () => {
                     )}
                     {related.length > 0 && (
                         <div className={styles.kin}>
-                            <span className={styles.kinLabel}>
+                            <h2 className={styles.kinLabel}>
                                 {t('page.albumArtistDetail.relatedArtists')}
-                            </span>
+                            </h2>
                             {related.map((similar) => (
                                 <Link
                                     className={styles.kinArtist}

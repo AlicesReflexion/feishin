@@ -103,7 +103,7 @@ const HeaderPlayButton = ({
 
 const Title = ({ children, order = 1 }: TitleProps) => {
     return (
-        <TextTitle fw={700} order={order as any} overflow="hidden">
+        <TextTitle order={order as any} overflow="hidden">
             {children}
         </TextTitle>
     );

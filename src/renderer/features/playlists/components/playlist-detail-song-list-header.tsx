@@ -219,13 +219,14 @@ export const PlaylistDetailSongListHeader = ({
                         {playlistDescription ? (
                             <Spoiler
                                 hideLabel={<></>}
-                                maxHeight={16}
+                                maxHeight={24}
                                 showLabel={<></>}
                                 style={{ marginBottom: 0 }}
                             >
                                 <Text
-                                    isMuted
-                                    size="sm"
+                                    ff="var(--theme-font-body)"
+                                    lh="24px"
+                                    size="lg"
                                     style={{
                                         maxWidth: '100%',
                                         whiteSpace: 'pre-wrap',

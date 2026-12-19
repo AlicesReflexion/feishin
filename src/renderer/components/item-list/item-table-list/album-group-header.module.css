@@ -73,7 +73,10 @@
     overflow: hidden;
     -webkit-line-clamp: 3;
     line-clamp: 3;
+    font-family: var(--theme-font-heading);
+    font-size: var(--theme-font-size-xl);
     font-weight: 500;
+    line-height: 1.25;
     overflow-wrap: anywhere;
     white-space: normal;
     -webkit-box-orient: vertical;
