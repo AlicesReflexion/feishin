@@ -4,11 +4,13 @@ import { shallow } from 'zustand/shallow';
 
 import { normalizeServerUrl } from '/@/renderer/features/action-required/utils/server-lock';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
+import { usePageHistory } from '/@/renderer/router/page-history';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore, useAuthStoreActions } from '/@/renderer/store';
 import { ServerType } from '/@/shared/types/domain-types';
 
 export const AppOutlet = () => {
+    usePageHistory();
     const currentServer = useAuthStore(
         (state) =>
             state.currentServer

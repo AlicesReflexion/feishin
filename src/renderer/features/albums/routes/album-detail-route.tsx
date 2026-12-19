@@ -16,6 +16,7 @@ import { ContextMenuController } from '/@/renderer/features/context-menu/context
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { DetailBackButton } from '/@/renderer/features/shared/components/walnut/detail-back-button';
 import {
     plainBiography,
     WalnutBiography,
@@ -227,12 +228,7 @@ const AlbumDetailRoute = () => {
             <div className={styles.layout} ref={previewTarget}>
                 <NativeScrollArea noHeader style={{ flex: 1, height: '100%', minWidth: 0 }}>
                     <div className={walnut.page}>
-                        <div className={walnut.crumb}>
-                            <Link to={AppRoute.LIBRARY_ALBUMS}>
-                                <Icon icon="arrowLeftS" size={15} />
-                                {t('page.albumList.title')}
-                            </Link>
-                        </div>
+                        <DetailBackButton fallback={AppRoute.LIBRARY_ALBUMS} title={album.name} />
                         <div className={styles.intro}>
                             <div className={styles.coverColumn}>
                                 <div className={styles.cover}>

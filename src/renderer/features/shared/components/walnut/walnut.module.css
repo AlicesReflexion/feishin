@@ -82,6 +82,7 @@
     display: inline-flex;
     gap: 8px;
     align-items: center;
+    min-width: 0;
     min-height: 36px;
     padding: 6px 14px 6px 10px;
     margin-left: -10px;
@@ -247,6 +248,7 @@
     box-shadow: 0 10px 24px rgb(21 13 9 / 34%);
 }
 
+.crumb-label,
 .tile-title,
 .tile-subtitle,
 .artist-name {

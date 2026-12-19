@@ -20,6 +20,7 @@ import { useLibraryFavorites } from '/@/renderer/features/shared/components/waln
 import { artistPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
+import { usePageHistory } from '/@/renderer/router/page-history';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
@@ -39,6 +40,9 @@ const Crumb = ({ albumArtistId, artistId, serverId }: CrumbProps) => {
         ...artistsQueries.albumArtistDetail({ query: { id: id ?? '' }, serverId }),
         enabled: !!id,
     });
+    usePageHistory(
+        artist.data ? t('page.albumList.artistAlbums', { artist: artist.data.name }) : undefined,
+    );
 
     return (
         <div className={walnut.crumb}>

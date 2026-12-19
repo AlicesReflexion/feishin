@@ -19,6 +19,7 @@ import { useUpdatePlaylist } from '/@/renderer/features/playlists/mutations/upda
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { ListWithSidebarContainer } from '/@/renderer/features/shared/components/list-with-sidebar-container';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { usePageHistory } from '/@/renderer/router/page-history';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     PlaylistTarget,
@@ -80,6 +81,7 @@ const PlaylistDetailSongListRoute = () => {
     const detailQuery = useSuspenseQuery({
         ...playlistsQueries.detail({ query: { id: playlistId }, serverId: server?.id }),
     });
+    usePageHistory(detailQuery.data.name);
     const updatePlaylistMutation = useUpdatePlaylist({});
     const [mode, setMode] = useState<'edit' | 'view'>('view');
     const queryEditorRef = useRef<PlaylistQueryEditorRef>(null);

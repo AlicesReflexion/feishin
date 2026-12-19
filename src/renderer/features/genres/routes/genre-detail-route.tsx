@@ -17,6 +17,7 @@ import { genresQueries } from '/@/renderer/features/genres/api/genres-api';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
+import { usePageHistory } from '/@/renderer/router/page-history';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
@@ -52,6 +53,7 @@ const GenreDetailRoute = () => {
     const fallbackName =
         server?.type === ServerType.SUBSONIC ? genreId : t('entity.genre', { count: 1 });
     const name = genres.data?.items.find((genre) => genre.id === genreId)?.name;
+    usePageHistory(name ?? fallbackName);
 
     const filters = useMemo(() => ({ genreIds: [genreId] }), [genreId]);
 
