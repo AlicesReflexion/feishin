@@ -112,7 +112,11 @@ export const MobilePlayerbar = () => {
                                                     ? currentStationArt?.imageId
                                                     : currentSong.imageId
                                             }
-                                            itemType={LibraryItem.SONG}
+                                            itemType={
+                                                isRadioActive
+                                                    ? LibraryItem.RADIO_STATION
+                                                    : LibraryItem.SONG
+                                            }
                                             thumbHash={isRadioActive ? null : currentSong.thumbHash}
                                             type="table"
                                         />

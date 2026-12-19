@@ -18,6 +18,7 @@ import {
     useSettingsStore,
 } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
+import { albumArtProps, hasAlbumArt } from '/@/shared/components/image/album-art';
 import { BaseImage, ImageProps } from '/@/shared/components/image/image';
 import { useImageHashUrl } from '/@/shared/hooks/use-image-hash-url';
 import { ExplicitStatus, ImageRequest, LibraryItem } from '/@/shared/types/domain-types';
@@ -47,6 +48,7 @@ const BaseItemImage = (
         blurHash?: null | string;
         dominantColor?: null | string;
         explicitStatus?: ExplicitStatus | null;
+        framed?: boolean;
         id?: null | string;
         itemType: LibraryItem;
         serverId?: null | string;
@@ -61,6 +63,8 @@ const BaseItemImage = (
         blurHash,
         dominantColor,
         explicitStatus,
+        framed,
+        imageContainerProps,
         serverId,
         size,
         src,
@@ -85,6 +89,11 @@ const BaseItemImage = (
     return (
         <BaseImage
             hashUrl={hashUrl}
+            imageContainerProps={
+                !framed && hasAlbumArt(props.itemType)
+                    ? albumArtProps(props.id || src, imageContainerProps)
+                    : imageContainerProps
+            }
             imageRequest={imageRequest}
             isExplicit={isExplicit}
             overlay={

@@ -2,17 +2,19 @@ import { Image } from '@mantine/core';
 import { ReactNode, useMemo } from 'react';
 
 import { Flex } from '/@/shared/components/flex/flex';
+import { albumArtProps } from '/@/shared/components/image/album-art';
 import { useNativeImage } from '/@/shared/components/image/use-native-image';
 import { useInViewport } from '/@/shared/hooks/use-in-viewport';
 
 interface ThumbnailProps {
+    albumArt?: boolean;
     fallbackIcon?: ReactNode;
     onError?: () => void;
     size?: number;
     src: null | string;
 }
 
-export const Thumbnail = ({ fallbackIcon, onError, size = 48, src }: ThumbnailProps) => {
+export const Thumbnail = ({ albumArt, fallbackIcon, onError, size = 48, src }: ThumbnailProps) => {
     const { inViewport, ref } = useInViewport<HTMLDivElement>();
 
     // Queue/track/album/playlist rows are virtualized and recycle their DOM
@@ -70,7 +72,9 @@ export const Thumbnail = ({ fallbackIcon, onError, size = 48, src }: ThumbnailPr
                     // CSS specificity) — without this the thumbnail
                     // stretched to fill the whole row. Setting size here, as
                     // an inline style, wins reliably.
-                    style={{ height: size, width: size }}
+                    {...albumArtProps(albumArt ? src : null, {
+                        style: { height: size, width: size },
+                    })}
                 />
             )}
         </div>

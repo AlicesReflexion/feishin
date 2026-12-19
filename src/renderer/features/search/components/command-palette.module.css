@@ -112,8 +112,11 @@
     flex: none;
     width: 48px;
     height: 48px;
-    overflow: hidden;
     border-radius: 5px;
+}
+
+.art > div {
+    border-radius: inherit;
 }
 
 .art.round {

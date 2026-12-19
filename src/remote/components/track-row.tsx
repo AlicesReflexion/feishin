@@ -33,6 +33,7 @@ export const TrackRow = ({
         <div {...ariaAttributes} style={style}>
             <ListRow {...longPress}>
                 <Thumbnail
+                    albumArt
                     fallbackIcon={<Icon icon="emptySongImage" size={18} />}
                     src={track.imageUrl}
                 />

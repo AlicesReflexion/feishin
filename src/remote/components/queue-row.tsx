@@ -126,6 +126,7 @@ export const QueueRow = ({
                             )}
                         </div>
                         <Thumbnail
+                            albumArt
                             fallbackIcon={<Icon icon="emptySongImage" size={18} />}
                             src={item.imageUrl}
                         />

@@ -71,6 +71,7 @@ import { useSettingsStore, useShowFavorites, useShowRatings } from '/@/renderer/
 import { formatDurationString, formatPartialIsoDateUTC } from '/@/renderer/utils';
 import { SEPARATOR_STRING } from '/@/shared/api/utils';
 import { ExplicitIndicator } from '/@/shared/components/explicit-indicator/explicit-indicator';
+import { albumArtProps } from '/@/shared/components/image/album-art';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { useDoubleClick } from '/@/shared/hooks/use-double-click';
 import { useFocusWithin } from '/@/shared/hooks/use-focus-within';
@@ -553,7 +554,9 @@ const MetadataSection = memo(
                     ref={dragRef ?? undefined}
                 >
                     <Link
-                        className={styles.imageWrapper}
+                        {...albumArtProps(item.imageId || item.id, {
+                            className: styles.imageWrapper,
+                        })}
                         draggable={false}
                         onDragStart={handleLinkDragStart}
                         onMouseEnter={() => setIsImageHovered(true)}
@@ -568,6 +571,7 @@ const MetadataSection = memo(
                             className={styles.image}
                             dominantColor={item.dominantColor}
                             explicitStatus={item.explicitStatus}
+                            framed
                             id={item.imageId}
                             itemType={item._itemType}
                             serverId={item._serverId}

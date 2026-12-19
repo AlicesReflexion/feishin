@@ -238,6 +238,7 @@ const AlbumDetailRoute = () => {
                                         enableViewport={false}
                                         explicitStatus={album.explicitStatus}
                                         fetchPriority="high"
+                                        framed
                                         id={album.imageId}
                                         itemType={LibraryItem.ALBUM}
                                         serverId={album._serverId}

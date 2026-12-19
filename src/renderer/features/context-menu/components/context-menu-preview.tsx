@@ -5,6 +5,7 @@ import styles from './context-menu-preview.module.css';
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { useImagePlaceholderPriority } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
+import { albumArtProps, hasAlbumArt } from '/@/shared/components/image/album-art';
 import { Text } from '/@/shared/components/text/text';
 import { useImageHashUrl } from '/@/shared/hooks/use-image-hash-url';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -79,16 +80,16 @@ export const ContextMenuPreview = ({ items, itemType }: ContextMenuPreviewProps)
                 <div className={styles.content}>
                     {itemImage || hashUrl ? (
                         <div
-                            className={styles.imageContainer}
-                            style={
-                                hashUrl
+                            {...albumArtProps(hasAlbumArt(itemType) ? itemImage : null, {
+                                className: styles.imageContainer,
+                                style: hashUrl
                                     ? {
                                           backgroundImage: `url(${hashUrl})`,
                                           backgroundPosition: 'center',
                                           backgroundSize: 'cover',
                                       }
-                                    : undefined
-                            }
+                                    : undefined,
+                            })}
                         >
                             {itemImage ? (
                                 <img alt={itemName} className={styles.image} src={imageUrl} />

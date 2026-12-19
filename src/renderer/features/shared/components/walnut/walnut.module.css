@@ -213,21 +213,28 @@
 .avatar {
     display: block;
     aspect-ratio: 1;
-    overflow: hidden;
-    transition:
-        translate 0.2s ease-out,
-        box-shadow 0.2s ease-out;
 }
 
 .cover {
-    content-visibility: var(--album-cover-visibility, visible);
+    --album-shadow: 0 9px 23px rgb(16 9 0 / 25%);
+    --album-shadow-raised: 0 14px 28px rgb(16 9 0 / 34%);
+
     border-radius: 8px;
-    box-shadow: 0 9px 23px rgb(16 9 0 / 25%);
+}
+
+.cover > div,
+.song-cover > div {
+    content-visibility: var(--album-cover-visibility, visible);
+    border-radius: inherit;
 }
 
 .avatar {
+    overflow: hidden;
     border-radius: 50%;
     box-shadow: 0 6px 18px rgb(21 13 9 / 24%);
+    transition:
+        translate 0.2s ease-out,
+        box-shadow 0.2s ease-out;
 }
 
 .cover img,
@@ -235,17 +242,9 @@
     border-radius: 0;
 }
 
-.tile:hover .cover,
-.artist:hover .avatar {
-    translate: 0 -4px;
-}
-
-.tile:hover .cover {
-    box-shadow: 0 14px 28px rgb(16 9 0 / 34%);
-}
-
 .artist:hover .avatar {
     box-shadow: 0 10px 24px rgb(21 13 9 / 34%);
+    translate: 0 -4px;
 }
 
 .crumb-label,
@@ -347,16 +346,7 @@
     flex: none;
     width: 48px;
     height: 48px;
-    overflow: hidden;
     border-radius: 5px;
-    transition:
-        translate 0.18s ease-out,
-        box-shadow 0.18s ease-out;
-}
-
-.song-row:hover .song-cover {
-    box-shadow: 0 2px 6px rgb(16 9 0 / 28%);
-    translate: 0 -1px;
 }
 
 .song-cover img {
@@ -715,9 +705,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .cover,
-    .avatar,
-    .song-cover {
+    .avatar {
         transition: none;
     }
 }

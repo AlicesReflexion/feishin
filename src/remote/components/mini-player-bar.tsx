@@ -36,6 +36,7 @@ export const MiniPlayerBar = () => {
         // propagation so tapping a control doesn't also navigate home.
         <div className={styles.bar} onClick={() => navigate('/')}>
             <Thumbnail
+                albumArt={!radioStatus.isActive}
                 fallbackIcon={
                     <Icon icon={radioStatus.isActive ? 'emptyImage' : 'emptySongImage'} size={16} />
                 }

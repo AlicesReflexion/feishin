@@ -43,6 +43,7 @@ import { SEPARATOR_STRING } from '/@/shared/api/utils';
 import { ExplicitIndicator } from '/@/shared/components/explicit-indicator/explicit-indicator';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
+import { albumArtProps, hasAlbumArt } from '/@/shared/components/image/album-art';
 import { Separator } from '/@/shared/components/separator/separator';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Text } from '/@/shared/components/text/text';
@@ -311,8 +312,8 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
         }
     };
 
-    const imageContainerClassName = clsx(styles.imageContainer, {
-        [styles.isRound]: isRound,
+    const imageFrame = albumArtProps(hasAlbumArt(itemType) ? data.imageId || data.id : null, {
+        className: clsx(styles.imageContainer, { [styles.isRound]: isRound }),
     });
 
     const isFavorite = 'userFavorite' in data && (data as { userFavorite: boolean }).userFavorite;
@@ -344,6 +345,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
                     enableViewport={enableImageViewport}
                     explicitStatus={'explicitStatus' in data && data ? data.explicitStatus : null}
                     fetchPriority={imageFetchPriority}
+                    framed
                     id={(data as { imageId?: string })?.imageId}
                     itemType={itemType}
                     src={(data as { imageUrl?: string })?.imageUrl}
@@ -372,7 +374,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
 
     return enableNavigation && navigationPath && (imageAsLink ?? !internalState) ? (
         <Link
-            className={imageContainerClassName}
+            {...imageFrame}
             draggable={false}
             onClick={handleImageClick}
             onContextMenu={handleContextMenu}
@@ -387,7 +389,7 @@ const ItemCardStandardImageArea = memo(function ItemCardStandardImageArea({
         </Link>
     ) : (
         <div
-            className={imageContainerClassName}
+            {...imageFrame}
             onClick={handleImageClick}
             onContextMenu={handleContextMenu}
             onMouseEnter={handleMouseEnter}
@@ -456,8 +458,8 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
         }
     };
 
-    const imageContainerClassName = clsx(styles.imageContainer, {
-        [styles.isRound]: isRound,
+    const imageFrame = albumArtProps(hasAlbumArt(itemType) ? data.imageId || data.id : null, {
+        className: clsx(styles.imageContainer, { [styles.isRound]: isRound }),
     });
 
     const isFavorite = 'userFavorite' in data && (data as { userFavorite: boolean }).userFavorite;
@@ -491,6 +493,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
                     enableViewport={enableImageViewport}
                     explicitStatus={'explicitStatus' in data && data ? data.explicitStatus : null}
                     fetchPriority={imageFetchPriority}
+                    framed
                     id={data?.imageId}
                     itemType={itemType}
                     src={(data as Album | AlbumArtist | Playlist | Song)?.imageUrl}
@@ -534,7 +537,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
 
     return enableNavigation && navigationPath && (imageAsLink ?? !internalState) ? (
         <Link
-            className={imageContainerClassName}
+            {...imageFrame}
             draggable={false}
             onClick={handleImageClick}
             onContextMenu={handleContextMenu}
@@ -549,7 +552,7 @@ const CompactItemCardImageArea = memo(function CompactItemCardImageArea({
         </Link>
     ) : (
         <div
-            className={imageContainerClassName}
+            {...imageFrame}
             onClick={handleImageClick}
             onContextMenu={handleContextMenu}
             onMouseEnter={handleMouseEnter}

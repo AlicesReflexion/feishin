@@ -1,0 +1,23 @@
+.artwork {
+    box-shadow: var(--album-shadow, 0 3px 8px rgb(16 9 0 / 20%));
+    transform: var(--album-pose);
+    transition:
+        transform 0.32s cubic-bezier(0.22, 0.76, 0.24, 1),
+        box-shadow 0.32s cubic-bezier(0.22, 0.76, 0.24, 1);
+}
+
+/* Keep the hit area stationary while the cover moves. */
+:is(a, button):is(:hover, :focus-visible) .artwork,
+[role='option'][aria-selected='true'] .artwork,
+:hover > .artwork:only-child,
+.artwork:hover {
+    box-shadow: var(--album-shadow-raised, 0 8px 14px rgb(16 9 0 / 30%));
+    transform: translate(0, -4px) rotate(0deg);
+    transition-duration: 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .artwork {
+        transition: none;
+    }
+}

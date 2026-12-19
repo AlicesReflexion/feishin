@@ -109,17 +109,12 @@ div.home-page {
 }
 
 .played .sleeve {
-    box-shadow:
+    --album-shadow:
         0 8px 17px rgb(11 6 5 / 27%),
         0 0 0 1px color-mix(in srgb, var(--amber) 14%, transparent);
-    transition: translate 0.2s ease-out;
-}
-
-.played-grid .played:is(:hover, :focus-visible) .sleeve {
-    box-shadow:
-        0 10px 19px rgb(8 4 2 / 33%),
+    --album-shadow-raised:
+        0 14px 23px rgb(8 4 2 / 33%),
         0 0 0 1px color-mix(in srgb, var(--tint) 42%, transparent);
-    translate: 0 -2px;
 }
 
 .caption {
@@ -306,14 +301,11 @@ div.home-page {
     flex: none;
     width: 60px;
     height: 60px;
-    overflow: hidden;
     border-radius: 5px;
-    transition: transform 0.18s ease-out;
 }
 
-.compact:is(:hover, :focus-visible) .compact-cover {
-    box-shadow: 0 6px 16px rgb(16 9 0 / 28%);
-    transform: translateY(-1px);
+.compact-cover > div {
+    border-radius: inherit;
 }
 
 .compact-cover img {
@@ -356,22 +348,15 @@ div.home-page {
     .played-head::before,
     .section-head::before,
     .played::before,
-    .played .sleeve,
     .caption::before,
     .compact::before,
     .album-title,
-    .section-chevron,
-    .compact-cover {
+    .section-chevron {
         transition: none;
     }
 
-    .played-grid .played:is(:hover, :focus-visible) .sleeve,
     .section-link:is(:hover, :focus-visible) .section-chevron {
         translate: none;
-    }
-
-    .compact:is(:hover, :focus-visible) .compact-cover {
-        transform: none;
     }
 
     .spinning svg {

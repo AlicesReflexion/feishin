@@ -6,6 +6,7 @@ import styles from './drag-preview.module.css';
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { useImagePlaceholderPriority } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
+import { albumArtProps, hasAlbumArt } from '/@/shared/components/image/album-art';
 import { useImageHashUrl } from '/@/shared/hooks/use-image-hash-url';
 import { LibraryItem } from '/@/shared/types/domain-types';
 import { DragData, DragTarget } from '/@/shared/types/drag-and-drop';
@@ -34,8 +35,9 @@ export const DragPreview = memo(({ data }: DragPreviewProps) => {
     const folderName = data.type === DragTarget.SIDEBAR_PLAYLIST_FOLDER ? data.id[0] : undefined;
     const itemName = folderName || (firstItem ? getItemName(firstItem) : 'Item');
 
+    const imageId = (firstItem as { imageId?: string })?.imageId;
     const itemImage = useItemImageUrl({
-        id: (firstItem as { imageId: string })?.imageId,
+        id: imageId,
         itemType: data.itemType || LibraryItem.SONG,
         type: 'table',
     });
@@ -62,16 +64,16 @@ export const DragPreview = memo(({ data }: DragPreviewProps) => {
                 <div className={styles.content}>
                     {itemImage || hashUrl ? (
                         <div
-                            className={styles['image-container']}
-                            style={
-                                hashUrl
+                            {...albumArtProps(hasAlbumArt(data.itemType) ? imageId : null, {
+                                className: styles['image-container'],
+                                style: hashUrl
                                     ? {
                                           backgroundImage: `url(${hashUrl})`,
                                           backgroundPosition: 'center',
                                           backgroundSize: 'cover',
                                       }
-                                    : undefined
-                            }
+                                    : undefined,
+                            })}
                         >
                             {itemImage ? (
                                 <img alt={itemName} className={styles.image} src={itemImage} />

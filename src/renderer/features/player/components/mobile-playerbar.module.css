@@ -14,7 +14,6 @@
     gap: var(--theme-spacing-sm);
     align-items: center;
     min-width: 0;
-    overflow: hidden;
 }
 
 .image-wrapper {
@@ -29,9 +28,12 @@
     position: relative;
     width: 60px;
     height: 60px;
-    overflow: hidden;
     cursor: pointer;
     border-radius: 4px;
+}
+
+.image > div {
+    border-radius: inherit;
 }
 
 .playerbar-image {

@@ -97,6 +97,9 @@
 }
 
 .image {
+    --album-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+    --album-shadow-raised: 0 13px 29px rgb(0 0 0 / 38%);
+
     position: relative;
     width: 100%;
     max-width: 400px;
@@ -104,7 +107,7 @@
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: 12px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+    box-shadow: var(--album-shadow);
 }
 
 .image-native-aspect-ratio {

@@ -3,6 +3,8 @@ import clsx from 'clsx';
 import styles from './player-image.module.css';
 
 import { useSend } from '/@/remote/store';
+import { useRadioStatus } from '/@/remote/store/library';
+import { albumArtProps } from '/@/shared/components/image/album-art';
 
 interface PlayerImageProps {
     className?: string;
@@ -10,6 +12,7 @@ interface PlayerImageProps {
 }
 export const PlayerImage = ({ className, src }: PlayerImageProps) => {
     const send = useSend();
+    const { isActive } = useRadioStatus();
 
     // `src` already IS the "public" URL, same mechanism tracks/albums/
     // playlists use — it's built with `getItemImageUrl({ useRemoteUrl: true
@@ -25,7 +28,9 @@ export const PlayerImage = ({ className, src }: PlayerImageProps) => {
     // without configuring/verifying remoteUrl reachability instead.
     return (
         <img
-            className={clsx(styles.container, className)}
+            {...albumArtProps(isActive ? null : src, {
+                className: clsx(styles.container, className),
+            })}
             onError={() => send({ event: 'proxy' })}
             src={src?.replaceAll(/&(size|width|height)=\d+/g, '')}
         />

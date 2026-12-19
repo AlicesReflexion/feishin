@@ -33,6 +33,7 @@ export const AlbumRow = ({
         <div {...ariaAttributes} style={style}>
             <ListRow {...longPress}>
                 <Thumbnail
+                    albumArt
                     fallbackIcon={<Icon icon="emptyAlbumImage" size={18} />}
                     src={album.imageUrl}
                 />
