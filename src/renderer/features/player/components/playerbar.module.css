@@ -137,11 +137,8 @@
     flex: none;
     width: 55px;
     height: 55px;
+    overflow: hidden;
     border-radius: 5px;
-}
-
-.now-image > div {
-    border-radius: inherit;
 }
 
 .now-image img {

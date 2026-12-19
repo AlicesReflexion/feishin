@@ -3,16 +3,15 @@ import clsx from 'clsx';
 import styles from './player-image.module.css';
 
 import { useSend } from '/@/remote/store';
-import { useRadioStatus } from '/@/remote/store/library';
 import { albumArtProps } from '/@/shared/components/image/album-art';
 
 interface PlayerImageProps {
     className?: string;
     src?: null | string;
+    tilt?: boolean;
 }
-export const PlayerImage = ({ className, src }: PlayerImageProps) => {
+export const PlayerImage = ({ className, src, tilt }: PlayerImageProps) => {
     const send = useSend();
-    const { isActive } = useRadioStatus();
 
     // `src` already IS the "public" URL, same mechanism tracks/albums/
     // playlists use — it's built with `getItemImageUrl({ useRemoteUrl: true
@@ -28,7 +27,7 @@ export const PlayerImage = ({ className, src }: PlayerImageProps) => {
     // without configuring/verifying remoteUrl reachability instead.
     return (
         <img
-            {...albumArtProps(isActive ? null : src, {
+            {...albumArtProps(tilt ? src : null, {
                 className: clsx(styles.container, className),
             })}
             onError={() => send({ event: 'proxy' })}

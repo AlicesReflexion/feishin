@@ -18,7 +18,6 @@ import {
 } from '/@/renderer/store';
 import { Center } from '/@/shared/components/center/center';
 import { Icon } from '/@/shared/components/icon/icon';
-import { albumArtProps } from '/@/shared/components/image/album-art';
 import { PlaybackSelectors } from '/@/shared/constants/playback-selectors';
 import { useSetState } from '/@/shared/hooks/use-set-state';
 import { ExplicitStatus, LibraryItem } from '/@/shared/types/domain-types';
@@ -174,11 +173,9 @@ export const MobileFullscreenPlayerAlbumArt = () => {
     return (
         <div className={styles.imageContainer} ref={mainImageRef}>
             <div
-                {...albumArtProps(isRadioActive ? null : currentSong?.imageId, {
-                    className: clsx(styles.image, {
-                        [styles.imageNativeAspectRatio]:
-                            useImageAspectRatio && (isRadioActive || currentImageUrl),
-                    }),
+                className={clsx(styles.image, {
+                    [styles.imageNativeAspectRatio]:
+                        useImageAspectRatio && (isRadioActive || currentImageUrl),
                 })}
             >
                 <AnimatePresence initial={false} mode="sync">

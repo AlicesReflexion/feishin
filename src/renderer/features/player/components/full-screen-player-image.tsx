@@ -24,7 +24,6 @@ import { Badge } from '/@/shared/components/badge/badge';
 import { Center } from '/@/shared/components/center/center';
 import { Flex } from '/@/shared/components/flex/flex';
 import { Icon } from '/@/shared/components/icon/icon';
-import { albumArtProps } from '/@/shared/components/image/album-art';
 import { useSetState } from '/@/shared/hooks/use-set-state';
 import { ExplicitStatus, LibraryItem } from '/@/shared/types/domain-types';
 
@@ -196,7 +195,7 @@ export const FullScreenPlayerImage = () => {
     useLayoutEffect(() => {
         const updateImageContainerWidth = () => {
             if (mainImageRef.current) {
-                const width = mainImageRef.current.offsetWidth;
+                const width = mainImageRef.current.getBoundingClientRect().width;
                 setImageContainerWidth(width);
             }
         };
@@ -210,7 +209,7 @@ export const FullScreenPlayerImage = () => {
     useLayoutEffect(() => {
         const updateImageContainerWidth = () => {
             if (mainImageRef.current) {
-                const width = mainImageRef.current.offsetWidth;
+                const width = mainImageRef.current.getBoundingClientRect().width;
                 setImageContainerWidth(width);
             }
         };
@@ -269,14 +268,12 @@ export const FullScreenPlayerImage = () => {
             w="100%"
         >
             <div
+                className={styles.imageContainer}
                 ref={mainImageRef}
-                {...albumArtProps(isRadioActive ? null : currentSong?.imageId, {
-                    className: styles.imageContainer,
-                    style: {
-                        marginBottom: showMetadata ? '2rem' : undefined,
-                        maxHeight: `${coverArtSize}%`,
-                    },
-                })}
+                style={{
+                    marginBottom: showMetadata ? '2rem' : undefined,
+                    maxHeight: `${coverArtSize}%`,
+                }}
             >
                 <AnimatePresence initial={false} mode="sync">
                     {!isRadioActive && imageState.current === 0 && (

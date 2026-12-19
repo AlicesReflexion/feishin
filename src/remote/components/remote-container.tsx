@@ -77,7 +77,11 @@ export const RemoteContainer = () => {
                 type="button"
             >
                 {artworkSrc ? (
-                    <PlayerImage className={playerImageStyles.hero} src={artworkSrc} />
+                    <PlayerImage
+                        className={playerImageStyles.hero}
+                        src={artworkSrc}
+                        tilt={!radioStatus.isActive}
+                    />
                 ) : (
                     <Flex
                         align="center"

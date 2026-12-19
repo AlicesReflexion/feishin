@@ -107,6 +107,7 @@ export const MobilePlayerbar = () => {
                                                     : currentSong.explicitStatus
                                             }
                                             fetchPriority="high"
+                                            framed
                                             id={
                                                 isRadioActive
                                                     ? currentStationArt?.imageId
