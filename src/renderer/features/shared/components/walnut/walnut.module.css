@@ -17,7 +17,8 @@
 }
 
 .title,
-.heading {
+.heading,
+.serif-heading {
     margin: 0;
     font-family: var(--theme-font-heading);
     font-weight: 400;
@@ -30,10 +31,15 @@
     letter-spacing: -0.015em;
 }
 
-.heading {
+.heading,
+.serif-heading {
     font-size: clamp(24px, 2.5vw, 32px);
     line-height: 1.2;
     letter-spacing: -0.01em;
+}
+
+.serif-heading {
+    font-family: var(--theme-font-heading-serif);
 }
 
 .pagehead {
@@ -260,6 +266,7 @@
 
 .tile-title,
 .artist-name {
+    font-family: var(--theme-font-heading-serif);
     font-size: 20px;
     font-weight: 500;
     line-height: 1.2;
@@ -267,7 +274,6 @@
 
 .tile-title {
     margin: 11px 0 2px;
-    font-family: var(--theme-font-heading-serif);
     transition: color 0.16s ease-out;
 }
 
@@ -278,7 +284,6 @@
 
 .artist-name {
     margin-top: 12px;
-    font-family: var(--theme-font-heading);
     text-align: center;
     transition: color 0.16s ease-out;
 }

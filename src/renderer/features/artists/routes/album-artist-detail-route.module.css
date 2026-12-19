@@ -135,7 +135,7 @@
 
 .kin-label {
     margin: 0;
-    font-family: var(--theme-font-heading);
+    font-family: var(--theme-font-heading-serif);
     font-size: 22px;
     font-weight: 500;
     color: var(--theme-colors-foreground-muted);

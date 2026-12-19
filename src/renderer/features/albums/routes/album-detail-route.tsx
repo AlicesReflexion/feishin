@@ -163,7 +163,7 @@ const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
 
     return (
         <section className={styles.moreFrom}>
-            <h2 className={`${walnut.heading} ${styles.moreHead}`}>
+            <h2 className={`${walnut.serifHeading} ${styles.moreHead}`}>
                 <Link className={styles.moreLink} to={artistPath(artist.id)}>
                     {artist.name
                         ? t('page.albumDetail.moreFromGeneric', { item: artist.name })

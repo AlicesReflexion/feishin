@@ -243,11 +243,11 @@ const AlbumArtistDetailRoute = () => {
                             )}
                         </div>
                     </div>
-                    <h2 className={walnut.heading}>{t('entity.album', { count: 2 })}</h2>
+                    <h2 className={walnut.serifHeading}>{t('entity.album', { count: 2 })}</h2>
                     {discography}
                     {appearsOn.length > 0 && (
                         <>
-                            <h2 className={walnut.heading}>
+                            <h2 className={walnut.serifHeading}>
                                 {t('page.albumArtistDetail.appearsOn')}
                             </h2>
                             <div className={styles.discography}>
