@@ -185,6 +185,20 @@ button {
     font-display: swap;
 }
 
+/* IZUMOJI Rangai is installed locally. Bundling it requires separate permission. */
+@font-face {
+    font-family: 'IZUMOJI Rangai';
+    src: local('IzumojiRangai-Regular'), local('IZUMOJI Rangai'), local('IZUMOJI 欄外');
+}
+
+@font-face {
+    font-family: 'IZUMOJI Rangai';
+    src: local('IzumojiRangai-Regular'), local('IZUMOJI Rangai'), local('IZUMOJI 欄外');
+    unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+        U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
+    size-adjust: 88%;
+}
+
 @font-face {
     font-family: 'EB Garamond';
     font-weight: 400 800;
@@ -322,7 +336,7 @@ button {
     --theme-content-font-family: var(--theme-ui-font, 'IBM Plex Sans'), 'IBM Plex Sans JP',
         'Noto Sans JP', 'Noto Sans Hebrew', sans-serif;
     --theme-font-body: 'Noto Serif JP', 'Noto Sans Hebrew', serif;
-    --theme-font-heading: 'Shippori Mincho', 'EB Garamond', var(--theme-font-body);
+    --theme-font-heading: 'IZUMOJI Rangai', 'Shippori Mincho', 'EB Garamond', var(--theme-font-body);
     --theme-background-noise: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIiB4PSIwIiB5PSIwIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjc1IiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPjwvZmlsdGVyPjxwYXRoIGZpbHRlcj0idXJsKCNhKSIgb3BhY2l0eT0iLjA1IiBkPSJNMCAwaDMwMHYzMDBIMHoiLz48L3N2Zz4=');
     --theme-fullscreen-player-text-shadow: black 0px 0px 10px;
     --theme-font-size-xs: var(--mantine-font-size-xs);
