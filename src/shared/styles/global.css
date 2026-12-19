@@ -336,7 +336,8 @@ button {
     --theme-content-font-family: var(--theme-ui-font, 'IBM Plex Sans'), 'IBM Plex Sans JP',
         'Noto Sans JP', 'Noto Sans Hebrew', sans-serif;
     --theme-font-body: 'Noto Serif JP', 'Noto Sans Hebrew', serif;
-    --theme-font-heading: 'IZUMOJI Rangai', 'Shippori Mincho', 'EB Garamond', var(--theme-font-body);
+    --theme-font-heading-serif: 'Shippori Mincho', 'EB Garamond', var(--theme-font-body);
+    --theme-font-heading: 'IZUMOJI Rangai', var(--theme-font-heading-serif);
     --theme-background-noise: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIiB4PSIwIiB5PSIwIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjc1IiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPjwvZmlsdGVyPjxwYXRoIGZpbHRlcj0idXJsKCNhKSIgb3BhY2l0eT0iLjA1IiBkPSJNMCAwaDMwMHYzMDBIMHoiLz48L3N2Zz4=');
     --theme-fullscreen-player-text-shadow: black 0px 0px 10px;
     --theme-font-size-xs: var(--mantine-font-size-xs);

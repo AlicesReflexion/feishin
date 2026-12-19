@@ -260,7 +260,6 @@
 
 .tile-title,
 .artist-name {
-    font-family: var(--theme-font-heading);
     font-size: 20px;
     font-weight: 500;
     line-height: 1.2;
@@ -268,6 +267,7 @@
 
 .tile-title {
     margin: 11px 0 2px;
+    font-family: var(--theme-font-heading-serif);
     transition: color 0.16s ease-out;
 }
 
@@ -278,6 +278,7 @@
 
 .artist-name {
     margin-top: 12px;
+    font-family: var(--theme-font-heading);
     text-align: center;
     transition: color 0.16s ease-out;
 }
