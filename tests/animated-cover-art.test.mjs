@@ -78,7 +78,6 @@ class FakeVideo extends EventTarget {
 const createSlot = () => ({
     append(video) {
         this.moveBefore(video);
-        void video.play();
     },
     closest() {
         return this.tile;
@@ -159,13 +158,18 @@ test('grid videos share slots, play twice before rotating and release their deco
     slots[0].video.dispatchEvent(new Event('error'));
     await Promise.resolve();
     assert.deepEqual(loaded(), [1, 2, 3, 4, 5, 6]);
+    advance(1);
     setHidden(true);
     assert.ok(slots[1].video.paused);
     slots[1].video.blocked = true;
     setHidden(false);
+    // One at a time
+    assert.equal(slots[2].video.paused, false);
+    assert.equal(slots[3].video.paused, true);
+    advance(6);
     await Promise.resolve();
     assert.equal(slots[1].video, undefined);
-    assert.equal(slots[2].video.paused, false);
+    assert.equal(slots[3].video.paused, false);
     setHidden(true);
     t.mock.timers.tick(15000);
     assert.deepEqual(loaded(), []);
@@ -201,6 +205,9 @@ test('a borrowed video moves between covers without a second one starting', asyn
     loan.end(source);
     assert.equal(target.video, video);
     assert.equal(target.dataset.playing, 'true');
+    // The rest leaves the landing frame alone
+    assert.equal(other.video.paused, true);
+    advance(1);
     assert.equal(other.video.paused, false);
 
     // Dropped when the cover it should land on is gone
@@ -227,8 +234,8 @@ test('overlapping loans keep both borrowed videos playing and the rest still', a
     one.end(target);
     assert.equal(one.video.paused, true);
     two.end(second);
-    assert.equal(one.video.paused, false);
     advance(6);
+    assert.equal(one.video.paused, false);
     assert.equal(target.video, one.video);
     assert.equal(second.video, two.video);
     assert.equal(first.video.src, 'a');

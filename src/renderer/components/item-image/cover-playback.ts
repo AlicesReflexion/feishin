@@ -4,6 +4,7 @@ import { logger } from '/@/renderer/utils/logger';
 
 // Leave room for music playback on grids with many full-resolution MP4s.
 const GRID_LIMIT = 6;
+const START_GAP_MS = 100;
 
 interface Cover {
     // Plays whenever it can and does not count toward the grid's limit
@@ -57,6 +58,7 @@ export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | u
             const fits = next?.url === cover.url && !next.video && next.slot.isConnected;
             if (fits && video.isConnected && !video.error) {
                 waiting.delete(next);
+                next.loops = 0;
                 next.video = video;
                 videos.set(video, next);
                 move(video, next.slot);
@@ -65,7 +67,8 @@ export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | u
             } else {
                 unload(video);
             }
-            resume();
+            // Nothing else may cost time in the frame it lands in
+            if (nextStart === undefined) scheduleNext(START_GAP_MS);
         },
         video,
     };
@@ -125,7 +128,7 @@ document.addEventListener('visibilitychange', () => {
             videos.forEach((cover) => cover && requeue(cover));
         }, 15000);
     } else {
-        resume();
+        startNext();
     }
 });
 
@@ -160,20 +163,15 @@ function onLoop(cover: Cover) {
     }
 }
 
+function play(cover: Cover, video: HTMLVideoElement) {
+    void video.play().catch(() => {
+        if (!isHeld() && video.paused && cover.video === video) stop(cover);
+    });
+}
+
 function requeue(cover: Cover) {
     stop(cover);
     waiting.add(cover);
-}
-
-function resume() {
-    if (isHeld()) return;
-    videos.forEach((cover, video) => {
-        if (!cover || !video.paused) return;
-        void video.play().catch(() => {
-            if (!isHeld() && video.paused && cover.video === video) stop(cover);
-        });
-    });
-    startNext();
 }
 
 function scheduleNext(delay: number) {
@@ -185,7 +183,6 @@ function scheduleNext(delay: number) {
 
 function start(cover: Cover) {
     const video = document.createElement('video');
-    video.autoplay = true;
     video.disablePictureInPicture = true;
     video.disableRemotePlayback = true;
     video.loop = true;
@@ -210,14 +207,23 @@ function start(cover: Cover) {
     cover.video = video;
     videos.set(video, cover);
     cover.slot.append(video);
+    play(cover, video);
     setPacemaker(true);
 }
 
 // A second video slows the whole window down unless the pacemaker is already up to speed
 const startDelay = () => (videos.size ? pacemakerDelay() : 0);
 
+// Resumes or starts one video at a time, so that a page full of them does not wake every decoder
+// in the same frame
 function startNext() {
     if (nextStart !== undefined || isHeld()) return;
+    for (const [video, cover] of videos) {
+        if (!cover || !video.paused) continue;
+        play(cover, video);
+        scheduleNext(START_GAP_MS);
+        return;
+    }
     const queue = [...waiting];
     const next =
         queue.find((cover) => cover.eager) ??
@@ -225,8 +231,7 @@ function startNext() {
     if (!next) return;
     const delay = startDelay();
     if (!delay) start(next);
-    // Spread decoder startup across frames when a new grid comes into view.
-    scheduleNext(delay || 100);
+    scheduleNext(delay || START_GAP_MS);
 }
 
 function stop(cover: Cover) {
