@@ -18,6 +18,11 @@
     isolation: isolate;
 }
 
+/* Keeps the scroll area's own scrollbar beneath the preview */
+.layout > div {
+    isolation: isolate;
+}
+
 .back {
     position: absolute;
     top: 0;
@@ -58,9 +63,10 @@
     mask-image: linear-gradient(transparent, black 18px);
 }
 
+/* A container cannot measure itself: 3cqi of the page equals 6cqi of this half */
 .tracks {
     height: 100%;
-    padding: 56px clamp(28px, 6cqi, 72px) 64px;
+    padding: 56px clamp(28px, 3cqi, 72px) 64px;
 }
 
 /* Rows can scroll beneath the window's drag strip */
@@ -78,7 +84,7 @@
     grid-template-columns: min(440px, 46vh, 60%) minmax(0, 1fr);
     column-gap: clamp(24px, 4cqi, 44px);
     max-width: 1024px;
-    padding: 20px clamp(28px, 6cqi, 72px) 64px;
+    padding: 28px clamp(28px, 6cqi, 72px) 64px;
     margin-left: auto;
 }
 
@@ -106,7 +112,7 @@
     align-self: end;
     margin-bottom: 40px;
     font-family: var(--theme-font-heading);
-    font-size: clamp(23px, 3cqi, 30px);
+    font-size: clamp(18px, 4cqi, 30px);
     line-height: 1.35;
     color: var(--theme-colors-foreground-muted);
     white-space: nowrap;
@@ -324,11 +330,12 @@
         flex-flow: row wrap;
         gap: 0 22px;
         margin: 10px 0 0;
+        font-size: 24px;
         rotate: none;
     }
 
     .tracks {
-        padding-block: 8px 48px;
+        padding: 8px clamp(28px, 6cqi, 72px) 48px;
     }
 
     .songlist {
