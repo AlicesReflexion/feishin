@@ -1,11 +1,3 @@
-import clsx from 'clsx';
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-
-import styles from './walnut.module.css';
-
-const BIO_CLAMP_CHARS = 420;
-
 // Biographies and album notes arrive as HTML (Last.fm via Navidrome / Subsonic, plain overviews on
 // Jellyfin). DOMParser never runs scripts, and textContent drops every tag, so this renders as plain
 // text. Last.fm appends a "Read more on Last.fm" link and a licence line, which read as noise here.
@@ -23,32 +15,4 @@ export const plainBiography = (html?: null | string) => {
         .replace(/[ \t]+/g, ' ')
         .replace(/\s*\n\s*\n\s*/g, '\n\n')
         .trim();
-};
-
-export const WalnutBiography = ({ className, text }: { className?: string; text: string }) => {
-    const { t } = useTranslation();
-    const [expanded, setExpanded] = useState(false);
-    const long = text.length > BIO_CLAMP_CHARS;
-
-    return (
-        <div className={clsx(styles.biographyBlock, className)}>
-            <p className={styles.biography} data-clamped={(long && !expanded) || undefined}>
-                {text}
-            </p>
-            {long && (
-                <button
-                    aria-expanded={expanded}
-                    className={styles.readMore}
-                    onClick={() => setExpanded((value) => !value)}
-                    type="button"
-                >
-                    {t(
-                        expanded
-                            ? 'page.albumArtistDetail.showLess'
-                            : 'page.albumArtistDetail.readMore',
-                    )}
-                </button>
-            )}
-        </div>
-    );
 };

@@ -1,6 +1,6 @@
 .underline {
     position: absolute;
-    inset: 32px 0 auto;
+    inset: var(--underline-top, 32px) 0 auto;
     height: 10px;
     pointer-events: none;
 }

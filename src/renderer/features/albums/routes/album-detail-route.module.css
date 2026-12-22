@@ -167,11 +167,6 @@
     margin: 6px 0 0 -6px;
 }
 
-.links nav {
-    display: flex;
-    gap: 10px;
-}
-
 .fold,
 .rule {
     pointer-events: none;

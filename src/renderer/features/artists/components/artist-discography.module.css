@@ -1,0 +1,111 @@
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 34px;
+    align-items: center;
+    margin-bottom: 26px;
+}
+
+.heading,
+.jumps button {
+    display: inline-flex;
+    gap: 9px;
+    align-items: baseline;
+    font-family: var(--theme-font-print);
+    white-space: nowrap;
+}
+
+.heading {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 500;
+    line-height: 44px;
+}
+
+.jumps {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 0 34px;
+}
+
+.jumps button {
+    padding: 0;
+    font-size: 19px;
+    line-height: 44px;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+}
+
+.jumps button:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.jumps button:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
+.count {
+    font-family: var(--theme-font-heading);
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--theme-colors-foreground-muted);
+    -webkit-text-stroke: 0.45px currentcolor;
+}
+
+.find {
+    height: 40px;
+    font-size: 15.5px;
+    background: none !important;
+    border-color: var(--theme-colors-border);
+    border-radius: 20px;
+}
+
+.find::placeholder {
+    color: var(--theme-colors-foreground-muted);
+}
+
+/* Two columns at most, read across. A lone record takes the whole width. */
+.records {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(560px, 40%)), 1fr));
+    gap: 32px 76px;
+}
+
+.records[data-single] {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.section {
+    margin-top: 44px;
+    scroll-margin-top: 18px;
+}
+
+.section .heading {
+    margin-bottom: 10px;
+}
+
+.lines {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+    column-gap: 40px;
+}
+
+@container page (width < 900px) {
+    .bar .heading {
+        margin-right: auto;
+    }
+
+    .bar .jumps {
+        flex-basis: 100%;
+        order: 1;
+    }
+
+    .jumps:empty {
+        display: none;
+    }
+}

@@ -13,6 +13,7 @@ import { AlbumFiles } from '/@/renderer/features/albums/components/album-files';
 import { AlbumTrackRow } from '/@/renderer/features/albums/components/album-track-row';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
+import { sortTracks } from '/@/renderer/features/albums/utils/sort-tracks';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -53,10 +54,6 @@ interface TrackListProps {
     albumArtists?: Pick<RelatedArtist, 'id' | 'name'>[];
     songs: Song[];
 }
-
-// Record order; stable sort keeps the server order for untagged tracks
-const sortTracks = (songs: Song[]) =>
-    [...songs].sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber);
 
 const TrackList = ({ albumArtistName, albumArtists, songs: ordered }: TrackListProps) => {
     const { t } = useTranslation();
