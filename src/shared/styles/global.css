@@ -199,6 +199,13 @@ button {
     size-adjust: 88%;
 }
 
+/* Matched to Rangai: supplies the accented letters it lacks, and stands in where it is not installed. */
+@font-face {
+    font-family: 'Playpen Sans Slanted';
+    src: url('../../../assets/fonts/PlaypenSans-Slanted.woff2');
+    font-display: swap;
+}
+
 @font-face {
     font-family: 'EB Garamond';
     font-weight: 400 800;
@@ -230,6 +237,49 @@ button {
     unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
         U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
     size-adjust: 88%;
+}
+
+/* Latin letters missing from Noto Serif JP, from the design its Latin is based on. */
+@font-face {
+    font-family: 'Noto Serif JP';
+    font-weight: 200 900;
+    src: url('../../../assets/fonts/NotoSerifJP-LatinExt.woff2');
+    font-display: swap;
+    unicode-range: U+0100-024F, U+0253-025B, U+02BB-02BF, U+1E00-1EFF;
+    size-adjust: 107%;
+}
+
+/* One family for both scripts, split so Latin-only pages skip the 4 MB Japanese file. */
+@font-face {
+    font-family: 'Shippori Mincho B1';
+    font-weight: 400;
+    src: url('../../../assets/fonts/ShipporiMinchoB1-Latin.woff2');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Shippori Mincho B1';
+    font-weight: 400;
+    src: url('../../../assets/fonts/ShipporiMinchoB1-JP.woff2');
+    font-display: swap;
+    unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+        U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
+}
+
+@font-face {
+    font-family: 'Shippori Mincho B1';
+    font-weight: 500;
+    src: url('../../../assets/fonts/ShipporiMinchoB1-Latin-Medium.woff2');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Shippori Mincho B1';
+    font-weight: 500;
+    src: url('../../../assets/fonts/ShipporiMinchoB1-JP-Medium.woff2');
+    font-display: swap;
+    unicode-range: U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF,
+        U+FF01-FF9F, U+FFE0-FFE6, U+20000-323AF;
 }
 
 @font-face {
@@ -337,7 +387,8 @@ button {
         'Noto Sans JP', 'Noto Sans Hebrew', sans-serif;
     --theme-font-body: 'Noto Serif JP', 'Noto Sans Hebrew', serif;
     --theme-font-heading-serif: 'Shippori Mincho', 'EB Garamond', var(--theme-font-body);
-    --theme-font-heading: 'IZUMOJI Rangai', var(--theme-font-heading-serif);
+    --theme-font-heading: 'IZUMOJI Rangai', 'Playpen Sans Slanted', var(--theme-font-heading-serif);
+    --theme-font-print: 'Shippori Mincho B1', var(--theme-font-heading-serif);
     --theme-background-noise: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIiB4PSIwIiB5PSIwIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjc1IiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPjwvZmlsdGVyPjxwYXRoIGZpbHRlcj0idXJsKCNhKSIgb3BhY2l0eT0iLjA1IiBkPSJNMCAwaDMwMHYzMDBIMHoiLz48L3N2Zz4=');
     --theme-fullscreen-player-text-shadow: black 0px 0px 10px;
     --theme-font-size-xs: var(--mantine-font-size-xs);

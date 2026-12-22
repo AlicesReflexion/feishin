@@ -7,8 +7,17 @@ Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 Noto Serif JP
 Copyright 2012 Google Inc. All Rights Reserved.
 
-Shippori Mincho
+Noto Serif JP Latin extension (NotoSerifJP-LatinExt.woff2)
+Copyright 2014 - 2021 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name "Source"
+Renamed subset with adjusted weights.
+
+Playpen Sans (PlaypenSans-Slanted.woff2)
+Copyright 2023 The Playpen Sans Project Authors (https://github.com/TypeTogether/Playpen-Sans)
+Latin subset, slanted and thinned.
+
+Shippori Mincho and Shippori Mincho B1
 Copyright 2021 The Shippori Mincho Project Authors (https://github.com/fontdasu/ShipporiMincho)
+B1 is split by script. Its accented Latin letters were extended from the font's own parts.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 
