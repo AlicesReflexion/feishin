@@ -13,6 +13,7 @@ test('straight quotes become typographic ones', () => {
         ['7" and 12" versions', '7" and 12" versions'],
         ['"The 12" Mix"', '“The 12" Mix”'],
         ['"Track 7" and "1999"', '“Track 7” and “1999”'],
+        ['"1999"/"2000", "7","12"', '“1999”/“2000”, “7”,“12”'],
         ["Rock 'n' Roll in the '90s", 'Rock ’n’ Roll in the ’90s'],
         ["('Heroes')", '(‘Heroes’)'],
         ["Livin' on the Dancers' Floor", 'Livin’ on the Dancers’ Floor'],

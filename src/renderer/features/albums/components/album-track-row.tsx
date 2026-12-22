@@ -139,7 +139,9 @@ export const AlbumTrackRow = memo(function AlbumTrackRow({
                                     </span>
                                 )}
                             </span>
-                            {isCurrent && <TrackUnderline songId={song.id} />}
+                            {isCurrent && (
+                                <TrackUnderline trackKey={`${song._serverId}:${song.id}`} />
+                            )}
                         </span>
                         <time className={styles.duration}>{formatDuration(song.duration)}</time>
                     </span>

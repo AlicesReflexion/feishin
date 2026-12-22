@@ -188,12 +188,12 @@ const PEN_LIFT_MS = 90;
 
 // The last underline drawn. Coming back to a track that is still current finds the same ink,
 // already dry; the next track gets a different one.
-let last = { index: -1, songId: '' };
+let last = { index: Math.floor(Math.random() * UNDERLINES.length), trackKey: '' };
 
-const draw = (songId: string) => {
-    if (songId === last.songId) return { dry: true, index: last.index };
+const draw = (trackKey: string) => {
+    if (trackKey === last.trackKey) return { dry: true, index: last.index };
     const step = 1 + Math.floor(Math.random() * (UNDERLINES.length - 1));
-    return { dry: false, index: (last.index + step + UNDERLINES.length) % UNDERLINES.length };
+    return { dry: false, index: (last.index + step) % UNDERLINES.length };
 };
 
 const fit = (path: string, width: number) =>
@@ -201,14 +201,14 @@ const fit = (path: string, width: number) =>
         String((percent / 100) * width + Number(offset ?? 0)),
     );
 
-export const TrackUnderline = ({ songId }: { songId: string }) => {
+export const TrackUnderline = ({ trackKey }: { trackKey: string }) => {
     const { ref, width } = useElementSize<HTMLSpanElement>();
-    const [{ dry, index }] = useState(() => draw(songId));
+    const [{ dry, index }] = useState(() => draw(trackKey));
     const { ease, strokes, width: strokeWidth } = UNDERLINES[index];
 
     useEffect(() => {
-        last = { index, songId };
-    }, [index, songId]);
+        last = { index, trackKey };
+    }, [index, trackKey]);
 
     return (
         <span aria-hidden className={styles.underline} data-dry={dry || undefined} ref={ref}>
