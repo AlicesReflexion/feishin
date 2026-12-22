@@ -1,7 +1,11 @@
+import { pacemakerDelay, setPacemaker } from './cover-pacemaker';
+
 // Leave room for music playback on grids with many full-resolution MP4s.
 const GRID_LIMIT = 6;
 const active = new Map<HTMLVideoElement, number>();
 const waiting = new Map<HTMLVideoElement, string>();
+// Every cover with a source, including the ones outside the grid's limit
+const loaded = new Set<HTMLVideoElement>();
 let nextStart: number | undefined;
 
 export function mountCover(video: HTMLVideoElement, url: string, immediate: boolean) {
@@ -24,13 +28,18 @@ function connectCover(video: HTMLVideoElement, url: string, immediate: boolean) 
     let hoverTimer: number;
 
     const prioritize = () => {
+        const delay = startDelay();
+        if (delay) {
+            hoverTimer = window.setTimeout(prioritize, delay);
+            return;
+        }
         if (!waiting.delete(video)) return;
         const oldest = active.keys().next().value;
         if (oldest && active.size >= GRID_LIMIT) {
             requeue(oldest);
         }
         active.set(video, 0);
-        video.src = url;
+        load(video, url);
     };
     const cancelHover = () => window.clearTimeout(hoverTimer);
     const hover = () => {
@@ -71,7 +80,7 @@ function connectCover(video: HTMLVideoElement, url: string, immediate: boolean) 
                 if (!document.hidden && video.paused && video.hasAttribute('src')) cleanup();
             });
         } else if (immediate) {
-            video.src = url;
+            load(video, url);
         } else {
             waiting.set(video, url);
             startNext();
@@ -99,29 +108,49 @@ function connectCover(video: HTMLVideoElement, url: string, immediate: boolean) 
     return cleanup;
 }
 
+function load(video: HTMLVideoElement, url: string) {
+    video.src = url;
+    loaded.add(video);
+    setPacemaker(true);
+}
+
 function requeue(video: HTMLVideoElement) {
     active.delete(video);
     waiting.set(video, video.src);
     unload(video);
 }
 
+// A second video slows the whole window down unless the pacemaker is already up to speed
+const startDelay = () => (loaded.size ? pacemakerDelay() : 0);
+
+function scheduleNext(delay: number) {
+    nextStart = window.setTimeout(() => {
+        nextStart = undefined;
+        startNext();
+    }, delay);
+}
+
 function startNext() {
     if (nextStart !== undefined || document.hidden || active.size >= GRID_LIMIT) return;
+    const delay = startDelay();
+    if (delay) {
+        if (waiting.size) scheduleNext(delay);
+        return;
+    }
     const next = waiting.entries().next().value;
     if (!next) return;
     const [video, url] = next;
     waiting.delete(video);
     active.set(video, 0);
-    video.src = url;
+    load(video, url);
     // Spread decoder startup across frames when a new grid comes into view.
-    nextStart = window.setTimeout(() => {
-        nextStart = undefined;
-        startNext();
-    }, 100);
+    scheduleNext(100);
 }
 
 function unload(video: HTMLVideoElement) {
     delete video.dataset.playing;
     video.removeAttribute('src');
     video.load();
+    loaded.delete(video);
+    if (!loaded.size) setPacemaker(false);
 }

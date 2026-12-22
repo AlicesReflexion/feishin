@@ -51,13 +51,25 @@ test('grid videos share slots, play twice before rotating and release their sour
     const { mountCover } = (
         await runnerImport('./src/renderer/components/item-image/cover-playback.ts', config)
     ).module;
-    globalThis.document = new EventTarget();
+    const pacemaker = Object.assign(new EventTarget(), {
+        pause() { this.paused = true; },
+        async play() {
+            this.paused = false;
+            this.dispatchEvent(new Event('playing'));
+        },
+        setAttribute() {},
+        style: {},
+    });
+    globalThis.document = Object.assign(new EventTarget(), {
+        body: { append() {} },
+        createElement: () => pacemaker,
+    });
     globalThis.window = globalThis;
     t.after(() => {
         delete globalThis.document;
         delete globalThis.window;
     });
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
     const videos = Array.from({ length: 8 }, () => Object.assign(new EventTarget(), {
         closest() { return this.tile; },
         dataset: {},
@@ -77,6 +89,9 @@ test('grid videos share slots, play twice before rotating and release their sour
     assert.equal(videos.filter((video) => video.src).length, 1);
     videos[0].dispatchEvent(new Event('seeked'));
     assert.equal(videos[0].src, '0');
+    // The second waits until the pacemaker is up to speed
+    t.mock.timers.tick(299);
+    assert.equal(videos.filter((video) => video.src).length, 1);
     for (let i = 0; i < 6; i++) t.mock.timers.tick(100);
     assert.equal(videos.filter((video) => video.src).length, 6);
     videos[1].dispatchEvent(new Event('seeked'));

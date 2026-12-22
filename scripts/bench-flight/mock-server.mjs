@@ -1,0 +1,220 @@
+// A small fake OpenSubsonic server with a deterministic library, so runs are repeatable and
+// nobody's real server or credentials are involved.
+import http from 'node:http';
+import zlib from 'node:zlib';
+
+const ARTISTS = 12;
+const ALBUMS_PER_ARTIST = 14;
+const TRACKS = 12;
+
+const NAMES = [
+    'The Now Now',
+    'Plastic Beach',
+    'Go Plastic',
+    'My Love Is a Bulldozer',
+    'Eulogy for Evolution',
+    'Sleep',
+    'For Now I Am Winter',
+    'Orchestral Tape Studies',
+];
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+});
+const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    let crc = 0xffffffff;
+    for (const byte of body) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length);
+    body.copy(out, 4);
+    out.writeUInt32BE((crc ^ 0xffffffff) >>> 0, body.length + 4);
+    return out;
+};
+
+const images = new Map();
+function cover(seed, size) {
+    const key = `${seed}:${size}`;
+    if (images.has(key)) return images.get(key);
+    const rows = Buffer.alloc((size * 3 + 1) * size);
+    let at = 0;
+    for (let y = 0; y < size; y++) {
+        rows[at++] = 0;
+        for (let x = 0; x < size; x++) {
+            const u = x / size;
+            const v = y / size;
+            const ring = Math.sin(Math.hypot(u - 0.5, v - 0.4) * (14 + (seed % 9)) * 2);
+            rows[at++] = 90 + 80 * Math.sin(seed + u * 3) + 40 * ring;
+            rows[at++] = 90 + 80 * Math.sin(seed * 2.1 + v * 3) + 40 * ring;
+            rows[at++] = 100 + 80 * Math.sin(seed * 3.7 + u * v * 4);
+        }
+    }
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(size, 0);
+    header.writeUInt32BE(size, 4);
+    header[8] = 8;
+    header[9] = 2;
+    const png = Buffer.concat([
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk('IHDR', header),
+        chunk('IDAT', zlib.deflateSync(rows, { level: 1 })),
+        chunk('IEND', Buffer.alloc(0)),
+    ]);
+    images.set(key, png);
+    return png;
+}
+
+const artist = (a) => ({
+    albumCount: ALBUMS_PER_ARTIST,
+    coverArt: `ar-${a}`,
+    id: `ar-${a}`,
+    name: `Artist ${a}`,
+});
+
+function album(n, withSongs) {
+    const a = Math.floor(n / ALBUMS_PER_ARTIST);
+    const who = { id: `ar-${a}`, name: `Artist ${a}` };
+    const name = `${NAMES[n % NAMES.length]} ${n}`;
+    const base = {
+        // Every other cover is a video, so more play at once than the app allows
+        ...(n % 2 === 0 && {
+            animatedCoverArt: [
+                { aspectRatio: '1:1', contentType: 'video/mp4', height: 1200, id: `an-${n}`, width: 1200 },
+            ],
+        }),
+        artist: who.name,
+        artistId: who.id,
+        artists: [who],
+        coverArt: `al-${n}`,
+        created: new Date(Date.UTC(2026, 0, 1) - n * 864e5).toISOString(),
+        duration: TRACKS * 215,
+        genres: [{ name: 'Electronic' }],
+        id: `al-${n}`,
+        name,
+        songCount: TRACKS,
+        title: name,
+        year: 1995 + (n % 30),
+    };
+    if (!withSongs) return base;
+    return {
+        ...base,
+        song: Array.from({ length: TRACKS }, (_, i) => ({
+            album: name,
+            albumArtists: [who],
+            albumId: base.id,
+            artist: who.name,
+            artistId: who.id,
+            artists: [who],
+            contentType: 'audio/flac',
+            coverArt: base.coverArt,
+            created: base.created,
+            discNumber: 1,
+            duration: 180 + i * 7,
+            id: `so-${n}-${i}`,
+            isDir: false,
+            path: `${name}/${i}.flac`,
+            size: 1000,
+            suffix: 'flac',
+            title: `Track number ${i + 1} of ${name}`,
+            track: i + 1,
+            type: 'music',
+            year: base.year,
+        })),
+    };
+}
+
+const TOTAL = ARTISTS * ALBUMS_PER_ARTIST;
+const range = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i));
+
+const routes = {
+    getAlbum: (q) => ({ album: album(Number(q.get('id').slice(3)), true) }),
+    getAlbumInfo2: () => ({
+        albumInfo: {
+            notes: 'A studio album recorded on the road, released in June and followed by a long tour. '.repeat(
+                5,
+            ),
+        },
+    }),
+    getAlbumList2: (q) => {
+        const offset = Number(q.get('offset') ?? 0);
+        const size = Number(q.get('size') ?? 10);
+        return {
+            albumList2: { album: range(Math.min(size, TOTAL - offset), (i) => album(offset + i)) },
+        };
+    },
+    getArtist: (q) => {
+        const a = Number(q.get('id').slice(3));
+        return {
+            artist: {
+                ...artist(a),
+                album: range(ALBUMS_PER_ARTIST, (i) => album(a * ALBUMS_PER_ARTIST + i)),
+            },
+        };
+    },
+    getArtistInfo2: () => ({ artistInfo2: { biography: 'An electronic act.' } }),
+    getArtists: () => ({ artists: { index: [{ artist: range(ARTISTS, artist), name: 'A' }] } }),
+    getOpenSubsonicExtensions: () => ({ openSubsonicExtensions: [] }),
+    getScanStatus: () => ({ scanStatus: { count: TOTAL, scanning: false } }),
+    getStarred2: () => ({ starred2: { album: range(30, (i) => album(i * 3)), artist: [], song: [] } }),
+    getUser: () => ({ user: { adminRole: false, username: 'bench' } }),
+};
+
+// `state` can be changed between runs: latency in ms, `failing` image ids, `stalled` image ids
+export async function startMockServer() {
+    const state = { failing: new Set(), latency: 0, requests: [], stalled: new Set(), video: null };
+    const server = http.createServer(async (req, res) => {
+        const url = new URL(req.url, 'http://localhost');
+        const method = url.pathname.split('/').pop().replace('.view', '');
+        const id = url.searchParams.get('id');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Access-Control-Allow-Headers', '*');
+        if (req.method === 'OPTIONS') return res.end();
+        state.requests.push([Date.now(), method, id]);
+        if (state.latency) await new Promise((resolve) => setTimeout(resolve, state.latency));
+
+        if (method === 'getCoverArt') {
+            if (state.stalled.has(id)) return undefined;
+            if (state.failing.has(id)) {
+                res.statusCode = 404;
+                return res.end();
+            }
+            const size = Math.min(1200, Number(url.searchParams.get('size')) || 1200);
+            res.setHeader('Content-Type', 'image/png');
+            res.setHeader('Cache-Control', 'max-age=31536000');
+            return res.end(cover(Number(id.slice(3)) + (id.startsWith('ar') ? 500 : 0), size));
+        }
+        if (method === 'getAnimatedCoverArt') {
+            const file = state.video;
+            const [, from, to] = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '') ?? [];
+            const start = Number(from ?? 0);
+            const end = to ? Number(to) : file.length - 1;
+            res.setHeader('Content-Type', 'video/mp4');
+            res.setHeader('Accept-Ranges', 'bytes');
+            res.setHeader('Cache-Control', 'max-age=31536000');
+            if (from !== undefined) {
+                res.statusCode = 206;
+                res.setHeader('Content-Range', `bytes ${start}-${end}/${file.length}`);
+            }
+            res.setHeader('Content-Length', end - start + 1);
+            return res.end(file.subarray(start, end + 1));
+        }
+        const body = routes[method]?.(url.searchParams) ?? {};
+        res.setHeader('Content-Type', 'application/json');
+        return res.end(
+            JSON.stringify({
+                'subsonic-response': {
+                    openSubsonic: true,
+                    serverVersion: '1',
+                    status: 'ok',
+                    type: 'bench',
+                    version: '1.16.1',
+                    ...body,
+                },
+            }),
+        );
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return { close: () => server.close(), state, url: `http://127.0.0.1:${server.address().port}` };
+}
