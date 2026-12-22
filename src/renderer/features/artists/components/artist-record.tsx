@@ -116,7 +116,11 @@ export const ArtistRecord = memo(function ArtistRecord({
     const year = recordYear(album);
 
     return (
-        <article className={styles.record} data-current={!!currentSongId || undefined}>
+        <article
+            className={styles.record}
+            data-album-record
+            data-current={!!currentSongId || undefined}
+        >
             <Link
                 aria-hidden
                 className={styles.cover}

@@ -50,10 +50,22 @@ const AlbumArtistDetailFavoriteSongsListRoute = lazy(
         import('/@/renderer/features/artists/routes/album-artist-detail-favorite-songs-list-route'),
 );
 
-// Also called ahead of time, so that the cover of the first album does not fly to an empty page
-export const loadAlbumDetail = () =>
-    import('/@/renderer/features/albums/routes/album-detail-route');
-const AlbumDetailRoute = lazy(loadAlbumDetail);
+type AlbumDetailModule = typeof import('/@/renderer/features/albums/routes/album-detail-route');
+let albumDetail: AlbumDetailModule | undefined;
+
+// Called ahead of time, so that the cover of the first album does not fly to an empty page
+export const loadAlbumDetail = async () =>
+    (albumDetail ??= await import('/@/renderer/features/albums/routes/album-detail-route'));
+
+// React shows the spinner for at least 300 ms after any promise, even one that is already
+// resolved. Calling back at once keeps it from waiting.
+const AlbumDetailRoute = lazy(() =>
+    albumDetail
+        ? ({
+              then: (resolve: (module: AlbumDetailModule) => void) => resolve(albumDetail!),
+          } as Promise<AlbumDetailModule>)
+        : loadAlbumDetail(),
+);
 
 const DummyAlbumDetailRoute = lazy(
     () => import('/@/renderer/features/albums/routes/dummy-album-detail-route'),

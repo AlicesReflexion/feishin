@@ -1,7 +1,15 @@
 import styles from './cover-flight.module.css';
-import { createFlight, element, type Flight, measurePlace, type Place } from './flight';
+import {
+    createFlight,
+    element,
+    type Flight,
+    loadSharpStill,
+    measurePlace,
+    type Place,
+} from './flight';
 import { FLIGHT_MS } from './flight-motion';
 
+import { prefetchAlbum } from '/@/renderer/features/albums/api/prefetch-album';
 import album from '/@/renderer/features/albums/routes/album-detail-route.module.css';
 import page from '/@/renderer/features/shared/components/animated-page.module.css';
 
@@ -13,6 +21,8 @@ const REVEAL_MS = 250;
 const BACK_MS = 0.8 * FLIGHT_MS;
 // Where the notes on the album page fade out at the top
 const TOP_FADE = 18;
+// Before a pointer that only passes by is taken for interest
+const HOVER_MS = 80;
 
 let prepared: Flight | undefined;
 let flight: Flight | undefined;
@@ -24,9 +34,33 @@ let overtaken: Flight | undefined;
 let isOpening = false;
 let lastPlace: undefined | { key: string; place: Place | undefined };
 let front: HTMLElement | undefined;
+let hovered: HTMLAnchorElement | undefined;
+let hoverTimer: number | undefined;
+let isRehearsed = false;
 // The tile each cover on an album page came from. Held weakly, or every page along the way would
 // keep the one before it.
 const origins = new WeakMap<HTMLElement, WeakRef<HTMLElement>>();
+
+// Loads what the album page needs once the pointer or the focus rests on a link to it
+export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed = false) {
+    const link = findLink(target);
+    if (link === hovered && !isPressed) return;
+    hovered = link;
+    window.clearTimeout(hoverTimer);
+    if (!link) return;
+    const load = () => {
+        // Answers would arrive in the middle of the motion
+        if (flight && !isPressed) return;
+        const artwork = findArtwork(link);
+        if (artwork) {
+            void loadSharpStill(artwork);
+            if (!isPressed) rehearse(stack, artwork);
+        }
+        void prefetchAlbum(getAlbumId(link));
+    };
+    if (isPressed) load();
+    else hoverTimer = window.setTimeout(load, HOVER_MS);
+}
 
 // Ref for the cover on the album page. PageStack may be rebuilding one in the background.
 export function landingRef(cover: HTMLElement | null) {
@@ -61,6 +95,8 @@ export function onPageChange(stack: HTMLElement, isBack: boolean) {
 
 export function onStackUnmount() {
     front = undefined;
+    hovered = undefined;
+    window.clearTimeout(hoverTimer);
 }
 
 // Once the current page is on screen and the one before it starts to fade
@@ -134,11 +170,16 @@ const dropUnclicked = () => setTimeout(dropPrepared);
 
 const findLink = (target: EventTarget) =>
     target instanceof Element
-        ? (target.closest<HTMLAnchorElement>('a[href*="/library/albums/"]') ?? undefined)
+        ? (target.closest<HTMLAnchorElement>(
+              'a[href*="/library/albums/"]:not([href*="/albums/dummy/"])',
+          ) ?? undefined)
         : undefined;
 
+const getAlbumId = (link: HTMLAnchorElement) =>
+    decodeURIComponent(link.getAttribute('href')!.split('/').pop()!);
+
 const isLinkTo = (link: HTMLAnchorElement | null, albumId?: string) =>
-    !!albumId && !!link?.getAttribute('href')?.endsWith(`/${encodeURIComponent(albumId)}`);
+    !!albumId && !!link && getAlbumId(link) === albumId;
 
 // Blurred covers fade with their page instead, because growing one would thin out its blur
 const canFly = (artwork: HTMLElement) =>
@@ -149,7 +190,9 @@ const canFly = (artwork: HTMLElement) =>
     );
 
 const findArtwork = (link: HTMLElement | undefined) => {
-    const artwork = link?.querySelector<HTMLElement>('[style*="--album-pose"]');
+    // The title of a record on the artist page is a link of its own, next to the cover
+    const holder = link?.closest('[data-album-record]') ?? link;
+    const artwork = holder?.querySelector<HTMLElement>('[style*="--album-pose"]');
     return artwork && canFly(artwork) ? artwork : undefined;
 };
 
@@ -174,7 +217,7 @@ function findPlace(stack: HTMLElement): Place | undefined {
 function findTile(cover: HTMLElement) {
     const origin = origins.get(cover)?.deref();
     if (origin && front?.contains(origin)) return isInView(origin) ? origin : undefined;
-    return [...(front?.querySelectorAll('a') ?? [])]
+    return [...(front?.querySelectorAll<HTMLAnchorElement>('a[href*="/library/albums/"]') ?? [])]
         .filter((link) => isLinkTo(link, cover.dataset.albumCover))
         .map(findArtwork)
         .find((artwork) => artwork && isInView(artwork));
@@ -224,4 +267,12 @@ function overtake() {
     overtaken?.retire();
     overtaken = flight;
     flight = undefined;
+}
+
+function rehearse(stack: HTMLElement, tile: HTMLElement) {
+    const video = tile.querySelector<HTMLVideoElement>('[data-playing] > video');
+    const place = !isRehearsed && video && getPlace(stack);
+    if (!place) return;
+    isRehearsed = true;
+    void createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile }).rehearse(video);
 }

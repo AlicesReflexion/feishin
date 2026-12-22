@@ -42,7 +42,10 @@ export function navigate(stack: Stack, target: Page): Stack {
         return { ...stack, current: { ...target, id: current.id } };
     }
     const kept = [previous, stack.leaving].find(
-        (page) => page?.idx === idx && page.location.key === location.key,
+        (page) =>
+            page?.idx === idx &&
+            page.location.key === location.key &&
+            page.location.pathname === location.pathname,
     );
     const next: Stack = {
         current: kept ?? target,

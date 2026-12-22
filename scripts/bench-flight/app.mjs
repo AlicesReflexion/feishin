@@ -87,7 +87,10 @@ const RECORD_VIDEO = `(async () => {
 
 export async function launch({ height = 1300, width = 2300 } = {}) {
     const server = await startMockServer();
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'feishin-flight-'));
+    // BENCH_PROFILE keeps the profile, to start with a warm shader cache like a second launch
+    const kept = process.env.BENCH_PROFILE;
+    if (kept) fs.mkdirSync(kept, { recursive: true });
+    const profile = kept ?? fs.mkdtempSync(path.join(os.tmpdir(), 'feishin-flight-'));
     fs.writeFileSync(
         path.join(profile, 'config.json'),
         JSON.stringify({
@@ -116,7 +119,8 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
         } else child.kill('SIGKILL');
         server.close();
         await sleep(300);
-        fs.rmSync(profile, { force: true, maxRetries: 5, recursive: true, retryDelay: 200 });
+        if (!kept)
+            fs.rmSync(profile, { force: true, maxRetries: 5, recursive: true, retryDelay: 200 });
     };
 
     try {

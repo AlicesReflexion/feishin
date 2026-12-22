@@ -99,6 +99,8 @@ function album(n, withSongs) {
         genres: [{ name: 'Electronic' }],
         id: `al-${n}`,
         name,
+        // The artist page lists these by name only
+        releaseTypes: n % 14 === 3 ? ['Album', 'Live'] : ['Album'],
         songCount: TRACKS,
         title: name,
         year: 1995 + (n % 30),

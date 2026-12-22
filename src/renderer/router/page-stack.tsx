@@ -25,6 +25,7 @@ import styles from './page-stack.module.css';
 import { updateCovers } from '/@/renderer/components/item-image/cover-playback';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
+    expectAlbum,
     onPageChange,
     onPageShown,
     onStackUnmount,
@@ -159,9 +160,13 @@ function DesktopPages() {
                 event.preventDefault();
                 event.stopPropagation();
             }}
+            onFocusCapture={(event) => expectAlbum(event.currentTarget, event.target)}
             onPointerDownCapture={(event) => {
-                if (event.button === 0) prepareFlight(event.currentTarget, event.target);
+                if (event.button !== 0) return;
+                expectAlbum(event.currentTarget, event.target, true);
+                prepareFlight(event.currentTarget, event.target);
             }}
+            onPointerOverCapture={(event) => expectAlbum(event.currentTarget, event.target)}
             ref={root}
         >
             {pages.map((page) => (

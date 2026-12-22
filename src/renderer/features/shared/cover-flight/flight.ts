@@ -1,5 +1,5 @@
 import styles from './cover-flight.module.css';
-import { easing, progress } from './flight-motion';
+import { easing, FLIGHT_MS, progress } from './flight-motion';
 
 import { borrowCover, type CoverLoan } from '/@/renderer/components/item-image/cover-playback';
 import {
@@ -21,6 +21,8 @@ const MIN_SHADOW_SIZE = 100;
 // Drawn at less than half its size, the sharp still would shimmer
 const SHARP_SCALE = 0.5;
 const SHARP_FADE_MS = 100;
+// Longest wait for a frame of the video
+const REHEARSAL_MS = 1000;
 
 export interface Flight {
     // The album page has rendered its cover
@@ -40,6 +42,8 @@ export interface Flight {
     land: () => void;
     // On the way home, but the tile was clicked again: heads for a page that is yet to come
     leaveAgain: () => void;
+    // Draws the card once where nobody sees it. The first time costs the graphics card two frames.
+    rehearse: (video: HTMLVideoElement) => Promise<void>;
     // Ends it on the spot without one
     retire: () => void;
     takenOffAt?: number;
@@ -143,10 +147,16 @@ export function createFlight(options: FlightOptions): Flight {
     const still = copyStill(cover ?? tile);
     still.removeAttribute('class');
     still.removeAttribute('style');
+    // Nobody sees it behind a video, and drawing it would cost a frame at takeoff
+    const showStill = (isShown: boolean) => (still.style.visibility = isShown ? '' : 'hidden');
+    showStill(!(cover ?? tile).querySelector('[data-playing]'));
     art.append(still);
     stack.append(layer);
-    const sharpStill = isBack ? Promise.resolve(undefined) : loadSharpStill(tile);
-    if (tileScale >= SHARP_SCALE) void sharpStill.then((image) => image && still.append(image));
+    // Small tiles keep the still they have until the card is big enough for the sharp one, and get
+    // it back on the way home
+    const isSmall = tileScale < SHARP_SCALE;
+    const secondStill = isBack ? loadSmallStill(tile, cover!) : loadSharpStill(tile);
+    if (!isBack && !isSmall) void secondStill.then((image) => image && still.append(image));
 
     let isHome = isBack;
     let isOver = false;
@@ -324,6 +334,23 @@ export function createFlight(options: FlightOptions): Flight {
             cover = undefined;
             self.head(false);
         },
+        rehearse: async (playing) => {
+            const video = playing.cloneNode() as HTMLVideoElement;
+            video.preload = 'auto';
+            art.append(video);
+            card.style.scale = String(tileScale);
+            card.style.rotate = '2deg';
+            await Promise.race([
+                new Promise((resolve) => video.requestVideoFrameCallback(resolve)),
+                sleep(REHEARSAL_MS),
+            ]);
+            // Too faint to change any pixel, but not left out like something at zero
+            layer.style.opacity = '0.002';
+            for (let i = 0; i < 5; i++) await nextFrame();
+            layer.remove();
+            video.removeAttribute('src');
+            video.load();
+        },
         retire: () => {
             if (!isOver) finish(getSlot(target() ?? tile));
             layer.remove();
@@ -356,18 +383,24 @@ export function createFlight(options: FlightOptions): Flight {
                 animate(pageShadow, { opacity: isBack ? [1, 0] : [0, 1] }),
                 animate(art, { borderRadius: [radius, endRadius] }, easing.scale),
             ];
-            if (tileScale < SHARP_SCALE) {
-                void Promise.all([sharpStill, animations[0].ready]).then(([image]) => {
+            if (isSmall) {
+                void Promise.all([secondStill, animations[0].ready]).then(([image]) => {
                     if (!image || isOver) return;
                     still.append(image);
-                    const wait = sharpFrom(start.scale, duration) - elapsed();
-                    image.animate(
-                        { opacity: [0, 1] },
-                        { delay: Math.max(0, wait), duration: SHARP_FADE_MS, fill: 'both' },
-                    );
+                    const from = Math.max(whenHalf(start.scale, end.scale), elapsed() / duration);
+                    const to = Math.min(1, from + SHARP_FADE_MS / duration);
+                    // Has the time of all the others, so that it turns around with them
+                    const fade = animate(image, {
+                        offset: [0, from, to, 1],
+                        opacity: [0, 0, 1, 1],
+                    });
+                    fade.playbackRate = animations[0].playbackRate;
+                    fade.currentTime = elapsed();
+                    animations.push(fade);
                 });
             }
             loan = borrowCover(getSlot(cover ?? tile), art);
+            showStill(!loan.video);
             if (cover) {
                 holdStill(tile, tileState);
                 hide(cover);
@@ -446,20 +479,34 @@ function keepStill(still: HTMLElement, cover: HTMLElement, image: HTMLImageEleme
     return remove;
 }
 
+let lastSharp: undefined | { image: Promise<HTMLImageElement | undefined>; url: string };
+
 // The still the album page is going to load, for a cover that is not hidden by its video anyway
-async function loadSharpStill(artwork: HTMLElement) {
+export async function loadSharpStill(artwork: HTMLElement) {
     const small = artwork.querySelector('img');
     if (!small || artwork.querySelector('[data-playing]')) return undefined;
     const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
     // Without a size the server sends the original
     const url = small.src.replace(/&size=\d+/, size ? `&size=${size}` : '');
     if (url === small.src) return undefined;
+    // Asked for when the pointer comes near, and again when it goes down
+    if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };
+    return lastSharp.image;
+}
+
+const loadImage = (url: string) => {
     const image = new Image();
     image.src = url;
     return image.decode().then(
         () => image,
         () => undefined,
     );
+};
+
+// The still of the tile itself, unless the video hides it
+async function loadSmallStill(tile: HTMLElement, cover: HTMLElement) {
+    const image = tile.querySelector('img');
+    return image && !cover.querySelector('[data-playing]') ? loadImage(image.src) : undefined;
 }
 
 const nextFrame = () => new Promise<unknown>((resolve) => requestAnimationFrame(resolve));
@@ -471,9 +518,13 @@ function readTransform(transform: string) {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// When a flight that starts at this scale is big enough for the sharp still
-function sharpFrom(scale: number, duration: number) {
-    let ms = 0;
-    while (ms < duration && scale + (1 - scale) * progress('scale', ms) < SHARP_SCALE) ms += 10;
-    return ms;
+// The part of a flight after which the card passes the size where the stills change places
+function whenHalf(start: number, end: number) {
+    const isPast = (part: number) => {
+        const scale = start + (end - start) * progress('scale', part * FLIGHT_MS);
+        return start < end ? scale >= SHARP_SCALE : scale <= SHARP_SCALE;
+    };
+    let part = 0;
+    while (part < 1 && !isPast(part)) part += 0.01;
+    return part;
 }
