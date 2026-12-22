@@ -697,3 +697,168 @@
     font-variant-numeric: tabular-nums;
     opacity: 0.78;
 }
+
+/* The library pages set like the album and artist pages: one printed face for Latin and Japanese,
+   small facts in handwriting, and the same light, which stays put while the page scrolls. */
+.printed {
+    --theme-font-heading-serif: 'Print Ellipsis', var(--theme-font-print);
+    --tile-subtitle-font: var(--theme-font-heading-serif);
+    --tile-subtitle-size: 16.5px;
+
+    background: radial-gradient(
+        ellipse 1100px 760px at 30% 24%,
+        color-mix(in srgb, var(--theme-colors-primary) 7%, transparent),
+        transparent 72%
+    );
+}
+
+.print-title {
+    margin: 0;
+    font-family: var(--theme-font-heading-serif);
+    font-size: 38px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--theme-colors-foreground);
+    letter-spacing: -0.01em;
+}
+
+.total,
+.tile-note,
+.artist-count,
+.printed .count {
+    font-family: var(--theme-font-heading);
+    font-size: 21px;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--theme-colors-foreground-muted);
+    letter-spacing: 0;
+    white-space: nowrap;
+    -webkit-text-stroke: 0.45px currentcolor;
+}
+
+.total {
+    display: inline-block;
+    margin-left: 16px;
+    font-size: 29px;
+    rotate: -1.2deg;
+    translate: 0 -2px;
+}
+
+.tile-note {
+    margin-right: 1px;
+    vertical-align: -1px;
+}
+
+.counted-name {
+    display: flex;
+    gap: 9px;
+    align-items: baseline;
+    justify-content: center;
+    margin-top: 12px;
+}
+
+.counted-name .artist-name {
+    min-width: 0;
+    margin: 0;
+}
+
+.artist-count {
+    flex: none;
+}
+
+.printed .tile:hover,
+.printed .artist:hover {
+    background: none;
+}
+
+.printed .tile-title,
+.printed .artist-name {
+    font-size: 19.5px;
+    line-height: 1.45;
+}
+
+.printed .tile-title {
+    margin: 10px 0 -1px;
+}
+
+.printed .controls {
+    gap: 12px 30px;
+}
+
+.printed .favorite-filter {
+    padding: 0;
+    font-weight: 400;
+    color: var(--theme-colors-foreground-muted);
+    background: none;
+    border: 0;
+}
+
+.printed .favorite-filter:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.printed .favorite-filter[aria-pressed='true'] {
+    color: var(--theme-colors-primary);
+}
+
+.printed .tabs {
+    gap: 34px;
+    margin-bottom: 20px;
+    border: 0;
+}
+
+.printed .tab {
+    gap: 10px;
+    padding: 4px 0 12px;
+    font-family: var(--theme-font-heading-serif);
+    font-size: 22px;
+}
+
+.printed .count {
+    font-size: 23px;
+    opacity: 1;
+}
+
+.printed .tab[aria-pressed='true'] {
+    color: var(--theme-colors-foreground);
+}
+
+.printed .tab[aria-pressed='true']::after {
+    right: -5px;
+    bottom: 2px;
+    left: -3px;
+    height: 10px;
+    background: var(--theme-colors-primary);
+    border-radius: 0;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5C25 2 65 2 100 4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+        0 0 / 100% 100% no-repeat;
+}
+
+/* Long titles take a second line. The virtual grid needs even rows, so every cell holds room for it. */
+.wrap-titles .album-grid {
+    row-gap: 24px;
+}
+
+.wrap-titles .tile-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    text-wrap: pretty;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+}
+
+.wrap-titles [data-grid-index] {
+    display: grid;
+    grid-template-columns: 100%;
+}
+
+.wrap-titles [data-grid-index] > *,
+.wrap-titles [data-grid-index]::before {
+    grid-area: 1 / 1;
+    align-self: start;
+}
+
+.wrap-titles [data-grid-index]::before {
+    padding-top: calc(100% + 90px);
+    content: '';
+}

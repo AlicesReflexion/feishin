@@ -24,6 +24,8 @@ export const artistPath = (albumArtistId: string) =>
 interface WalnutAlbumTileProps {
     album: Album;
     animate?: boolean;
+    // Handwritten before the subtitle
+    note?: null | number;
     showYear?: boolean;
     subtitle?: string;
 }
@@ -31,6 +33,7 @@ interface WalnutAlbumTileProps {
 export const WalnutAlbumTile = memo(function WalnutAlbumTile({
     album,
     animate,
+    note,
     showYear,
     subtitle,
 }: WalnutAlbumTileProps) {
@@ -61,6 +64,7 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
             </span>
             <span className={styles.tileTitle}>{typeset(album.name)}</span>
             <span className={styles.tileSubtitle}>
+                {note != null && <span className={styles.tileNote}>{note} </span>}
                 {subtitle ?? (showYear ? album.releaseYear : album.albumArtistName)}
             </span>
         </Link>
@@ -69,9 +73,13 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
 
 export const WalnutArtistTile = memo(function WalnutArtistTile({
     artist,
+    showCount,
 }: {
     artist: AlbumArtist;
+    showCount?: boolean;
 }) {
+    const { t } = useTranslation();
+
     return (
         <Link
             className={styles.artist}
@@ -98,7 +106,20 @@ export const WalnutArtistTile = memo(function WalnutArtistTile({
                     type="itemCard"
                 />
             </span>
-            <span className={styles.artistName}>{artist.name}</span>
+            {showCount && artist.albumCount ? (
+                <span className={styles.countedName}>
+                    <span className={styles.artistName}>{artist.name}</span>{' '}
+                    <span
+                        aria-label={t('entity.albumWithCount', { count: artist.albumCount })}
+                        className={styles.artistCount}
+                        role="img"
+                    >
+                        {artist.albumCount}
+                    </span>
+                </span>
+            ) : (
+                <span className={styles.artistName}>{artist.name}</span>
+            )}
         </Link>
     );
 });

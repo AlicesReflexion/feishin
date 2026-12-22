@@ -131,7 +131,7 @@ const Compilations = () => {
     const header = (
         <>
             <div className={walnut.pagehead}>
-                <h1 className={walnut.title}>{t('page.sidebar.compilations')}</h1>
+                <h1 className={walnut.printTitle}>{t('page.sidebar.compilations')}</h1>
                 <div className={walnut.controls}>
                     {favoriteButton}
                     {showTracks ? (
@@ -176,7 +176,7 @@ const Compilations = () => {
                     >
                         {label}
                         {count != null && !lookup.isLoading && !releases.isLoading && !failed && (
-                            <span className={walnut.count}>{count}</span>
+                            <span className={walnut.count}>{count.toLocaleString()}</span>
                         )}
                     </button>
                 ))}
@@ -225,13 +225,12 @@ const Compilations = () => {
                     <WalnutAlbumTile
                         album={album}
                         animate
-                        subtitle={[
-                            album.releaseYear,
-                            album.songCount != null &&
-                                t('entity.trackWithCount', { count: album.songCount }),
-                        ]
-                            .filter(Boolean)
-                            .join(' · ')}
+                        note={album.releaseYear || undefined}
+                        subtitle={
+                            album.songCount != null
+                                ? t('entity.trackWithCount', { count: album.songCount })
+                                : ''
+                        }
                     />
                 )}
                 scrollRef={scrollRef}
@@ -241,13 +240,19 @@ const Compilations = () => {
         );
     }
     const page = (
-        <div className={clsx(walnut.page, walnut.pageWide, showTracks && table.page)}>
+        <div
+            className={clsx(
+                walnut.page,
+                walnut.pageWide,
+                showTracks ? table.page : walnut.wrapTitles,
+            )}
+        >
             {header}
             {body}
         </div>
     );
     return (
-        <AnimatedPage>
+        <AnimatedPage className={walnut.printed}>
             {showTracks ? (
                 page
             ) : (

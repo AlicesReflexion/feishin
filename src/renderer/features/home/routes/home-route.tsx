@@ -169,13 +169,8 @@ const HomeAlbum = memo(function HomeAlbum({
     const [sample, setSample] = useState<string>();
     const color = album.dominantColor?.match(/^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i)?.[0];
     const sampleCover = useCallback(
-        ({ currentTarget }: SyntheticEvent<HTMLAnchorElement | HTMLImageElement>) => {
-            const isImage = currentTarget instanceof HTMLImageElement;
-            if (isImage && !played && !currentTarget.closest('a:is(:hover, :focus-visible)')) {
-                return;
-            }
-            const image = isImage ? currentTarget : currentTarget.querySelector('img');
-            if (!image?.naturalWidth) return;
+        ({ currentTarget: image }: SyntheticEvent<HTMLImageElement>) => {
+            if (!image.naturalWidth) return;
 
             let pending = coverColors.get(album);
             if (!pending) {
@@ -184,7 +179,7 @@ const HomeAlbum = memo(function HomeAlbum({
             }
             void pending.then(setSample);
         },
-        [album, played],
+        [album],
     );
 
     return (
@@ -197,10 +192,8 @@ const HomeAlbum = memo(function HomeAlbum({
                     event,
                 });
             }}
-            onFocus={!played && !color ? sampleCover : undefined}
-            onPointerEnter={!played && !color ? sampleCover : undefined}
             state={{ item: album }}
-            style={{ ['--album-color' as string]: sample ?? color }}
+            style={played ? { ['--album-color' as string]: sample ?? color } : undefined}
             to={albumPath(album.id)}
         >
             <span className={played ? clsx(walnut.cover, styles.sleeve) : styles.compactCover}>
@@ -209,7 +202,7 @@ const HomeAlbum = memo(function HomeAlbum({
                     explicitStatus={album.explicitStatus}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}
-                    onLoad={played || !color ? sampleCover : undefined}
+                    onLoad={played ? sampleCover : undefined}
                     serverId={album._serverId}
                     src={album.imageUrl}
                     thumbHash={album.thumbHash}
@@ -268,10 +261,10 @@ const HomeRoute = () => {
         recentlyPlayed.items.length === 0;
 
     return (
-        <AnimatedPage>
+        <AnimatedPage className={walnut.printed}>
             <NativeScrollArea noHeader>
                 <div className={clsx(walnut.page, styles.homePage)}>
-                    <div className={clsx(walnut.pagehead, styles.playedHead)}>
+                    <div className={walnut.pagehead}>
                         <h1 className={walnut.title}>
                             {canSortRecentlyPlayed ? (
                                 <Link

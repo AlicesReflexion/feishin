@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { RefObject, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +81,7 @@ const ArtistGrid = ({
             identity={serverId + ':' + sort}
             pageQuery={pageQuery}
             pageSize={ARTIST_PAGE_SIZE}
-            render={(artist) => <WalnutArtistTile artist={artist} />}
+            render={(artist) => <WalnutArtistTile artist={artist} showCount />}
             round
             scrollRef={scrollRef}
             single={fetchAll}
@@ -101,17 +102,38 @@ const AlbumArtistListRoute = () => {
     // A sort persisted on another server may not exist on this one
     const sort = sortKeys.includes(storedSort) ? storedSort : 'name';
 
+    // Subsonic already loads every artist for the grid, so count that list instead of asking again
+    const isSubsonic = server?.type === ServerType.SUBSONIC;
+    const query = artistPageQuery('name', 0, searchTerm, favorite);
+    const loaded = useQuery({
+        ...artistsQueries.albumArtistList({ query: { ...query, limit: undefined }, serverId }),
+        enabled: isSubsonic,
+        select: (data) => data.items.filter((artist) => !hideCompilationArtist(artist)).length,
+    });
+    // ponytail: includes Various Artists, which the grid hides; look it up if the 1 ever matters
+    const counted = useQuery({
+        ...artistsQueries.albumArtistListCount({ query, serverId }),
+        enabled: !!server && !isSubsonic,
+        ...(favorite && { staleTime: 0 }),
+    });
+    const total = isSubsonic ? loaded.data : counted.data;
+
     const changeSort = (next: ArtistSortKey) => {
         setSort(next);
         setArtistSort(next);
     };
 
     return (
-        <AnimatedPage>
+        <AnimatedPage className={walnut.printed}>
             <NativeScrollArea noHeader ref={scrollRef}>
                 <div className={clsx(walnut.page, walnut.pageWide)}>
                     <div className={walnut.pagehead}>
-                        <h1 className={walnut.title}>{t('entity.artist', { count: 2 })}</h1>
+                        <h1 className={walnut.printTitle}>
+                            {t('entity.artist', { count: 2 })}
+                            {!!total && (
+                                <span className={walnut.total}> {total.toLocaleString()}</span>
+                            )}
+                        </h1>
                         <div className={walnut.controls}>
                             {favoriteButton}
                             {sortKeys.length > 1 && (
@@ -143,7 +165,7 @@ const AlbumArtistListRoute = () => {
                     </div>
                     <ArtistGrid
                         favorite={favorite}
-                        fetchAll={server?.type === ServerType.SUBSONIC}
+                        fetchAll={isSubsonic}
                         key={`${serverId}:${sort}:${searchTerm}:${favorite}`}
                         scrollRef={scrollRef}
                         searchTerm={searchTerm}

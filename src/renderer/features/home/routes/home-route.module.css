@@ -3,61 +3,32 @@ div.home-page {
 
     max-width: none;
     min-height: 100%;
-    background:
-        radial-gradient(
-            ellipse 670px 475px at 16% 0%,
-            color-mix(in srgb, var(--amber) 6%, transparent),
-            transparent
-        ),
-        radial-gradient(
-            ellipse 580px 460px at 88% 16%,
-            color-mix(in srgb, var(--amber) 3%, transparent),
-            transparent
-        ),
-        linear-gradient(174deg, color-mix(in srgb, var(--amber) 5%, transparent), transparent 42%);
 }
 
-/* Let the light fill the viewport while keeping the original 1620px page minus its gutters. */
+/* Keep the original 1620px page minus its gutters. */
 .home-page > * {
     max-width: 1500px;
 }
 
-.played-head,
-.section-head {
-    position: relative;
+.home-page h1 {
+    font-size: clamp(34px, 3.8vw, 46px);
+    -webkit-text-stroke: 0.5px currentcolor;
 }
 
-.played-head::before,
-.section-head::before {
-    position: absolute;
-    inset-inline-start: -23px;
-    width: 6px;
-    height: 6px;
-    content: '';
-    background: var(--amber);
-    border-radius: 50%;
-    opacity: 0.45;
-    transition: opacity 0.24s;
+.home-page h2 {
+    font-size: clamp(24px, 2.5vw, 31px);
+    -webkit-text-stroke: 0.45px currentcolor;
 }
 
-.played-head::before {
-    opacity: 0.74;
-}
-
-.played-head:has(+ .played-grid .played:is(:hover, :focus-visible))::before,
-.section-head:has(+ .recent .compact:is(:hover, :focus-visible))::before {
-    opacity: 1;
-}
-
+/* A line drawn by hand up to the edge of the page */
 .section-head::after {
     flex: 1;
-    height: 1px;
+    height: 9px;
     content: '';
-    background: linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--amber) 20%, transparent),
-        transparent 90%
-    );
+    background: var(--amber);
+    opacity: 0.36;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 5C12 3 22 7 35 5S60 3.4 74 5.4 92 4.4 100 5' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+        0 0 / 100% 100% no-repeat;
 }
 
 .played-grid {
@@ -67,25 +38,19 @@ div.home-page {
     isolation: isolate;
 }
 
-.played,
-.compact {
+.played {
     --tint: var(--album-color, var(--amber));
 }
 
 /* Keep dark cover colors visible against the page without increasing glow opacity. */
 @supports (color: oklch(from red l c h)) {
-    .played,
-    .compact {
+    .played {
         --tint: oklch(from var(--album-color, var(--amber)) clamp(0.58, l, 0.85) calc(c * 1.25) h);
     }
 }
 
 .played-grid .played {
     position: relative;
-}
-
-.played-grid .played:hover {
-    background: none;
 }
 
 /* Keep all halos behind the grid so they never tint adjacent artwork. */
@@ -116,26 +81,8 @@ div.home-page {
 }
 
 .caption {
-    position: relative;
     display: block;
-    padding-inline-start: 12px;
     margin-top: 11px;
-}
-
-.caption::before {
-    position: absolute;
-    inset-block: 4px 3px;
-    inset-inline-start: 0;
-    width: 2px;
-    content: '';
-    background: var(--tint);
-    border-radius: 2px;
-    opacity: 0.66;
-    transition: opacity 0.28s;
-}
-
-.played:is(:hover, :focus-visible) .caption::before {
-    opacity: 0.92;
 }
 
 @container (width < 1040px) {
@@ -320,7 +267,6 @@ div.home-page {
 }
 
 .compact {
-    position: relative;
     display: flex;
     gap: 17px;
     align-items: center;
@@ -331,26 +277,6 @@ div.home-page {
     text-decoration: none;
     outline: none;
     border-radius: 10px;
-}
-
-.compact::before {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: '';
-    background: linear-gradient(
-        100deg,
-        color-mix(in srgb, var(--tint) 12%, transparent),
-        color-mix(in srgb, var(--theme-colors-foreground) 3%, transparent) 75%,
-        transparent
-    );
-    border-radius: inherit;
-    opacity: 0;
-    transition: opacity 0.22s;
-}
-
-.compact:is(:hover, :focus-visible)::before {
-    opacity: 1;
 }
 
 .compact:focus-visible {
@@ -382,15 +308,15 @@ div.home-page {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-family: var(--theme-font-heading-serif);
     line-height: 1.35;
     white-space: nowrap;
 }
 
 .album-title {
-    font-family: var(--theme-font-heading-serif);
-    font-size: 20px;
+    font-size: 19.5px;
     font-weight: 500;
-    line-height: 1.2;
+    line-height: 1.45;
     transition: color 0.16s ease-out;
 }
 
@@ -400,17 +326,12 @@ div.home-page {
 }
 
 .album-artist {
-    margin-top: 2px;
-    font-size: 15px;
+    font-size: 16.5px;
     color: var(--theme-colors-foreground-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .played-head::before,
-    .section-head::before,
     .played::before,
-    .caption::before,
-    .compact::before,
     .album-title,
     .section-chevron {
         transition: none;

@@ -214,6 +214,15 @@ button {
     font-display: swap;
 }
 
+/* Shippori centers its ellipsis, as Japanese does. Put first, this sets a cut-off title's on the baseline. */
+@font-face {
+    font-family: 'Print Ellipsis';
+    font-weight: 400 800;
+    src: url('../../../assets/fonts/EBGaramond.woff2');
+    font-display: swap;
+    unicode-range: U+2026;
+}
+
 @font-face {
     font-family: 'IBM Plex Sans';
     font-weight: 100 700;

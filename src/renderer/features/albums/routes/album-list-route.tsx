@@ -7,6 +7,8 @@ import { generatePath, Link, useParams, useSearchParams } from 'react-router';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import {
     ALBUM_SORTS,
+    albumPageQuery,
+    albumQueries,
     AlbumSortKey,
     albumSortKeys,
     getAlbumSort,
@@ -99,6 +101,13 @@ const AlbumListRoute = () => {
         return { favorite, searchTerm };
     }, [favorite, resolvedArtistId, genreId, searchTerm]);
 
+    // One fixed sort, so changing the order never counts again
+    const { data: total } = useQuery({
+        ...albumQueries.listCount({ query: albumPageQuery('title', 0, filters), serverId }),
+        enabled: !!serverId,
+        ...(favorite && { staleTime: 0 }),
+    });
+
     const changeSort = (next: AlbumSortKey) => {
         setSort(next);
         setAlbumSort(next);
@@ -110,7 +119,7 @@ const AlbumListRoute = () => {
     };
 
     return (
-        <AnimatedPage>
+        <AnimatedPage className={walnut.printed}>
             <NativeScrollArea noHeader ref={scrollRef}>
                 <div className={clsx(walnut.page, walnut.pageWide)}>
                     {(resolvedArtistId || genreId) && (
@@ -121,7 +130,12 @@ const AlbumListRoute = () => {
                         />
                     )}
                     <div className={walnut.pagehead}>
-                        <h1 className={walnut.title}>{t('page.albumList.title')}</h1>
+                        <h1 className={walnut.printTitle}>
+                            {t('page.albumList.title')}
+                            {!!total && (
+                                <span className={walnut.total}> {total.toLocaleString()}</span>
+                            )}
+                        </h1>
                         <div className={walnut.controls}>
                             {favoriteButton}
                             <DropdownMenu position="bottom-end">
