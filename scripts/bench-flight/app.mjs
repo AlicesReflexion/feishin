@@ -1,7 +1,7 @@
 // Drives the built app over the DevTools protocol: real input events in, Chromium traces out.
 import { spawn, spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -90,7 +90,11 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'feishin-flight-'));
     fs.writeFileSync(
         path.join(profile, 'config.json'),
-        JSON.stringify({ bounds: { height, width, x: 40, y: 40 }, disable_auto_updates: true, window_enable_tray: false }),
+        JSON.stringify({
+            bounds: { height, width, x: 40, y: 40 },
+            disable_auto_updates: true,
+            window_enable_tray: false,
+        }),
     );
     const env = { ...process.env, DISABLE_AUTO_UPDATES: '1' };
     delete env.ELECTRON_RUN_AS_NODE;
@@ -153,7 +157,9 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
                 if (value) return value;
                 await sleep(30);
             }
-            const state = await evaluate('location.href + document.body.innerText.slice(0, 300)').catch(String);
+            const state = await evaluate(
+                'location.href + document.body.innerText.slice(0, 300)',
+            ).catch(String);
             throw new Error(`Timed out waiting for: ${expression}\n${state}\n${errors.join()}`);
         };
 
@@ -226,7 +232,7 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
                 await browser.send('Tracing.end');
                 const handle = await done;
                 let text = '';
-                for (let eof = false; !eof; ) {
+                for (let eof = false; !eof;) {
                     const part = await browser.send('IO.read', { handle, size: 4 << 20 });
                     text += part.base64Encoded ? Buffer.from(part.data, 'base64') : part.data;
                     eof = part.eof;

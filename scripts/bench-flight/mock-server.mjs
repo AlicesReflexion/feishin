@@ -81,7 +81,13 @@ function album(n, withSongs) {
         // Every other cover is a video, so more play at once than the app allows
         ...(n % 2 === 0 && {
             animatedCoverArt: [
-                { aspectRatio: '1:1', contentType: 'video/mp4', height: 1200, id: `an-${n}`, width: 1200 },
+                {
+                    aspectRatio: '1:1',
+                    contentType: 'video/mp4',
+                    height: 1200,
+                    id: `an-${n}`,
+                    width: 1200,
+                },
             ],
         }),
         artist: who.name,
@@ -157,7 +163,9 @@ const routes = {
     getArtists: () => ({ artists: { index: [{ artist: range(ARTISTS, artist), name: 'A' }] } }),
     getOpenSubsonicExtensions: () => ({ openSubsonicExtensions: [] }),
     getScanStatus: () => ({ scanStatus: { count: TOTAL, scanning: false } }),
-    getStarred2: () => ({ starred2: { album: range(30, (i) => album(i * 3)), artist: [], song: [] } }),
+    getStarred2: () => ({
+        starred2: { album: range(30, (i) => album(i * 3)), artist: [], song: [] },
+    }),
     getUser: () => ({ user: { adminRole: false, username: 'bench' } }),
 };
 
