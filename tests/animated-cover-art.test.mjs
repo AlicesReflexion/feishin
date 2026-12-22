@@ -256,6 +256,12 @@ test('covers of a page in the background pause and give up their slots', async (
     assert.ok(slots.slice(0, 6).every((slot) => slot.video.paused));
     assert.equal(slots[6].video, undefined);
     assert.ok(slots.slice(7).every((slot) => slot.video?.paused === false));
+    // The one still waiting in the background does not make them take turns
+    for (let i = 0; i < 2; i++) slots[7].video.dispatchEvent(new Event('seeked'));
+    slots[6].tile.dispatchEvent(new Event('pointerenter'));
+    advance(3);
+    assert.ok(slots[7].video);
+    assert.equal(slots[6].video, undefined);
 
     page.inert = false;
     slots.slice(7).forEach((slot) => (slot.page = { inert: true }));

@@ -28,6 +28,12 @@ test('going back shows the same page again and lets the other one leave', () => 
     assert.equal(back.shown, grid.current.id);
     assert.equal(back.leaving, album.current);
     assert.equal(back.previous, undefined);
+
+    // And forward again while the album is still fading out
+    const forward = navigate(back, 1, at('album'), 'POP');
+    assert.equal(forward.current, album.current);
+    assert.equal(forward.previous, grid.current);
+    assert.equal(forward.leaving, undefined);
 });
 
 test('replacing the location keeps the page, and it still counts as the one to go back to', () => {

@@ -2,6 +2,7 @@ import {
     memo,
     startTransition,
     Suspense,
+    useContext,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -11,6 +12,7 @@ import {
 import {
     type Location,
     UNSAFE_LocationContext as LocationContext,
+    UNSAFE_NavigationContext as NavigationContext,
     NavigationType,
     UNSAFE_RouteContext as RouteContext,
     useLocation,
@@ -32,10 +34,22 @@ const FADE_MS = 200;
 // How long the old page stays up for a new one that has nothing to show yet
 const REVEAL_MS = 250;
 
+function whenIdle(run: () => void) {
+    if (typeof window.requestIdleCallback === 'function') {
+        const id = window.requestIdleCallback(run);
+        return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(run, 1000);
+    return () => window.clearTimeout(timer);
+}
+
 const historyIndex = (): number => window.history.state?.idx ?? 0;
 
 // Where each step of the history led, to rebuild the page before the current one
 const visited = new Map<number, Location>();
+const MAX_VISITED = 50;
+// The link keyboard focus was on, by the key of its page's location, for a page that is rebuilt
+const focusedLinks = new Map<string, string>();
 
 // Shows the current page and keeps the one before it mounted, so that going back is instant and
 // the two can fade into each other
@@ -61,7 +75,9 @@ function DesktopPages() {
     const isShown = shown === current.id;
 
     useLayoutEffect(() => {
+        visited.delete(current.idx);
         visited.set(current.idx, current.location);
+        if (visited.size > MAX_VISITED) visited.delete(visited.keys().next().value!);
     }, [current]);
 
     useLayoutEffect(updateCovers, [current.id]);
@@ -85,7 +101,7 @@ function DesktopPages() {
     const needsPrevious = isShown && !leaving && !previous && visited.has(target);
     useEffect(() => {
         if (!needsPrevious) return undefined;
-        const request = window.requestIdleCallback(() => {
+        return whenIdle(() => {
             const page = createPage(target, visited.get(target)!, NavigationType.Pop);
             startTransition(() =>
                 setStack((latest) =>
@@ -95,7 +111,6 @@ function DesktopPages() {
                 ),
             );
         });
-        return () => window.cancelIdleCallback(request);
     }, [current.id, needsPrevious, target]);
 
     // In the order they were created, because React would restart what plays in a page it moves
@@ -137,14 +152,63 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
     const router = useMemo(() => ({ location, navigationType }), [location, navigationType]);
     const context = useMemo(() => ({ active, idx }), [active, idx]);
 
-    // Whatever keyboard focus was on when the page left
-    const focused = useRef<HTMLElement | undefined>(undefined);
+    const navigation = useContext(NavigationContext);
+    const { navigator } = navigation;
+    const isActive = useRef(active);
+    const deferred = useRef<Parameters<typeof navigator.replace>>(undefined);
+    // A page in the background must not take the one in front somewhere else. Moves away from it
+    // are dropped, and a change to its own address waits until it is back.
+    const guarded = useMemo(
+        () => ({
+            ...navigation,
+            navigator: {
+                createHref: navigator.createHref,
+                encodeLocation: navigator.encodeLocation,
+                go: (...args: Parameters<typeof navigator.go>) => {
+                    if (isActive.current) navigator.go(...args);
+                },
+                push: (...args: Parameters<typeof navigator.push>) => {
+                    if (isActive.current) navigator.push(...args);
+                },
+                replace: (...args: Parameters<typeof navigator.replace>) => {
+                    if (isActive.current) navigator.replace(...args);
+                    else deferred.current = args;
+                },
+            },
+        }),
+        [navigation, navigator],
+    );
     useLayoutEffect(() => {
+        isActive.current = active;
+        if (!active || !deferred.current) return;
+        navigator.replace(...deferred.current);
+        deferred.current = undefined;
+    }, [active, navigator]);
+
+    const root = useRef<HTMLDivElement>(null);
+    // Whatever keyboard focus was on when the page left
+    const focused = useRef<HTMLElement>(undefined);
+    useLayoutEffect(() => {
+        if (!active) return undefined;
         const holder = document.activeElement;
-        if (active && (!holder || holder === document.body || holder.closest('[inert]'))) {
-            focused.current?.focus({ preventScroll: true });
+        const link = focusedLinks.get(location.key);
+        if (!holder || holder === document.body || holder.closest('[inert]')) {
+            const target =
+                focused.current ??
+                [...(root.current?.querySelectorAll('a') ?? [])].find(
+                    (anchor) => anchor.getAttribute('href') === link,
+                );
+            target?.focus({ preventScroll: true });
         }
-    }, [active]);
+        return () => {
+            focusedLinks.delete(location.key);
+            const href = focused.current?.closest('a')?.getAttribute('href');
+            if (href) focusedLinks.set(location.key, href);
+            if (focusedLinks.size > MAX_VISITED) {
+                focusedLinks.delete(focusedLinks.keys().next().value!);
+            }
+        };
+    }, [active, location.key]);
 
     return (
         <div
@@ -154,18 +218,21 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
             onFocus={({ target }) => {
                 focused.current = target.matches(':focus-visible') ? target : undefined;
             }}
+            ref={root}
         >
             <PageContext.Provider value={context}>
-                <LocationContext.Provider value={router}>
-                    <RouteContext.Provider value={ROOT_ROUTE}>
-                        <PageErrorBoundary>
-                            <Suspense fallback={<Spinner container />}>
-                                <ContentRoutes />
-                                <Ready id={id} onReady={onReady} />
-                            </Suspense>
-                        </PageErrorBoundary>
-                    </RouteContext.Provider>
-                </LocationContext.Provider>
+                <NavigationContext.Provider value={guarded}>
+                    <LocationContext.Provider value={router}>
+                        <RouteContext.Provider value={ROOT_ROUTE}>
+                            <PageErrorBoundary>
+                                <Suspense fallback={<Spinner container />}>
+                                    <ContentRoutes />
+                                    <Ready id={id} onReady={onReady} />
+                                </Suspense>
+                            </PageErrorBoundary>
+                        </RouteContext.Provider>
+                    </LocationContext.Provider>
+                </NavigationContext.Provider>
             </PageContext.Provider>
         </div>
     );

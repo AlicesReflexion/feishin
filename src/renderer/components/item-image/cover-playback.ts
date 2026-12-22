@@ -82,7 +82,7 @@ export function mountCover(slot: HTMLElement, url: string, eager: boolean) {
     let hoverTimer: number;
 
     const prioritize = () => {
-        if (!waiting.has(cover) || isHeld()) return;
+        if (!waiting.has(cover) || isHeld() || !isInFront(cover)) return;
         const delay = startDelay();
         if (delay) {
             hoverTimer = window.setTimeout(prioritize, delay);
@@ -125,6 +125,7 @@ export function updateCovers() {
     videos.forEach((cover, video) => {
         if (cover && !isInFront(cover)) video.pause();
     });
+    updatePacemaker();
     startNext();
 }
 
@@ -167,7 +168,7 @@ function onLoop(cover: Cover) {
         cover.loops >= 2 &&
         !cover.eager &&
         !isHeld() &&
-        waiting.size &&
+        [...waiting].some(isInFront) &&
         nextStart === undefined &&
         playingInGrid().length >= GRID_LIMIT &&
         !cover.tile?.matches(':hover')
@@ -223,11 +224,11 @@ function start(cover: Cover) {
     videos.set(video, cover);
     cover.slot.append(video);
     play(cover, video);
-    setPacemaker(true);
+    updatePacemaker();
 }
 
 // A second video slows the whole window down unless the pacemaker is already up to speed
-const startDelay = () => (videos.size ? pacemakerDelay() : 0);
+const startDelay = () => ([...videos.keys()].some((video) => !video.paused) ? pacemakerDelay() : 0);
 
 // Resumes or starts one video at a time, so that a page full of them does not wake every decoder
 // in the same frame
@@ -235,8 +236,9 @@ function startNext() {
     if (nextStart !== undefined || isHeld()) return;
     for (const [video, cover] of videos) {
         if (!cover || !video.paused || !isInFront(cover)) continue;
-        play(cover, video);
-        scheduleNext(START_GAP_MS);
+        const delay = startDelay();
+        if (!delay) play(cover, video);
+        scheduleNext(delay || START_GAP_MS);
         return;
     }
     const queue = [...waiting].filter(isInFront);
@@ -264,5 +266,9 @@ function unload(video: HTMLVideoElement) {
     video.removeAttribute('src');
     video.load();
     video.remove();
-    if (!videos.size) setPacemaker(false);
+    updatePacemaker();
 }
+
+// Covers behind the page in front stand still, so they do not need it
+const updatePacemaker = () =>
+    setPacemaker([...videos.values()].some((cover) => !cover || isInFront(cover)));

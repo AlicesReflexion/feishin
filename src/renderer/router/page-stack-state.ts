@@ -47,13 +47,11 @@ export function navigate(
     const kept = [previous, stack.leaving].find(
         (page) => page?.idx === idx && page.location.key === location.key,
     );
-    const next: Stack = kept
-        ? { current: kept, shown: kept.id }
-        : {
-              current: createPage(idx, location, navigationType),
-              previous: idx === current.idx + 1 ? current : undefined,
-              shown,
-          };
+    const next: Stack = {
+        current: kept ?? createPage(idx, location, navigationType),
+        previous: idx === current.idx + 1 ? current : undefined,
+        shown: kept ? kept.id : shown,
+    };
     const onScreen = [current, previous, stack.leaving].find((page) => page?.id === shown);
     if (onScreen !== next.current && onScreen !== next.previous) next.leaving = onScreen;
     return next;
