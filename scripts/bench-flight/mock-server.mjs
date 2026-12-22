@@ -135,9 +135,9 @@ const TOTAL = ARTISTS * ALBUMS_PER_ARTIST;
 const range = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i));
 
 const routes = {
-    getAlbum: (q) => {
+    getAlbum: (q, state) => {
         const n = Number(q.get('id').slice(3));
-        if (n < TOTAL) return { album: album(n, true) };
+        if (n < TOTAL && !state.missing.has(q.get('id'))) return { album: album(n, true) };
         return { error: { code: 70, message: 'Album not found' }, status: 'failed' };
     },
     getAlbumInfo2: () => ({
@@ -173,9 +173,17 @@ const routes = {
     getUser: () => ({ user: { adminRole: false, username: 'bench' } }),
 };
 
-// `state` can be changed between runs: latency in ms, `failing` image ids, `stalled` image ids
+// `state` can be changed between runs: latency in ms, `failing` image ids, `stalled` image ids,
+// `missing` album ids
 export async function startMockServer() {
-    const state = { failing: new Set(), latency: 0, requests: [], stalled: new Set(), video: null };
+    const state = {
+        failing: new Set(),
+        latency: 0,
+        missing: new Set(),
+        requests: [],
+        stalled: new Set(),
+        video: null,
+    };
     const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, 'http://localhost');
         const method = url.pathname.split('/').pop().replace('.view', '');
@@ -212,7 +220,7 @@ export async function startMockServer() {
             res.setHeader('Content-Length', end - start + 1);
             return res.end(file.subarray(start, end + 1));
         }
-        const body = routes[method]?.(url.searchParams) ?? {};
+        const body = routes[method]?.(url.searchParams, state) ?? {};
         res.setHeader('Content-Type', 'application/json');
         return res.end(
             JSON.stringify({

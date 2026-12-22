@@ -120,7 +120,7 @@ function returnVideo(video: HTMLVideoElement, url: string, target?: HTMLElement)
     videos.set(video, next);
     move(video, next.slot);
     next.slot.dataset.playing = 'true';
-    if (loans) video.pause();
+    if (loans || !isInFront(next)) video.pause();
 }
 
 function takeVideo(slot: HTMLElement, host: HTMLElement) {

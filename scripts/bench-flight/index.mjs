@@ -31,17 +31,17 @@ async function click(target) {
 }
 
 // Follows the flying cover from frame to frame, together with the video it carries
-const WATCH = `(() => { window.flightLog = []; const seen = new Set();
+const WATCH = `(() => { window.flightLog = [];
+    const clicked = (${PLAYING_TILE}).querySelector('video');
     const slot = (element) => element && (({ x, y, width, height }) =>
         [x + width / 2, y + height / 2, width].map((n) => Math.round(n * 100) / 100))(element.getBoundingClientRect());
     (function frame() {
         const card = document.querySelector('[data-flying] [class*="card"]');
         const video = card?.querySelector('video');
         const cover = [...document.querySelectorAll('[data-album-cover]')].find((node) => !node.closest('[inert]'));
-        if (video) seen.add(video);
         window.flightLog.push({ card: slot(card), cover: slot(cover), hidden: cover?.style.visibility === 'hidden',
             page: cover && Number(getComputedStyle(cover.closest('[class*="page-stack"]')).opacity),
-            sameVideo: !seen.size || seen.has(video ?? cover?.querySelector('video')), time: video?.currentTime });
+            sameVideo: (video ?? (cover?.style.visibility === 'hidden' ? null : cover?.querySelector('video')) ?? clicked) === clicked && clicked.isConnected, time: video?.currentTime });
         window.flightFrame = requestAnimationFrame(frame);
     })(); })()`;
 

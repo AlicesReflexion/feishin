@@ -1,5 +1,5 @@
 import styles from './cover-flight.module.css';
-import { easing, FLIGHT_MS } from './flight-motion';
+import { easing, FLIGHT_MS, progress } from './flight-motion';
 
 import { borrowCover, type CoverLoan } from '/@/renderer/components/item-image/cover-playback';
 import album from '/@/renderer/features/albums/routes/album-detail-route.module.css';
@@ -21,11 +21,16 @@ const STILL_WAIT_MS = 150;
 const SETTLE_MS = 150;
 // The shadow of anything smaller would have to be blown up too far
 const MIN_SHADOW_SIZE = 100;
+// Drawn at less than half its size, the sharp still would shimmer
+const SHARP_SCALE = 0.5;
+const SHARP_FADE_MS = 100;
 
 interface Flight {
     arrive: (cover: HTMLElement) => void;
     artwork: HTMLElement;
     cancel: () => void;
+    // For one that never took off
+    discard: () => void;
     // Whether it was built for the size the window has now
     fits: () => boolean;
     // Set once the page it goes to is the current one
@@ -47,6 +52,7 @@ let prepared: Flight | undefined;
 let flight: Flight | undefined;
 // Lets the click through that opens the page
 let isOpening = false;
+let lastPlace: undefined | { key: string; place: Place | undefined };
 
 // Ref for the cover on the album page. PageStack may be rebuilding one in the background.
 export function landingRef(cover: HTMLElement | null) {
@@ -54,7 +60,7 @@ export function landingRef(cover: HTMLElement | null) {
 }
 
 export function onPageChange() {
-    prepared = discard(prepared);
+    dropPrepared();
     if (!flight) return;
     if (flight.opened) flight.cancel();
     flight.opened = true;
@@ -68,8 +74,11 @@ export const revealDelay = () =>
 
 export function prepareFlight(stack: HTMLElement, target: EventTarget) {
     const artwork = findArtwork(findLink(target));
-    discard(prepared);
+    dropPrepared();
     prepared = artwork && createFlight(stack, artwork);
+    // The pointer may be let go elsewhere, or drag the link away. A click comes before the timeout.
+    window.addEventListener('pointerup', dropUnclicked, { once: true });
+    window.addEventListener('pointercancel', dropUnclicked, { once: true });
 }
 
 // Returns whether it took the click
@@ -99,20 +108,8 @@ export function startFlight(stack: HTMLElement, target: EventTarget) {
     return true;
 }
 
-// The still the album page is going to load, on top of the small one
-async function addSharpStill(artwork: HTMLElement, still: HTMLElement) {
-    const small = artwork.querySelector('img');
-    const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
-    const url = small?.src.replace(/([?&]size=)\d+/, `$1${size}`);
-    if (!small || !url || url === small.src || !size) return;
-    const image = new Image();
-    image.src = url;
-    await image.decode().catch(() => image.remove());
-    if (image.complete && image.naturalWidth) still.append(image);
-}
-
 function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefined {
-    const end = findPlace(stack);
+    const end = getPlace(stack);
     if (!end) return undefined;
     const { clientHeight: stackHeight, clientWidth: stackWidth } = stack;
 
@@ -137,38 +134,78 @@ function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefi
     endShadow.style.boxShadow = end.shadow;
     endShadow.style.borderRadius = end.radius;
 
+    const css = getComputedStyle(artwork);
+    const width = parseFloat(css.width);
+    const scale = width / end.width;
+    const unscaled = (value: string) =>
+        value.replace(/([\d.]+)px/g, (_, px) => `${Number(px) / scale}px`);
+    const radius = unscaled(css.borderTopLeftRadius);
+    // Already drawn when the pointer goes down, like everything that costs time
+    const drawStartShadow = () => {
+        startShadow.style.borderRadius = radius;
+        if (width >= MIN_SHADOW_SIZE) startShadow.style.boxShadow = unscaled(css.boxShadow);
+    };
+    drawStartShadow();
+    art.style.borderRadius = radius;
+
     const still = artwork.cloneNode(true) as HTMLElement;
     still.removeAttribute('class');
     still.removeAttribute('style');
     still.querySelector('[data-cover-slot]')?.remove();
     art.append(still);
-    void addSharpStill(artwork, still);
     stack.append(layer);
+    const sharpStill = loadSharpStill(artwork);
+    if (scale >= SHARP_SCALE) void sharpStill.then((image) => image && still.append(image));
 
     let loan: CoverLoan | undefined;
     let cover: HTMLElement | undefined;
     let onArrival: (() => void) | undefined;
+    let offset = { x: 0, y: 0 };
     let settled: Promise<unknown> | undefined;
     let animations: Animation[] = [];
     let isOver = false;
 
-    const finish = (slot?: HTMLElement | null) => {
+    const watching = new AbortController();
+    const resizing = new ResizeObserver(() => {
+        if (!self.fits()) letGo();
+    });
+
+    const finish = (slot?: HTMLElement | null, isFading = false) => {
         isOver = true;
+        watching.abort();
+        resizing.disconnect();
         loan?.end(slot ?? undefined);
         artwork.style.visibility = '';
         if (cover) cover.style.visibility = '';
-        layer.remove();
+        if (isFading) void fadeOut().then(() => layer.remove());
+        else layer.remove();
         if (flight === self) flight = undefined;
     };
 
-    // The page may have put its cover somewhere slightly different
+    const fadeOut = () =>
+        layer.animate({ opacity: 0 }, { duration: SETTLE_MS, fill: 'forwards' }).finished;
+
+    // When the place it flies to has moved away: the page shows its cover there right away
+    const letGo = () => {
+        if (isOver) return;
+        if (cover) finish(getSlot(cover), true);
+        else self.cancel();
+    };
+
+    // The page may have put its cover somewhere slightly different. Returns whether it is off.
     const settle = () => {
-        if (!cover) return;
+        if (!cover || isOver) return false;
         const box = cover.getBoundingClientRect();
         const frame = stack.getBoundingClientRect();
+        if (Math.abs(cover.offsetWidth - end.width) > 1) {
+            letGo();
+            return false;
+        }
         const x = box.x + box.width / 2 - frame.x - (end.left + end.width / 2 + poseX);
         const y = box.y + box.height / 2 - frame.y - (end.top + end.height / 2 + poseY);
-        if (!box.width || Math.max(Math.abs(x), Math.abs(y)) * devicePixelRatio <= 0.5) return;
+        const distance = Math.max(Math.abs(x - offset.x), Math.abs(y - offset.y));
+        if (distance * devicePixelRatio <= 0.5) return false;
+        offset = { x, y };
         const now = Number(animations[0]?.currentTime ?? 0);
         settled = correction.animate(
             { translate: `${x}px ${y}px` },
@@ -178,28 +215,39 @@ function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefi
                 fill: 'forwards',
             },
         ).finished;
+        return true;
     };
 
     const land = async () => {
-        if (!cover) {
+        if (!settled) {
             await Promise.race([
                 new Promise<void>((resolve) => (onArrival = resolve)),
                 sleep(PAGE_WAIT_MS),
             ]);
         }
-        await settled;
+        let last: typeof settled;
+        do {
+            last = settled;
+            await last;
+        } while (last !== settled || settle());
         if (isOver) return;
         if (!cover) {
             self.cancel();
             return;
         }
         const image = cover.querySelector('img');
-        if (!loan?.video && image) {
-            await Promise.race([image.decode().catch(() => undefined), sleep(STILL_WAIT_MS)]);
+        if (!loan?.video && still.querySelector('img')) {
+            const isReady = await Promise.race([
+                image?.decode().then(
+                    () => true,
+                    () => false,
+                ),
+                sleep(STILL_WAIT_MS),
+            ]);
             if (isOver) return;
-            if (!image.complete) keepStill(still, cover, image);
+            if (!isReady) keepStill(still, cover, image);
         }
-        finish(cover.querySelector<HTMLElement>('[data-cover-slot]'));
+        finish(getSlot(cover));
     };
 
     const self: Flight = {
@@ -207,36 +255,29 @@ function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefi
             if (isOver) return;
             cover = next;
             cover.style.visibility = 'hidden';
-            // Layout is final once the page has rendered everything it has
-            requestAnimationFrame(settle);
-            onArrival?.();
+            // By then the page has its layout, and its cover can take the video
+            settled = nextFrame().then(nextFrame);
+            void settled.then(() => {
+                settle();
+                onArrival?.();
+            });
         },
         artwork,
         cancel: () => {
             if (isOver) return;
             isOver = true;
-            const fade = layer.animate({ opacity: 0 }, { duration: SETTLE_MS, fill: 'forwards' });
-            void fade.finished.then(() =>
-                finish(artwork.querySelector<HTMLElement>('[data-cover-slot]')),
-            );
+            void fadeOut().then(() => finish(getSlot(artwork)));
         },
+        discard: () => layer.remove(),
         fits: () => stack.clientWidth === stackWidth && stack.clientHeight === stackHeight,
         opened: false,
         takeOff: () => {
-            const css = getComputedStyle(artwork);
             const start = readTransform(css.transform);
-            const width = parseFloat(css.width);
-            const scale = width / end.width;
             const box = artwork.getBoundingClientRect();
             const frame = stack.getBoundingClientRect();
             const x = box.x + box.width / 2 - frame.x - (end.left + end.width / 2);
             const y = box.y + box.height / 2 - frame.y - (end.top + end.height / 2);
-
-            const unscaled = (value: string) =>
-                value.replace(/([\d.]+)px/g, (_, px) => `${Number(px) / scale}px`);
-            const radius = unscaled(css.borderTopLeftRadius);
-            startShadow.style.borderRadius = radius;
-            if (width >= MIN_SHADOW_SIZE) startShadow.style.boxShadow = unscaled(css.boxShadow);
+            drawStartShadow();
 
             const animate = (node: Element, frames: PropertyIndexedKeyframes, timing = 'linear') =>
                 node.animate(frames, { duration: FLIGHT_MS, easing: timing, fill: 'both' });
@@ -252,10 +293,30 @@ function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefi
                 animate(endShadow, { opacity: [0, 1] }),
                 animate(art, { borderRadius: [radius, end.radius] }, easing.scale),
             ];
-            loan = borrowCover(artwork.querySelector<HTMLElement>('[data-cover-slot]'), art);
+            if (scale < SHARP_SCALE) {
+                void sharpStill.then((image) => {
+                    if (!image || isOver) return;
+                    still.append(image);
+                    const fade = animate(image, { opacity: [0, 1] });
+                    fade.effect?.updateTiming({
+                        delay: sharpFrom(scale),
+                        duration: SHARP_FADE_MS,
+                    });
+                    fade.startTime = animations[0].startTime;
+                });
+            }
+            loan = borrowCover(getSlot(artwork), art);
             artwork.style.visibility = 'hidden';
             layer.dataset.flying = '';
             self.takenOffAt = performance.now();
+            resizing.observe(stack);
+            stack.addEventListener(
+                'scroll',
+                ({ target }) => {
+                    if (cover && target instanceof Node && target.contains(cover)) letGo();
+                },
+                { capture: true, signal: watching.signal },
+            );
             void Promise.all(animations.map((animation) => animation.finished)).then(land);
             return animations[0].ready;
         },
@@ -263,10 +324,12 @@ function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefi
     return self;
 }
 
-function discard(unused: Flight | undefined) {
-    unused?.cancel();
-    return undefined;
+function dropPrepared() {
+    prepared?.discard();
+    prepared = undefined;
 }
+
+const dropUnclicked = () => setTimeout(dropPrepared);
 
 function element(className: string, parent?: HTMLElement) {
     const node = document.createElement('div');
@@ -291,6 +354,8 @@ const findArtwork = (link: HTMLElement | undefined) => {
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     return artwork && !isBlurred && canFly ? artwork : undefined;
 };
+
+const getSlot = (cover: HTMLElement) => cover.querySelector<HTMLElement>('[data-cover-slot]');
 
 // Where the album page is going to put its cover. The empty copy of its layout is the only way to
 // know before the page exists.
@@ -318,14 +383,41 @@ function findPlace(stack: HTMLElement): Place | undefined {
     return width ? place : undefined;
 }
 
-// Covers the page's own image until that has loaded
-function keepStill(still: HTMLElement, cover: HTMLElement, image: HTMLImageElement) {
+function getPlace(stack: HTMLElement) {
+    const key = [stack.clientWidth, stack.clientHeight, devicePixelRatio].join();
+    if (lastPlace?.key !== key) lastPlace = { key, place: findPlace(stack) };
+    return lastPlace.place;
+}
+
+// Covers the page's own image until that can be shown, for good if it never can
+function keepStill(still: HTMLElement, cover: HTMLElement, image: HTMLImageElement | null) {
     const holder = element(styles.art, cover);
     holder.append(still);
-    const remove = () => holder.remove();
-    image.addEventListener('load', () => void image.decode().then(remove, remove), { once: true });
-    image.addEventListener('error', remove, { once: true });
+    image?.addEventListener('load', () => {
+        void image.decode().then(
+            () => holder.remove(),
+            () => undefined,
+        );
+    });
 }
+
+// The still the album page is going to load, for a cover that is not hidden by its video anyway
+async function loadSharpStill(artwork: HTMLElement) {
+    const small = artwork.querySelector('img');
+    if (!small || artwork.querySelector('[data-playing]')) return undefined;
+    const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
+    // Without a size the server sends the original
+    const url = small.src.replace(/&size=\d+/, size ? `&size=${size}` : '');
+    if (url === small.src) return undefined;
+    const image = new Image();
+    image.src = url;
+    return image.decode().then(
+        () => image,
+        () => undefined,
+    );
+}
+
+const nextFrame = () => new Promise<unknown>((resolve) => requestAnimationFrame(resolve));
 
 function readTransform(transform: string) {
     const { a, b, e, f } = new DOMMatrix(transform);
@@ -333,3 +425,10 @@ function readTransform(transform: string) {
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// When a flight that starts at this scale is big enough for the sharp still
+function sharpFrom(scale: number) {
+    let ms = 0;
+    while (ms < FLIGHT_MS && scale + (1 - scale) * progress('scale', ms) < SHARP_SCALE) ms += 10;
+    return ms;
+}

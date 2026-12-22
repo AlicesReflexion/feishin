@@ -243,6 +243,18 @@ test('overlapping loans keep both borrowed videos playing and the rest still', a
     assert.equal(first.video.src, 'a');
 });
 
+test('a video returned to a page in the background stands still', async (t) => {
+    const { advance, borrowCover, mountCover } = await setUpPlayback(t);
+    const [source, host] = [createSlot(), createSlot()];
+    mountCover(source, 'a', false);
+    advance(6);
+    const loan = borrowCover(source, host);
+    source.page = { inert: true };
+    loan.end(source);
+    assert.equal(source.video, loan.video);
+    assert.equal(loan.video.paused, true);
+});
+
 test('covers of a page in the background pause and give up their slots', async (t) => {
     const { advance, mountCover, updateCovers } = await setUpPlayback(t);
     const slots = Array.from({ length: 13 }, createSlot);
