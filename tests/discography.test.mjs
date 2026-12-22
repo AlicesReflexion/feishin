@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runnerImport } from 'vite';
 
-const { groupRecords, isEp, matchesRecord, newestFirst, oldestFirst, recordYear } = (
+const { groupRecords, isEp, newestFirst, oldestFirst, recordYear } = (
     await runnerImport('./src/renderer/features/artists/utils/discography.ts')
 ).module;
 
@@ -63,11 +63,4 @@ test('records are ordered by first release, and dated by it', () => {
     ]);
     assert.equal(recordYear(remaster), '1973');
     assert.equal(recordYear(album('Undated')), '');
-});
-
-test('records are found without accents, case or curly quotes', () => {
-    assert.ok(matchesRecord(album('Paper Mâché Dream Balloon'), 'mache dream '));
-    assert.ok(matchesRecord(album('Infest the Rats’ Nest'), "rats' nest"));
-    assert.ok(matchesRecord(album('無罪モラトリアム'), 'モラ'));
-    assert.ok(!matchesRecord(album('Nonagon Infinity'), 'rats'));
 });

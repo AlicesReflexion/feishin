@@ -43,10 +43,3 @@ export const groupRecords = (albums: Album[]) =>
         group,
         records: albums.filter((album) => groupOf(album) === group),
     })).filter(({ records }) => records.length > 0);
-
-// Forgiving enough to type without accents or typographic quotes
-const plain = (text: string) =>
-    text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").toLowerCase();
-
-export const matchesRecord = (album: Album, search: string) =>
-    plain(album.name).includes(plain(search.trim()));

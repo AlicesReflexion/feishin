@@ -59,18 +59,6 @@
     -webkit-text-stroke: 0.45px currentcolor;
 }
 
-.find {
-    height: 40px;
-    font-size: 15.5px;
-    background: none !important;
-    border-color: var(--theme-colors-border);
-    border-radius: 20px;
-}
-
-.find::placeholder {
-    color: var(--theme-colors-foreground-muted);
-}
-
 /* Two columns at most, read across. A lone record takes the whole width. */
 .records {
     display: grid;
@@ -98,17 +86,8 @@
     column-gap: 40px;
 }
 
-.matches {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-}
-
 /* The jump buttons move to a row of their own */
-@container page (width < 1180px) {
+@container page (width < 960px) {
     .bar .heading {
         margin-right: auto;
     }
