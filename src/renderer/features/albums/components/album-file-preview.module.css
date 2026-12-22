@@ -1,35 +1,30 @@
+/* Covers the left half of the gatefold, below the page's back button */
 .panel {
+    position: absolute;
+    inset: 0 50% 0 0;
+    z-index: 1;
     display: flex;
-    flex: 0 0 clamp(380px, 44%, 620px);
     flex-direction: column;
-    min-width: 0;
-    padding-bottom: clamp(8px, 2vh, 22px);
+    padding: var(--back-height) 0 clamp(8px, 2vh, 22px);
     overflow: hidden;
     font-size: 14px;
     font-variant-numeric: tabular-nums;
     color: var(--theme-colors-foreground);
     outline: none;
     background: var(--theme-colors-surface);
-    border-left: 1px solid var(--theme-colors-border);
-}
-
-.panel[data-padded] {
-    padding-top: 65px;
+    border-right: 1px solid var(--theme-colors-border);
 }
 
 .panel[data-expanded] {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-left: 0;
+    right: 0;
+    border-right: 0;
 }
 
-@container (width < 790px) {
+/* Matches the single-column breakpoint in album-detail-route.module.css */
+@container page (width < 900px) {
     .panel {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        border-left: 0;
+        right: 0;
+        border-right: 0;
     }
 
     .header button.expand {

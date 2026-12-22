@@ -1,131 +1,246 @@
+/* A gatefold: liner notes on the left, tracks on the right, each scrolling on its own.
+   Narrow windows drop the cover and notes and become one column. The preview panel in
+   album-file-preview.module.css uses the same 900px breakpoint. */
 .layout {
+    --back-height: 72px;
+    --theme-font-heading-serif: var(--theme-font-print);
+
     position: relative;
     display: flex;
+    flex-direction: column;
     height: 100%;
     min-height: 0;
-}
-
-/* Keep the album scrollbar below the full-width preview. */
-.layout > div {
+    background: radial-gradient(
+        ellipse 1100px 760px at 30% 24%,
+        color-mix(in srgb, var(--theme-colors-primary) 7%, transparent),
+        transparent 72%
+    );
     isolation: isolate;
 }
 
-.layout > div:has(+ aside[data-expanded]) {
-    --album-cover-visibility: hidden;
-
-    visibility: hidden;
+.back {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    max-width: 50%;
+    padding: 26px 44px 0;
 }
 
-@container (width < 790px) {
-    .layout > div:has(+ aside) {
-        --album-cover-visibility: hidden;
-
-        visibility: hidden;
-    }
+.spread {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: 100%;
 }
 
-.intro {
-    display: flex;
-    gap: 36px;
-    align-items: flex-start;
-    margin-bottom: 28px;
+.notes,
+.tracks {
+    container-type: inline-size;
+    overflow: hidden auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    scrollbar-color: transparent transparent;
+    scrollbar-width: thin;
 }
 
-.cover-column {
-    flex: none;
-    width: 342px;
+.notes:hover,
+.notes:focus-within,
+.tracks:hover,
+.tracks:focus-within {
+    scrollbar-color: var(--theme-scrollbar-handle-background) transparent;
+}
+
+/* Starts below the back button, so nothing scrolls beneath it */
+.notes {
+    height: calc(100% - var(--back-height));
+    margin-top: var(--back-height);
+    mask-image: linear-gradient(transparent, black 18px);
+}
+
+.tracks {
+    height: 100%;
+    padding: 56px clamp(28px, 6cqi, 72px) 64px;
+}
+
+/* Rows can scroll beneath the window's drag strip */
+.tracks > * {
+    -webkit-app-region: no-drag;
+}
+
+.sleeve {
+    display: grid;
+    grid-template-areas:
+        'cover facts'
+        'head head'
+        'text text'
+        'links links';
+    grid-template-columns: min(440px, 46vh, 60%) minmax(0, 1fr);
+    column-gap: clamp(24px, 4cqi, 44px);
+    max-width: 1024px;
+    padding: 20px clamp(28px, 6cqi, 72px) 64px;
+    margin-left: auto;
 }
 
 .cover {
+    grid-area: cover;
+    align-self: start;
     width: 100%;
     aspect-ratio: 1;
+    margin-bottom: 34px;
     content-visibility: var(--album-cover-visibility, visible);
     overflow: hidden;
     border-radius: 10px;
-    box-shadow: 0 18px 40px rgb(19 9 2 / 38%);
+    box-shadow: 0 18px 40px rgb(19 9 2 / 42%);
+    transform: var(--album-pose);
 }
 
 .cover img {
     border-radius: 0;
 }
 
-.profile-text {
-    flex: 1;
+.facts {
+    display: flex;
+    flex-direction: column;
+    grid-area: facts;
+    align-self: end;
+    margin-bottom: 40px;
+    font-family: var(--theme-font-heading);
+    font-size: clamp(23px, 3cqi, 30px);
+    line-height: 1.35;
+    color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+    -webkit-text-stroke: 0.45px currentcolor;
+    rotate: -2deg;
+}
+
+.head {
+    grid-area: head;
     min-width: 0;
 }
 
-.profile-text h1 {
-    font-size: 46px;
+.title {
+    margin: 0;
+    font-family: var(--theme-font-print);
+    font-size: clamp(34px, 7cqi, 64px);
+    font-weight: 500;
+    line-height: 1.16;
+    text-wrap: balance;
     overflow-wrap: anywhere;
 }
 
-.profile-text h1[data-compact] {
-    font-size: 36px;
+.title[data-compact] {
+    font-size: clamp(30px, 5cqi, 48px);
 }
 
-.sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+.artist {
     margin-top: 6px;
-    font-size: 16px;
-    color: var(--theme-colors-foreground-muted);
-}
-
-.dot {
-    margin: 0 10px;
+    font-family: var(--theme-font-print);
+    font-size: clamp(21px, 3cqi, 26px);
+    line-height: 1.4;
 }
 
 .description {
+    grid-area: text;
+    max-width: 34em;
     margin: 20px 0 0;
+    font-family: var(--theme-font-print);
+    font-size: 20px;
+    line-height: 1.68;
+    text-wrap: pretty;
 }
 
 .description p {
-    font-size: 18px;
+    margin: 0 0 14px;
+    white-space: pre-line;
+}
+
+.links {
+    grid-area: links;
+    margin: 6px 0 0 -6px;
+}
+
+.links nav {
+    display: flex;
+    gap: 10px;
+}
+
+.fold,
+.rule {
+    pointer-events: none;
+    fill: none;
+    stroke: var(--theme-colors-border);
+    stroke-width: 1.2px;
+}
+
+.fold path,
+.rule path {
+    vector-effect: non-scaling-stroke;
+}
+
+.fold {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 2.5px);
+    width: 5px;
+    height: 100%;
 }
 
 .songlist {
-    padding-top: 10px;
-    border-top: 1px solid var(--theme-colors-border);
+    --detail-action-border: transparent;
+
+    max-width: 580px;
 }
 
-.disc + .disc {
-    margin-top: 22px;
+.songs {
+    margin-top: 14px;
 }
 
 .disc-title {
     display: flex;
-    gap: 10px;
+    gap: 14px;
     align-items: baseline;
-    margin: 6px 4px 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--theme-colors-foreground-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
+    margin: 22px 0 6px;
+    font-family: var(--theme-font-print);
+    font-size: 18px;
+    font-weight: 400;
 }
 
-.disc-subtitle {
-    font-weight: 400;
-    text-transform: none;
-    letter-spacing: normal;
+.disc-number {
+    flex: none;
+    font-family: var(--theme-font-heading);
+    font-size: 26px;
+    color: var(--theme-colors-foreground-muted);
+    -webkit-text-stroke: 0.45px currentcolor;
 }
 
 /* More from this artist */
 
 .more-from {
-    padding-top: 28px;
-    margin-top: 38px;
-    border-top: 1px solid var(--theme-colors-border);
+    --tile-subtitle-font: var(--theme-font-heading);
+    --tile-subtitle-size: 21px;
+    --tile-title-white-space: normal;
+
+    max-width: 820px;
+    margin-top: 40px;
 }
 
-.more-head {
-    margin-bottom: 22px;
+.rule {
+    display: block;
+    width: 100%;
+    height: 5px;
+    margin-bottom: 26px;
+}
+
+.more-from .more-head {
+    margin-bottom: 28px;
+    font-size: 28px;
+    font-weight: 500;
 }
 
 .more-link {
     display: inline-flex;
-    gap: 6px;
+    gap: 10px;
     align-items: center;
     color: inherit;
     text-decoration: none;
@@ -135,17 +250,14 @@
 .more-chevron {
     flex: none;
     color: var(--theme-colors-foreground-muted);
-    opacity: 0.45;
     transition:
         color 0.15s,
-        opacity 0.15s,
         translate 0.15s;
 }
 
 .more-link:hover .more-chevron,
 .more-link:focus-visible .more-chevron {
     color: var(--theme-colors-primary);
-    opacity: 1;
     translate: 4px 0;
 }
 
@@ -156,29 +268,74 @@
 
 .more-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 175px));
-    gap: 24px 26px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px 26px;
 }
 
-@container (width < 720px) {
-    .intro {
-        flex-direction: column;
-        gap: 24px;
-    }
-}
-
-@container (width < 600px) {
-    .cover-column {
-        width: min(278px, 100%);
-    }
-
-    .profile-text h1,
-    .profile-text h1[data-compact] {
-        font-size: 34px;
-    }
-
+@container (width < 560px) {
     .more-grid {
-        grid-template-columns: repeat(2, minmax(0, 175px));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* A preview covers the notes, or everything once expanded */
+.layout:has(> aside) .notes,
+.layout:has(> aside[data-expanded]) .spread {
+    --album-cover-visibility: hidden;
+
+    visibility: hidden;
+}
+
+@container page (width < 900px) {
+    .back {
+        position: relative;
+        max-width: none;
+        height: var(--back-height);
+        padding-inline: 28px;
+    }
+
+    .spread {
+        display: block;
+        height: auto;
+    }
+
+    .notes,
+    .tracks {
+        height: auto;
+        margin: 0;
+        overflow: visible;
+        mask-image: none;
+    }
+
+    .fold,
+    .cover,
+    .description {
+        display: none;
+    }
+
+    .sleeve {
+        display: block;
+        max-width: none;
+        padding-block: 0;
+    }
+
+    .facts {
+        flex-flow: row wrap;
+        gap: 0 22px;
+        margin: 10px 0 0;
+        rotate: none;
+    }
+
+    .tracks {
+        padding-block: 8px 48px;
+    }
+
+    .songlist {
+        max-width: none;
+    }
+
+    .layout:has(> aside) .spread {
+        visibility: hidden;
     }
 }
 

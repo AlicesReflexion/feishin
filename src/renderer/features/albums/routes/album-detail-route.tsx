@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -9,6 +10,7 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumFiles } from '/@/renderer/features/albums/components/album-files';
+import { AlbumTrackRow } from '/@/renderer/features/albums/components/album-track-row';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
@@ -17,14 +19,10 @@ import { AnimatedPage } from '/@/renderer/features/shared/components/animated-pa
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { DetailActions } from '/@/renderer/features/shared/components/walnut/detail-actions';
 import { DetailBackButton } from '/@/renderer/features/shared/components/walnut/detail-back-button';
-import {
-    plainBiography,
-    WalnutBiography,
-} from '/@/renderer/features/shared/components/walnut/walnut-biography';
+import { plainBiography } from '/@/renderer/features/shared/components/walnut/walnut-biography';
 import {
     artistPath,
     WalnutAlbumTile,
-    WalnutSongRow,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
@@ -33,7 +31,9 @@ import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favori
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServerId, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
 import { formatDurationStringShort } from '/@/renderer/utils';
+import { typeset } from '/@/renderer/utils/typeset';
 import { Icon } from '/@/shared/components/icon/icon';
+import { albumArtProps } from '/@/shared/components/image/album-art';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, LibraryItem, RelatedArtist, ServerType, Song } from '/@/shared/types/domain-types';
@@ -43,10 +43,10 @@ const MORE_FROM_ARTIST_COUNT = 4;
 
 const releaseKey = (album: Album) => album.releaseDate || String(album.releaseYear ?? '');
 
-const ARTIST_LINK_PROPS = {
-    linkProps: { fw: 400, isMuted: true },
-    rootTextProps: { fw: 400, isMuted: true, size: 'md' as const },
-};
+// Widest the cover is drawn; matches the grid in the stylesheet
+const COVER_WIDTH = 440;
+
+const ARTIST_LINK_PROPS = { linkProps: { inherit: true }, rootTextProps: { inherit: true } };
 
 interface TrackListProps {
     albumArtistName?: string;
@@ -101,7 +101,7 @@ const TrackList = ({ albumArtistName, albumArtists, songs: ordered }: TrackListP
 
     const rows = (discSongs: Song[]) =>
         discSongs.map((song) => (
-            <WalnutSongRow
+            <AlbumTrackRow
                 albumArtistName={albumArtistName}
                 albumArtists={albumArtists}
                 isCurrent={isCurrent(song)}
@@ -110,29 +110,22 @@ const TrackList = ({ albumArtistName, albumArtists, songs: ordered }: TrackListP
                 onPlay={play}
                 onToggleFavorite={toggleFavorite}
                 song={song}
-                variant="album"
             />
         ));
 
-    return (
-        <div className={styles.songlist}>
-            {discs.length > 1
-                ? discs.map((discSongs) => (
-                      <section className={styles.disc} key={discSongs[0].discNumber}>
-                          <h2 className={styles.discTitle}>
-                              {t('common.disc')} {discSongs[0].discNumber}
-                              {discSongs[0].discSubtitle && (
-                                  <span className={styles.discSubtitle}>
-                                      {discSongs[0].discSubtitle}
-                                  </span>
-                              )}
-                          </h2>
-                          {rows(discSongs)}
-                      </section>
-                  ))
-                : rows(ordered)}
-        </div>
-    );
+    if (discs.length < 2) return rows(ordered);
+
+    return discs.map((discSongs) => (
+        <section className={styles.disc} key={discSongs[0].discNumber}>
+            <h2 className={styles.discTitle}>
+                <span className={styles.discNumber}>
+                    {t('common.disc')} {discSongs[0].discNumber}
+                </span>
+                {discSongs[0].discSubtitle && typeset(discSongs[0].discSubtitle)}
+            </h2>
+            {rows(discSongs)}
+        </section>
+    ));
 };
 
 interface MoreFromArtistProps {
@@ -163,10 +156,13 @@ const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
 
     return (
         <section className={styles.moreFrom}>
-            <h2 className={`${walnut.serifHeading} ${styles.moreHead}`}>
+            <svg aria-hidden className={styles.rule} preserveAspectRatio="none" viewBox="0 0 100 5">
+                <path d="M0 2.4Q24 1.7 51 2.8T100 2.1" />
+            </svg>
+            <h2 className={clsx(walnut.serifHeading, styles.moreHead)}>
                 <Link className={styles.moreLink} to={artistPath(artist.id)}>
                     {artist.name
-                        ? t('page.albumDetail.moreFromGeneric', { item: artist.name })
+                        ? t('page.albumDetail.moreFromGeneric', { item: typeset(artist.name) })
                         : t('page.albumDetail.moreFromArtist')}
                     <Icon className={styles.moreChevron} icon="sectionArrow" size={22} />
                 </Link>
@@ -184,7 +180,7 @@ const AlbumDetailRoute = () => {
     const { t } = useTranslation();
     const { albumId } = useParams() as { albumId: string };
     const previewTarget = useRef<HTMLDivElement>(null);
-    const coverSize = useDetailCoverSize();
+    const coverSize = useDetailCoverSize(COVER_WIDTH);
     const serverId = useCurrentServerId();
     const { addToQueueByData, addToQueueByFetch } = usePlayer();
 
@@ -200,14 +196,14 @@ const AlbumDetailRoute = () => {
         enabled: !!album && album._serverType !== ServerType.JELLYFIN,
     });
     const notes = infoQuery.data?.notes;
-    const description = useMemo(() => plainBiography(notes), [notes]);
+    const description = useMemo(() => typeset(plainBiography(notes)), [notes]);
 
     if (!album) {
         if (detailQuery.isError) throw detailQuery.error;
         return <Spinner container />;
     }
 
-    const meta = [
+    const facts = [
         album.releaseYear || null,
         album.songCount != null && t('entity.trackWithCount', { count: album.songCount }),
         album.duration ? formatDurationStringShort(album.duration) : null,
@@ -224,12 +220,39 @@ const AlbumDetailRoute = () => {
     return (
         <AnimatedPage key={`album-detail-${albumId}`}>
             <div className={styles.layout} ref={previewTarget}>
-                <NativeScrollArea noHeader style={{ flex: 1, height: '100%', minWidth: 0 }}>
-                    <div className={walnut.page}>
-                        <DetailBackButton fallback={AppRoute.LIBRARY_ALBUMS} title={album.name} />
-                        <div className={styles.intro}>
-                            <div className={styles.coverColumn}>
-                                <div className={styles.cover}>
+                <div className={styles.back}>
+                    <DetailBackButton fallback={AppRoute.LIBRARY_ALBUMS} title={album.name} />
+                </div>
+                {/* Scrolls the single column; the wide layout scrolls each page of the gatefold */}
+                <NativeScrollArea noHeader style={{ flex: 1, height: 'auto', minHeight: 0 }}>
+                    <div className={styles.spread}>
+                        <section className={styles.notes}>
+                            <div className={styles.sleeve}>
+                                <header className={styles.head}>
+                                    <h1
+                                        className={styles.title}
+                                        data-compact={album.name.length > 27 || undefined}
+                                    >
+                                        {typeset(album.name)}
+                                    </h1>
+                                    <div className={styles.artist}>
+                                        <JoinedArtists
+                                            artistName={album.albumArtistName}
+                                            artists={album.albumArtists}
+                                            {...ARTIST_LINK_PROPS}
+                                        />
+                                    </div>
+                                </header>
+                                <div className={styles.facts}>
+                                    {facts.map((fact) => (
+                                        <span key={String(fact)}>{fact}</span>
+                                    ))}
+                                </div>
+                                {/* The pose without the class, which would straighten it on hover */}
+                                <div
+                                    className={styles.cover}
+                                    style={albumArtProps(album.imageId || album.id).style}
+                                >
                                     <ItemImage
                                         animatedImageId={album.animatedImageId}
                                         enableDebounce={false}
@@ -245,40 +268,14 @@ const AlbumDetailRoute = () => {
                                         thumbHash={album.thumbHash}
                                     />
                                 </div>
-                                <DetailActions item={album} onPlay={playAlbum} />
-                            </div>
-                            <div className={styles.profileText}>
-                                <div className={walnut.heroHead}>
-                                    <div>
-                                        <h1
-                                            className={walnut.title}
-                                            data-compact={album.name.length > 27 || undefined}
-                                        >
-                                            {album.name}
-                                        </h1>
-                                        <div className={styles.sub}>
-                                            <JoinedArtists
-                                                artistName={album.albumArtistName}
-                                                artists={album.albumArtists}
-                                                {...ARTIST_LINK_PROPS}
-                                            />
-                                            {meta.map((part) => (
-                                                <span key={String(part)}>
-                                                    <span aria-hidden="true" className={styles.dot}>
-                                                        ·
-                                                    </span>
-                                                    {part}
-                                                </span>
-                                            ))}
-                                            {songs?.length ? (
-                                                <AlbumFiles
-                                                    previewTarget={previewTarget}
-                                                    serverId={album._serverId}
-                                                    songs={songs}
-                                                />
-                                            ) : null}
-                                        </div>
+                                {description && (
+                                    <div className={styles.description}>
+                                        {description.split('\n\n').map((paragraph, index) => (
+                                            <p key={index}>{paragraph}</p>
+                                        ))}
                                     </div>
+                                )}
+                                <div className={styles.links}>
                                     <WalnutExternalLinks
                                         albumArtist={album.albumArtistName}
                                         albumName={album.name}
@@ -287,32 +284,47 @@ const AlbumDetailRoute = () => {
                                         mbzReleaseGroupId={album.mbzReleaseGroupId}
                                     />
                                 </div>
-                                {description && (
-                                    <WalnutBiography
-                                        className={styles.description}
-                                        text={description}
-                                    />
-                                )}
                             </div>
-                        </div>
-                        {songs ? (
-                            <TrackList
-                                albumArtistName={album.albumArtistName}
-                                albumArtists={album.albumArtists}
-                                songs={songs}
-                            />
-                        ) : (
+                        </section>
+                        <svg
+                            aria-hidden
+                            className={styles.fold}
+                            preserveAspectRatio="none"
+                            viewBox="0 0 5 100"
+                        >
+                            <path d="M2.6 0Q1.9 26 2.8 52T2.3 100" />
+                        </svg>
+                        <section className={styles.tracks}>
                             <div className={styles.songlist}>
-                                <Skeleton borderRadius="7px" count={8} height={30} />
+                                <DetailActions item={album} onPlay={playAlbum}>
+                                    {songs?.length ? (
+                                        <AlbumFiles
+                                            previewTarget={previewTarget}
+                                            serverId={album._serverId}
+                                            songs={songs}
+                                        />
+                                    ) : null}
+                                </DetailActions>
+                                <div className={styles.songs}>
+                                    {songs ? (
+                                        <TrackList
+                                            albumArtistName={album.albumArtistName}
+                                            albumArtists={album.albumArtists}
+                                            songs={songs}
+                                        />
+                                    ) : (
+                                        <Skeleton borderRadius="7px" count={8} height={38} />
+                                    )}
+                                </div>
                             </div>
-                        )}
-                        {album.albumArtists[0]?.id && (
-                            <MoreFromArtist
-                                albumId={album.id}
-                                artist={album.albumArtists[0]}
-                                serverId={album._serverId}
-                            />
-                        )}
+                            {album.albumArtists[0]?.id && (
+                                <MoreFromArtist
+                                    albumId={album.id}
+                                    artist={album.albumArtists[0]}
+                                    serverId={album._serverId}
+                                />
+                            )}
+                        </section>
                     </div>
                 </NativeScrollArea>
             </div>

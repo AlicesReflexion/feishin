@@ -11,7 +11,6 @@ import {
     PreviewFile,
     PreviewTooLargeError,
 } from '/@/renderer/features/albums/components/album-file-content';
-import { useShouldPadTitlebar } from '/@/renderer/hooks/use-should-pad-titlebar';
 import { formatSizeString } from '/@/renderer/utils';
 import { downloadAlbumFile } from '/@/renderer/utils/download-url';
 import { getAlbumFileIcon, getFileExtension } from '/@/shared/components/icon/file-type-icons';
@@ -104,7 +103,6 @@ const PdfPage = ({
 
 export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: PreviewProps) => {
     const { t } = useTranslation();
-    const padTitlebar = useShouldPadTitlebar();
     const [expanded, setExpanded] = useState(false);
     const [picker, setPicker] = useState(false);
     const current = files[index];
@@ -185,7 +183,6 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
             aria-label={t('page.albumDetail.files')}
             className={styles.panel}
             data-expanded={expanded || undefined}
-            data-padded={padTitlebar || undefined}
             onKeyDown={(event) => {
                 if (picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
                     return;

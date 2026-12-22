@@ -23,7 +23,7 @@ import {
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
-import { useCurrentServerId, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
+import { useCurrentServerId, usePlayerSong } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import {
@@ -34,7 +34,7 @@ import {
     SongListSort,
     SortOrder,
 } from '/@/shared/types/domain-types';
-import { Play, PlayerStatus } from '/@/shared/types/types';
+import { Play } from '/@/shared/types/types';
 
 type FavoriteTab = LibraryItem.ALBUM | LibraryItem.ALBUM_ARTIST | LibraryItem.SONG;
 
@@ -174,7 +174,6 @@ const FavoriteTracks = ({ count, serverId }: PagedProps) => {
     const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
     const setFavorite = useSetFavorite();
     const currentSong = usePlayerSong();
-    const isPlaying = usePlayerStatus() === PlayerStatus.PLAYING;
 
     const queries = useMemo(
         () =>
@@ -221,7 +220,6 @@ const FavoriteTracks = ({ count, serverId }: PagedProps) => {
                 <WalnutSongRow
                     hoverHeart
                     isCurrent={isCurrent(song)}
-                    isPlaying={isCurrent(song) && isPlaying}
                     key={song.id}
                     onPlay={play}
                     onToggleFavorite={toggleFavorite}

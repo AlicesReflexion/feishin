@@ -170,8 +170,7 @@ export const AlbumFiles = ({ previewTarget, serverId, songs }: AlbumFilesProps) 
 
     const title = t('page.albumDetail.files');
     return (
-        <span className={styles.meta}>
-            <span aria-hidden="true">·</span>
+        <>
             <Popover
                 middlewares={{ shift: { padding: 12 }, size: { padding: 12 } }}
                 onChange={setOpened}
@@ -256,6 +255,6 @@ export const AlbumFiles = ({ previewTarget, serverId, songs }: AlbumFilesProps) 
                     />,
                     previewTarget.current,
                 )}
-        </span>
+        </>
     );
 };

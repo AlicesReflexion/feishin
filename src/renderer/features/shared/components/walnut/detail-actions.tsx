@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './walnut.module.css';
@@ -9,12 +9,13 @@ import { Icon } from '/@/shared/components/icon/icon';
 import { Album, AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
 
 interface DetailActionsProps {
+    children?: ReactNode;
     favoriteDisabled?: boolean;
     item: Album | AlbumArtist;
     onPlay: () => void;
 }
 
-export function DetailActions({ favoriteDisabled, item, onPlay }: DetailActionsProps) {
+export function DetailActions({ children, favoriteDisabled, item, onPlay }: DetailActionsProps) {
     const { t } = useTranslation();
     const setFavorite = useSetFavorite();
     const [wink, setWink] = useState(false);
@@ -29,6 +30,7 @@ export function DetailActions({ favoriteDisabled, item, onPlay }: DetailActionsP
                     : t('page.albumArtistDetail.playArtist')}
             </button>
             <div className={styles.secondaryActions}>
+                {children}
                 <button
                     aria-label={t(
                         favorite ? 'action.removeFromFavorites' : 'action.addToFavorites',

@@ -45,7 +45,7 @@ const AlbumArtistDetailRoute = () => {
     const routeId = (artistId || albumArtistId) as string;
     const serverId = useCurrentServerId() ?? '';
     const { addToQueueByFetch } = usePlayer();
-    const coverSize = useDetailCoverSize();
+    const coverSize = useDetailCoverSize(342);
 
     // The clicked artist card (router state) is placeholder data so the hero renders on the
     // first frame. On Subsonic detail and albums share one getArtist.view request in the controller.
