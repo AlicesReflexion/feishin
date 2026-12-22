@@ -1,5 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { memo, MouseEvent, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    memo,
+    MouseEvent,
+    ReactNode,
+    RefObject,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -22,8 +31,6 @@ import { Play } from '/@/shared/types/types';
 const TRACKS_MARGIN = '600px';
 // Records that a fast scroll or a half-typed search only passes by don't load theirs
 const TRACKS_DELAY_MS = 150;
-// Roughly, to hold the space until they load
-const TRACKS_PER_LINE = 3;
 
 const openAlbumMenu = (album: Album) => (event: MouseEvent) => {
     event.preventDefault();
@@ -32,23 +39,26 @@ const openAlbumMenu = (album: Album) => (event: MouseEvent) => {
 
 interface ArtistRecordProps {
     album: Album;
-    // Records whose tracks load in one request, this one included
-    batch: string[];
     // Set only on the record that is playing, so the others skip re-renders
     currentSongId?: string;
+    // Load the tracks right away, for the records a page opens on
+    eager: boolean;
+    scrollRef: RefObject<HTMLElement | null>;
 }
 
 export const ArtistRecord = memo(function ArtistRecord({
     album,
-    batch,
     currentSongId,
+    eager,
+    scrollRef,
 }: ArtistRecordProps) {
     const { t } = useTranslation();
     const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
     const ref = useRef<HTMLElement>(null);
-    const [near, setNear] = useState(false);
+    const [near, setNear] = useState(eager);
 
     useEffect(() => {
+        if (near) return;
         let timer: ReturnType<typeof setTimeout>;
         const observer = new IntersectionObserver(
             (entries) => {
@@ -56,23 +66,26 @@ export const ArtistRecord = memo(function ArtistRecord({
                 if (!entries.at(-1)!.isIntersecting) return;
                 timer = setTimeout(() => {
                     setNear(true);
-                    observer.disconnect();
                 }, TRACKS_DELAY_MS);
             },
-            // rootMargin only grows the window, scrollMargin the scroll area inside it
-            { rootMargin: TRACKS_MARGIN, scrollMargin: TRACKS_MARGIN } as IntersectionObserverInit,
+            // Both, as the element that scrolls sits inside the scroll area
+            {
+                root: scrollRef.current,
+                rootMargin: TRACKS_MARGIN,
+                scrollMargin: TRACKS_MARGIN,
+            } as IntersectionObserverInit,
         );
         observer.observe(ref.current!);
         return () => {
             clearTimeout(timer);
             observer.disconnect();
         };
-    }, []);
+    }, [near, scrollRef]);
 
     const tracksQuery = useQuery({
         ...songsQueries.list({
             query: {
-                albumIds: batch,
+                albumIds: [album.id],
                 sortBy: SongListSort.ALBUM,
                 sortOrder: SortOrder.ASC,
                 startIndex: 0,
@@ -84,10 +97,7 @@ export const ArtistRecord = memo(function ArtistRecord({
         throwOnError: false,
     });
     const items = tracksQuery.data?.items;
-    const songs = useMemo(
-        () => items && sortTracks(items.filter((song) => song.albumId === album.id)),
-        [album.id, items],
-    );
+    const songs = useMemo(() => items && sortTracks(items), [items]);
 
     const play = (song: Song) => {
         if (song.id === currentSongId) return mediaTogglePlayPause();
@@ -120,8 +130,14 @@ export const ArtistRecord = memo(function ArtistRecord({
             </ol>
         );
     } else if (album.songCount && tracksQuery.isPending) {
-        const lines = Math.ceil(album.songCount / TRACKS_PER_LINE);
-        tracks = <div className={styles.tracks} style={{ minHeight: `${lines}lh` }} />;
+        // Holds about the space the names will take
+        tracks = (
+            <div className={styles.placeholder}>
+                {Array.from({ length: album.songCount }, (_, i) => (
+                    <span key={i} />
+                ))}
+            </div>
+        );
     } else if (album.songCount) {
         tracks = (
             <p className={styles.tracks}>

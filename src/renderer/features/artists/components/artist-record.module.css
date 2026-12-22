@@ -68,7 +68,8 @@
     -webkit-text-stroke: 0.45px currentcolor;
 }
 
-.tracks {
+.tracks,
+.placeholder {
     padding: 0;
     margin: 0;
     font-family: var(--theme-font-print);
@@ -76,6 +77,14 @@
     line-height: 1.62;
     color: var(--theme-colors-foreground-muted);
     list-style: none;
+}
+
+/* An average track name each */
+.placeholder span {
+    display: inline-block;
+    width: 9em;
+    height: 1lh;
+    vertical-align: top;
 }
 
 /* A title moves to the next line whole, and only breaks when it is wider than the column */

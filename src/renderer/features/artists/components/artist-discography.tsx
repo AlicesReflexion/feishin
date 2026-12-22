@@ -1,5 +1,4 @@
-import chunk from 'lodash/chunk';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { RefObject, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './artist-discography.module.css';
@@ -23,14 +22,15 @@ import { TextInput } from '/@/shared/components/text-input/text-input';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
 import { Album } from '/@/shared/types/domain-types';
 
-// Even, so both columns of a row load together
-const TRACK_BATCH_SIZE = 12;
+// As many as browsers request from one server at once
+const EAGER_RECORDS = 6;
 
 interface ArtistDiscographyProps {
     // Records by others that this artist plays on
     appearsOn: Album[];
     // Newest first
     records: Album[];
+    scrollRef: RefObject<HTMLElement | null>;
 }
 
 const RecordLines = ({ records }: { records: Album[] }) => (
@@ -41,7 +41,7 @@ const RecordLines = ({ records }: { records: Album[] }) => (
     </div>
 );
 
-export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps) => {
+export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDiscographyProps) => {
     const { t } = useTranslation();
     const currentSong = usePlayerSong();
     const [searchInput, setSearchInput] = useState('');
@@ -73,16 +73,6 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
         ],
         [appearsOn, records],
     );
-
-    // Independent of the order and search on screen, so neither fetches tracks again
-    const batches = useMemo(() => {
-        const byAlbum = new Map<string, string[]>();
-        chunk(
-            groups[0]?.records.map((album) => album.id),
-            TRACK_BATCH_SIZE,
-        ).forEach((batch) => batch.forEach((id) => byAlbum.set(id, batch)));
-        return byAlbum;
-    }, [groups]);
 
     if (!groups.length) {
         return <p className={walnut.empty}>{t('page.albumArtistDetail.noAlbums')}</p>;
@@ -160,17 +150,18 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
                     className={styles.records}
                     data-single={groups[0].records.length === 1 || undefined}
                 >
-                    {main.shown.map((album) => (
+                    {main.shown.map((album, index) => (
                         <ArtistRecord
                             album={album}
-                            batch={batches.get(album.id)!}
                             currentSongId={
                                 currentSong?.albumId === album.id &&
                                 currentSong._serverId === album._serverId
                                     ? currentSong.id
                                     : undefined
                             }
+                            eager={!search && index < EAGER_RECORDS}
                             key={album.id}
+                            scrollRef={scrollRef}
                         />
                     ))}
                 </div>

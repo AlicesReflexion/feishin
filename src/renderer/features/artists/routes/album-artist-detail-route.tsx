@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import partition from 'lodash/partition';
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 
@@ -91,6 +91,7 @@ const AlbumArtistDetailRoute = () => {
         ...artistsQueries.albumArtistInfo({ query: { id: routeId, limit: 10 }, serverId }),
         enabled: !!artist && !compilation,
     });
+    const scrollRef = useRef<HTMLDivElement>(null);
     const albumItems = albumsQuery.data?.items;
     const artistRecordId = artist?.id;
     // Records credited to someone else (compilations, features) go under "Appears on"
@@ -133,7 +134,9 @@ const AlbumArtistDetailRoute = () => {
         </>
     );
     if (own && appearsOn) {
-        discography = <ArtistDiscography appearsOn={appearsOn} records={own} />;
+        discography = (
+            <ArtistDiscography appearsOn={appearsOn} records={own} scrollRef={scrollRef} />
+        );
     } else if (albumsQuery.isError) {
         discography = (
             <div className={walnut.more}>
@@ -161,7 +164,7 @@ const AlbumArtistDetailRoute = () => {
                     />
                 </div>
                 <div className={styles.scroll}>
-                    <NativeScrollArea noHeader style={{ height: '100%' }}>
+                    <NativeScrollArea noHeader ref={scrollRef} style={{ height: '100%' }}>
                         <div className={styles.page}>
                             <header className={styles.banner}>
                                 <div className={styles.portrait}>
@@ -200,7 +203,8 @@ const AlbumArtistDetailRoute = () => {
                                         />
                                     </div>
                                 </div>
-                                {biography && (
+                                {/* Takes its place before it arrives, so the name doesn't wrap late */}
+                                {(biography || infoQuery.isPending) && (
                                     <div className={styles.biography}>
                                         {biography.split('\n\n').map((paragraph, index) => (
                                             <p key={index}>{paragraph}</p>
