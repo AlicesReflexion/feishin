@@ -49,7 +49,7 @@ const historyIndex = (): number => window.history.state?.idx ?? 0;
 const visited = new Map<number, Location>();
 const MAX_VISITED = 50;
 // The link keyboard focus was on, by the key of its page's location, for a page that is rebuilt
-const focusedLinks = new Map<string, string>();
+const focusedLinks = new Map<string, { href: string; occurrence: number }>();
 
 // Shows the current page and keeps the one before it mounted, so that going back is instant and
 // the two can fade into each other
@@ -180,9 +180,13 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
     );
     useLayoutEffect(() => {
         isActive.current = active;
-        if (!active || !deferred.current) return;
-        navigator.replace(...deferred.current);
-        deferred.current = undefined;
+        if (active && deferred.current) {
+            navigator.replace(...deferred.current);
+            deferred.current = undefined;
+        }
+        return () => {
+            isActive.current = false;
+        };
     }, [active, navigator]);
 
     // Moving the page to the front or the back renders nothing inside it
@@ -203,18 +207,26 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
     const focused = useRef<HTMLElement>(undefined);
     useLayoutEffect(() => {
         if (!active) return undefined;
+        const linksTo = (href: string) =>
+            [...(root.current?.querySelectorAll('a:not([tabindex="-1"])') ?? [])].filter(
+                (link) => link.getAttribute('href') === href,
+            ) as HTMLElement[];
+
         const holder = document.activeElement;
-        const link = focusedLinks.get(location.key);
         if (!holder || holder === document.body || holder.closest('[inert]')) {
-            const links = link ? [...(root.current?.querySelectorAll('a') ?? [])] : [];
-            const target =
-                focused.current ?? links.find((anchor) => anchor.getAttribute('href') === link);
+            const saved = focusedLinks.get(location.key);
+            const target = focused.current?.isConnected
+                ? focused.current
+                : saved && linksTo(saved.href)[saved.occurrence];
             target?.focus({ preventScroll: true });
         }
         return () => {
             focusedLinks.delete(location.key);
-            const href = focused.current?.closest('a')?.getAttribute('href');
-            if (href) focusedLinks.set(location.key, href);
+            const href = focused.current?.getAttribute('href');
+            if (!href) return;
+            // A page can have several links to the same album
+            const occurrence = linksTo(href).indexOf(focused.current!);
+            focusedLinks.set(location.key, { href, occurrence });
             if (focusedLinks.size > MAX_VISITED) {
                 focusedLinks.delete(focusedLinks.keys().next().value!);
             }
