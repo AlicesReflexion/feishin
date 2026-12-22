@@ -19,12 +19,50 @@ const SPINNER = `(() => { document.getElementById('spinner')?.remove();
 const TILE = `[...document.querySelectorAll('[data-grid-index] a')].find(
     (link) => !link.closest('[inert]') && link.getBoundingClientRect().top > 100)`;
 
+const PLAYING_TILE = `[...document.querySelectorAll('[data-grid-index] a')].find(
+    (link) => !link.closest('[inert]') && link.querySelector('[data-playing] > video'))`;
+
 async function click(target) {
     const [x, y] = await app.evaluate(`(() => {
         const box = (${target}).getBoundingClientRect();
         return [box.x + box.width / 2, box.y + box.height / 2];
     })()`);
     await app.click(x, y);
+}
+
+// Follows the flying cover from frame to frame, together with the video it carries
+const WATCH = `(() => { window.flightLog = []; const seen = new Set();
+    const slot = (element) => element && (({ x, y, width, height }) =>
+        [x + width / 2, y + height / 2, width].map((n) => Math.round(n * 100) / 100))(element.getBoundingClientRect());
+    (function frame() {
+        const card = document.querySelector('[data-flying] [class*="card"]');
+        const video = card?.querySelector('video');
+        const cover = [...document.querySelectorAll('[data-album-cover]')].find((node) => !node.closest('[inert]'));
+        if (video) seen.add(video);
+        window.flightLog.push({ card: slot(card), cover: slot(cover), hidden: cover?.style.visibility === 'hidden',
+            page: cover && Number(getComputedStyle(cover.closest('[class*="page-stack"]')).opacity),
+            sameVideo: !seen.size || seen.has(video ?? cover?.querySelector('video')), time: video?.currentTime });
+        window.flightFrame = requestAnimationFrame(frame);
+    })(); })()`;
+
+async function readFlight() {
+    const log = await app.evaluate('cancelAnimationFrame(flightFrame), flightLog');
+    const flying = log.filter((entry) => entry.card);
+    const [last] = flying.slice(-1);
+    const end = log.at(-1);
+    return {
+        // Both covers on screen at once
+        doubled: flying.filter((entry) => entry.cover && entry.page > 0 && !entry.hidden).length,
+        frames: flying.length,
+        landedOff:
+            last &&
+            end.cover &&
+            last.card.map((n, i) => Math.round((end.cover[i] - n) * 100) / 100),
+        lostVideo: log.filter((entry) => !entry.sameVideo).length,
+        rewound: flying.filter(
+            (entry, i) => entry.time < flying[i - 1]?.time - 0.1 && entry.time > 0.2,
+        ).length,
+    };
 }
 
 const record = async (action, length = 1500) => {
@@ -52,6 +90,21 @@ const scenarios = {
             `document.querySelectorAll('[data-playing] > video').length`,
         );
         return { playing, ...pacing(events, 'A', 'B', interval) };
+    },
+    // The clicked cover flies to the album page
+    async flight() {
+        await app.goto('/library/albums');
+        const result = { halfRate: 0 };
+        for (const round of ['first', 'again', 'third']) {
+            await app.until(`document.querySelectorAll('[data-playing] > video').length >= 6`);
+            await app.evaluate(WATCH);
+            const paced = await record(() => click(PLAYING_TILE), 1600);
+            result.halfRate += paced.halfRate;
+            result[round] = { late: paced.late, ...(await readFlight()) };
+            await app.evaluate('history.back()');
+            await sleep(1200);
+        }
+        return result;
     },
     async grid() {
         await app.goto('/library/albums');

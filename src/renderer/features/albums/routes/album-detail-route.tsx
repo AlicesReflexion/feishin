@@ -27,7 +27,11 @@ import {
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { useDetailCoverSize } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
+import { landingRef } from '/@/renderer/features/shared/cover-flight/cover-flight';
+import {
+    DETAIL_COVER_WIDTH,
+    useDetailCoverSize,
+} from '/@/renderer/features/shared/hooks/use-detail-cover-size';
 import { useSavedScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -44,9 +48,6 @@ import { Play, PlayerStatus } from '/@/shared/types/types';
 const MORE_FROM_ARTIST_COUNT = 4;
 
 const releaseKey = (album: Album) => album.releaseDate || String(album.releaseYear ?? '');
-
-// Widest the cover is drawn; matches the grid in the stylesheet
-const COVER_WIDTH = 440;
 
 const ARTIST_LINK_PROPS = { linkProps: { inherit: true }, rootTextProps: { inherit: true } };
 
@@ -180,7 +181,7 @@ const AlbumDetailRoute = () => {
     const previewTarget = useRef<HTMLDivElement>(null);
     const notesRef = useSavedScroll('notes');
     const tracksRef = useSavedScroll('tracks');
-    const coverSize = useDetailCoverSize(COVER_WIDTH);
+    const coverSize = useDetailCoverSize(DETAIL_COVER_WIDTH);
     const serverId = useCurrentServerId();
     const { addToQueueByData, addToQueueByFetch } = usePlayer();
 
@@ -251,6 +252,8 @@ const AlbumDetailRoute = () => {
                                 {/* The pose without the class, which would straighten it on hover */}
                                 <div
                                     className={styles.cover}
+                                    data-album-cover
+                                    ref={landingRef}
                                     style={albumArtProps(album.imageId || album.id).style}
                                 >
                                     <ItemImage

@@ -182,7 +182,9 @@ test('grid videos share slots, play twice before rotating and release their deco
 test('a borrowed video moves between covers without a second one starting', async (t) => {
     const { advance, borrowCover, mountCover } = await setUpPlayback(t);
     const [source, other, target, host] = Array.from({ length: 4 }, createSlot);
-    assert.equal(borrowCover(source, host), undefined);
+    const empty = borrowCover(source, host);
+    assert.equal(empty.video, undefined);
+    empty.end();
     const leaveGrid = mountCover(source, 'a', false);
     mountCover(other, 'b', false);
     advance(6);

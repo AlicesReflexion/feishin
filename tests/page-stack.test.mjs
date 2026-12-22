@@ -3,12 +3,13 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { runnerImport } from 'vite';
 
-const { createPage, navigate } = (
+const { createPage, navigate: goTo } = (
     await runnerImport('./src/renderer/router/page-stack-state.ts', {
         resolve: { alias: { '/@': resolve('src') } },
     })
 ).module;
 
+const navigate = (stack, ...target) => goTo(stack, createPage(...target));
 const at = (key) => ({ key, pathname: `/${key}` });
 const open = () => {
     const current = createPage(0, at('grid'), 'POP');

@@ -30,25 +30,22 @@ export const createPage = (
     navigationType,
 });
 
-export function navigate(
-    stack: Stack,
-    idx: number,
-    location: Location,
-    navigationType: NavigationType,
-): Stack {
+// `target` is a new page for where the navigation went, used unless there is one already
+export function navigate(stack: Stack, target: Page): Stack {
     const { current, previous, shown } = stack;
+    const { idx, location, navigationType } = target;
     // Filters, tabs and sorting replace the location of the page they are on
     if (
         navigationType === 'REPLACE' ||
         (location.key === current.location.key && location.pathname === current.location.pathname)
     ) {
-        return { ...stack, current: { ...current, idx, location, navigationType } };
+        return { ...stack, current: { ...target, id: current.id } };
     }
     const kept = [previous, stack.leaving].find(
         (page) => page?.idx === idx && page.location.key === location.key,
     );
     const next: Stack = {
-        current: kept ?? createPage(idx, location, navigationType),
+        current: kept ?? target,
         previous: idx === current.idx + 1 ? current : undefined,
         shown: kept ? kept.id : shown,
     };

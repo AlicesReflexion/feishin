@@ -2,6 +2,7 @@ import {
     memo,
     startTransition,
     Suspense,
+    useCallback,
     useContext,
     useEffect,
     useLayoutEffect,
@@ -23,8 +24,14 @@ import styles from './page-stack.module.css';
 
 import { updateCovers } from '/@/renderer/components/item-image/cover-playback';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import {
+    onPageChange,
+    prepareFlight,
+    revealDelay,
+    startFlight,
+} from '/@/renderer/features/shared/cover-flight/cover-flight';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
-import { ContentRoutes } from '/@/renderer/router/content-routes';
+import { ContentRoutes, loadAlbumDetail } from '/@/renderer/router/content-routes';
 import { PageContext } from '/@/renderer/router/page-context';
 import { createPage, navigate, type Page, type Stack } from '/@/renderer/router/page-stack-state';
 import { Spinner } from '/@/shared/components/spinner/spinner';
@@ -65,11 +72,15 @@ function DesktopPages() {
         const current = createPage(historyIndex(), location, navigationType);
         return { current, shown: current.id };
     });
-    const [seen, setSeen] = useState(location);
-    if (seen !== location) {
-        setSeen(location);
-        setStack(navigate(stack, historyIndex(), location, navigationType));
-    }
+    // Not while rendering, where React loses the update if another one is waiting. The page is
+    // created out here because the update itself can run more than once.
+    const seen = useRef(location);
+    useLayoutEffect(() => {
+        if (seen.current === location) return;
+        seen.current = location;
+        const page = createPage(historyIndex(), location, navigationType);
+        setStack((latest) => navigate(latest, page));
+    }, [location, navigationType]);
 
     const { current, leaving, previous, shown } = stack;
     const isShown = shown === current.id;
@@ -80,13 +91,21 @@ function DesktopPages() {
         if (visited.size > MAX_VISITED) visited.delete(visited.keys().next().value!);
     }, [current]);
 
+    // If this fails, the route itself reports it
+    useEffect(() => whenIdle(() => void loadAlbumDetail().catch(() => undefined)), []);
+
     useLayoutEffect(updateCovers, [current.id]);
+    useLayoutEffect(onPageChange, [current.id]);
+
+    const reveal = useCallback((id: number) => {
+        window.setTimeout(() => setStack(show(id)), revealDelay());
+    }, []);
 
     useEffect(() => {
         if (isShown) return undefined;
-        const timer = window.setTimeout(() => setStack(show(current.id)), REVEAL_MS);
+        const timer = window.setTimeout(() => reveal(current.id), REVEAL_MS);
         return () => window.clearTimeout(timer);
-    }, [current.id, isShown]);
+    }, [current.id, isShown, reveal]);
 
     useEffect(() => {
         if (!isShown || !leaving) return undefined;
@@ -119,12 +138,24 @@ function DesktopPages() {
         .sort((a, b) => a.id - b.id);
 
     return (
-        <div className={styles.stack}>
+        <div
+            className={styles.stack}
+            onClickCapture={(event) => {
+                const { altKey, button, ctrlKey, metaKey, shiftKey } = event;
+                if (button || altKey || ctrlKey || metaKey || shiftKey) return;
+                if (!startFlight(event.currentTarget, event.target)) return;
+                event.preventDefault();
+                event.stopPropagation();
+            }}
+            onPointerDownCapture={(event) => {
+                if (event.button === 0) prepareFlight(event.currentTarget, event.target);
+            }}
+        >
             {pages.map((page) => (
                 <PageView
                     active={page === current}
                     key={page.id}
-                    onReady={setStack}
+                    onReady={reveal}
                     page={page}
                     shown={page.id === shown}
                 />
@@ -138,7 +169,7 @@ const show = (id: number) => (stack: Stack) =>
 
 interface PageViewProps {
     active: boolean;
-    onReady: (update: (stack: Stack) => Stack) => void;
+    onReady: (id: number) => void;
     page: Page;
     shown: boolean;
 }
@@ -258,6 +289,6 @@ PageView.displayName = 'PageView';
 
 // Reports the first time the page has something to show
 function Ready({ id, onReady }: Pick<PageViewProps, 'onReady'> & { id: number }) {
-    useLayoutEffect(() => onReady(show(id)), [id, onReady]);
+    useLayoutEffect(() => onReady(id), [id, onReady]);
     return null;
 }

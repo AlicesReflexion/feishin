@@ -50,9 +50,10 @@ const AlbumArtistDetailFavoriteSongsListRoute = lazy(
         import('/@/renderer/features/artists/routes/album-artist-detail-favorite-songs-list-route'),
 );
 
-const AlbumDetailRoute = lazy(
-    () => import('/@/renderer/features/albums/routes/album-detail-route'),
-);
+// Also called ahead of time, so that the cover of the first album does not fly to an empty page
+export const loadAlbumDetail = () =>
+    import('/@/renderer/features/albums/routes/album-detail-route');
+const AlbumDetailRoute = lazy(loadAlbumDetail);
 
 const DummyAlbumDetailRoute = lazy(
     () => import('/@/renderer/features/albums/routes/dummy-album-detail-route'),

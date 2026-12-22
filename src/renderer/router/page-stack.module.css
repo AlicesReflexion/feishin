@@ -17,6 +17,10 @@
     will-change: opacity;
 }
 
+.stack:has(> [data-flying]) > .page {
+    transition-duration: 300ms;
+}
+
 .page[data-shown] {
     pointer-events: auto;
     opacity: 1;

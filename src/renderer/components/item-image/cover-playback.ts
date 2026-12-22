@@ -28,51 +28,28 @@ let release: number | undefined;
 export interface CoverLoan {
     // Hands the video to the cover mounted on `slot`, or drops it if there is none for it
     end: (slot?: HTMLElement) => void;
-    video: HTMLVideoElement;
+    // Missing if the cover was not playing
+    video?: HTMLVideoElement;
 }
 
 // Lends out a playing video so that it can move on screen without starting over. Until every loan
 // has ended, all other videos stand still and no new one starts.
-export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | undefined {
-    const cover = covers.get(slot);
-    const video = cover?.video;
-    if (!video || !slot.dataset.playing || !('moveBefore' in host)) return undefined;
-    if (!video.isConnected || !host.isConnected) return undefined;
-
-    move(video, host);
-    cover.video = undefined;
-    delete slot.dataset.playing;
-    waiting.add(cover);
-    videos.set(video, undefined);
+export function borrowCover(slot: HTMLElement | null, host: HTMLElement): CoverLoan {
     loans++;
+    const taken = slot && takeVideo(slot, host);
     videos.forEach((owner, other) => owner && other.pause());
-    // It stands still if another one was already on loan
-    if (video.paused) void video.play().catch(() => undefined);
-
     let ended = false;
     return {
         end: (target) => {
             if (ended) return;
             ended = true;
             loans--;
-            const next = target && covers.get(target);
-            const fits = next?.url === cover.url && !next.video && next.slot.isConnected;
-            if (fits && video.isConnected && !video.error) {
-                waiting.delete(next);
-                next.loops = 0;
-                next.video = video;
-                videos.set(video, next);
-                move(video, next.slot);
-                next.slot.dataset.playing = 'true';
-                if (loans) video.pause();
-            } else {
-                unload(video);
-            }
+            if (taken) returnVideo(taken.video, taken.url, target);
             updatePacemaker();
             // Nothing else may cost time in the frame it lands in
             scheduleNext(START_GAP_MS);
         },
-        video,
+        video: taken?.video,
     };
 }
 
@@ -128,6 +105,38 @@ export function updateCovers() {
     });
     updatePacemaker();
     startNext();
+}
+
+function returnVideo(video: HTMLVideoElement, url: string, target?: HTMLElement) {
+    const next = target && covers.get(target);
+    const fits = next?.url === url && !next.video && next.slot.isConnected;
+    if (!fits || !video.isConnected || video.error) {
+        unload(video);
+        return;
+    }
+    waiting.delete(next);
+    next.loops = 0;
+    next.video = video;
+    videos.set(video, next);
+    move(video, next.slot);
+    next.slot.dataset.playing = 'true';
+    if (loans) video.pause();
+}
+
+function takeVideo(slot: HTMLElement, host: HTMLElement) {
+    const cover = covers.get(slot);
+    const video = cover?.video;
+    if (!video || !slot.dataset.playing || !('moveBefore' in host)) return undefined;
+    if (!video.isConnected || !host.isConnected) return undefined;
+
+    move(video, host);
+    cover.video = undefined;
+    delete slot.dataset.playing;
+    waiting.add(cover);
+    videos.set(video, undefined);
+    // It stands still if another one was already on loan
+    if (video.paused) void video.play().catch(() => undefined);
+    return { url: cover.url, video };
 }
 
 document.addEventListener('visibilitychange', () => {

@@ -1,0 +1,63 @@
+/* Above the pages, cut off where they are */
+.layer,
+.probe {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    contain: strict;
+    pointer-events: none;
+}
+
+/* Built when the pointer goes down, so that it has its pixels by the time of the click */
+.layer {
+    opacity: 0;
+    will-change: opacity;
+}
+
+.layer[data-flying] {
+    opacity: 1;
+}
+
+.probe {
+    visibility: hidden;
+}
+
+.mover {
+    position: absolute;
+    top: 0;
+    left: 0;
+    will-change: transform;
+}
+
+.card {
+    position: absolute;
+    will-change: transform;
+}
+
+.shadow {
+    position: absolute;
+    inset: 0;
+    will-change: opacity;
+}
+
+.art {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.art > *,
+.art img {
+    position: absolute;
+    inset: 0;
+    z-index: auto;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    animation: none;
+}
+
+.art > video {
+    z-index: 1;
+    object-fit: var(--theme-image-fit, cover);
+}
