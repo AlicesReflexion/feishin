@@ -237,15 +237,16 @@ function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefi
         }
         const image = cover.querySelector('img');
         if (!loan?.video && still.querySelector('img')) {
-            const isReady = await Promise.race([
-                image?.decode().then(
-                    () => true,
-                    () => false,
-                ),
-                sleep(STILL_WAIT_MS),
-            ]);
+            const decoded = image?.decode().then(
+                () => true,
+                () => false,
+            );
+            const isReady = await Promise.race([decoded, sleep(STILL_WAIT_MS)]);
             if (isOver) return;
-            if (!isReady) keepStill(still, cover, image);
+            if (!isReady) {
+                const remove = keepStill(still, cover, image);
+                void decoded?.then((isDecoded) => isDecoded && remove());
+            }
         }
         finish(getSlot(cover));
     };
@@ -294,15 +295,14 @@ function createFlight(stack: HTMLElement, artwork: HTMLElement): Flight | undefi
                 animate(art, { borderRadius: [radius, end.radius] }, easing.scale),
             ];
             if (scale < SHARP_SCALE) {
-                void sharpStill.then((image) => {
+                void Promise.all([sharpStill, animations[0].ready]).then(([image]) => {
                     if (!image || isOver) return;
                     still.append(image);
-                    const fade = animate(image, { opacity: [0, 1] });
-                    fade.effect?.updateTiming({
-                        delay: sharpFrom(scale),
-                        duration: SHARP_FADE_MS,
-                    });
-                    fade.startTime = animations[0].startTime;
+                    const wait = sharpFrom(scale) - Number(animations[0].currentTime);
+                    image.animate(
+                        { opacity: [0, 1] },
+                        { delay: Math.max(0, wait), duration: SHARP_FADE_MS, fill: 'both' },
+                    );
                 });
             }
             loan = borrowCover(getSlot(artwork), art);
@@ -393,12 +393,9 @@ function getPlace(stack: HTMLElement) {
 function keepStill(still: HTMLElement, cover: HTMLElement, image: HTMLImageElement | null) {
     const holder = element(styles.art, cover);
     holder.append(still);
-    image?.addEventListener('load', () => {
-        void image.decode().then(
-            () => holder.remove(),
-            () => undefined,
-        );
-    });
+    const remove = () => holder.remove();
+    image?.addEventListener('load', () => void image.decode().then(remove, () => undefined));
+    return remove;
 }
 
 // The still the album page is going to load, for a cover that is not hidden by its video anyway
