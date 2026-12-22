@@ -1,127 +1,173 @@
 import { pacemakerDelay, setPacemaker } from './cover-pacemaker';
 
+import { logger } from '/@/renderer/utils/logger';
+
 // Leave room for music playback on grids with many full-resolution MP4s.
 const GRID_LIMIT = 6;
-const active = new Map<HTMLVideoElement, number>();
-const waiting = new Map<HTMLVideoElement, string>();
-// Every cover with a source, including the ones outside the grid's limit
-const loaded = new Set<HTMLVideoElement>();
+
+interface Cover {
+    // Plays whenever it can and does not count toward the grid's limit
+    eager: boolean;
+    loops: number;
+    slot: HTMLElement;
+    tile: Element | null;
+    url: string;
+    video?: HTMLVideoElement;
+}
+
+// Every mounted cover by the element its video goes into
+const covers = new Map<HTMLElement, Cover>();
+// Every video that has a source, oldest first. One on loan belongs to no cover.
+const videos = new Map<HTMLVideoElement, Cover | undefined>();
+const waiting = new Set<Cover>();
+let loans = 0;
 let nextStart: number | undefined;
+let release: number | undefined;
 
-export function mountCover(video: HTMLVideoElement, url: string, immediate: boolean) {
-    if (immediate) return connectCover(video, url, true);
+export interface CoverLoan {
+    // Hands the video to the cover mounted on `slot`, or drops it if there is none for it
+    end: (slot?: HTMLElement) => void;
+    video: HTMLVideoElement;
+}
 
-    // Skip event listeners and media setup for tiles that scroll past quickly.
-    let disconnect: (() => void) | undefined;
-    const timer = window.setTimeout(() => {
-        disconnect = connectCover(video, url, false);
-    }, 150);
-    return () => {
-        window.clearTimeout(timer);
-        disconnect?.();
+// Lends out a playing video so that it can move on screen without starting over. Until every loan
+// has ended, all other videos stand still and no new one starts.
+export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | undefined {
+    const cover = covers.get(slot);
+    const video = cover?.video;
+    if (!video || !slot.dataset.playing || !('moveBefore' in host)) return undefined;
+
+    move(video, host);
+    cover.video = undefined;
+    delete slot.dataset.playing;
+    waiting.add(cover);
+    videos.set(video, undefined);
+    loans++;
+    videos.forEach((owner, other) => owner && other.pause());
+
+    let ended = false;
+    return {
+        end: (target) => {
+            if (ended) return;
+            ended = true;
+            loans--;
+            const next = target && covers.get(target);
+            if (next?.url === cover.url && !next.video && !video.error) {
+                waiting.delete(next);
+                next.video = video;
+                videos.set(video, next);
+                move(video, next.slot);
+                next.slot.dataset.playing = 'true';
+            } else {
+                unload(video);
+            }
+            resume();
+        },
+        video,
     };
 }
 
-function connectCover(video: HTMLVideoElement, url: string, immediate: boolean) {
-    const tile = immediate ? null : (video.closest('a') ?? video.parentElement);
-    let timer: number;
+export function mountCover(slot: HTMLElement, url: string, eager: boolean) {
+    const tile = eager ? null : (slot.closest('a') ?? slot.parentElement);
+    const cover: Cover = { eager, loops: 0, slot, tile, url };
+    covers.set(slot, cover);
     let hoverTimer: number;
 
     const prioritize = () => {
+        if (!waiting.has(cover) || isHeld()) return;
         const delay = startDelay();
         if (delay) {
             hoverTimer = window.setTimeout(prioritize, delay);
             return;
         }
-        if (!waiting.delete(video)) return;
-        const oldest = active.keys().next().value;
-        if (oldest && active.size >= GRID_LIMIT) {
-            requeue(oldest);
-        }
-        active.set(video, 0);
-        load(video, url);
+        const grid = playingInGrid();
+        if (grid.length >= GRID_LIMIT) requeue(grid[0]);
+        start(cover);
     };
     const cancelHover = () => window.clearTimeout(hoverTimer);
     const hover = () => {
         cancelHover();
         hoverTimer = window.setTimeout(prioritize, 120);
     };
-    // Native loop playback seeks to the beginning. Reuse the decoder for at
-    // least two loops and leave the cover under the pointer uninterrupted.
-    const loop = () => {
-        const completed = active.get(video);
-        if (completed === undefined) return;
-        active.set(video, completed + 1);
-        if (
-            completed + 1 >= 2 &&
-            waiting.size &&
-            active.size === GRID_LIMIT &&
-            nextStart === undefined &&
-            !tile?.matches(':hover')
-        ) {
-            requeue(video);
-            startNext();
-        }
+    const enqueue = () => {
+        waiting.add(cover);
+        startNext();
+        if (waiting.has(cover) && tile?.matches(':hover')) hover();
     };
-    const update = () => {
-        window.clearTimeout(timer);
-        if (document.hidden) {
-            cancelHover();
-            waiting.delete(video);
-            if (!video.hasAttribute('src')) return;
-            video.pause();
-            // Keep a quick tab switch seamless, but release decoders when minimized.
-            timer = window.setTimeout(() => {
-                active.delete(video);
-                if (video.hasAttribute('src')) unload(video);
-            }, 15000);
-        } else if (video.hasAttribute('src')) {
-            void video.play().catch(() => {
-                if (!document.hidden && video.paused && video.hasAttribute('src')) cleanup();
-            });
-        } else if (immediate) {
-            load(video, url);
-        } else {
-            waiting.set(video, url);
-            startNext();
-            if (waiting.has(video) && tile?.matches(':hover')) hover();
-        }
-    };
-    const cleanup = () => {
-        window.clearTimeout(timer);
-        cancelHover();
-        document.removeEventListener('visibilitychange', update);
-        tile?.removeEventListener('pointerenter', hover);
-        tile?.removeEventListener('pointerleave', cancelHover);
-        video.removeEventListener('seeked', loop);
-        video.removeEventListener('error', cleanup);
-        waiting.delete(video);
-        if (video.hasAttribute('src')) unload(video);
-        if (active.delete(video)) queueMicrotask(startNext);
-    };
-    document.addEventListener('visibilitychange', update);
     tile?.addEventListener('pointerenter', hover);
     tile?.addEventListener('pointerleave', cancelHover);
-    if (!immediate) video.addEventListener('seeked', loop);
-    video.addEventListener('error', cleanup);
-    update();
-    return cleanup;
+    // Skip media setup for tiles that scroll past quickly.
+    const timer = eager ? undefined : window.setTimeout(enqueue, 150);
+    if (eager) enqueue();
+
+    return () => {
+        window.clearTimeout(timer);
+        cancelHover();
+        tile?.removeEventListener('pointerenter', hover);
+        tile?.removeEventListener('pointerleave', cancelHover);
+        covers.delete(slot);
+        stop(cover);
+    };
 }
 
-function load(video: HTMLVideoElement, url: string) {
-    video.src = url;
-    loaded.add(video);
-    setPacemaker(true);
+document.addEventListener('visibilitychange', () => {
+    window.clearTimeout(release);
+    if (document.hidden) {
+        videos.forEach((_, video) => video.pause());
+        // Keep a quick tab switch seamless, but release decoders when minimized.
+        release = window.setTimeout(() => {
+            videos.forEach((cover) => cover && requeue(cover));
+        }, 15000);
+    } else {
+        resume();
+    }
+});
+
+const isHeld = () => document.hidden || loans > 0;
+
+// moveBefore keeps the video playing, where any other way to move it starts it over
+function move(video: HTMLVideoElement, parent: HTMLElement) {
+    (parent as HTMLElement & { moveBefore: (node: Node, child: Node | null) => void }).moveBefore(
+        video,
+        null,
+    );
 }
 
-function requeue(video: HTMLVideoElement) {
-    active.delete(video);
-    waiting.set(video, video.src);
-    unload(video);
+const playingInGrid = () =>
+    [...videos.values()].filter((cover): cover is Cover => !!cover && !cover.eager);
+
+// Native loop playback seeks to the beginning. Reuse the decoder for at least two loops and leave
+// the cover under the pointer uninterrupted.
+function onLoop(cover: Cover) {
+    cover.loops++;
+    if (
+        cover.loops >= 2 &&
+        !cover.eager &&
+        waiting.size &&
+        nextStart === undefined &&
+        playingInGrid().length === GRID_LIMIT &&
+        !cover.tile?.matches(':hover')
+    ) {
+        requeue(cover);
+        startNext();
+    }
 }
 
-// A second video slows the whole window down unless the pacemaker is already up to speed
-const startDelay = () => (loaded.size ? pacemakerDelay() : 0);
+function requeue(cover: Cover) {
+    stop(cover);
+    waiting.add(cover);
+}
+
+function resume() {
+    if (isHeld()) return;
+    videos.forEach((cover, video) => {
+        if (!cover || !video.paused) return;
+        void video.play().catch(() => {
+            if (!isHeld() && video.paused && cover.video === video) stop(cover);
+        });
+    });
+    startNext();
+}
 
 function scheduleNext(delay: number) {
     nextStart = window.setTimeout(() => {
@@ -130,27 +176,66 @@ function scheduleNext(delay: number) {
     }, delay);
 }
 
+function start(cover: Cover) {
+    const video = document.createElement('video');
+    video.autoplay = true;
+    video.disablePictureInPicture = true;
+    video.disableRemotePlayback = true;
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.addEventListener('playing', () => {
+        const owner = videos.get(video);
+        if (owner) owner.slot.dataset.playing = 'true';
+    });
+    video.addEventListener('seeked', () => {
+        const owner = videos.get(video);
+        if (owner) onLoop(owner);
+    });
+    video.addEventListener('error', () => {
+        const owner = videos.get(video);
+        logger.debug('Animated cover unavailable', { code: video.error?.code });
+        if (owner) stop(owner);
+    });
+    video.src = cover.url;
+    waiting.delete(cover);
+    cover.loops = 0;
+    cover.video = video;
+    videos.set(video, cover);
+    cover.slot.append(video);
+    setPacemaker(true);
+}
+
+// A second video slows the whole window down unless the pacemaker is already up to speed
+const startDelay = () => (videos.size ? pacemakerDelay() : 0);
+
 function startNext() {
-    if (nextStart !== undefined || document.hidden || active.size >= GRID_LIMIT) return;
-    const delay = startDelay();
-    if (delay) {
-        if (waiting.size) scheduleNext(delay);
-        return;
-    }
-    const next = waiting.entries().next().value;
+    if (nextStart !== undefined || isHeld()) return;
+    const queue = [...waiting];
+    const next =
+        queue.find((cover) => cover.eager) ??
+        (playingInGrid().length < GRID_LIMIT ? queue[0] : undefined);
     if (!next) return;
-    const [video, url] = next;
-    waiting.delete(video);
-    active.set(video, 0);
-    load(video, url);
+    const delay = startDelay();
+    if (!delay) start(next);
     // Spread decoder startup across frames when a new grid comes into view.
-    scheduleNext(100);
+    scheduleNext(delay || 100);
+}
+
+function stop(cover: Cover) {
+    waiting.delete(cover);
+    if (!cover.video) return;
+    unload(cover.video);
+    cover.video = undefined;
+    delete cover.slot.dataset.playing;
+    queueMicrotask(startNext);
 }
 
 function unload(video: HTMLVideoElement) {
-    delete video.dataset.playing;
+    videos.delete(video);
+    // Frees the decoder now instead of at the next garbage collection
     video.removeAttribute('src');
     video.load();
-    loaded.delete(video);
-    if (!loaded.size) setPacemaker(false);
+    video.remove();
+    if (!videos.size) setPacemaker(false);
 }

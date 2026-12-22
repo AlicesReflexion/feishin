@@ -1,22 +1,37 @@
-.video {
+.slot {
     position: absolute;
     inset: 0;
     z-index: 1;
     width: 100%;
     height: 100%;
     pointer-events: none;
+    border-radius: inherit;
+}
+
+.slot > video {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: var(--theme-image-fit, cover);
     border-radius: inherit;
     opacity: 0;
 }
 
-.video[data-playing] {
+.slot[data-contain] > video {
+    object-fit: contain;
+}
+
+.slot[data-crop] > video {
+    object-fit: cover;
+}
+
+.slot[data-playing] > video {
     opacity: 1;
     transition: opacity 180ms ease-in;
 }
 
 /* A contained video can leave the still image visible around its edges. */
-[data-cover-still]:has(~ .video[data-playing]) {
+[data-cover-still]:has(~ .slot[data-playing]) {
     visibility: hidden;
     transition: visibility 0s 180ms;
 }

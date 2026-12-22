@@ -26,13 +26,13 @@ const scenarios = {
             await app.evaluate(`performance.mark('B')`);
         });
         const playing = await app.evaluate(
-            `document.querySelectorAll('video[data-playing]').length`,
+            `document.querySelectorAll('[data-playing] > video').length`,
         );
         return { playing, ...pacing(events, 'A', 'B', interval) };
     },
     async grid() {
         await app.goto('/library/albums');
-        await app.until(`document.querySelectorAll('video[data-playing]').length >= 6`);
+        await app.until(`document.querySelectorAll('[data-playing] > video').length >= 6`);
         await app.evaluate(SPINNER);
         const events = await app.trace(async () => {
             await app.evaluate(`performance.mark('A')`);

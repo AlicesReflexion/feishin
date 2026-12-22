@@ -89,7 +89,7 @@ export function BaseImage({
     unloaderIcon = 'emptyImage',
     ...props
 }: ImageProps) {
-    const viewport = useInViewport();
+    const viewport = useInViewport<HTMLDivElement>(!enableViewport);
     // An eager still can have an overlay that should only play while visible.
     const ref = enableViewport || overlay ? viewport.ref : undefined;
     const { className: containerPropsClassName, ...restContainerProps } = imageContainerProps || {};

@@ -17,7 +17,6 @@ import {
     useImageRes,
     useSettingsStore,
 } from '/@/renderer/store';
-import { logger } from '/@/renderer/utils/logger';
 import { albumArtProps, hasAlbumArt } from '/@/shared/components/image/album-art';
 import { BaseImage, ImageProps } from '/@/shared/components/image/image';
 import { useImageHashUrl } from '/@/shared/hooks/use-image-hash-url';
@@ -196,38 +195,27 @@ export function AnimatedCover({
         itemType: fullscreen ? LibraryItem.SONG : LibraryItem.ALBUM,
         serverId,
     });
-    const ref = useRef<HTMLVideoElement>(null);
+    const ref = useRef<HTMLDivElement>(null);
     const active = !reducedMotion && (fullscreen || !expanded);
 
     useEffect(() => {
-        const video = ref.current;
-        if (!video || !url || !active) return;
+        const slot = ref.current;
+        if (!slot || !url || !active) return;
 
-        return mountCover(video, url, eager || fullscreen);
+        return mountCover(slot, url, eager || fullscreen);
     }, [active, eager, fullscreen, url]);
 
     if (!active || !url) return null;
 
+    // The video itself is created and moved by cover-playback
     return (
-        <video
+        <div
             aria-hidden
-            autoPlay
-            className={styles.video}
+            className={styles.slot}
             data-contain={contain || undefined}
-            disablePictureInPicture
-            disableRemotePlayback
-            key={url}
-            loop
-            muted
-            onError={({ currentTarget }) => {
-                logger.debug('Animated cover unavailable', { code: currentTarget.error?.code });
-            }}
-            onPlaying={({ currentTarget }) => {
-                currentTarget.dataset.playing = 'true';
-            }}
-            playsInline
+            data-cover-slot
+            data-crop={(fullscreen && !contain) || undefined}
             ref={ref}
-            style={fullscreen ? { objectFit: contain ? 'contain' : 'cover' } : undefined}
         />
     );
 }

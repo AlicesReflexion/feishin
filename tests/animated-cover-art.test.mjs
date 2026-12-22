@@ -24,9 +24,15 @@ test('Subsonic albums and songs retain static art and select only advertised MP4
         const withCodec = { ...mp4, contentType: 'video/MP4; codecs="avc1"' };
         assert.equal(normalize({ ...item, animatedCoverArt: [withCodec] }).animatedImageId, mp4.id);
         const square = { ...mp4, aspectRatio: '1:1', id: 'square' };
-        assert.equal(normalize({ ...item, animatedCoverArt: [mp4, square] }).animatedImageId, 'square');
+        assert.equal(
+            normalize({ ...item, animatedCoverArt: [mp4, square] }).animatedImageId,
+            'square',
+        );
         const sized = { ...mp4, height: 640, id: 'sized', width: 640 };
-        assert.equal(normalize({ ...item, animatedCoverArt: [mp4, sized] }).animatedImageId, 'sized');
+        assert.equal(
+            normalize({ ...item, animatedCoverArt: [mp4, sized] }).animatedImageId,
+            'sized',
+        );
     }
 });
 
@@ -47,89 +53,159 @@ test('animated covers use an authenticated, unsized URL and a separate cache key
     assert.ok(!video.cacheKey.includes('token'));
 });
 
-test('grid videos share slots, play twice before rotating and release their sources', async (t) => {
-    const pacemaker = Object.assign(new EventTarget(), {
-        pause() { this.paused = true; },
-        async play() {
-            this.paused = false;
-            this.dispatchEvent(new Event('playing'));
-        },
-        setAttribute() {},
-        style: {},
-    });
+class FakeVideo extends EventTarget {
+    paused = true;
+    style = {};
+    load() {}
+    pause() {
+        this.paused = true;
+    }
+    async play() {
+        if (this.blocked) throw new Error('blocked');
+        this.paused = false;
+        this.dispatchEvent(new Event('playing'));
+    }
+    remove() {
+        this.parent.video = undefined;
+    }
+    removeAttribute(name) {
+        delete this[name];
+    }
+    setAttribute() {}
+}
+
+const createSlot = () => ({
+    append(video) {
+        this.moveBefore(video);
+        void video.play();
+    },
+    closest() {
+        return this.tile;
+    },
+    dataset: {},
+    moveBefore(video) {
+        if (video.parent) video.parent.video = undefined;
+        video.parent = this;
+        this.video = video;
+    },
+    tile: Object.assign(new EventTarget(), { matches: () => false }),
+});
+
+const setUpPlayback = async (t) => {
     globalThis.document = Object.assign(new EventTarget(), {
         body: { append() {} },
-        createElement: () => pacemaker,
+        createElement: () => new FakeVideo(),
     });
     globalThis.window = globalThis;
     globalThis.api = { utils: { isWindows: () => true } };
+    globalThis.localStorage = { getItem: () => null, setItem: () => {} };
     process.type = 'renderer';
     t.after(() => {
         delete globalThis.document;
         delete globalThis.window;
         delete globalThis.api;
+        delete globalThis.localStorage;
         delete process.type;
     });
-    const { mountCover } = (
+    // The logger sets an interval that would keep the test running
+    t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'] });
+    const playback = (
         await runnerImport('./src/renderer/components/item-image/cover-playback.ts', config)
     ).module;
-    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
-    const videos = Array.from({ length: 8 }, () => Object.assign(new EventTarget(), {
-        closest() { return this.tile; },
-        dataset: {},
-        hasAttribute(name) { return name in this; },
-        load() {},
-        pause() { this.paused = true; },
-        async play() {
-            if (this.blocked) throw new Error('blocked');
-            this.paused = false;
+    return {
+        ...playback,
+        advance: (steps) => {
+            for (let i = 0; i < steps; i++) t.mock.timers.tick(100);
         },
-        removeAttribute(name) { delete this[name]; },
-        tile: Object.assign(new EventTarget(), { matches: () => false }),
-    }));
-    const cleanup = videos.map((video, index) => mountCover(video, String(index), false));
+        setHidden: (hidden) => {
+            document.hidden = hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+        },
+    };
+};
+
+test('grid videos share slots, play twice before rotating and release their decoders', async (t) => {
+    const { advance, mountCover, setHidden } = await setUpPlayback(t);
+    const slots = Array.from({ length: 8 }, createSlot);
+    const loaded = () => slots.flatMap((slot, index) => (slot.video ? [index] : []));
+    const loop = (index) => slots[index].video.dispatchEvent(new Event('seeked'));
+    const cleanup = slots.map((slot, index) => mountCover(slot, String(index), false));
     cleanup[7]();
     t.mock.timers.tick(150);
-    assert.equal(videos.filter((video) => video.src).length, 1);
-    videos[0].dispatchEvent(new Event('seeked'));
-    assert.equal(videos[0].src, '0');
+    assert.deepEqual(loaded(), [0]);
+    assert.equal(slots[0].video.src, '0');
+    assert.equal(slots[0].dataset.playing, 'true');
+    loop(0);
+    assert.deepEqual(loaded(), [0]);
     // The second waits until the pacemaker is up to speed
     t.mock.timers.tick(299);
-    assert.equal(videos.filter((video) => video.src).length, 1);
-    for (let i = 0; i < 6; i++) t.mock.timers.tick(100);
-    assert.equal(videos.filter((video) => video.src).length, 6);
-    videos[1].dispatchEvent(new Event('seeked'));
-    assert.equal(videos[1].src, '1');
-    videos[0].dispatchEvent(new Event('seeked'));
-    assert.equal(videos[0].src, undefined);
-    assert.equal(videos[6].src, '6');
-    assert.equal(videos[7].src, undefined);
-    videos[0].tile.dispatchEvent(new Event('pointerenter'));
-    videos[0].tile.dispatchEvent(new Event('pointerleave'));
+    assert.deepEqual(loaded(), [0]);
+    advance(6);
+    assert.deepEqual(loaded(), [0, 1, 2, 3, 4, 5]);
+    loop(1);
+    assert.ok(slots[1].video);
+    loop(0);
+    assert.deepEqual(loaded(), [1, 2, 3, 4, 5, 6]);
+    assert.equal(slots[0].dataset.playing, undefined);
+    slots[0].tile.dispatchEvent(new Event('pointerenter'));
+    slots[0].tile.dispatchEvent(new Event('pointerleave'));
     t.mock.timers.tick(120);
-    assert.equal(videos[0].src, undefined);
-    videos[0].tile.dispatchEvent(new Event('pointerenter'));
+    assert.equal(slots[0].video, undefined);
+    slots[0].tile.dispatchEvent(new Event('pointerenter'));
     t.mock.timers.tick(120);
-    assert.equal(videos[0].src, '0');
-    assert.equal(videos[1].src, undefined);
-    videos[0].dispatchEvent(new Event('error'));
+    assert.deepEqual(loaded(), [0, 2, 3, 4, 5, 6]);
+    slots[0].video.dispatchEvent(new Event('error'));
     await Promise.resolve();
-    assert.equal(videos[0].src, undefined);
-    assert.equal(videos[1].src, '1');
-    document.hidden = true;
-    document.dispatchEvent(new Event('visibilitychange'));
-    assert.ok(videos[1].paused);
-    videos[1].blocked = true;
-    document.hidden = false;
-    document.dispatchEvent(new Event('visibilitychange'));
+    assert.deepEqual(loaded(), [1, 2, 3, 4, 5, 6]);
+    setHidden(true);
+    assert.ok(slots[1].video.paused);
+    slots[1].video.blocked = true;
+    setHidden(false);
     await Promise.resolve();
-    assert.equal(videos[1].src, undefined);
-    assert.equal(videos[2].paused, false);
-    document.hidden = true;
-    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(slots[1].video, undefined);
+    assert.equal(slots[2].video.paused, false);
+    setHidden(true);
     t.mock.timers.tick(15000);
-    assert.ok(videos.every((video) => !video.src));
+    assert.deepEqual(loaded(), []);
     cleanup.forEach((release) => release());
-    await Promise.resolve();
-    assert.ok(videos.every((video) => !video.src));
+    setHidden(false);
+    advance(3);
+    assert.deepEqual(loaded(), []);
+});
+
+test('a borrowed video moves between covers without a second one starting', async (t) => {
+    const { advance, borrowCover, mountCover } = await setUpPlayback(t);
+    const [source, other, target, host] = Array.from({ length: 4 }, createSlot);
+    assert.equal(borrowCover(source, host), undefined);
+    const leaveGrid = mountCover(source, 'a', false);
+    mountCover(other, 'b', false);
+    advance(6);
+    const { video } = source;
+    assert.ok(other.video);
+
+    let loan = borrowCover(source, host);
+    assert.equal(loan.video, video);
+    assert.equal(host.video, video);
+    assert.equal(video.paused, false);
+    assert.equal(other.video.paused, true);
+    mountCover(target, 'a', true);
+    source.tile.dispatchEvent(new Event('pointerenter'));
+    advance(6);
+    assert.equal(target.video, undefined);
+    assert.equal(source.video, undefined);
+    video.dispatchEvent(new Event('seeked'));
+
+    loan.end(target);
+    loan.end(source);
+    assert.equal(target.video, video);
+    assert.equal(target.dataset.playing, 'true');
+    assert.equal(other.video.paused, false);
+
+    // Dropped when the cover it should land on is gone
+    leaveGrid();
+    loan = borrowCover(target, host);
+    loan.end(source);
+    assert.equal(video.src, undefined);
+    advance(3);
+    assert.equal(target.video.src, 'a');
 });

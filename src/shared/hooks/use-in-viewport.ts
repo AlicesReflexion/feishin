@@ -1,3 +1,15 @@
-import { useInViewport as useMantineInViewport } from '@mantine/hooks';
+import { useCallback, useState } from 'react';
 
-export const useInViewport = useMantineInViewport;
+// `initial` is the answer until the browser reports one, which takes at least a frame
+export function useInViewport<T extends HTMLElement = HTMLElement>(initial = false) {
+    const [inViewport, setInViewport] = useState(initial);
+    const ref = useCallback((node: null | T) => {
+        if (!node) return undefined;
+        const observer = new IntersectionObserver((entries) => {
+            setInViewport(entries[entries.length - 1].isIntersecting);
+        });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+    return { inViewport, ref };
+}

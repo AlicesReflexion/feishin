@@ -21,12 +21,20 @@
     border-radius: 5px;
 }
 
-.image-container > video {
+.image-container > [data-cover-slot] {
     inset: auto;
+}
+
+.image-container > [data-cover-slot] > video {
     box-shadow: 0 5px 15px rgb(0 0 0 / 35%);
 }
 
-.image-container > video[data-contain] {
+.image-container > [data-cover-slot][data-contain] {
+    width: auto;
+    max-width: 100%;
+}
+
+.image-container > [data-cover-slot][data-contain] > video {
     width: auto;
     max-width: 100%;
     box-shadow: none;
