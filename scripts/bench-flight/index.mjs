@@ -115,6 +115,56 @@ const scenarios = {
         }
         return result;
     },
+    // Many flights there and back, from takeoff until 300 ms after landing.
+    // ROUNDS=25 LATENCY=0 node scripts/bench-flight/index.mjs gate
+    async gate() {
+        await app.goto('/library/albums');
+        await app.evaluate(`new MutationObserver((changes) => {
+            if (changes.some(({ type }) => type === 'attributes')) performance.mark('takeoff');
+            else if (changes.some(({ removedNodes: [node] }) => node?.dataset?.flying !== undefined))
+                setTimeout(() => performance.mark('rest'), 300);
+        }).observe(document.querySelector('[data-page]').parentElement,
+            { attributeFilter: ['data-flying'], childList: true, subtree: true }), 1`);
+        const result = { back: [], doubled: 0, forth: [], halfRate: 0, lostVideo: 0, off: 0 };
+        const fly = async (list, action) => {
+            await app.evaluate(SPINNER);
+            await app.evaluate('performance.clearMarks()');
+            const events = await app.trace(async () => {
+                await action();
+                await app.until(`performance.getEntriesByName('rest').length`);
+            });
+            const { halfRate, late } = pacing(events, 'takeoff', 'rest', interval);
+            const { doubled, landedOff, lostVideo } = await readFlight();
+            list.push(late);
+            result.halfRate += halfRate;
+            result.doubled += doubled;
+            result.lostVideo += lostVideo;
+            result.off = Math.max(result.off, ...landedOff.map(Math.abs));
+        };
+        for (let round = 0; round < Number(process.env.ROUNDS ?? 25); round++) {
+            await app.until(`document.querySelectorAll('[data-playing] > video').length >= 6`);
+            await app.evaluate(
+                `void (window.tile = (${PLAYING_TILE}).querySelector('[style*="--album-pose"]'))`,
+            );
+            const [x, y] = await app.evaluate(
+                `(({ x, y, width, height }) => [x + width / 2, y + height / 2])(tile.getBoundingClientRect())`,
+            );
+            app.server.latency = Number(process.env.LATENCY ?? 0);
+            await app.mouse('mouseMoved', x, y);
+            await sleep(300);
+            await app.evaluate(watch('tile', PAGE_COVER));
+            await fly(result.forth, () => app.click(x, y));
+            await app.evaluate(watch(PAGE_COVER, 'tile'));
+            await fly(result.back, () => app.evaluate('history.back()'));
+            app.server.latency = 0;
+        }
+        const count = (list) => ({
+            clean: list.filter((late) => !late.length).length,
+            late: list.map((late, i) => [i, ...late]).filter(({ length }) => length > 1),
+            of: list.length,
+        });
+        return { ...result, back: count(result.back), forth: count(result.forth) };
+    },
     async grid() {
         await app.goto('/library/albums');
         await app.until(`document.querySelectorAll('[data-playing] > video').length >= 6`);
