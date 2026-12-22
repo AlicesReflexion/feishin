@@ -37,6 +37,7 @@ export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | u
     const cover = covers.get(slot);
     const video = cover?.video;
     if (!video || !slot.dataset.playing || !('moveBefore' in host)) return undefined;
+    if (!video.isConnected || !host.isConnected) return undefined;
 
     move(video, host);
     cover.video = undefined;
@@ -68,7 +69,7 @@ export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | u
                 unload(video);
             }
             // Nothing else may cost time in the frame it lands in
-            if (nextStart === undefined) scheduleNext(START_GAP_MS);
+            scheduleNext(START_GAP_MS);
         },
         video,
     };
@@ -175,6 +176,7 @@ function requeue(cover: Cover) {
 }
 
 function scheduleNext(delay: number) {
+    window.clearTimeout(nextStart);
     nextStart = window.setTimeout(() => {
         nextStart = undefined;
         startNext();
