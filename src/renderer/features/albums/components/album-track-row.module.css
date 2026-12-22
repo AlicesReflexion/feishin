@@ -139,7 +139,7 @@
 .guest {
     display: block;
     padding-bottom: 6px;
-    margin-top: -8px;
+    margin-top: -3px;
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--theme-font-print);

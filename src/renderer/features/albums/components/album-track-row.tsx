@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './album-track-row.module.css';
 
+import { TrackUnderline } from '/@/renderer/features/albums/components/track-underline';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { isAllCaps, typeset } from '/@/renderer/utils/typeset';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -138,6 +139,7 @@ export const AlbumTrackRow = memo(function AlbumTrackRow({
                                     </span>
                                 )}
                             </span>
+                            {isCurrent && <TrackUnderline songId={song.id} />}
                         </span>
                         <time className={styles.duration}>{formatDuration(song.duration)}</time>
                     </span>
