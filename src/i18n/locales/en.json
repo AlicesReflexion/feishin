@@ -499,6 +499,8 @@
             "noMatches": "No records by that name.",
             "oldestFirst": "Oldest first",
             "playArtist": "Play artist",
+            "recordsFound_one": "{{count}} record found",
+            "recordsFound_other": "{{count}} records found",
             "appearsOn": "Appears on",
             "favoriteSongs": "Favorite songs",
             "groupingTypeAll": "All release types",

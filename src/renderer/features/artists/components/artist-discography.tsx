@@ -188,7 +188,7 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
             {/* Always there, so screen readers announce what a search finds */}
             <p aria-live="polite" className={matches ? styles.matches : walnut.empty}>
                 {matches
-                    ? search && t('entity.albumWithCount', { count: matches })
+                    ? search && t('page.albumArtistDetail.recordsFound', { count: matches })
                     : t('page.albumArtistDetail.noMatches')}
             </p>
         </>
