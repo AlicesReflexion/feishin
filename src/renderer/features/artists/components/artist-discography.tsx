@@ -1,5 +1,5 @@
 import chunk from 'lodash/chunk';
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './artist-discography.module.css';
@@ -43,7 +43,9 @@ const RecordLines = ({ records }: { records: Album[] }) => (
 export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps) => {
     const { t } = useTranslation();
     const currentSong = usePlayerSong();
-    const [search, setSearch] = useState('');
+    const [searchInput, setSearchInput] = useState('');
+    // Typing never waits for the records
+    const search = useDeferredValue(searchInput);
     const [oldestFirst, setOldestFirst] = useLocalStorage({
         defaultValue: false,
         getInitialValueInEffect: false,
@@ -139,13 +141,13 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
                     aria-label={t('page.albumArtistDetail.findRecord')}
                     classNames={{ input: styles.find }}
                     leftSection={<Icon icon="search" />}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => setSearchInput(event.target.value)}
                     onKeyDown={(event) => {
-                        if (event.key === 'Escape') setSearch('');
+                        if (event.key === 'Escape') setSearchInput('');
                     }}
                     placeholder={t('page.albumArtistDetail.findRecord')}
                     ref={inputRef}
-                    value={search}
+                    value={searchInput}
                     width={230}
                 />
             </div>

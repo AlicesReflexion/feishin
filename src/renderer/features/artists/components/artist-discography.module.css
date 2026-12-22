@@ -3,6 +3,7 @@
     flex-wrap: wrap;
     gap: 4px 34px;
     align-items: center;
+    min-height: 44px;
     margin-bottom: 26px;
 }
 
@@ -53,6 +54,7 @@
     font-family: var(--theme-font-heading);
     font-size: 22px;
     font-weight: 400;
+    line-height: 1;
     color: var(--theme-colors-foreground-muted);
     -webkit-text-stroke: 0.45px currentcolor;
 }
@@ -96,7 +98,8 @@
     column-gap: 40px;
 }
 
-@container page (width < 900px) {
+/* The jump buttons move to a row of their own */
+@container page (width < 1180px) {
     .bar .heading {
         margin-right: auto;
     }

@@ -54,7 +54,7 @@
 }
 
 .head {
-    flex: none;
+    min-width: 0;
     max-width: 52%;
 }
 
@@ -98,10 +98,11 @@
 }
 
 /* No taller than the portrait: a longer text scrolls, fading out at both edges. The padding
-   keeps the first and last line clear of the fade. */
+   keeps the first and last line clear of the fade. Takes the width the name leaves, but never
+   less than a readable measure. */
 .biography {
-    flex: 0 1 41em;
-    min-width: 0;
+    flex: 1 0 17em;
+    max-width: 41em;
     max-height: 230px;
     padding-block: 22px;
     margin: -26px 0 -26px auto;

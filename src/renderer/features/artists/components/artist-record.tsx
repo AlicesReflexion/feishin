@@ -20,6 +20,10 @@ import { Play } from '/@/shared/types/types';
 
 // Start loading track names this far before a record scrolls into view
 const TRACKS_MARGIN = '600px';
+// Records that a fast scroll or a half-typed search only passes by don't load theirs
+const TRACKS_DELAY_MS = 150;
+// Roughly, to hold the space until they load
+const TRACKS_PER_LINE = 3;
 
 const openAlbumMenu = (album: Album) => (event: MouseEvent) => {
     event.preventDefault();
@@ -45,17 +49,24 @@ export const ArtistRecord = memo(function ArtistRecord({
     const [near, setNear] = useState(false);
 
     useEffect(() => {
+        let timer: ReturnType<typeof setTimeout>;
         const observer = new IntersectionObserver(
-            ([entry]) => {
-                if (!entry.isIntersecting) return;
-                setNear(true);
-                observer.disconnect();
+            (entries) => {
+                clearTimeout(timer);
+                if (!entries.at(-1)!.isIntersecting) return;
+                timer = setTimeout(() => {
+                    setNear(true);
+                    observer.disconnect();
+                }, TRACKS_DELAY_MS);
             },
             // rootMargin only grows the window, scrollMargin the scroll area inside it
             { rootMargin: TRACKS_MARGIN, scrollMargin: TRACKS_MARGIN } as IntersectionObserverInit,
         );
         observer.observe(ref.current!);
-        return () => observer.disconnect();
+        return () => {
+            clearTimeout(timer);
+            observer.disconnect();
+        };
     }, []);
 
     const tracksQuery = useQuery({
@@ -108,7 +119,10 @@ export const ArtistRecord = memo(function ArtistRecord({
                 ))}
             </ol>
         );
-    } else if ((songs || tracksQuery.isError) && album.songCount) {
+    } else if (album.songCount && tracksQuery.isPending) {
+        const lines = Math.ceil(album.songCount / TRACKS_PER_LINE);
+        tracks = <div className={styles.tracks} style={{ minHeight: `${lines}lh` }} />;
+    } else if (album.songCount) {
         tracks = (
             <p className={styles.tracks}>
                 {t('entity.trackWithCount', { count: album.songCount })}

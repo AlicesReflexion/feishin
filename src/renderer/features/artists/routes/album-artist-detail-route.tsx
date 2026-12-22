@@ -123,11 +123,14 @@ const AlbumArtistDetailRoute = () => {
     );
 
     let discography: ReactNode = (
-        <div className={discographyStyles.records}>
-            {Array.from({ length: 6 }, (_, i) => (
-                <ArtistRecordSkeleton key={i} />
-            ))}
-        </div>
+        <>
+            <div className={discographyStyles.bar} />
+            <div className={discographyStyles.records}>
+                {Array.from({ length: 6 }, (_, i) => (
+                    <ArtistRecordSkeleton key={i} />
+                ))}
+            </div>
+        </>
     );
     if (own && appearsOn) {
         discography = <ArtistDiscography appearsOn={appearsOn} records={own} />;
