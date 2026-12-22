@@ -25,7 +25,6 @@
 
 .jumps {
     display: flex;
-    flex: 1 1 auto;
     flex-wrap: wrap;
     gap: 0 34px;
 }
@@ -84,20 +83,4 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
     column-gap: 40px;
-}
-
-/* The jump buttons move to a row of their own */
-@container page (width < 960px) {
-    .bar .heading {
-        margin-right: auto;
-    }
-
-    .bar .jumps {
-        flex-basis: 100%;
-        order: 1;
-    }
-
-    .jumps:empty {
-        display: none;
-    }
 }

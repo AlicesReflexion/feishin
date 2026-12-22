@@ -9,15 +9,9 @@ import {
     ArtistRecord,
     ArtistRecordLine,
 } from '/@/renderer/features/artists/components/artist-record';
-import {
-    groupRecords,
-    isEp,
-    oldestFirst,
-    RecordGroup,
-} from '/@/renderer/features/artists/utils/discography';
+import { groupRecords, isEp, RecordGroup } from '/@/renderer/features/artists/utils/discography';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { usePlayerSong } from '/@/renderer/store';
-import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
 import { Album } from '/@/shared/types/domain-types';
 
 // As many as browsers request from one server at once
@@ -111,19 +105,12 @@ const RecordLines = ({ records }: { records: Album[] }) => (
 
 export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDiscographyProps) => {
     const { t } = useTranslation();
-    const [fromOldest, setFromOldest] = useLocalStorage({
-        defaultValue: false,
-        getInitialValueInEffect: false,
-        key: 'artist-records-oldest-first',
-    });
     const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
     const groups = useMemo(() => {
         const all: { group: 'appearsOn' | RecordGroup; records: Album[] }[] = groupRecords(records);
         if (appearsOn.length) all.push({ group: 'appearsOn', records: appearsOn });
-        return fromOldest
-            ? all.map(({ group, records }) => ({ group, records: oldestFirst(records) }))
-            : all;
-    }, [appearsOn, fromOldest, records]);
+        return all;
+    }, [appearsOn, records]);
 
     if (!groups.length) {
         return <p className={walnut.empty}>{t('page.albumArtistDetail.noAlbums')}</p>;
@@ -163,17 +150,6 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
                         </button>
                     ))}
                 </nav>
-                <button
-                    className={walnut.sort}
-                    onClick={() => setFromOldest(!fromOldest)}
-                    type="button"
-                >
-                    {t(
-                        fromOldest
-                            ? 'page.albumArtistDetail.oldestFirst'
-                            : 'page.albumArtistDetail.newestFirst',
-                    )}
-                </button>
             </div>
             {/* Records by others don't list their tracks, most aren't this artist's */}
             {main.group === 'appearsOn' ? (

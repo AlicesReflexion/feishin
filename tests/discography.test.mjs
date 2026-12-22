@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runnerImport } from 'vite';
 
-const { groupRecords, isEp, newestFirst, oldestFirst, recordYear } = (
+const { groupRecords, isEp, newestFirst, recordYear } = (
     await runnerImport('./src/renderer/features/artists/utils/discography.ts')
 ).module;
 
@@ -52,13 +52,6 @@ test('records are ordered by first release, and dated by it', () => {
         'Early 2017',
         'Year only',
         'Remaster',
-        'Undated',
-    ]);
-    assert.deepEqual(names(oldestFirst(newestFirst(records))), [
-        'Remaster',
-        'Year only',
-        'Early 2017',
-        'Late 2017',
         'Undated',
     ]);
     assert.equal(recordYear(remaster), '1973');
