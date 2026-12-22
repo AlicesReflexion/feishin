@@ -1,3 +1,4 @@
+import sumBy from 'lodash/sumBy';
 import { RefObject, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -94,6 +95,7 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
         return { group, shown: fromOldest ? oldestFirst(found) : found };
     });
     const sections = others.filter(({ shown }) => shown.length > 0);
+    const matches = sumBy([main, ...sections], ({ shown }) => shown.length);
 
     const jumpTo = (group: string) => {
         const section = sectionRefs.current[group];
@@ -183,9 +185,12 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
                     <RecordLines records={shown} />
                 </section>
             ))}
-            {main.shown.length + sections.length === 0 && (
-                <p className={walnut.empty}>{t('page.albumArtistDetail.noMatches')}</p>
-            )}
+            {/* Always there, so screen readers announce what a search finds */}
+            <p aria-live="polite" className={matches ? styles.matches : walnut.empty}>
+                {matches
+                    ? search && t('entity.albumWithCount', { count: matches })
+                    : t('page.albumArtistDetail.noMatches')}
+            </p>
         </>
     );
 };

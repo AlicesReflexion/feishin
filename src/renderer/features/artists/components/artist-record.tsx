@@ -93,6 +93,8 @@ export const ArtistRecord = memo(function ArtistRecord({
             serverId: album._serverId,
         }),
         enabled: near,
+        // Then offer it, instead of the default of retrying forever
+        retry: 2,
         // The page is complete without track names
         throwOnError: false,
     });
@@ -129,19 +131,22 @@ export const ArtistRecord = memo(function ArtistRecord({
                 ))}
             </ol>
         );
-    } else if (album.songCount && tracksQuery.isPending) {
+    } else if (tracksQuery.isPending) {
         // Holds about the space the names will take
         tracks = (
             <div className={styles.placeholder}>
-                {Array.from({ length: album.songCount }, (_, i) => (
+                {Array.from({ length: album.songCount ?? 0 }, (_, i) => (
                     <span key={i} />
                 ))}
             </div>
         );
-    } else if (album.songCount) {
+    } else if (album.songCount !== 0) {
+        // Subsonic answers with no tracks when it fails
         tracks = (
             <p className={styles.tracks}>
-                {t('entity.trackWithCount', { count: album.songCount })}
+                {album.songCount
+                    ? t('entity.trackWithCount', { count: album.songCount })
+                    : t('error.genericError')}
                 {' · '}
                 <button onClick={() => tracksQuery.refetch()} type="button">
                     {t('common.retry')}

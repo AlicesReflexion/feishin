@@ -98,6 +98,15 @@
     column-gap: 40px;
 }
 
+.matches {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
 /* The jump buttons move to a row of their own */
 @container page (width < 1180px) {
     .bar .heading {
