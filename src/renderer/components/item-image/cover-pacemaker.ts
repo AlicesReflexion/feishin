@@ -1,3 +1,5 @@
+import isElectron from 'is-electron';
+
 // Desktop Chromium halves the refresh rate of the whole window while two or more videos play, on
 // the assumption that it is showing a video call. There is no setting to turn that off:
 // VideoConferenceMatcher, components/viz/service/display/frame_interval_matchers.cc.
@@ -13,6 +15,8 @@ const SETTLE_MS = 300;
 // Never hold covers back for longer than this if the clip cannot play
 const GIVE_UP_MS = 1500;
 const LINGER_MS = 5000;
+// The clip can be ready sooner than expected, so covers ask again this often
+const RETRY_MS = 100;
 
 // A black 16x16 frame
 const KEY_FRAME =
@@ -21,6 +25,8 @@ const KEY_FRAME =
         .map((byte) => parseInt(byte, 16));
 const SHOW_FRAME_AGAIN = 0x88;
 
+const isWindows = isElectron() && window.api.utils.isWindows();
+
 let video: HTMLVideoElement | undefined;
 let wanted = false;
 let readyAt = Infinity;
@@ -28,6 +34,9 @@ let stopTimer: number | undefined;
 
 // Lifts the limit while covers play. Safe to call on every change.
 export function setPacemaker(on: boolean) {
+    // Only measured on Windows, and only the desktop app is sure to play the clip.
+    // Its window never counts as hidden (backgroundThrottling is off), so neither does the clip.
+    if (!isWindows) return;
     window.clearTimeout(stopTimer);
     if (on === wanted) return;
     if (on) {
@@ -42,8 +51,9 @@ export function setPacemaker(on: boolean) {
     }
 }
 
-// How long to wait before a second video may start without slowing the window down
-export const pacemakerDelay = () => (wanted ? Math.max(0, readyAt - Date.now()) : 0);
+// How long to wait before asking again whether a second video may play. Zero means go ahead.
+export const pacemakerDelay = () =>
+    wanted ? Math.min(RETRY_MS, Math.max(0, readyAt - Date.now())) : 0;
 
 function create() {
     const clip = document.createElement('video');
@@ -59,7 +69,6 @@ function create() {
         readyAt = Math.min(readyAt, Date.now() + SETTLE_MS);
     });
     clip.src = URL.createObjectURL(new Blob([createClip()], { type: 'video/webm' }));
-    document.addEventListener('visibilitychange', update);
     document.body.append(clip);
     return clip;
 }
@@ -133,7 +142,7 @@ function uint(value: number) {
 }
 
 function update() {
-    if (wanted && !document.hidden) {
+    if (wanted) {
         video ??= create();
         readyAt = Date.now() + GIVE_UP_MS;
         // Restarting is the one moment it falls behind, so begin with the whole clip ahead

@@ -48,9 +48,6 @@ test('animated covers use an authenticated, unsized URL and a separate cache key
 });
 
 test('grid videos share slots, play twice before rotating and release their sources', async (t) => {
-    const { mountCover } = (
-        await runnerImport('./src/renderer/components/item-image/cover-playback.ts', config)
-    ).module;
     const pacemaker = Object.assign(new EventTarget(), {
         pause() { this.paused = true; },
         async play() {
@@ -65,10 +62,17 @@ test('grid videos share slots, play twice before rotating and release their sour
         createElement: () => pacemaker,
     });
     globalThis.window = globalThis;
+    globalThis.api = { utils: { isWindows: () => true } };
+    process.type = 'renderer';
     t.after(() => {
         delete globalThis.document;
         delete globalThis.window;
+        delete globalThis.api;
+        delete process.type;
     });
+    const { mountCover } = (
+        await runnerImport('./src/renderer/components/item-image/cover-playback.ts', config)
+    ).module;
     t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
     const videos = Array.from({ length: 8 }, () => Object.assign(new EventTarget(), {
         closest() { return this.tile; },
