@@ -68,6 +68,7 @@ export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | u
             } else {
                 unload(video);
             }
+            updatePacemaker();
             // Nothing else may cost time in the frame it lands in
             scheduleNext(START_GAP_MS);
         },

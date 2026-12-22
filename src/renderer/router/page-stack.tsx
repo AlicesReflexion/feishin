@@ -206,11 +206,9 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
         const holder = document.activeElement;
         const link = focusedLinks.get(location.key);
         if (!holder || holder === document.body || holder.closest('[inert]')) {
+            const links = link ? [...(root.current?.querySelectorAll('a') ?? [])] : [];
             const target =
-                focused.current ??
-                [...(root.current?.querySelectorAll('a') ?? [])].find(
-                    (anchor) => anchor.getAttribute('href') === link,
-                );
+                focused.current ?? links.find((anchor) => anchor.getAttribute('href') === link);
             target?.focus({ preventScroll: true });
         }
         return () => {
