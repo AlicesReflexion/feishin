@@ -292,14 +292,15 @@ export function createFlight(options: FlightOptions): Flight {
         head: (home) => {
             if (isOver || home === isHome) return;
             isHome = home;
-            // Playing backwards from the very start would begin at the far end
-            if (elapsed() <= 0) {
+            const rate = isHome === isBack ? 1 : -1;
+            // Already there. Playing on would begin again at the far end.
+            if (rate > 0 ? elapsed() >= duration : elapsed() <= 0) {
                 self.land();
                 return;
             }
             if (isHome) holdStill(tile, tileState);
             animations.forEach((animation) => {
-                animation.updatePlaybackRate(isHome === isBack ? 1 : -1);
+                animation.updatePlaybackRate(rate);
                 animation.play();
             });
             // Known without measuring in the middle of the animation. Landing checks it again.
