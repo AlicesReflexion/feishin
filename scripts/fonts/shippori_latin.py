@@ -18,8 +18,9 @@ JP=[(0x2E80,0x2FDF),(0x3000,0x30FF),(0x31F0,0x31FF),(0x3400,0x4DBF),(0x4E00,0x9F
 isjp=lambda c: any(a<=c<=b for a,b in JP)
 f=TTFont(W+'.ttf'); o=subset.Options(); o.flavor='woff2'; o.hinting=False
 o.layout_features=['kern','liga','ccmp','locl','mark','mkmk','calt']
-s=subset.Subsetter(o); s.populate(unicodes=[c for c in f.getBestCmap() if isjp(c)]); s.subset(f)
-subset.save_font(f,f'ShipporiMinchoB1-JP{suf}.woff2',o)
+if len(sys.argv)<3:   # compressing the Japanese file is slow; add "latin" to skip it
+    s=subset.Subsetter(o); s.populate(unicodes=[c for c in f.getBestCmap() if isjp(c)]); s.subset(f)
+    subset.save_font(f,f'ShipporiMinchoB1-JP{suf}.woff2',o)
 f=TTFont(W+'.ttf'); o=subset.Options(); o.layout_features=['kern','liga','ccmp','locl','mark','mkmk']; o.hinting=False
 s=subset.Subsetter(o); s.populate(unicodes=[c for c in f.getBestCmap() if not isjp(c)]); s.subset(f)
 g=f['glyf']; cm=dict(f.getBestCmap()); gs=f.getGlyphSet(); hm=f['hmtx'].metrics; vm=f['vmtx'].metrics
@@ -128,7 +129,6 @@ new.update({
  0x254:(tx(rec('c'),-1,-1,width('c'),475),width('c')),0x186:(tx(rec('C'),-1,-1,width('C'),721),width('C')),
  0x190:(at(rec('3'),(box(rec('3'))[0]+box(rec('3'))[2])/2,-14,sx=-1),width('3')),
  0x25b:(at(rec('3'),(box(rec('3'))[0]+box(rec('3'))[2])*.38,-14,sx=-.76,sy=.68),round(width('3')*.76)),
- 0x1e9e:(rec('ß'),width('ß')),0x192:(rec('f'),width('f')),
  0x237:(noDot('j'),width('j')),0x138:(at(rec('K'),None,0,sx=.72,sy=.67),round(width('K')*.72)),
  0x140:(join(rec('l'),rec('·'),width('l')-60),width('l')+width('·')-90),0x13f:(join(rec('L'),rec('·'),330),width('L')),
  0x149:(join(rec('’'),rec('n'),width('’')-10),width('’')+width('n')-10),
