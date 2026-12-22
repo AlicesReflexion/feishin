@@ -16,15 +16,12 @@ const SPINNER = `(() => { document.getElementById('spinner')?.remove();
 })()`;
 
 const scenarios = {
-    // Covers starting one after another on a page that was just opened
+    // Opening a page with covers for the first time, from the click on
     async cold() {
-        await app.goto('/library/genres');
-        await sleep(6000);
+        await app.evaluate(SPINNER);
         const events = await app.trace(async () => {
-            await app.goto('/library/albums');
-            await app.until(`document.querySelector('[data-grid-index] video[src]')`);
-            await app.evaluate(SPINNER);
             await app.evaluate(`performance.mark('A')`);
+            await app.goto('/library/albums');
             await sleep(3500);
             await app.evaluate(`performance.mark('B')`);
         });
@@ -34,6 +31,7 @@ const scenarios = {
         return { playing, ...pacing(events, 'A', 'B', interval) };
     },
     async grid() {
+        await app.goto('/library/albums');
         await app.until(`document.querySelectorAll('video[data-playing]').length >= 6`);
         await app.evaluate(SPINNER);
         const events = await app.trace(async () => {
@@ -46,15 +44,16 @@ const scenarios = {
 };
 
 try {
-    await app.goto('/library/albums');
-    await app.until(`document.querySelectorAll('[data-grid-index] img').length > 8`);
     const wanted = process.argv.slice(2);
     for (const name of wanted.length ? wanted : Object.keys(scenarios)) {
         const result = await scenarios[name]();
         console.log(name, JSON.stringify(result));
         if (result.halfRate) process.exitCode = 1;
     }
-    if (app.errors.length) console.log('Page errors:', app.errors);
+    if (app.errors.length) {
+        console.log('Page errors:', app.errors);
+        process.exitCode = 1;
+    }
 } finally {
     await app.close();
 }

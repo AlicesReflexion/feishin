@@ -68,66 +68,74 @@ function create() {
     clip.addEventListener('playing', () => {
         readyAt = Math.min(readyAt, Date.now() + SETTLE_MS);
     });
-    clip.src = URL.createObjectURL(new Blob([createClip()], { type: 'video/webm' }));
+    clip.src = URL.createObjectURL(createClip());
     document.body.append(clip);
     return clip;
 }
 
 function createClip() {
-    const blocks: number[] = [];
-    const clusters: Uint8Array[] = [];
-    for (let start = 0; start < DURATION_MS; start += CLUSTER_MS) {
-        blocks.length = 0;
-        for (let time = 0; time < CLUSTER_MS; time += FRAME_MS) {
-            const key = !start && !time;
-            const frame = key ? KEY_FRAME : [SHOW_FRAME_AGAIN];
-            // SimpleBlock: track 1, time within the cluster, key frame flag
-            blocks.push(0xa3, 0x80 | (frame.length + 4), 0x81, time >> 8, time & 255);
-            blocks.push(key ? 0x80 : 0, ...frame);
-        }
-        clusters.push(element(0x1f43b675, element(0xe7, uint(start)), Uint8Array.from(blocks)));
+    const count = CLUSTER_MS / FRAME_MS;
+    // Times count from the start of a cluster, so every cluster can hold the same frames
+    const frames = new Uint8Array(count * 7);
+    for (let i = 0; i < count; i++) {
+        const time = i * FRAME_MS;
+        frames.set(blockHeader(1, time, 0), i * 7);
+        frames[i * 7 + 6] = SHOW_FRAME_AGAIN;
     }
-    return join(
-        element(0x1a45dfa3, element(0x4282, text('webm'))),
-        element(
-            0x18538067,
-            element(
-                0x1549a966,
-                element(0x2ad7b1, uint(1_000_000)),
-                element(0x4489, new Uint8Array(new Float32Array([DURATION_MS]).buffer).reverse()),
-            ),
-            element(
-                0x1654ae6b,
-                element(
-                    0xae,
-                    element(0xd7, uint(1)),
-                    element(0x73c5, uint(1)),
-                    element(0x83, uint(1)),
-                    element(0x86, text('V_VP9')),
-                    element(0xe0, element(0xb0, uint(16)), element(0xba, uint(16))),
+    const first = [Uint8Array.from([...blockHeader(KEY_FRAME.length, 0, 0x80), ...KEY_FRAME])];
+    first.push(frames.subarray(7));
+
+    const clusters: Uint8Array<ArrayBuffer>[] = [];
+    for (let start = 0; start < DURATION_MS; start += CLUSTER_MS) {
+        clusters.push(
+            ...element(0x1f43b675, ...element(0xe7, uint(start)), ...(start ? [frames] : first)),
+        );
+    }
+    return new Blob(
+        [
+            ...element(0x1a45dfa3, ...element(0x4282, text('webm'))),
+            ...element(
+                0x18538067,
+                ...element(
+                    0x1549a966,
+                    ...element(0x2ad7b1, uint(1_000_000)),
+                    ...element(
+                        0x4489,
+                        new Uint8Array(new Float32Array([DURATION_MS]).buffer).reverse(),
+                    ),
                 ),
+                ...element(
+                    0x1654ae6b,
+                    ...element(
+                        0xae,
+                        ...element(0xd7, uint(1)),
+                        ...element(0x73c5, uint(1)),
+                        ...element(0x83, uint(1)),
+                        ...element(0x86, text('V_VP9')),
+                        ...element(0xe0, ...element(0xb0, uint(16)), ...element(0xba, uint(16))),
+                    ),
+                ),
+                ...clusters,
             ),
-            ...clusters,
-        ),
+        ],
+        { type: 'video/webm' },
     );
 }
 
-// Matroska element: ID, four-byte size, content
-function element(id: number, ...content: Uint8Array[]) {
-    const body = join(...content);
-    const bytes = uint(id);
-    const size = uint(body.length + 0x10000000);
-    return join(bytes, size, body);
-}
+// Matroska SimpleBlock: size, track 1, time within the cluster, flags
+const blockHeader = (length: number, time: number, flags: number) => [
+    0xa3,
+    0x80 | (length + 4),
+    0x81,
+    time >> 8,
+    time & 255,
+    flags,
+];
 
-function join(...parts: Uint8Array[]) {
-    const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
-    let at = 0;
-    for (const part of parts) {
-        out.set(part, at);
-        at += part.length;
-    }
-    return out;
+// Matroska element: ID, four-byte size, content. Kept in parts so that nothing large is copied.
+function element(id: number, ...content: Uint8Array<ArrayBuffer>[]) {
+    const size = content.reduce((total, part) => total + part.length, 0);
+    return [uint(id), uint(size + 0x10000000), ...content];
 }
 
 const text = (value: string) => new TextEncoder().encode(value);

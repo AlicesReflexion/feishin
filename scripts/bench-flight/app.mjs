@@ -259,11 +259,13 @@ export function pacing(events, from, to, interval) {
         .filter((e) => e.name === 'Display::FrameDisplayed' && within(e))
         .map((e) => e.ts)
         .sort((a, b) => a - b);
+    if (!shown.length) throw new Error('The trace has no frames in it');
     const late = [];
-    for (let i = 1; i < shown.length; i++) {
-        const gap = (shown[i] - shown[i - 1]) / 1000;
+    const times = [start, ...shown, end];
+    for (let i = 1; i < times.length; i++) {
+        const gap = (times[i] - times[i - 1]) / 1000;
         if (gap > interval * 1.5) {
-            late.push([Math.round((shown[i - 1] - start) / 1000), Number(gap.toFixed(1))]);
+            late.push([Math.round((times[i - 1] - start) / 1000), Number(gap.toFixed(1))]);
         }
     }
     return {
