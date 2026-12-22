@@ -28,7 +28,7 @@ import { Album, LibraryItem, Song, SongListSort, SortOrder } from '/@/shared/typ
 import { Play } from '/@/shared/types/types';
 
 // Start loading track names this far before a record scrolls into view
-const TRACKS_MARGIN = '600px';
+const TRACKS_MARGIN = '0px 0px 600px';
 // Records that a fast scroll or a half-typed search only passes by don't load theirs
 const TRACKS_DELAY_MS = 150;
 
@@ -55,10 +55,11 @@ export const ArtistRecord = memo(function ArtistRecord({
     const { t } = useTranslation();
     const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
     const ref = useRef<HTMLElement>(null);
-    const [near, setNear] = useState(eager);
+    const [near, setNear] = useState(false);
+    const load = near || eager;
 
     useEffect(() => {
-        if (near) return;
+        if (load) return;
         let timer: ReturnType<typeof setTimeout>;
         const observer = new IntersectionObserver(
             (entries) => {
@@ -80,7 +81,7 @@ export const ArtistRecord = memo(function ArtistRecord({
             clearTimeout(timer);
             observer.disconnect();
         };
-    }, [near, scrollRef]);
+    }, [load, scrollRef]);
 
     const tracksQuery = useQuery({
         ...songsQueries.list({
@@ -92,7 +93,7 @@ export const ArtistRecord = memo(function ArtistRecord({
             },
             serverId: album._serverId,
         }),
-        enabled: near,
+        enabled: load,
         // Then offer it, instead of the default of retrying forever
         retry: 2,
         // The page is complete without track names
@@ -170,6 +171,7 @@ export const ArtistRecord = memo(function ArtistRecord({
                 <ItemImage
                     animatedImageId={album.animatedImageId}
                     explicitStatus={album.explicitStatus}
+                    fetchPriority={eager ? 'high' : 'auto'}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}
                     serverId={album._serverId}

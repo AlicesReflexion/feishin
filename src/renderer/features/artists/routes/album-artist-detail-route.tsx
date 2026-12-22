@@ -82,14 +82,19 @@ const AlbumArtistDetailRoute = () => {
     });
     const artist = detailQuery.data;
     const compilation = artist && isVariousArtists(artist.name);
+    // Neither retries forever, as is the default, nor takes the whole page down with it
     const albumsQuery = useQuery({
         ...artistsQueries.albumArtistAlbums({ id: routeId, serverId }),
         // Load in parallel on direct links. Compilations uses the same album query key.
         enabled: !!serverId && !compilation,
+        retry: 2,
+        throwOnError: false,
     });
     const infoQuery = useQuery({
         ...artistsQueries.albumArtistInfo({ query: { id: routeId, limit: 10 }, serverId }),
-        enabled: !!artist && !compilation,
+        enabled: !!serverId && !compilation,
+        retry: 2,
+        throwOnError: false,
     });
     const scrollRef = useRef<HTMLDivElement>(null);
     const albumItems = albumsQuery.data?.items;
