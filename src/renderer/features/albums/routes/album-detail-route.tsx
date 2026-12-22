@@ -252,7 +252,7 @@ const AlbumDetailRoute = () => {
                                 {/* The pose without the class, which would straighten it on hover */}
                                 <div
                                     className={styles.cover}
-                                    data-album-cover
+                                    data-album-cover={albumId}
                                     ref={landingRef}
                                     style={albumArtProps(album.imageId || album.id).style}
                                 >

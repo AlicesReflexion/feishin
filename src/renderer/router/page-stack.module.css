@@ -11,12 +11,11 @@
     inset: 0;
     pointer-events: none;
     opacity: 0;
-
-    /* FADE_MS in page-stack.tsx */
     transition: opacity 200ms linear;
     will-change: opacity;
 }
 
+/* FADE_MS in page-stack.tsx and flight.ts */
 .stack:has(> [data-flying]) > .page {
     transition-duration: 300ms;
 }

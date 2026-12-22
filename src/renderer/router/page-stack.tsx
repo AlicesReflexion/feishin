@@ -26,6 +26,7 @@ import { updateCovers } from '/@/renderer/components/item-image/cover-playback';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
     onPageChange,
+    onPageShown,
     prepareFlight,
     revealDelay,
     startFlight,
@@ -36,8 +37,8 @@ import { PageContext } from '/@/renderer/router/page-context';
 import { createPage, navigate, type Page, type Stack } from '/@/renderer/router/page-stack-state';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 
-// The transition in page-stack.module.css
-const FADE_MS = 200;
+// The longest transition in page-stack.module.css
+const FADE_MS = 300;
 // How long the old page stays up for a new one that has nothing to show yet
 const REVEAL_MS = 250;
 
@@ -94,8 +95,17 @@ function DesktopPages() {
     // If this fails, the route itself reports it
     useEffect(() => whenIdle(() => void loadAlbumDetail().catch(() => undefined)), []);
 
-    useLayoutEffect(updateCovers, [current.id]);
-    useLayoutEffect(onPageChange, [current.id]);
+    const root = useRef<HTMLDivElement>(null);
+    const lastIdx = useRef(current.idx);
+    useLayoutEffect(() => {
+        const isBack = current.idx < lastIdx.current;
+        lastIdx.current = current.idx;
+        // First, because no other cover may start while one is flying
+        onPageChange(root.current!, isBack);
+        updateCovers();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current.id]);
+    useLayoutEffect(onPageShown, [shown]);
 
     const reveal = useCallback((id: number) => {
         window.setTimeout(() => setStack(show(id)), revealDelay());
@@ -150,6 +160,7 @@ function DesktopPages() {
             onPointerDownCapture={(event) => {
                 if (event.button === 0) prepareFlight(event.currentTarget, event.target);
             }}
+            ref={root}
         >
             {pages.map((page) => (
                 <PageView
@@ -267,6 +278,7 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
     return (
         <div
             className={styles.page}
+            data-page
             data-shown={shown || undefined}
             inert={!active}
             onFocus={({ target }) => {

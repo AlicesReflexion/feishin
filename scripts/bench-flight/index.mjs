@@ -31,15 +31,15 @@ async function click(target) {
 }
 
 // Follows the flying cover from frame to frame, together with the video it carries
-const WATCH = `(() => { window.flightLog = [];
-    const clicked = (${PLAYING_TILE}).querySelector('video');
+const watch = (from, to) => `(() => { window.flightLog = [];
+    const clicked = (${from}).querySelector('video');
     let flown = false;
     const slot = (element) => element && (({ x, y, width, height }) =>
         [x + width / 2, y + height / 2, width].map((n) => Math.round(n * 100) / 100))(element.getBoundingClientRect());
     (function frame() {
         const card = document.querySelector('[data-flying] [class*="card"]');
         const video = card?.querySelector('video');
-        const cover = [...document.querySelectorAll('[data-album-cover]')].find((node) => !node.closest('[inert]'));
+        const cover = ${to};
         if (card) flown = true;
         window.flightLog.push({ card: slot(card), cover: slot(cover), hidden: cover?.style.visibility === 'hidden',
             page: cover && Number(getComputedStyle(cover.closest('[class*="page-stack"]')).opacity),
@@ -48,19 +48,19 @@ const WATCH = `(() => { window.flightLog = [];
         window.flightFrame = requestAnimationFrame(frame);
     })(); })()`;
 
+const PAGE_COVER = `[...document.querySelectorAll('[data-album-cover]')].find((node) => !node.closest('[inert]'))`;
+
 async function readFlight() {
     const log = await app.evaluate('cancelAnimationFrame(flightFrame), flightLog');
     const flying = log.filter((entry) => entry.card);
     const [last] = flying.slice(-1);
-    const end = log.at(-1);
+    if (!last) throw new Error('No cover was flying');
+    const end = log[log.indexOf(last) + 1];
     return {
         // Both covers on screen at once
         doubled: flying.filter((entry) => entry.cover && entry.page > 0 && !entry.hidden).length,
         frames: flying.length,
-        landedOff:
-            last &&
-            end.cover &&
-            last.card.map((n, i) => Math.round((end.cover[i] - n) * 100) / 100),
+        landedOff: end.cover && last.card.map((n, i) => Math.round((end.cover[i] - n) * 100) / 100),
         lostVideo: log.filter((entry) => !entry.sameVideo).length,
         rewound: flying.filter(
             (entry, i) => entry.time < flying[i - 1]?.time - 0.1 && entry.time > 0.2,
@@ -100,12 +100,18 @@ const scenarios = {
         const result = { halfRate: 0 };
         for (const round of ['first', 'again', 'third']) {
             await app.until(`document.querySelectorAll('[data-playing] > video').length >= 6`);
-            await app.evaluate(WATCH);
+            await app.evaluate(
+                `void (window.tile = (${PLAYING_TILE}).querySelector('[style*="--album-pose"]'))`,
+            );
+            await app.evaluate(watch('tile', PAGE_COVER));
             const paced = await record(() => click(PLAYING_TILE), 1600);
             result.halfRate += paced.halfRate;
             result[round] = { late: paced.late, ...(await readFlight()) };
-            await app.evaluate('history.back()');
-            await sleep(1200);
+            await app.evaluate(watch(PAGE_COVER, 'tile'));
+            const back = await record(() => app.evaluate('history.back()'), 1400);
+            result.halfRate += back.halfRate;
+            result[`${round} back`] = { late: back.late, ...(await readFlight()) };
+            await sleep(300);
         }
         return result;
     },
