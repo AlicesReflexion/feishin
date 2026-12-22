@@ -221,6 +221,12 @@ export function createFlight(options: FlightOptions): Flight {
                 sleep(PAGE_WAIT_MS),
             ]);
         }
+        // A late or caught flight can be there before its page has faded in
+        const page = target()?.closest('[data-page]');
+        while (page && Number(getComputedStyle(page).opacity) < 1) {
+            await nextFrame();
+            if (isStale()) return;
+        }
         let last: typeof settled;
         do {
             last = settled;
@@ -315,7 +321,6 @@ export function createFlight(options: FlightOptions): Flight {
         leaveAgain: () => {
             // Stays hidden: its page is fading out and does not come back
             cover = undefined;
-            self.takenOffAt = performance.now();
             self.head(false);
         },
         retire: () => {
@@ -411,12 +416,10 @@ export function measurePlace(cover: HTMLElement, stack: HTMLElement): Place {
 }
 
 // Without the video, which would load a second time
-function copyStill(node: HTMLElement) {
-    const copy = node.cloneNode() as HTMLElement;
+function copyStill<T extends Element>(node: T) {
+    const copy = node.cloneNode() as T;
     for (const child of node.children) {
-        if (child instanceof HTMLElement && !child.matches('[data-cover-slot]')) {
-            copy.append(copyStill(child));
-        }
+        if (!child.matches('[data-cover-slot]')) copy.append(copyStill(child));
     }
     return copy;
 }
