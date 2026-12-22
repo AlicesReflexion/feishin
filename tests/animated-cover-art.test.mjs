@@ -255,6 +255,37 @@ test('a video returned to a page in the background stands still', async (t) => {
     assert.equal(loan.video.paused, true);
 });
 
+test('a returned video replaces one that was loading and keeps to the limit', async (t) => {
+    const { advance, borrowCover, mountCover } = await setUpPlayback(t);
+    const slots = Array.from({ length: 7 }, createSlot);
+    const [hero, host] = [createSlot(), createSlot()];
+    const withVideo = () => slots.filter((slot) => slot.video).length;
+    slots.forEach((slot, i) => mountCover(slot, String(i), false));
+    advance(20);
+    assert.equal(withVideo(), 6);
+    // The seventh starts to play on its own page only
+    const leavePage = mountCover(hero, '6', true);
+    advance(2);
+    let loan = borrowCover(hero, host);
+    loan.end(slots[6]);
+    assert.equal(slots[6].video, loan.video);
+    assert.equal(withVideo(), 6);
+
+    leavePage();
+
+    // This one was opened while its video was loading
+    const tile = slots.find((slot) => slot.video && slot !== slots[6]);
+    delete tile.dataset.playing;
+    const resident = tile.video;
+    const second = createSlot();
+    mountCover(second, String(slots.indexOf(tile)), true);
+    advance(10);
+    loan = borrowCover(second, host);
+    loan.end(tile);
+    assert.equal(tile.video, loan.video);
+    assert.equal(resident.src, undefined);
+});
+
 test('covers of a page in the background pause and give up their slots', async (t) => {
     const { advance, mountCover, updateCovers } = await setUpPlayback(t);
     const slots = Array.from({ length: 13 }, createSlot);

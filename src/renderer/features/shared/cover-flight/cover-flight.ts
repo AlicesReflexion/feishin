@@ -24,14 +24,16 @@ let overtaken: Flight | undefined;
 let isOpening = false;
 let lastPlace: undefined | { key: string; place: Place | undefined };
 let front: HTMLElement | undefined;
-// The tile each cover on an album page came from
-const origins = new WeakMap<HTMLElement, HTMLElement>();
+// The tile each cover on an album page came from. Held weakly, or every page along the way would
+// keep the one before it.
+const origins = new WeakMap<HTMLElement, WeakRef<HTMLElement>>();
 
 // Ref for the cover on the album page. PageStack may be rebuilding one in the background.
 export function landingRef(cover: HTMLElement | null) {
-    if (!cover || cover.closest('[inert]') || !flight || flight.target()) return;
-    if (!isLinkTo(flight.tile.closest('a'), cover.dataset.albumCover)) return;
-    origins.set(cover, flight.tile);
+    if (!cover || cover.closest('[inert]') || !flight || flight.cover()) return;
+    if (flight.isHeadingHome() || !isLinkTo(flight.tile.closest('a'), cover.dataset.albumCover))
+        return;
+    origins.set(cover, new WeakRef(flight.tile));
     flight.arrive(cover);
 }
 
@@ -46,14 +48,19 @@ export function onPageChange(stack: HTMLElement, isBack: boolean) {
         const isFirst = !isOpened;
         isOpened = true;
         if (isFirst) return;
-        const goal = flight.ends().find((end) => end && front?.contains(end));
-        if (goal) {
-            flight.headFor(goal);
+        const cover = flight.cover();
+        const isHome = front?.contains(flight.tile);
+        if (isHome || (cover && front?.contains(cover))) {
+            flight.head(!!isHome);
             return;
         }
         overtake();
     }
     if (isBack && left) flyBack(stack, left);
+}
+
+export function onStackUnmount() {
+    front = undefined;
 }
 
 // Once the current page is on screen and the one before it starts to fade
@@ -70,7 +77,7 @@ export function prepareFlight(stack: HTMLElement, target: EventTarget) {
     const place = artwork && getPlace(stack);
     dropPrepared();
     prepared =
-        place && createFlight({ duration: FLIGHT_MS, from: artwork, onEnd: forget, place, stack });
+        place && createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile: artwork });
     // The pointer may be let go elsewhere, or drag the link away. A click comes before the timeout.
     window.addEventListener('pointerup', dropUnclicked, { once: true });
     window.addEventListener('pointercancel', dropUnclicked, { once: true });
@@ -82,34 +89,40 @@ export function startFlight(stack: HTMLElement, target: EventTarget) {
     const link = findLink(target);
     const artwork = findArtwork(link);
     // A second click on a cover that is about to leave
-    if (flight && !isOpened && flight.target() !== flight.tile) return true;
+    if (flight && !isOpened && !flight.isHeadingHome()) return true;
     if (!link || !artwork) return false;
+    // The cover was on its way back to the very tile that was clicked
+    if (flight?.tile === artwork) {
+        isOpened = false;
+        flight.leaveAgain();
+        openPage(flight, link);
+        return true;
+    }
     if (prepared?.tile !== artwork || !prepared.fits()) prepareFlight(stack, target);
     const next = prepared;
     if (!next) return false;
     prepared = undefined;
-    // On its way back to the very tile that was clicked: goes on from where it is
-    const caught = flight?.tile === artwork ? flight.pose() : undefined;
-    if (caught) flight?.land(true);
-    else overtake();
+    overtake();
     flight = next;
     isOpened = false;
-    void next.takeOff(caught).then(() => {
-        if (flight !== next || next.target() === artwork) return;
-        if (!link.isConnected) {
-            next.cancel();
-            return;
-        }
-        isOpening = true;
-        link.click();
-        isOpening = false;
-    });
+    void next.takeOff().then(() => openPage(next, link));
     return true;
+}
+
+function openPage(from: Flight, link: HTMLAnchorElement) {
+    if (flight !== from || from.isHeadingHome()) return;
+    if (!link.isConnected) {
+        from.cancel();
+        return;
+    }
+    isOpening = true;
+    link.click();
+    isOpening = false;
 }
 
 // Back can be pressed before the album page has replaced the one with the tile
 window.addEventListener('popstate', () => {
-    if (flight && !isOpened) flight.headFor(flight.tile);
+    if (flight && !isOpened) flight.head(true);
 });
 
 function dropPrepared() {
@@ -159,7 +172,7 @@ function findPlace(stack: HTMLElement): Place | undefined {
 
 // The tile to go back to: the one that was clicked, or another one if the page was rebuilt
 function findTile(cover: HTMLElement) {
-    const origin = origins.get(cover);
+    const origin = origins.get(cover)?.deref();
     if (origin && front?.contains(origin)) return isInView(origin) ? origin : undefined;
     return [...(front?.querySelectorAll('a') ?? [])]
         .filter((link) => isLinkTo(link, cover.dataset.albumCover))
@@ -175,14 +188,7 @@ function flyBack(stack: HTMLElement, left: HTMLElement) {
     if (!tile) return;
     const place = measurePlace(cover, stack);
     isOpened = true;
-    flight = createFlight({
-        duration: BACK_MS,
-        from: cover,
-        onEnd: forget,
-        place,
-        stack,
-        to: tile,
-    });
+    flight = createFlight({ cover, duration: BACK_MS, onEnd: forget, place, stack, tile });
     void flight.takeOff();
 }
 
@@ -201,7 +207,8 @@ function getPlace(stack: HTMLElement) {
 function isInView(artwork: HTMLElement) {
     if (!artwork.offsetWidth || getComputedStyle(artwork).visibility === 'hidden') return false;
     const { bottom, left, right, top } = artwork.getBoundingClientRect();
-    for (let node = artwork.parentElement; node && node !== front; node = node.parentElement) {
+    let node = artwork.parentElement;
+    for (; node && !node.matches('[data-page]'); node = node.parentElement) {
         const { maskImage, overflowY } = getComputedStyle(node);
         if (overflowY !== 'auto' && overflowY !== 'scroll') continue;
         const box = node.getBoundingClientRect();
@@ -213,7 +220,8 @@ function isInView(artwork: HTMLElement) {
 }
 
 function overtake() {
-    overtaken?.land();
+    // Never more than two at once
+    overtaken?.retire();
     overtaken = flight;
     flight = undefined;
 }

@@ -26,22 +26,24 @@ export interface Flight {
     // The album page has rendered its cover
     arrive: (cover: HTMLElement) => void;
     cancel: () => void;
+    // The cover on the album page, once there is one
+    cover: () => HTMLElement | undefined;
     // For one that never took off
     discard: () => void;
-    // The two covers it can come down on, as far as they exist
-    ends: () => (HTMLElement | undefined)[];
     fadeAway: () => void;
     // Whether it was built for the size the window has now
     fits: () => boolean;
     // Turns around if it is on its way to the other end
-    headFor: (end: HTMLElement) => void;
-    // Ends it on the spot, with a short fade unless another one takes over
-    land: (isCaught?: boolean) => void;
-    // Where the card is right now
-    pose: () => Pose;
+    head: (home: boolean) => void;
+    isHeadingHome: () => boolean;
+    // Ends it on the spot with a short fade
+    land: () => void;
+    // On the way home, but the tile was clicked again: heads for a page that is yet to come
+    leaveAgain: () => void;
+    // Ends it on the spot without one
+    retire: () => void;
     takenOffAt?: number;
-    takeOff: (from?: Pose) => Promise<unknown>;
-    target: () => HTMLElement | undefined;
+    takeOff: () => Promise<unknown>;
     tile: HTMLElement;
 }
 
@@ -56,13 +58,13 @@ export interface Place {
 }
 
 interface FlightOptions {
+    // Where it starts on the way back, otherwise not known yet
+    cover?: HTMLElement;
     duration: number;
-    // Only known from the start on the way back
-    from: HTMLElement;
     onEnd: (flight: Flight) => void;
     place: Place;
     stack: HTMLElement;
-    to?: HTMLElement;
+    tile: HTMLElement;
 }
 
 interface Pose {
@@ -74,12 +76,43 @@ interface Pose {
 }
 
 export function createFlight(options: FlightOptions): Flight {
-    const { duration, from, onEnd, place, stack } = options;
-    let { to } = options;
-    const isBack = !!to;
-    const tile = to ?? from;
+    const { duration, onEnd, place, stack, tile } = options;
+    let { cover } = options;
+    const isBack = !!cover;
     const { clientHeight: stackHeight, clientWidth: stackWidth } = stack;
     const center = { x: place.left + place.width / 2, y: place.top + place.height / 2 };
+
+    const centerOf = (node: HTMLElement) => {
+        const box = node.getBoundingClientRect();
+        const frame = stack.getBoundingClientRect();
+        return { x: box.x + box.width / 2 - frame.x, y: box.y + box.height / 2 - frame.y };
+    };
+
+    // Everything is measured before the first change, so that the page is laid out only once
+    const css = getComputedStyle(tile);
+    const tileWidth = parseFloat(css.width);
+    const tileScale = tileWidth / place.width;
+    const unscaled = (value: string) =>
+        value.replace(/([\d.]+)px/g, (_, px) => `${Number(px) / tileScale}px`);
+    const tileRadius = unscaled(css.borderTopLeftRadius);
+    const readTile = () => ({
+        boxShadow: css.boxShadow,
+        pose: {
+            ...centerOf(tile),
+            angle: readTransform(css.transform).angle,
+            scale: tileScale,
+        } satisfies Pose,
+        transform: css.transform,
+    });
+    let tileState = readTile();
+
+    // The cover on the album page has the same pose, because it hangs on the artwork's ID
+    const {
+        angle,
+        x: poseX,
+        y: poseY,
+    } = readTransform(tile.style.getPropertyValue('--album-pose'));
+    const pagePose: Pose = { angle, scale: 1, x: center.x + poseX, y: center.y + poseY };
 
     const layer = element(styles.layer);
     const correction = element(styles.mover, layer);
@@ -96,35 +129,10 @@ export function createFlight(options: FlightOptions): Flight {
         width: `${place.width}px`,
     });
 
-    const centerOf = (node: HTMLElement) => {
-        const box = node.getBoundingClientRect();
-        const frame = stack.getBoundingClientRect();
-        return { x: box.x + box.width / 2 - frame.x, y: box.y + box.height / 2 - frame.y };
-    };
-
-    const css = getComputedStyle(tile);
-    const tileWidth = parseFloat(css.width);
-    const tileScale = tileWidth / place.width;
-    const unscaled = (value: string) =>
-        value.replace(/([\d.]+)px/g, (_, px) => `${Number(px) / tileScale}px`);
-    const tileRadius = unscaled(css.borderTopLeftRadius);
-    const tilePose = (): Pose => ({
-        ...centerOf(tile),
-        angle: readTransform(css.transform).angle,
-        scale: tileScale,
-    });
-
-    // The cover on the album page has the same pose, because it hangs on the artwork's ID
-    const {
-        angle,
-        x: poseX,
-        y: poseY,
-    } = readTransform(tile.style.getPropertyValue('--album-pose'));
-    const pagePose: Pose = { angle, scale: 1, x: center.x + poseX, y: center.y + poseY };
-
     // Already drawn when the pointer goes down, like everything that costs time
     const drawTileShadow = () => {
-        if (tileWidth >= MIN_SHADOW_SIZE) tileShadow.style.boxShadow = unscaled(css.boxShadow);
+        if (tileWidth < MIN_SHADOW_SIZE) return;
+        tileShadow.style.boxShadow = unscaled(tileState.boxShadow);
     };
     drawTileShadow();
     tileShadow.style.borderRadius = tileRadius;
@@ -132,21 +140,15 @@ export function createFlight(options: FlightOptions): Flight {
     pageShadow.style.borderRadius = place.radius;
     art.style.borderRadius = isBack ? place.radius : tileRadius;
 
-    const still = from.cloneNode(true) as HTMLElement;
+    const still = copyStill(cover ?? tile);
     still.removeAttribute('class');
     still.removeAttribute('style');
-    getSlot(still)?.remove();
     art.append(still);
     stack.append(layer);
-    const sharpStill = isBack ? Promise.resolve(undefined) : loadSharpStill(from);
+    const sharpStill = isBack ? Promise.resolve(undefined) : loadSharpStill(tile);
     if (tileScale >= SHARP_SCALE) void sharpStill.then((image) => image && still.append(image));
 
-    let start: Pose;
-    let end: Pose;
-    // What the tile looked like at takeoff
-    let tileTransform = '';
-    let tileBoxShadow = '';
-    let isReturning = false;
+    let isHome = isBack;
     let isOver = false;
     // Changes with every turn, for whatever was waiting for the old direction
     let leg = 0;
@@ -154,9 +156,10 @@ export function createFlight(options: FlightOptions): Flight {
     let loan: CoverLoan | undefined;
     let onArrival: (() => void) | undefined;
     let offset = { x: 0, y: 0 };
+    let pageOffset = { x: 0, y: 0 };
     let settled: Promise<unknown> | undefined;
 
-    const target = () => (isReturning ? from : to);
+    const target = () => (isHome ? tile : cover);
     const elapsed = () => Number(animations[0]?.currentTime ?? 0);
 
     const watching = new AbortController();
@@ -169,38 +172,43 @@ export function createFlight(options: FlightOptions): Flight {
         watching.abort();
         resizing.disconnect();
         loan?.end(slot ?? undefined);
-        show(from);
-        if (to) show(to);
+        show(tile);
+        if (cover) show(cover);
         onEnd(self);
     };
 
     const fadeOut = (ms: number) =>
         layer.animate({ opacity: 0 }, { duration: ms, fill: 'forwards' }).finished;
 
-    // The end it is heading for may be somewhere slightly different. Returns whether it is off.
-    const settle = () => {
-        const goal = target();
-        if (!goal || isOver) return false;
-        const planned = isReturning ? start : end;
-        if (Math.abs(goal.offsetWidth - planned.scale * place.width) > 1) {
-            self.land();
-            return false;
-        }
-        const actual = centerOf(goal);
-        const x = actual.x - planned.x;
-        const y = actual.y - planned.y;
-        const distance = Math.max(Math.abs(x - offset.x), Math.abs(y - offset.y));
-        if (distance * devicePixelRatio <= 0.5) return false;
-        offset = { x, y };
-        const remaining = isReturning ? elapsed() : duration - elapsed();
+    const correct = (next: typeof offset) => {
+        if (next.x === offset.x && next.y === offset.y) return;
+        offset = next;
+        const remaining = isHome === isBack ? duration - elapsed() : elapsed();
         settled = correction.animate(
-            { translate: `${x}px ${y}px` },
+            { translate: `${next.x}px ${next.y}px` },
             {
                 duration: Math.max(SETTLE_MS, remaining),
                 easing: 'ease-in-out',
                 fill: 'forwards',
             },
         ).finished;
+    };
+
+    // The end it is heading for may be somewhere slightly different. Returns whether it is off.
+    const settle = () => {
+        const goal = target();
+        if (!goal || isOver) return false;
+        const planned = isHome ? tileState.pose : pagePose;
+        if (Math.abs(goal.offsetWidth - planned.scale * place.width) > 1) {
+            self.land();
+            return false;
+        }
+        const actual = centerOf(goal);
+        const next = { x: actual.x - planned.x, y: actual.y - planned.y };
+        const distance = Math.max(Math.abs(next.x - offset.x), Math.abs(next.y - offset.y));
+        if (distance * devicePixelRatio <= 0.5) return false;
+        if (!isHome) pageOffset = next;
+        correct(next);
         return true;
     };
 
@@ -250,9 +258,9 @@ export function createFlight(options: FlightOptions): Flight {
     };
 
     const self: Flight = {
-        arrive: (cover) => {
-            if (isOver || to) return;
-            to = cover;
+        arrive: (next) => {
+            if (isOver || cover) return;
+            cover = next;
             hide(cover);
             // By then the page has its layout, and its cover can take the video
             settled = nextFrame().then(nextFrame);
@@ -265,36 +273,35 @@ export function createFlight(options: FlightOptions): Flight {
             if (isOver) return;
             isOver = true;
             void fadeOut(SETTLE_MS).then(() => {
-                finish(getSlot(from));
+                finish(getSlot(tile));
                 layer.remove();
             });
         },
+        cover: () => cover,
         discard: () => layer.remove(),
-        ends: () => [from, to],
         fadeAway: () => {
-            void fadeOut(FADE_MS).then(() => {
-                if (!isOver) finish(getSlot(target() ?? from));
-                layer.remove();
-            });
+            void fadeOut(FADE_MS).then(self.retire);
         },
         fits: () => stack.clientWidth === stackWidth && stack.clientHeight === stackHeight,
-        headFor: (goal) => {
-            if (isOver || goal === target()) return;
-            isReturning = goal === from;
-            if (!isBack && isReturning) holdStill(tile, tileTransform, tileBoxShadow);
+        head: (home) => {
+            if (isOver || home === isHome) return;
+            isHome = home;
             // Playing backwards from the very start would begin at the far end
             if (elapsed() <= 0) {
                 self.land();
                 return;
             }
+            if (isHome) holdStill(tile, tileState);
             animations.forEach((animation) => {
-                animation.updatePlaybackRate(isReturning ? -1 : 1);
+                animation.updatePlaybackRate(isHome === isBack ? 1 : -1);
                 animation.play();
             });
-            settle();
+            // Known without measuring in the middle of the animation. Landing checks it again.
+            correct(isHome ? { x: 0, y: 0 } : pageOffset);
             followLeg();
         },
-        land: (isCaught) => {
+        isHeadingHome: () => isHome,
+        land: () => {
             if (isOver) return;
             const goal = target();
             if (!goal) {
@@ -303,21 +310,24 @@ export function createFlight(options: FlightOptions): Flight {
             }
             // The page shows its cover right away, and the card fades out over it
             finish(getSlot(goal));
-            if (isCaught) layer.remove();
-            else void fadeOut(SETTLE_MS).then(() => layer.remove());
+            void fadeOut(SETTLE_MS).then(() => layer.remove());
         },
-        pose: () => {
-            const { rotate, scale } = getComputedStyle(card);
-            return { ...centerOf(card), angle: parseFloat(rotate) || 0, scale: Number(scale) || 1 };
+        leaveAgain: () => {
+            // Stays hidden: its page is fading out and does not come back
+            cover = undefined;
+            self.takenOffAt = performance.now();
+            self.head(false);
         },
-        takeOff: (caught) => {
-            start = caught ?? (isBack ? pagePose : tilePose());
-            end = isBack ? tilePose() : pagePose;
-            const { boxShadow, transform } = css;
-            tileTransform = transform;
-            tileBoxShadow = boxShadow;
-            drawTileShadow();
-
+        retire: () => {
+            if (!isOver) finish(getSlot(target() ?? tile));
+            layer.remove();
+        },
+        takeOff: () => {
+            if (!isBack) {
+                tileState = readTile();
+                drawTileShadow();
+            }
+            const [start, end] = isBack ? [pagePose, tileState.pose] : [tileState.pose, pagePose];
             const animate = (node: Element, frames: PropertyIndexedKeyframes, timing = 'linear') =>
                 node.animate(frames, { duration, easing: timing, fill: 'both' });
             const [radius, endRadius] = isBack
@@ -351,12 +361,12 @@ export function createFlight(options: FlightOptions): Flight {
                     );
                 });
             }
-            loan = borrowCover(getSlot(from), art);
-            hide(from);
-            if (to) {
-                holdStill(tile, transform, boxShadow);
-                hide(to);
+            loan = borrowCover(getSlot(cover ?? tile), art);
+            if (cover) {
+                holdStill(tile, tileState);
+                hide(cover);
             }
+            hide(tile);
             layer.dataset.flying = '';
             self.takenOffAt = performance.now();
             resizing.observe(stack);
@@ -371,7 +381,6 @@ export function createFlight(options: FlightOptions): Flight {
             followLeg();
             return animations[0].ready;
         },
-        target,
         tile,
     };
     return self;
@@ -401,13 +410,24 @@ export function measurePlace(cover: HTMLElement, stack: HTMLElement): Place {
     };
 }
 
+// Without the video, which would load a second time
+function copyStill(node: HTMLElement) {
+    const copy = node.cloneNode() as HTMLElement;
+    for (const child of node.children) {
+        if (child instanceof HTMLElement && !child.matches('[data-cover-slot]')) {
+            copy.append(copyStill(child));
+        }
+    }
+    return copy;
+}
+
 const getSlot = (cover: HTMLElement) => cover.querySelector<HTMLElement>('[data-cover-slot]');
 
 const hide = (cover: HTMLElement) => (cover.style.visibility = 'hidden');
 
 // Keeps the pointer from lifting the tile before the cover is back on it. It moves on from there
 // once it is shown.
-const holdStill = (tile: HTMLElement, transform: string, boxShadow: string) =>
+const holdStill = (tile: HTMLElement, { boxShadow, transform }: Record<string, unknown>) =>
     Object.assign(tile.style, { boxShadow, transform, transition: 'none' });
 
 const show = (cover: HTMLElement) =>

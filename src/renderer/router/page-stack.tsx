@@ -27,6 +27,7 @@ import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-e
 import {
     onPageChange,
     onPageShown,
+    onStackUnmount,
     prepareFlight,
     revealDelay,
     startFlight,
@@ -106,6 +107,7 @@ function DesktopPages() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current.id]);
     useLayoutEffect(onPageShown, [shown]);
+    useEffect(() => onStackUnmount, []);
 
     const reveal = useCallback((id: number) => {
         window.setTimeout(() => setStack(show(id)), revealDelay());

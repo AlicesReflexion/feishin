@@ -103,17 +103,20 @@ export function updateCovers() {
     videos.forEach((cover, video) => {
         if (cover && !isInFront(cover)) video.pause();
     });
+    trimGrid();
     updatePacemaker();
     startNext();
 }
 
 function returnVideo(video: HTMLVideoElement, url: string, target?: HTMLElement) {
     const next = target && covers.get(target);
-    const fits = next?.url === url && !next.video && next.slot.isConnected;
+    const fits = next?.url === url && next.slot.isConnected;
     if (!fits || !video.isConnected || video.error) {
         unload(video);
         return;
     }
+    // It may have started one of its own, but the one on screen goes on
+    if (next.video) unload(next.video);
     waiting.delete(next);
     next.loops = 0;
     next.video = video;
@@ -121,6 +124,7 @@ function returnVideo(video: HTMLVideoElement, url: string, target?: HTMLElement)
     move(video, next.slot);
     next.slot.dataset.playing = 'true';
     if (loans || !isInFront(next)) video.pause();
+    trimGrid(next);
 }
 
 function takeVideo(slot: HTMLElement, host: HTMLElement) {
@@ -268,6 +272,13 @@ function stop(cover: Cover) {
     cover.video = undefined;
     delete cover.slot.dataset.playing;
     queueMicrotask(startNext);
+}
+
+// A returned video can be one too many
+function trimGrid(keep?: Cover) {
+    const grid = playingInGrid();
+    const spare = grid.filter((cover) => cover !== keep);
+    spare.slice(0, Math.max(0, grid.length - GRID_LIMIT)).forEach(requeue);
 }
 
 function unload(video: HTMLVideoElement) {
