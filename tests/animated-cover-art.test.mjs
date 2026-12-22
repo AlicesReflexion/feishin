@@ -54,6 +54,7 @@ test('animated covers use an authenticated, unsized URL and a separate cache key
 });
 
 class FakeVideo extends EventTarget {
+    isConnected = true;
     paused = true;
     style = {};
     load() {}
@@ -83,6 +84,7 @@ const createSlot = () => ({
         return this.tile;
     },
     dataset: {},
+    isConnected: true,
     moveBefore(video) {
         if (video.parent) video.parent.video = undefined;
         video.parent = this;
@@ -208,4 +210,26 @@ test('a borrowed video moves between covers without a second one starting', asyn
     assert.equal(video.src, undefined);
     advance(3);
     assert.equal(target.video.src, 'a');
+});
+
+test('overlapping loans keep both borrowed videos playing and the rest still', async (t) => {
+    const { advance, borrowCover, mountCover } = await setUpPlayback(t);
+    const [first, second, target, host] = Array.from({ length: 4 }, createSlot);
+    mountCover(first, 'a', false);
+    mountCover(second, 'b', false);
+    advance(6);
+    const one = borrowCover(first, host);
+    const two = borrowCover(second, createSlot());
+    assert.equal(two.video.paused, false);
+
+    // Handed over before the new tile has asked for a video of its own
+    mountCover(target, 'a', false);
+    one.end(target);
+    assert.equal(one.video.paused, true);
+    two.end(second);
+    assert.equal(one.video.paused, false);
+    advance(6);
+    assert.equal(target.video, one.video);
+    assert.equal(second.video, two.video);
+    assert.equal(first.video.src, 'a');
 });

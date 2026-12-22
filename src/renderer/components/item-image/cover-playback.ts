@@ -44,6 +44,8 @@ export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | u
     videos.set(video, undefined);
     loans++;
     videos.forEach((owner, other) => owner && other.pause());
+    // It stands still if another one was already on loan
+    if (video.paused) void video.play().catch(() => undefined);
 
     let ended = false;
     return {
@@ -52,12 +54,14 @@ export function borrowCover(slot: HTMLElement, host: HTMLElement): CoverLoan | u
             ended = true;
             loans--;
             const next = target && covers.get(target);
-            if (next?.url === cover.url && !next.video && !video.error) {
+            const fits = next?.url === cover.url && !next.video && next.slot.isConnected;
+            if (fits && video.isConnected && !video.error) {
                 waiting.delete(next);
                 next.video = video;
                 videos.set(video, next);
                 move(video, next.slot);
                 next.slot.dataset.playing = 'true';
+                if (loans) video.pause();
             } else {
                 unload(video);
             }
@@ -90,6 +94,8 @@ export function mountCover(slot: HTMLElement, url: string, eager: boolean) {
         hoverTimer = window.setTimeout(prioritize, 120);
     };
     const enqueue = () => {
+        // It may have been handed a borrowed video by now
+        if (cover.video) return;
         waiting.add(cover);
         startNext();
         if (waiting.has(cover) && tile?.matches(':hover')) hover();
@@ -143,6 +149,7 @@ function onLoop(cover: Cover) {
     if (
         cover.loops >= 2 &&
         !cover.eager &&
+        !isHeld() &&
         waiting.size &&
         nextStart === undefined &&
         playingInGrid().length === GRID_LIMIT &&
