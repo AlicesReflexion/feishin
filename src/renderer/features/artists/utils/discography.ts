@@ -1,5 +1,7 @@
 import type { Album } from '/@/shared/types/domain-types';
 
+import partition from 'lodash/partition';
+
 const GROUPS = ['albums', 'singles', 'live', 'compilations', 'demos'] as const;
 
 export type RecordGroup = (typeof GROUPS)[number];
@@ -29,6 +31,12 @@ export const recordYear = (album: Album) => releasedOn(album).slice(0, 4);
 
 export const newestFirst = (albums: Album[]) =>
     [...albums].sort((a, b) => releasedOn(b).localeCompare(releasedOn(a)));
+
+// From newest first. Records without a date stay at the end.
+export const oldestFirst = (albums: Album[]) => {
+    const [dated, undated] = partition(albums, recordYear);
+    return [...dated.toReversed(), ...undated];
+};
 
 export const groupRecords = (albums: Album[]) =>
     GROUPS.map((group) => ({

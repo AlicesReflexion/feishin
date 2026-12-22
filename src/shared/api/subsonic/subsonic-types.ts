@@ -260,6 +260,13 @@ const album = z.object({
     isDir: z.boolean(),
     isVideo: z.boolean(),
     name: z.string(),
+    originalReleaseDate: z
+        .object({
+            day: z.number().optional(),
+            month: z.number().optional(),
+            year: z.number().optional(),
+        })
+        .optional(),
     parent: z.string(),
     recordLabels: z.array(recordLabel).optional(),
     releaseDate: z.object({ day: z.number(), month: z.number(), year: z.number() }).optional(),

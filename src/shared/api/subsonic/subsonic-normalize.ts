@@ -161,6 +161,17 @@ const subsonicReleaseFields = (item: {
 
     return { releaseDate: null, releaseYear: null };
 };
+
+// Servers may know only the year, or send an empty object
+const subsonicOriginalFields = (date?: { day?: number; month?: number; year?: number }) => {
+    if (!date?.year) return null;
+    let iso = String(date.year);
+    if (date.month) iso += `-${pad2(date.month)}`;
+    if (date.month && date.day) iso += `-${pad2(date.day)}`;
+    const parsed = parsePartialIsoDate(iso);
+    return parsed.date ? parsed : null;
+};
+
 const subsonicTrackYearField = (item: {
     year?: number;
 }): { date: null | string; year: null | number } => {
@@ -372,6 +383,7 @@ const normalizeAlbum = (
     });
 
     const { releaseDate, releaseYear } = subsonicReleaseFields(item);
+    const original = subsonicOriginalFields(item.originalReleaseDate);
     const discs: Disc | null =
         discTitleMap.size > 0 ? (Object.fromEntries(discTitleMap) as Disc) : null;
 
@@ -406,8 +418,8 @@ const normalizeAlbum = (
         mbzReleaseGroupId: null,
         missing: null,
         name,
-        originalDate: releaseDate,
-        originalYear: releaseYear,
+        originalDate: original?.date ?? releaseDate,
+        originalYear: original?.year ?? releaseYear,
         participants: getParticipants(item),
         peak: null,
         playCount: null,

@@ -12,6 +12,7 @@ import {
     groupRecords,
     isEp,
     matchesRecord,
+    oldestFirst,
     RecordGroup,
 } from '/@/renderer/features/artists/utils/discography';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
@@ -46,7 +47,7 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
     const [searchInput, setSearchInput] = useState('');
     // Typing never waits for the records
     const search = useDeferredValue(searchInput);
-    const [oldestFirst, setOldestFirst] = useLocalStorage({
+    const [fromOldest, setFromOldest] = useLocalStorage({
         defaultValue: false,
         getInitialValueInEffect: false,
         key: 'artist-records-oldest-first',
@@ -100,7 +101,7 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
 
     const [main, ...others] = groups.map(({ group, records }) => {
         const found = search ? records.filter((album) => matchesRecord(album, search)) : records;
-        return { group, shown: oldestFirst ? found.toReversed() : found };
+        return { group, shown: fromOldest ? oldestFirst(found) : found };
     });
     const sections = others.filter(({ shown }) => shown.length > 0);
 
@@ -128,11 +129,11 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
                 </nav>
                 <button
                     className={walnut.sort}
-                    onClick={() => setOldestFirst(!oldestFirst)}
+                    onClick={() => setFromOldest(!fromOldest)}
                     type="button"
                 >
                     {t(
-                        oldestFirst
+                        fromOldest
                             ? 'page.albumArtistDetail.oldestFirst'
                             : 'page.albumArtistDetail.newestFirst',
                     )}
