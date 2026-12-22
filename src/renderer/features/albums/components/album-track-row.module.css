@@ -12,7 +12,7 @@
 }
 
 .row:has(.guest) {
-    contain-intrinsic-size: auto 65px;
+    contain-intrinsic-size: auto 68px;
 }
 
 .row:hover {
@@ -143,7 +143,7 @@
 .guest {
     display: block;
     padding-bottom: 6px;
-    margin-top: -3px;
+    margin-top: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--theme-font-print);
