@@ -1,12 +1,11 @@
-import { createContext, useContext } from 'react';
+import { createContext } from 'react';
 
 interface PageContextValue {
-    // False while the page waits behind the one on screen
-    active: boolean;
     // Position in the browser history
     idx?: number;
+    // Whether the page is the one in front. Something to ask when an event comes in, not state:
+    // moving a page to the back must not render it again.
+    isActive: () => boolean;
 }
 
-export const PageContext = createContext<PageContextValue>({ active: true });
-
-export const usePageActive = () => useContext(PageContext).active;
+export const PageContext = createContext<PageContextValue>({ isActive: () => true });

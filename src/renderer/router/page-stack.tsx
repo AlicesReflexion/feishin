@@ -150,11 +150,11 @@ const ROOT_ROUTE = { isDataRoute: false, matches: [], outlet: null };
 const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
     const { id, idx, location, navigationType } = page;
     const router = useMemo(() => ({ location, navigationType }), [location, navigationType]);
-    const context = useMemo(() => ({ active, idx }), [active, idx]);
 
     const navigation = useContext(NavigationContext);
     const { navigator } = navigation;
     const isActive = useRef(active);
+    const context = useMemo(() => ({ idx, isActive: () => isActive.current }), [idx]);
     const deferred = useRef<Parameters<typeof navigator.replace>>(undefined);
     // A page in the background must not take the one in front somewhere else. Moves away from it
     // are dropped, and a change to its own address waits until it is back.
@@ -184,6 +184,19 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
         navigator.replace(...deferred.current);
         deferred.current = undefined;
     }, [active, navigator]);
+
+    // Moving the page to the front or the back renders nothing inside it
+    const content = useMemo(
+        () => (
+            <PageErrorBoundary>
+                <Suspense fallback={<Spinner container />}>
+                    <ContentRoutes />
+                    <Ready id={id} onReady={onReady} />
+                </Suspense>
+            </PageErrorBoundary>
+        ),
+        [id, onReady],
+    );
 
     const root = useRef<HTMLDivElement>(null);
     // Whatever keyboard focus was on when the page left
@@ -223,14 +236,7 @@ const PageView = memo(({ active, onReady, page, shown }: PageViewProps) => {
             <PageContext.Provider value={context}>
                 <NavigationContext.Provider value={guarded}>
                     <LocationContext.Provider value={router}>
-                        <RouteContext.Provider value={ROOT_ROUTE}>
-                            <PageErrorBoundary>
-                                <Suspense fallback={<Spinner container />}>
-                                    <ContentRoutes />
-                                    <Ready id={id} onReady={onReady} />
-                                </Suspense>
-                            </PageErrorBoundary>
-                        </RouteContext.Provider>
+                        <RouteContext.Provider value={ROOT_ROUTE}>{content}</RouteContext.Provider>
                     </LocationContext.Provider>
                 </NavigationContext.Provider>
             </PageContext.Provider>

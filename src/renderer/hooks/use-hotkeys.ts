@@ -2,9 +2,9 @@ import {
     type HotkeyItem as MantineHotkeyItem,
     useHotkeys as useMantineHotkeys,
 } from '@mantine/hooks';
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 
-import { usePageActive } from '/@/renderer/router/page-context';
+import { PageContext } from '/@/renderer/router/page-context';
 import { useAppStore } from '/@/renderer/store';
 import { withPhysicalKeys } from '/@/shared/utils/hotkeys';
 
@@ -16,11 +16,24 @@ export const useHotkeys = (
     triggerOnContentEditable?: boolean,
 ) => {
     const commandPaletteOpened = useAppStore((state) => state.commandPalette.opened);
-    const isPageActive = usePageActive();
-    const physicalHotkeys = useMemo(() => withPhysicalKeys(hotkeys), [hotkeys]);
+    const { isActive } = useContext(PageContext);
+    const physicalHotkeys = useMemo(
+        () =>
+            withPhysicalKeys(hotkeys).map(([key, handler, options]): MantineHotkeyItem => [
+                key,
+                (event) => {
+                    // The same key may belong to the page in front
+                    if (!isActive()) return;
+                    if (options?.preventDefault !== false) event.preventDefault();
+                    handler(event);
+                },
+                { ...options, preventDefault: false },
+            ]),
+        [hotkeys, isActive],
+    );
 
     useMantineHotkeys(
-        commandPaletteOpened || !isPageActive ? EMPTY_HOTKEYS : physicalHotkeys,
+        commandPaletteOpened ? EMPTY_HOTKEYS : physicalHotkeys,
         tagsToIgnore,
         triggerOnContentEditable,
     );
