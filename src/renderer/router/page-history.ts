@@ -1,7 +1,8 @@
 import { TFunction } from 'i18next';
-import { useLayoutEffect } from 'react';
+import { useContext, useLayoutEffect } from 'react';
 import { matchPath, NavigateFunction, useLocation } from 'react-router';
 
+import { PageContext } from '/@/renderer/router/page-context';
 import { AppRoute } from '/@/renderer/router/routes';
 
 const labels = {
@@ -63,7 +64,8 @@ export function rememberPage(index: number, page: Page) {
 
 export function usePageHistory(title?: string) {
     const { key, pathname } = useLocation();
-    const index = window.history.state?.idx ?? 0;
+    const pageIndex = useContext(PageContext).idx;
+    const index = pageIndex ?? window.history.state?.idx ?? 0;
     useLayoutEffect(() => {
         rememberPage(index, { key, pathname, title });
     }, [index, key, pathname, title]);

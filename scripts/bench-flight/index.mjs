@@ -15,6 +15,29 @@ const SPINNER = `(() => { document.getElementById('spinner')?.remove();
     el.animate({ transform: ['translateX(0)', 'translateX(800px)'] }, { duration: 1000, iterations: Infinity });
 })()`;
 
+// Covers on the page in front, with the ones waiting behind it left out
+const TILE = `[...document.querySelectorAll('[data-grid-index] a')].find(
+    (link) => !link.closest('[inert]') && link.getBoundingClientRect().top > 100)`;
+
+async function click(target) {
+    const [x, y] = await app.evaluate(`(() => {
+        const box = (${target}).getBoundingClientRect();
+        return [box.x + box.width / 2, box.y + box.height / 2];
+    })()`);
+    await app.click(x, y);
+}
+
+const record = async (action, length = 1500) => {
+    await app.evaluate(SPINNER);
+    const events = await app.trace(async () => {
+        await app.evaluate(`performance.mark('A')`);
+        await action();
+        await sleep(length);
+        await app.evaluate(`performance.mark('B')`);
+    });
+    return pacing(events, 'A', 'B', interval);
+};
+
 const scenarios = {
     // Opening a page with covers for the first time, from the click on
     async cold() {
@@ -40,6 +63,19 @@ const scenarios = {
             await app.evaluate(`performance.mark('B')`);
         });
         return pacing(events, 'A', 'B', interval);
+    },
+    // From the grid to an album and back, the first time and again
+    async navigate() {
+        await app.goto('/library/albums');
+        await app.until(`document.querySelectorAll('[data-playing] > video').length >= 6`);
+        const result = { halfRate: 0 };
+        for (const round of ['first', 'again']) {
+            const forward = await record(() => click(TILE));
+            const back = await record(() => app.evaluate('history.back()'));
+            result.halfRate += forward.halfRate + back.halfRate;
+            result[round] = { back: back.late, forward: forward.late };
+        }
+        return result;
     },
 };
 

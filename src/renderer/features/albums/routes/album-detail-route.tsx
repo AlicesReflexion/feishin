@@ -28,6 +28,7 @@ import {
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useDetailCoverSize } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
+import { useSavedScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServerId, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
@@ -177,6 +178,8 @@ const AlbumDetailRoute = () => {
     const { t } = useTranslation();
     const { albumId } = useParams() as { albumId: string };
     const previewTarget = useRef<HTMLDivElement>(null);
+    const notesRef = useSavedScroll('notes');
+    const tracksRef = useSavedScroll('tracks');
     const coverSize = useDetailCoverSize(COVER_WIDTH);
     const serverId = useCurrentServerId();
     const { addToQueueByData, addToQueueByFetch } = usePlayer();
@@ -223,7 +226,7 @@ const AlbumDetailRoute = () => {
                 {/* Scrolls the single column; the wide layout scrolls each page of the gatefold */}
                 <NativeScrollArea noHeader style={{ flex: 1, height: 'auto', minHeight: 0 }}>
                     <div className={styles.spread}>
-                        <section className={styles.notes}>
+                        <section className={styles.notes} ref={notesRef}>
                             <div className={styles.sleeve}>
                                 <header className={styles.head}>
                                     <h1
@@ -291,7 +294,7 @@ const AlbumDetailRoute = () => {
                         >
                             <path d="M2.6 0Q1.9 26 2.8 52T2.3 100" />
                         </svg>
-                        <section className={styles.tracks}>
+                        <section className={styles.tracks} ref={tracksRef}>
                             <div className={styles.songlist}>
                                 <DetailActions item={album} onPlay={playAlbum}>
                                     {songs?.length ? (

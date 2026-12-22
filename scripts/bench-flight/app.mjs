@@ -194,6 +194,10 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
 
         await page.send('Page.reload');
         await until(`document.querySelector('#main-content')`);
+        // A fresh profile brings up a notice about its settings after a few seconds
+        await evaluate(`(() => { const style = document.createElement('style');
+            style.textContent = '[class*=Notifications-root] { display: none }';
+            document.head.append(style); })()`);
 
         const mouse = (type, x, y, extra) =>
             page.send('Input.dispatchMouseEvent', { type, x, y, ...extra });

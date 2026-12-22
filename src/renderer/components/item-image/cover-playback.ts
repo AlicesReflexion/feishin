@@ -120,6 +120,14 @@ export function mountCover(slot: HTMLElement, url: string, eager: boolean) {
     };
 }
 
+// Call when pages have moved to the front or the back. Covers in the back keep their video, paused.
+export function updateCovers() {
+    videos.forEach((cover, video) => {
+        if (cover && !isInFront(cover)) video.pause();
+    });
+    startNext();
+}
+
 document.addEventListener('visibilitychange', () => {
     window.clearTimeout(release);
     if (document.hidden) {
@@ -133,6 +141,9 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
+// PageStack makes every page inert except the current one
+const isInFront = (cover: Cover) => !cover.slot.closest('[inert]');
+
 const isHeld = () => document.hidden || loans > 0;
 
 // moveBefore keeps the video playing, where any other way to move it starts it over
@@ -144,7 +155,9 @@ function move(video: HTMLVideoElement, parent: HTMLElement) {
 }
 
 const playingInGrid = () =>
-    [...videos.values()].filter((cover): cover is Cover => !!cover && !cover.eager);
+    [...videos.values()].filter(
+        (cover): cover is Cover => !!cover && !cover.eager && isInFront(cover),
+    );
 
 // Native loop playback seeks to the beginning. Reuse the decoder for at least two loops and leave
 // the cover under the pointer uninterrupted.
@@ -156,7 +169,7 @@ function onLoop(cover: Cover) {
         !isHeld() &&
         waiting.size &&
         nextStart === undefined &&
-        playingInGrid().length === GRID_LIMIT &&
+        playingInGrid().length >= GRID_LIMIT &&
         !cover.tile?.matches(':hover')
     ) {
         requeue(cover);
@@ -166,7 +179,7 @@ function onLoop(cover: Cover) {
 
 function play(cover: Cover, video: HTMLVideoElement) {
     void video.play().catch(() => {
-        if (!isHeld() && video.paused && cover.video === video) stop(cover);
+        if (!isHeld() && isInFront(cover) && video.paused && cover.video === video) stop(cover);
     });
 }
 
@@ -221,12 +234,12 @@ const startDelay = () => (videos.size ? pacemakerDelay() : 0);
 function startNext() {
     if (nextStart !== undefined || isHeld()) return;
     for (const [video, cover] of videos) {
-        if (!cover || !video.paused) continue;
+        if (!cover || !video.paused || !isInFront(cover)) continue;
         play(cover, video);
         scheduleNext(START_GAP_MS);
         return;
     }
-    const queue = [...waiting];
+    const queue = [...waiting].filter(isInFront);
     const next =
         queue.find((cover) => cover.eager) ??
         (playingInGrid().length < GRID_LIMIT ? queue[0] : undefined);

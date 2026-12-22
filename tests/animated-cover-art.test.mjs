@@ -79,8 +79,8 @@ const createSlot = () => ({
     append(video) {
         this.moveBefore(video);
     },
-    closest() {
-        return this.tile;
+    closest(selector) {
+        return selector === '[inert]' ? this.page?.inert : this.tile;
     },
     dataset: {},
     isConnected: true,
@@ -239,4 +239,29 @@ test('overlapping loans keep both borrowed videos playing and the rest still', a
     assert.equal(target.video, one.video);
     assert.equal(second.video, two.video);
     assert.equal(first.video.src, 'a');
+});
+
+test('covers of a page in the background pause and give up their slots', async (t) => {
+    const { advance, mountCover, updateCovers } = await setUpPlayback(t);
+    const slots = Array.from({ length: 13 }, createSlot);
+    const page = { inert: false };
+    slots.slice(0, 7).forEach((slot) => (slot.page = page));
+    slots.slice(0, 7).forEach((slot, index) => mountCover(slot, String(index), false));
+    advance(12);
+    const { video } = slots[0];
+    page.inert = true;
+    updateCovers();
+    slots.slice(7).forEach((slot, index) => mountCover(slot, String(index), false));
+    advance(12);
+    assert.ok(slots.slice(0, 6).every((slot) => slot.video.paused));
+    assert.equal(slots[6].video, undefined);
+    assert.ok(slots.slice(7).every((slot) => slot.video?.paused === false));
+
+    page.inert = false;
+    slots.slice(7).forEach((slot) => (slot.page = { inert: true }));
+    updateCovers();
+    advance(12);
+    assert.equal(slots[0].video, video);
+    assert.ok(slots.slice(0, 6).every((slot) => !slot.video.paused));
+    assert.ok(slots.slice(7).every((slot) => slot.video.paused));
 });

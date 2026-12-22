@@ -1,0 +1,38 @@
+.stack {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+/* A page in the background keeps its layer, so that showing it again costs no frame. Any other way
+   to hide it drops its pixels. */
+.page {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+
+    /* FADE_MS in page-stack.tsx */
+    transition: opacity 200ms linear;
+    will-change: opacity;
+}
+
+.page[data-shown] {
+    pointer-events: auto;
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+/* The fade AnimatedPage has everywhere else */
+.page main {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page {
+        transition: none;
+    }
+}

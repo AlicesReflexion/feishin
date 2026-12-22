@@ -1,3 +1,9 @@
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
 .animated-page {
     position: relative;
     display: flex;
@@ -6,4 +12,5 @@
     height: 100%;
     container: page / inline-size;
     overflow: hidden;
+    animation: fade-in 300ms ease-out;
 }

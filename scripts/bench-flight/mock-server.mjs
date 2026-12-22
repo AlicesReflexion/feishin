@@ -135,7 +135,11 @@ const TOTAL = ARTISTS * ALBUMS_PER_ARTIST;
 const range = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i));
 
 const routes = {
-    getAlbum: (q) => ({ album: album(Number(q.get('id').slice(3)), true) }),
+    getAlbum: (q) => {
+        const n = Number(q.get('id').slice(3));
+        if (n < TOTAL) return { album: album(n, true) };
+        return { error: { code: 70, message: 'Album not found' }, status: 'failed' };
+    },
     getAlbumInfo2: () => ({
         albumInfo: {
             notes: 'A studio album recorded on the road, released in June and followed by a long tour. '.repeat(

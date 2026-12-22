@@ -4,6 +4,7 @@ import {
 } from '@mantine/hooks';
 import { useMemo } from 'react';
 
+import { usePageActive } from '/@/renderer/router/page-context';
 import { useAppStore } from '/@/renderer/store';
 import { withPhysicalKeys } from '/@/shared/utils/hotkeys';
 
@@ -15,10 +16,11 @@ export const useHotkeys = (
     triggerOnContentEditable?: boolean,
 ) => {
     const commandPaletteOpened = useAppStore((state) => state.commandPalette.opened);
+    const isPageActive = usePageActive();
     const physicalHotkeys = useMemo(() => withPhysicalKeys(hotkeys), [hotkeys]);
 
     useMantineHotkeys(
-        commandPaletteOpened ? EMPTY_HOTKEYS : physicalHotkeys,
+        commandPaletteOpened || !isPageActive ? EMPTY_HOTKEYS : physicalHotkeys,
         tagsToIgnore,
         triggerOnContentEditable,
     );
