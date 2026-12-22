@@ -67,7 +67,8 @@ const Records = ({ records, scrollRef, searching, single }: RecordsProps) => {
                     if (isIntersecting) near.add(ids.get(target)!);
                     else near.delete(ids.get(target)!);
                 }
-                settle();
+                // Not for those leaving, or steady scrolling would never load ahead
+                if (entries.some(({ isIntersecting }) => isIntersecting)) settle();
             },
             // Both, as the element that scrolls sits inside the scroll area
             {
