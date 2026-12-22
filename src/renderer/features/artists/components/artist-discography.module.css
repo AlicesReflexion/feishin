@@ -82,6 +82,7 @@
 
 .section {
     margin-top: 44px;
+    outline: none;
     scroll-margin-top: 18px;
 }
 

@@ -32,6 +32,14 @@ interface ArtistDiscographyProps {
     records: Album[];
 }
 
+const RecordLines = ({ records }: { records: Album[] }) => (
+    <div className={styles.lines}>
+        {records.map((album) => (
+            <ArtistRecordLine album={album} key={album.id} />
+        ))}
+    </div>
+);
+
 export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps) => {
     const { t } = useTranslation();
     const currentSong = usePlayerSong();
@@ -88,31 +96,31 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
         singles: t('page.albumArtistDetail.singles'),
     };
 
-    const sections = groups
-        .map(({ group, records }, index) => {
-            const found = search
-                ? records.filter((album) => matchesRecord(album, search))
-                : records;
-            return { group, main: index === 0, shown: oldestFirst ? found.toReversed() : found };
-        })
-        .filter(({ shown }) => shown.length > 0);
+    const [main, ...others] = groups.map(({ group, records }) => {
+        const found = search ? records.filter((album) => matchesRecord(album, search)) : records;
+        return { group, shown: oldestFirst ? found.toReversed() : found };
+    });
+    const sections = others.filter(({ shown }) => shown.length > 0);
+
+    const jumpTo = (group: string) => {
+        const section = sectionRefs.current[group];
+        section?.scrollIntoView();
+        // So the next Tab continues from there
+        section?.focus({ preventScroll: true });
+    };
 
     return (
         <>
             <div className={styles.bar}>
                 <h2 className={styles.heading}>
-                    {labels[groups[0].group]}
-                    <span className={styles.count}>{groups[0].records.length}</span>
+                    {labels[main.group]}
+                    <span className={styles.count}>{main.shown.length}</span>
                 </h2>
                 <nav className={styles.jumps}>
-                    {groups.slice(1).map(({ group, records }) => (
-                        <button
-                            key={group}
-                            onClick={() => sectionRefs.current[group]?.scrollIntoView()}
-                            type="button"
-                        >
+                    {sections.map(({ group, shown }) => (
+                        <button key={group} onClick={() => jumpTo(group)} type="button">
                             {labels[group]}
-                            <span className={styles.count}>{records.length}</span>
+                            <span className={styles.count}>{shown.length}</span>
                         </button>
                     ))}
                 </nav>
@@ -141,48 +149,47 @@ export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps
                     width={230}
                 />
             </div>
-            {sections.map(({ group, main, shown }) =>
-                main ? (
-                    <div
-                        className={styles.records}
-                        data-single={groups[0].records.length === 1 || undefined}
-                        key={group}
-                    >
-                        {shown.map((album) => (
-                            <ArtistRecord
-                                album={album}
-                                batch={batches.get(album.id)!}
-                                currentSongId={
-                                    currentSong?.albumId === album.id &&
-                                    currentSong._serverId === album._serverId
-                                        ? currentSong.id
-                                        : undefined
-                                }
-                                key={album.id}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <section
-                        className={styles.section}
-                        key={group}
-                        ref={(section) => {
-                            sectionRefs.current[group] = section;
-                        }}
-                    >
-                        <h2 className={styles.heading}>
-                            {labels[group]}
-                            <span className={styles.count}>{shown.length}</span>
-                        </h2>
-                        <div className={styles.lines}>
-                            {shown.map((album) => (
-                                <ArtistRecordLine album={album} key={album.id} />
-                            ))}
-                        </div>
-                    </section>
-                ),
+            {/* Records by others don't list their tracks, most aren't this artist's */}
+            {main.group === 'appearsOn' ? (
+                <RecordLines records={main.shown} />
+            ) : (
+                <div
+                    className={styles.records}
+                    data-single={groups[0].records.length === 1 || undefined}
+                >
+                    {main.shown.map((album) => (
+                        <ArtistRecord
+                            album={album}
+                            batch={batches.get(album.id)!}
+                            currentSongId={
+                                currentSong?.albumId === album.id &&
+                                currentSong._serverId === album._serverId
+                                    ? currentSong.id
+                                    : undefined
+                            }
+                            key={album.id}
+                        />
+                    ))}
+                </div>
             )}
-            {sections.length === 0 && (
+            {sections.map(({ group, shown }) => (
+                <section
+                    aria-label={labels[group]}
+                    className={styles.section}
+                    key={group}
+                    ref={(section) => {
+                        sectionRefs.current[group] = section;
+                    }}
+                    tabIndex={-1}
+                >
+                    <h2 className={styles.heading}>
+                        {labels[group]}
+                        <span className={styles.count}>{shown.length}</span>
+                    </h2>
+                    <RecordLines records={shown} />
+                </section>
+            ))}
+            {main.shown.length + sections.length === 0 && (
                 <p className={walnut.empty}>{t('page.albumArtistDetail.noMatches')}</p>
             )}
         </>

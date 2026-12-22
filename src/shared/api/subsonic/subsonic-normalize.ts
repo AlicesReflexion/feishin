@@ -421,7 +421,13 @@ const normalizeAlbum = (
         songCount: item.songCount,
         songs:
             (item as z.infer<typeof ssType._response.album>).song?.map((song) =>
-                normalizeSong(song, server, undefined, discTitleMap),
+                // Servers may leave the album ID out of an album's own songs
+                normalizeSong(
+                    { ...song, albumId: song.albumId ?? item.id },
+                    server,
+                    undefined,
+                    discTitleMap,
+                ),
             ) || [],
         sortName: getSortName(item.sortName) || name,
         starredAt: null,

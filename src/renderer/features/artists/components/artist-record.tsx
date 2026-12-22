@@ -112,6 +112,10 @@ export const ArtistRecord = memo(function ArtistRecord({
         tracks = (
             <p className={styles.tracks}>
                 {t('entity.trackWithCount', { count: album.songCount })}
+                {' · '}
+                <button onClick={() => tracksQuery.refetch()} type="button">
+                    {t('common.retry')}
+                </button>
             </p>
         );
     }
