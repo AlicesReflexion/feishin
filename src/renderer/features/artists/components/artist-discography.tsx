@@ -1,5 +1,7 @@
+import debounce from 'lodash/debounce';
 import sumBy from 'lodash/sumBy';
-import { RefObject, useDeferredValue, useMemo, useRef, useState } from 'react';
+import union from 'lodash/union';
+import { RefObject, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './artist-discography.module.css';
@@ -25,6 +27,10 @@ import { Album } from '/@/shared/types/domain-types';
 
 // As many as browsers request from one server at once
 const EAGER_RECORDS = 6;
+// Start loading track names this far before a record scrolls into view
+const TRACKS_MARGIN = '0px 0px 600px';
+// Once scrolling or typing settles, so what it only passes by is skipped
+const TRACKS_DELAY_MS = 150;
 
 interface ArtistDiscographyProps {
     // Records by others that this artist plays on
@@ -33,6 +39,72 @@ interface ArtistDiscographyProps {
     records: Album[];
     scrollRef: RefObject<HTMLElement | null>;
 }
+
+interface RecordsProps {
+    records: Album[];
+    scrollRef: RefObject<HTMLElement | null>;
+    searching: boolean;
+    single: boolean;
+}
+
+const Records = ({ records, scrollRef, searching, single }: RecordsProps) => {
+    const currentSong = usePlayerSong();
+    const ref = useRef<HTMLDivElement>(null);
+    const [reached, setReached] = useState<string[]>([]);
+
+    useEffect(() => {
+        const near = new Set<string>();
+        const settle = debounce(() => {
+            setReached((prev) => {
+                const next = union(prev, [...near]);
+                return next.length === prev.length ? prev : next;
+            });
+        }, TRACKS_DELAY_MS);
+        const ids = new Map(Array.from(ref.current!.children, (el, i) => [el, records[i].id]));
+        const observer = new IntersectionObserver(
+            (entries) => {
+                for (const { isIntersecting, target } of entries) {
+                    if (isIntersecting) near.add(ids.get(target)!);
+                    else near.delete(ids.get(target)!);
+                }
+                settle();
+            },
+            // Both, as the element that scrolls sits inside the scroll area
+            {
+                root: scrollRef.current,
+                rootMargin: TRACKS_MARGIN,
+                scrollMargin: TRACKS_MARGIN,
+            } as IntersectionObserverInit,
+        );
+        ids.forEach((_, el) => observer.observe(el));
+        return () => {
+            settle.cancel();
+            observer.disconnect();
+        };
+    }, [records, scrollRef]);
+
+    return (
+        <div className={styles.records} data-single={single || undefined} ref={ref}>
+            {records.map((album, index) => {
+                const eager = !searching && index < EAGER_RECORDS;
+                return (
+                    <ArtistRecord
+                        album={album}
+                        currentSongId={
+                            currentSong?.albumId === album.id &&
+                            currentSong._serverId === album._serverId
+                                ? currentSong.id
+                                : undefined
+                        }
+                        eager={eager}
+                        key={album.id}
+                        loadTracks={eager || reached.includes(album.id)}
+                    />
+                );
+            })}
+        </div>
+    );
+};
 
 const RecordLines = ({ records }: { records: Album[] }) => (
     <div className={styles.lines}>
@@ -44,7 +116,6 @@ const RecordLines = ({ records }: { records: Album[] }) => (
 
 export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDiscographyProps) => {
     const { t } = useTranslation();
-    const currentSong = usePlayerSong();
     const [searchInput, setSearchInput] = useState('');
     // Typing never waits for the records
     const search = useDeferredValue(searchInput);
@@ -75,6 +146,17 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
         [appearsOn, records],
     );
 
+    const shownGroups = useMemo(
+        () =>
+            groups.map(({ group, records }) => {
+                const found = search
+                    ? records.filter((album) => matchesRecord(album, search))
+                    : records;
+                return { group, shown: fromOldest ? oldestFirst(found) : found };
+            }),
+        [fromOldest, groups, search],
+    );
+
     if (!groups.length) {
         return <p className={walnut.empty}>{t('page.albumArtistDetail.noAlbums')}</p>;
     }
@@ -90,10 +172,7 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
         singles: t('page.albumArtistDetail.singles'),
     };
 
-    const [main, ...others] = groups.map(({ group, records }) => {
-        const found = search ? records.filter((album) => matchesRecord(album, search)) : records;
-        return { group, shown: fromOldest ? oldestFirst(found) : found };
-    });
+    const [main, ...others] = shownGroups;
     const sections = others.filter(({ shown }) => shown.length > 0);
     const matches = sumBy([main, ...sections], ({ shown }) => shown.length);
 
@@ -148,25 +227,12 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
             {main.group === 'appearsOn' ? (
                 <RecordLines records={main.shown} />
             ) : (
-                <div
-                    className={styles.records}
-                    data-single={groups[0].records.length === 1 || undefined}
-                >
-                    {main.shown.map((album, index) => (
-                        <ArtistRecord
-                            album={album}
-                            currentSongId={
-                                currentSong?.albumId === album.id &&
-                                currentSong._serverId === album._serverId
-                                    ? currentSong.id
-                                    : undefined
-                            }
-                            eager={!search && index < EAGER_RECORDS}
-                            key={album.id}
-                            scrollRef={scrollRef}
-                        />
-                    ))}
-                </div>
+                <Records
+                    records={main.shown}
+                    scrollRef={scrollRef}
+                    searching={!!search}
+                    single={groups[0].records.length === 1}
+                />
             )}
             {sections.map(({ group, shown }) => (
                 <section

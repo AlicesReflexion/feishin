@@ -1,14 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-    memo,
-    MouseEvent,
-    ReactNode,
-    RefObject,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import { memo, MouseEvent, ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -27,11 +18,6 @@ import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Album, LibraryItem, Song, SongListSort, SortOrder } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
-// Start loading track names this far before a record scrolls into view
-const TRACKS_MARGIN = '0px 0px 600px';
-// Records that a fast scroll or a half-typed search only passes by don't load theirs
-const TRACKS_DELAY_MS = 150;
-
 const openAlbumMenu = (album: Album) => (event: MouseEvent) => {
     event.preventDefault();
     ContextMenuController.call({ cmd: { items: [album], type: LibraryItem.ALBUM }, event });
@@ -41,48 +27,19 @@ interface ArtistRecordProps {
     album: Album;
     // Set only on the record that is playing, so the others skip re-renders
     currentSongId?: string;
-    // Load the tracks right away, for the records a page opens on
+    // On screen from the start, so the cover needn't wait to be seen
     eager: boolean;
-    scrollRef: RefObject<HTMLElement | null>;
+    loadTracks: boolean;
 }
 
 export const ArtistRecord = memo(function ArtistRecord({
     album,
     currentSongId,
     eager,
-    scrollRef,
+    loadTracks,
 }: ArtistRecordProps) {
     const { t } = useTranslation();
     const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
-    const ref = useRef<HTMLElement>(null);
-    const [near, setNear] = useState(false);
-    const load = near || eager;
-
-    useEffect(() => {
-        if (load) return;
-        let timer: ReturnType<typeof setTimeout>;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                clearTimeout(timer);
-                if (!entries.at(-1)!.isIntersecting) return;
-                timer = setTimeout(() => {
-                    setNear(true);
-                }, TRACKS_DELAY_MS);
-            },
-            // Both, as the element that scrolls sits inside the scroll area
-            {
-                root: scrollRef.current,
-                rootMargin: TRACKS_MARGIN,
-                scrollMargin: TRACKS_MARGIN,
-            } as IntersectionObserverInit,
-        );
-        observer.observe(ref.current!);
-        return () => {
-            clearTimeout(timer);
-            observer.disconnect();
-        };
-    }, [load, scrollRef]);
-
     const tracksQuery = useQuery({
         ...songsQueries.list({
             query: {
@@ -93,7 +50,7 @@ export const ArtistRecord = memo(function ArtistRecord({
             },
             serverId: album._serverId,
         }),
-        enabled: load,
+        enabled: loadTracks,
         // Then offer it, instead of the default of retrying forever
         retry: 2,
         // The page is complete without track names
@@ -159,7 +116,7 @@ export const ArtistRecord = memo(function ArtistRecord({
     const year = recordYear(album);
 
     return (
-        <article className={styles.record} data-current={!!currentSongId || undefined} ref={ref}>
+        <article className={styles.record} data-current={!!currentSongId || undefined}>
             <Link
                 aria-hidden
                 className={styles.cover}
@@ -170,8 +127,8 @@ export const ArtistRecord = memo(function ArtistRecord({
             >
                 <ItemImage
                     animatedImageId={album.animatedImageId}
+                    enableViewport={!eager}
                     explicitStatus={album.explicitStatus}
-                    fetchPriority={eager ? 'high' : 'auto'}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}
                     serverId={album._serverId}

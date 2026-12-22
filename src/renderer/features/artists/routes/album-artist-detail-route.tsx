@@ -79,10 +79,11 @@ const AlbumArtistDetailRoute = () => {
             item._serverId === serverId
                 ? item
                 : undefined,
+        retry: 2,
     });
     const artist = detailQuery.data;
     const compilation = artist && isVariousArtists(artist.name);
-    // Neither retries forever, as is the default, nor takes the whole page down with it
+    // Unlike the default, these don't take the whole page down when they fail
     const albumsQuery = useQuery({
         ...artistsQueries.albumArtistAlbums({ id: routeId, serverId }),
         // Load in parallel on direct links. Compilations uses the same album query key.
