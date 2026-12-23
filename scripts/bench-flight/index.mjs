@@ -118,7 +118,7 @@ const scenarios = {
     },
     // Many flights there and back, from the click until 300 ms after landing. The times of late
     // frames count from takeoff.
-    // ROUNDS=25 LATENCY=0 node scripts/bench-flight/index.mjs gate
+    // ROUNDS=25 LATENCY=0 HELD=80 node scripts/bench-flight/index.mjs gate
     async gate() {
         await app.goto('/library/albums');
         await app.evaluate(`new MutationObserver((changes) => {
@@ -160,7 +160,7 @@ const scenarios = {
             // The grid may just have passed the tile's turn on to another cover
             await app.until(`tile.querySelector('[data-playing] > video')`);
             await app.evaluate(watch('tile', PAGE_COVER));
-            await fly(result.forth, () => app.click(x, y, 0));
+            await fly(result.forth, () => app.click(x, y, 0, Number(process.env.HELD ?? 80)));
             await app.evaluate(watch(PAGE_COVER, 'tile'));
             await fly(result.back, () => app.evaluate('history.back()'));
             app.server.latency = 0;

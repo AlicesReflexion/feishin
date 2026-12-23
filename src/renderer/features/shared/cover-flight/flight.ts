@@ -1,5 +1,5 @@
 import styles from './cover-flight.module.css';
-import { easing, FLIGHT_MS, progress } from './flight-motion';
+import { createMotion, FLIGHT_MS } from './flight-motion';
 
 import { borrowCover, type CoverLoan } from '/@/renderer/components/item-image/cover-playback';
 import {
@@ -106,8 +106,10 @@ export function createFlight(options: FlightOptions): Flight {
         pose: {
             ...centerOf(tile),
             angle: readTransform(css.transform).angle,
-            scale: tileScale,
+            // Smaller while it is pressed
+            scale: tileScale * (parseFloat(css.scale) || 1),
         } satisfies Pose,
+        scale: css.scale,
         transform: css.transform,
     });
     let tileState = readTile();
@@ -119,6 +121,10 @@ export function createFlight(options: FlightOptions): Flight {
         y: poseY,
     } = readTransform(tile.style.getPropertyValue('--album-pose'));
     const pagePose: Pose = { angle, scale: 1, x: center.x + poseX, y: center.y + poseY };
+    const { easing, progress } = createMotion(
+        pagePose.x - tileState.pose.x,
+        pagePose.y - tileState.pose.y,
+    );
 
     const layer = element(styles.layer);
     const correction = element(styles.mover, layer);
@@ -213,7 +219,7 @@ export function createFlight(options: FlightOptions): Flight {
         const goal = target();
         if (!goal || isOver) return false;
         const planned = isHome ? tileState.pose : pagePose;
-        if (Math.abs(goal.offsetWidth - planned.scale * place.width) > 1) {
+        if (Math.abs(goal.offsetWidth - (isHome ? tileWidth : place.width)) > 1) {
             self.land();
             return false;
         }
@@ -412,7 +418,7 @@ export function createFlight(options: FlightOptions): Flight {
                         videoFade = fade(loan.video, VIDEO_FADE, [1, 1, 0, 0]);
                         return;
                     }
-                    const half = whenHalf(start.scale, end.scale);
+                    const half = whenHalf(start.scale, end.scale, progress.scale);
                     fade(image, [half, half + SHARP_FADE_MS / duration], [0, 0, 1, 1]);
                 });
             }
@@ -491,11 +497,19 @@ const hide = (cover: HTMLElement) => (cover.style.visibility = 'hidden');
 
 // Keeps the pointer from lifting the tile before the cover is back on it. It moves on from there
 // once it is shown.
-const holdStill = (tile: HTMLElement, { boxShadow, transform }: Record<string, unknown>) =>
-    Object.assign(tile.style, { boxShadow, transform, transition: 'none' });
+const holdStill = (
+    tile: HTMLElement,
+    { boxShadow, scale, transform }: Record<'boxShadow' | 'scale' | 'transform', string>,
+) => Object.assign(tile.style, { boxShadow, scale, transform, transition: 'none' });
 
 const show = (cover: HTMLElement) =>
-    Object.assign(cover.style, { boxShadow: '', transform: '', transition: '', visibility: '' });
+    Object.assign(cover.style, {
+        boxShadow: '',
+        scale: '',
+        transform: '',
+        transition: '',
+        visibility: '',
+    });
 
 // Covers the page's own image until that can be shown, for good if it never can
 function keepStill(still: HTMLElement, cover: HTMLElement, image: HTMLImageElement | null) {
@@ -547,9 +561,9 @@ function readTransform(transform: string) {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // The part of a flight after which the card passes the size where the stills change places
-function whenHalf(start: number, end: number) {
+function whenHalf(start: number, end: number, progress: (ms: number) => number) {
     const isPast = (part: number) => {
-        const scale = start + (end - start) * progress('scale', part * FLIGHT_MS);
+        const scale = start + (end - start) * progress(part * FLIGHT_MS);
         return start < end ? scale >= SHARP_SCALE : scale <= SHARP_SCALE;
     };
     let part = 0;
