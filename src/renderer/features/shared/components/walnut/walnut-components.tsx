@@ -56,6 +56,7 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
                     explicitStatus={album.explicitStatus}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}
+                    poseId={album.id}
                     serverId={album._serverId}
                     src={album.imageUrl}
                     thumbHash={album.thumbHash}

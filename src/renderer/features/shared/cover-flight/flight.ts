@@ -272,9 +272,13 @@ export function createFlight(options: FlightOptions): Flight {
 
     const followLeg = () => {
         const current = ++leg;
-        void Promise.all(animations.map((animation) => animation.finished)).then(() => {
-            if (leg === current && !isOver) void touchDown();
-        });
+        void Promise.all(animations.map((animation) => animation.finished)).then(
+            () => {
+                if (leg === current && !isOver) void touchDown();
+            },
+            // The fade of the video is cancelled if the flight ends early
+            () => undefined,
+        );
     };
 
     const self: Flight = {
@@ -402,11 +406,14 @@ export function createFlight(options: FlightOptions): Flight {
                         animations.push(animation);
                         return animation;
                     };
+                    if (loan?.video && !getSlot(tile)) {
+                        // Already there in full below the video
+                        image.style.visibility = 'visible';
+                        videoFade = fade(loan.video, VIDEO_FADE, [1, 1, 0, 0]);
+                        return;
+                    }
                     const half = whenHalf(start.scale, end.scale);
                     fade(image, [half, half + SHARP_FADE_MS / duration], [0, 0, 1, 1]);
-                    if (!loan?.video || getSlot(tile)) return;
-                    image.style.visibility = 'visible';
-                    videoFade = fade(loan.video, VIDEO_FADE, [1, 1, 0, 0]);
                 });
             }
             loan = borrowCover(getSlot(cover ?? tile), art);
