@@ -15,7 +15,7 @@ const PAGE_WAIT_MS = 3000;
 const STILL_WAIT_MS = 150;
 const SETTLE_MS = 150;
 // Together with the page, see page-stack.module.css
-const FADE_MS = 300;
+const FADE_MS = 200;
 // The shadow of anything smaller would have to be blown up too far
 const MIN_SHADOW_SIZE = 100;
 // Drawn at less than half its size, the sharp still would shimmer

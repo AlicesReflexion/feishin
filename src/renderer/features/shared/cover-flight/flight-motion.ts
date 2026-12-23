@@ -1,7 +1,7 @@
 // The motion of a flight. X, Y and turning each follow their own curve, but all of them run for the
 // whole flight and get to their end early by standing still, so that a reversed flight takes the
 // same way back.
-export const FLIGHT_MS = 1000;
+export const FLIGHT_MS = 600;
 // Nothing can start at full speed
 const LAUNCH_MS = 40;
 const SAMPLES = 100;
@@ -9,9 +9,9 @@ const SAMPLES = 100;
 type Curve = [x1: number, y1: number, x2: number, y2: number];
 
 const curves: Record<'scale' | 'x' | 'y', { curve: Curve; ms: number }> = {
-    scale: { curve: [0.4, 0.4, 0.55, 1], ms: 1000 },
-    x: { curve: [0.6, 0.6, 0.6, 1], ms: 880 },
-    y: { curve: [0.1, 0.8, 0.2, 1], ms: 800 },
+    scale: { curve: [0.4, 0.4, 0.55, 1], ms: 600 },
+    x: { curve: [0.6, 0.6, 0.6, 1], ms: 528 },
+    y: { curve: [0.1, 0.8, 0.2, 1], ms: 480 },
 };
 
 export function progress(channel: keyof typeof curves, ms: number) {

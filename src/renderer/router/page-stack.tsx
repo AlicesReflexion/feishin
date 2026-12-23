@@ -39,8 +39,8 @@ import { PageContext } from '/@/renderer/router/page-context';
 import { createPage, navigate, type Page, type Stack } from '/@/renderer/router/page-stack-state';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 
-// The longest transition in page-stack.module.css
-const FADE_MS = 300;
+// The transition in page-stack.module.css
+const FADE_MS = 200;
 // How long the old page stays up for a new one that has nothing to show yet
 const REVEAL_MS = 250;
 

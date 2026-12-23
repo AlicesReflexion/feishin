@@ -15,6 +15,6 @@ test('every channel starts gently, never turns back and rests exactly on its end
         assert.ok(values.at(-1) > 1 - 1e-6);
         assert.match(easing[channel], /^linear\(0\.00000,.*,1\)$/);
     }
-    assert.ok(progress('y', 800) > 1 - 1e-6);
-    assert.ok(progress('x', 880) > 1 - 1e-6);
+    assert.ok(progress('y', 480) > 1 - 1e-6);
+    assert.ok(progress('x', 528) > 1 - 1e-6);
 });

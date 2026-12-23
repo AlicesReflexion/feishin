@@ -17,8 +17,8 @@ import page from '/@/renderer/features/shared/components/animated-page.module.cs
 // album page itself is opened by the link, one frame after takeoff.
 
 // When the pages may start to fade into each other
-const REVEAL_MS = 250;
-const BACK_MS = 0.8 * FLIGHT_MS;
+const REVEAL_MS = 150;
+const BACK_MS = 500;
 // Where the notes on the album page fade out at the top
 const TOP_FADE = 18;
 // Before a pointer that only passes by is taken for interest
