@@ -21,6 +21,8 @@ const MIN_SHADOW_SIZE = 100;
 // Drawn at less than half its size, the sharp still would shimmer
 const SHARP_SCALE = 0.5;
 const SHARP_FADE_MS = 100;
+// The part of a flight in which a video gives way to the still of a tile that shows no video
+const VIDEO_FADE = [0.5, 0.9];
 // Longest wait for a frame of the video
 const REHEARSAL_MS = 1000;
 
@@ -163,6 +165,7 @@ export function createFlight(options: FlightOptions): Flight {
     // Changes with every turn, for whatever was waiting for the old direction
     let leg = 0;
     let animations: Animation[] = [];
+    let videoFade: Animation | undefined;
     let loan: CoverLoan | undefined;
     let onArrival: (() => void) | undefined;
     let offset = { x: 0, y: 0 };
@@ -181,6 +184,7 @@ export function createFlight(options: FlightOptions): Flight {
         isOver = true;
         watching.abort();
         resizing.disconnect();
+        videoFade?.cancel();
         loan?.end(slot ?? undefined);
         show(tile);
         if (cover) show(cover);
@@ -250,7 +254,7 @@ export function createFlight(options: FlightOptions): Flight {
             return;
         }
         const image = goal.querySelector('img');
-        if (!loan?.video && still.querySelector('img')) {
+        if ((!loan?.video || !getSlot(goal)) && still.querySelector('img')) {
             const decoded = image?.decode().then(
                 () => true,
                 () => false,
@@ -326,6 +330,7 @@ export function createFlight(options: FlightOptions): Flight {
                 return;
             }
             // The page shows its cover right away, and the card fades out over it
+            if (loan?.video) art.append(copyFrame(loan.video));
             finish(getSlot(goal));
             void fadeOut(SETTLE_MS).then(() => layer.remove());
         },
@@ -387,16 +392,21 @@ export function createFlight(options: FlightOptions): Flight {
                 void Promise.all([secondStill, animations[0].ready]).then(([image]) => {
                     if (!image || isOver) return;
                     still.append(image);
-                    const from = Math.max(whenHalf(start.scale, end.scale), elapsed() / duration);
-                    const to = Math.min(1, from + SHARP_FADE_MS / duration);
-                    // Has the time of all the others, so that it turns around with them
-                    const fade = animate(image, {
-                        offset: [0, from, to, 1],
-                        opacity: [0, 0, 1, 1],
-                    });
-                    fade.playbackRate = animations[0].playbackRate;
-                    fade.currentTime = elapsed();
-                    animations.push(fade);
+                    const fade = (node: Element, [from, to]: number[], opacity: number[]) => {
+                        const begin = Math.max(from, elapsed() / duration);
+                        const offset = [0, begin, Math.min(1, begin + to - from), 1];
+                        // Has the time of all the others, so that it turns around with them
+                        const animation = animate(node, { offset, opacity });
+                        animation.playbackRate = animations[0].playbackRate;
+                        animation.currentTime = elapsed();
+                        animations.push(animation);
+                        return animation;
+                    };
+                    const half = whenHalf(start.scale, end.scale);
+                    fade(image, [half, half + SHARP_FADE_MS / duration], [0, 0, 1, 1]);
+                    if (!loan?.video || getSlot(tile)) return;
+                    image.style.visibility = 'visible';
+                    videoFade = fade(loan.video, VIDEO_FADE, [1, 1, 0, 0]);
                 });
             }
             loan = borrowCover(getSlot(cover ?? tile), art);
@@ -447,6 +457,16 @@ export function measurePlace(cover: HTMLElement, stack: HTMLElement): Place {
         top: box.y + (box.height - h) / 2 - y - frame.y,
         width: w,
     };
+}
+
+// What the video shows right now, for when it is needed elsewhere
+function copyFrame(video: HTMLVideoElement) {
+    const copy = document.createElement('canvas');
+    copy.width = video.videoWidth;
+    copy.height = video.videoHeight;
+    copy.style.opacity = getComputedStyle(video).opacity;
+    copy.getContext('2d')?.drawImage(video, 0, 0);
+    return copy;
 }
 
 // Without the video, which would load a second time
@@ -503,10 +523,11 @@ const loadImage = (url: string) => {
     );
 };
 
-// The still of the tile itself, unless the video hides it
+// The still of the tile itself, unless the video hides it there too
 async function loadSmallStill(tile: HTMLElement, cover: HTMLElement) {
     const image = tile.querySelector('img');
-    return image && !cover.querySelector('[data-playing]') ? loadImage(image.src) : undefined;
+    const isHidden = getSlot(tile) && cover.querySelector('[data-playing]');
+    return image && !isHidden ? loadImage(image.src) : undefined;
 }
 
 const nextFrame = () => new Promise<unknown>((resolve) => requestAnimationFrame(resolve));

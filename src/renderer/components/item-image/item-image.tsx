@@ -50,6 +50,8 @@ const BaseItemImage = (
         framed?: boolean;
         id?: null | string;
         itemType: LibraryItem;
+        // What the cover's position hangs on if it has no image
+        poseId?: string;
         serverId?: null | string;
         size?: number;
         src?: null | string;
@@ -64,6 +66,7 @@ const BaseItemImage = (
         explicitStatus,
         framed,
         imageContainerProps,
+        poseId,
         serverId,
         size,
         src,
@@ -90,7 +93,7 @@ const BaseItemImage = (
             hashUrl={hashUrl}
             imageContainerProps={
                 !framed && hasAlbumArt(props.itemType)
-                    ? albumArtProps(props.id || src, imageContainerProps)
+                    ? albumArtProps(props.id || src || poseId, imageContainerProps)
                     : imageContainerProps
             }
             imageRequest={imageRequest}

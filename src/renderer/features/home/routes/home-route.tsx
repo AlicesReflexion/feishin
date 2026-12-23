@@ -203,6 +203,7 @@ const HomeAlbum = memo(function HomeAlbum({
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}
                     onLoad={played ? sampleCover : undefined}
+                    poseId={album.id}
                     serverId={album._serverId}
                     src={album.imageUrl}
                     thumbHash={album.thumbHash}

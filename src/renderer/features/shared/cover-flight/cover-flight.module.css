@@ -58,6 +58,7 @@
     animation: none;
 }
 
+.art > canvas,
 .art > video {
     z-index: 1;
 }
