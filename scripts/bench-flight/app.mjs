@@ -207,13 +207,13 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
             page.send('Input.dispatchMouseEvent', { type, x, y, ...extra });
 
         return {
-            click: async (x, y, hover = 250) => {
+            click: async (x, y, hover = 250, held = hover ? 70 : 0) => {
                 await mouse('mouseMoved', x - 3, y - 3);
                 await mouse('mouseMoved', x, y);
                 await sleep(hover);
                 const button = { button: 'left', buttons: 1, clickCount: 1 };
                 await mouse('mousePressed', x, y, button);
-                await sleep(hover ? 70 : 0);
+                await sleep(held);
                 await mouse('mouseReleased', x, y, { ...button, buttons: 0 });
             },
             close,
@@ -256,12 +256,14 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
     }
 }
 
-// How evenly frames reached the screen between two performance marks, in ms from the first
-export function pacing(events, from, to, interval) {
+// How evenly frames reached the screen between two performance marks, in ms from the first or `zero`
+export function pacing(events, from, to, interval, zero = from) {
     const at = (name) => events.find((e) => e.cat?.includes('user_timing') && e.name === name)?.ts;
     const start = at(from);
     const end = at(to);
-    if (start === undefined || end === undefined) throw new Error(`Missing mark ${from}/${to}`);
+    const origin = at(zero);
+    if (start === undefined || end === undefined || origin === undefined)
+        throw new Error(`Missing mark ${from}/${to}/${zero}`);
     const within = (e) => e.ts >= start && e.ts <= end;
     const shown = events
         .filter((e) => e.name === 'Display::FrameDisplayed' && within(e))
@@ -273,7 +275,7 @@ export function pacing(events, from, to, interval) {
     for (let i = 1; i < times.length; i++) {
         const gap = (times[i] - times[i - 1]) / 1000;
         if (gap > interval * 1.5) {
-            late.push([Math.round((times[i - 1] - start) / 1000), Number(gap.toFixed(1))]);
+            late.push([Math.round((times[i - 1] - origin) / 1000), Number(gap.toFixed(1))]);
         }
     }
     return {

@@ -33,6 +33,7 @@ async function click(target) {
 // Follows the flying cover from frame to frame, together with the video it carries
 const watch = (from, to) => `(() => { window.flightLog = [];
     const clicked = (${from}).querySelector('video');
+    if (!clicked) throw new Error('Nothing to follow');
     let flown = false;
     const slot = (element) => element && (({ x, y, width, height }) =>
         [x + width / 2, y + height / 2, width].map((n) => Math.round(n * 100) / 100))(element.getBoundingClientRect());
@@ -115,7 +116,8 @@ const scenarios = {
         }
         return result;
     },
-    // Many flights there and back, from takeoff until 300 ms after landing.
+    // Many flights there and back, from the click until 300 ms after landing. The times of late
+    // frames count from takeoff.
     // ROUNDS=25 LATENCY=0 node scripts/bench-flight/index.mjs gate
     async gate() {
         await app.goto('/library/albums');
@@ -125,6 +127,9 @@ const scenarios = {
                 setTimeout(() => performance.mark('rest'), 300);
         }).observe(document.querySelector('[data-page]').parentElement,
             { attributeFilter: ['data-flying'], childList: true, subtree: true }), 1`);
+        // Heard on the window first, before the app does anything about it
+        await app.evaluate(`['click', 'popstate'].forEach((type) =>
+            window.addEventListener(type, () => performance.mark('input'), true))`);
         const result = { back: [], doubled: 0, forth: [], halfRate: 0, lostVideo: 0, off: 0 };
         const fly = async (list, action) => {
             await app.evaluate(SPINNER);
@@ -133,7 +138,7 @@ const scenarios = {
                 await action();
                 await app.until(`performance.getEntriesByName('rest').length`);
             });
-            const { halfRate, late } = pacing(events, 'takeoff', 'rest', interval);
+            const { halfRate, late } = pacing(events, 'input', 'rest', interval, 'takeoff');
             const { doubled, landedOff, lostVideo } = await readFlight();
             list.push(late);
             result.halfRate += halfRate;
@@ -152,8 +157,10 @@ const scenarios = {
             app.server.latency = Number(process.env.LATENCY ?? 0);
             await app.mouse('mouseMoved', x, y);
             await sleep(300);
+            // The grid may just have passed the tile's turn on to another cover
+            await app.until(`tile.querySelector('[data-playing] > video')`);
             await app.evaluate(watch('tile', PAGE_COVER));
-            await fly(result.forth, () => app.click(x, y));
+            await fly(result.forth, () => app.click(x, y, 0));
             await app.evaluate(watch(PAGE_COVER, 'tile'));
             await fly(result.back, () => app.evaluate('history.back()'));
             app.server.latency = 0;

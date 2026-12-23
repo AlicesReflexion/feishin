@@ -100,7 +100,7 @@ function album(n, withSongs) {
         id: `al-${n}`,
         name,
         // The artist page lists these by name only
-        releaseTypes: n % 14 === 3 ? ['Album', 'Live'] : ['Album'],
+        releaseTypes: n % 14 === 4 ? ['Album', 'Live'] : ['Album'],
         songCount: TRACKS,
         title: name,
         year: 1995 + (n % 30),
@@ -176,9 +176,11 @@ const routes = {
 };
 
 // `state` can be changed between runs: latency in ms, `failing` image ids, `stalled` image ids,
-// `missing` album ids
+// `missing` album ids, `artless` albums (no image at all), `down` for a server that only answers with errors
 export async function startMockServer() {
     const state = {
+        artless: new Set(),
+        down: false,
         failing: new Set(),
         latency: 0,
         missing: new Set(),
@@ -222,19 +224,27 @@ export async function startMockServer() {
             res.setHeader('Content-Length', end - start + 1);
             return res.end(file.subarray(start, end + 1));
         }
+        if (state.down) {
+            res.statusCode = 503;
+            return res.end();
+        }
         const body = routes[method]?.(url.searchParams, state) ?? {};
         res.setHeader('Content-Type', 'application/json');
         return res.end(
-            JSON.stringify({
-                'subsonic-response': {
-                    openSubsonic: true,
-                    serverVersion: '1',
-                    status: 'ok',
-                    type: 'bench',
-                    version: '1.16.1',
-                    ...body,
+            JSON.stringify(
+                {
+                    'subsonic-response': {
+                        openSubsonic: true,
+                        serverVersion: '1',
+                        status: 'ok',
+                        type: 'bench',
+                        version: '1.16.1',
+                        ...body,
+                    },
                 },
-            }),
+                (key, value) =>
+                    key === 'coverArt' && state.artless.has(value) ? undefined : value,
+            ),
         );
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
