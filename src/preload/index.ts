@@ -1,6 +1,5 @@
 import { contextBridge, webUtils } from 'electron';
 
-import { autodiscover } from './autodiscover';
 import { browser } from './browser';
 import { customThemes } from './custom-themes';
 import { dlnaPlayer, dlnaPlayerListener } from './dlna-player';
@@ -15,7 +14,6 @@ import { visualizer } from './visualizer';
 
 // Custom APIs for renderer
 const api = {
-    autodiscover,
     browser,
     customThemes,
     dlnaPlayer,

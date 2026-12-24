@@ -32,18 +32,6 @@ const disableMediaKeys = () => {
     ipcRenderer.send('global-media-keys-disable');
 };
 
-const passwordGet = async (server: string): Promise<null | string> => {
-    return ipcRenderer.invoke('password-get', server);
-};
-
-const passwordRemove = (server: string) => {
-    ipcRenderer.send('password-remove', server);
-};
-
-const passwordSet = async (password: string, server: string): Promise<boolean> => {
-    return ipcRenderer.invoke('password-set', password, server);
-};
-
 const setZoomFactor = (zoomFactor: number) => {
     webFrame.setZoomFactor(zoomFactor / 100);
 };
@@ -63,10 +51,6 @@ const openFileSelector = async (options?: OpenDialogOptions) => {
 
 export const toServerType = (value?: string): null | string => {
     switch (value?.toLowerCase()) {
-        case 'jellyfin':
-            return 'jellyfin';
-        case 'navidrome':
-            return 'navidrome';
         case 'subsonic':
             return 'subsonic';
         default:
@@ -101,9 +85,6 @@ export const localSettings = {
     fontError,
     get,
     openFileSelector,
-    passwordGet,
-    passwordRemove,
-    passwordSet,
     restart,
     set,
     setSync,

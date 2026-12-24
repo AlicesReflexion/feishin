@@ -5,7 +5,11 @@ import { immer } from 'zustand/middleware/immer';
 import { shallow } from 'zustand/shallow';
 import { createWithEqualityFn } from 'zustand/traditional';
 
-import { ServerListItem, ServerListItemWithCredential } from '/@/shared/types/domain-types';
+import {
+    ServerListItem,
+    ServerListItemWithCredential,
+    ServerType,
+} from '/@/shared/types/domain-types';
 
 export interface AuthSlice extends AuthState {
     actions: {
@@ -24,6 +28,20 @@ export interface AuthState {
     deviceId: string;
     serverList: Record<string, ServerListItemWithCredential>;
 }
+
+// Navidrome and Jellyfin support was removed, so their saved servers can no longer be opened
+export const dropUnsupportedServers = (persisted: unknown) => {
+    const state = persisted as AuthState;
+    const isSupported = (server?: null | ServerListItem) => server?.type === ServerType.SUBSONIC;
+
+    return {
+        ...state,
+        currentServer: isSupported(state.currentServer) ? state.currentServer : null,
+        serverList: Object.fromEntries(
+            Object.entries(state.serverList ?? {}).filter(([, server]) => isSupported(server)),
+        ),
+    };
+};
 
 export const useAuthStore = createWithEqualityFn<AuthSlice>()(
     persist(
@@ -59,8 +77,6 @@ export const useAuthStore = createWithEqualityFn<AuthSlice>()(
                             const server = state.serverList[currentServer.id];
                             if (server) {
                                 server.credential = '';
-                                server.ndCredential = undefined;
-                                server.savePassword = false;
                             }
 
                             state.currentServer = null;
@@ -112,8 +128,9 @@ export const useAuthStore = createWithEqualityFn<AuthSlice>()(
         ),
         {
             merge: (persistedState, currentState) => merge(currentState, persistedState),
+            migrate: dropUnsupportedServers,
             name: 'store_authentication',
-            version: 2,
+            version: 3,
         },
     ),
 );
@@ -136,16 +153,13 @@ export const useCurrentServer = () =>
         }
 
         return {
-            enableAudiobooks: state.currentServer?.enableAudiobooks,
             features: state.currentServer?.features,
             id: state.currentServer?.id,
             isAdmin: state.currentServer?.isAdmin,
             musicFolderId: state.currentServer?.musicFolderId,
             name: state.currentServer?.name,
-            preferInstantMix: state.currentServer?.preferInstantMix,
             preferRemoteUrl: state.currentServer?.preferRemoteUrl,
             remoteUrl: state.currentServer?.remoteUrl,
-            savePassword: state.currentServer?.savePassword,
             type: state.currentServer?.type,
             url: state.currentServer?.url,
             userId: state.currentServer?.userId,

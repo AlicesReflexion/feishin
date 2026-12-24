@@ -1,5 +1,3 @@
-import isElectron from 'is-electron';
-import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
@@ -14,8 +12,6 @@ import { Table } from '/@/shared/components/table/table';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
 import { ServerListItem as ServerItem } from '/@/shared/types/domain-types';
 
-const localSettings = isElectron() ? window.api.localSettings : null;
-
 interface ServerListItemProps {
     server: ServerItem;
 }
@@ -23,47 +19,17 @@ interface ServerListItemProps {
 export const ServerListItem = ({ server }: ServerListItemProps) => {
     const { t } = useTranslation();
     const [edit, editHandlers] = useDisclosure(false);
-    const [savedPassword, setSavedPassword] = useState('');
     const { deleteServer } = useAuthStoreActions();
 
     const handleDeleteServer = () => {
         deleteServer(server.id);
-        localSettings?.passwordRemove(server.name);
     };
-
-    const handleEdit = useCallback(() => {
-        if (!edit && localSettings && server.savePassword) {
-            localSettings
-                .passwordGet(server.id)
-                .then((password: null | string) => {
-                    if (password) {
-                        setSavedPassword(password);
-                    } else {
-                        setSavedPassword('');
-                    }
-                    editHandlers.open();
-                    return null;
-                })
-                .catch((error: any) => {
-                    console.error(error);
-                    setSavedPassword('');
-                    editHandlers.open();
-                });
-        } else {
-            setSavedPassword('');
-            editHandlers.open();
-        }
-    }, [edit, editHandlers, server.id, server.savePassword]);
 
     return (
         <Stack>
             <ServerSection title={null}>
                 {edit ? (
-                    <EditServerForm
-                        onCancel={() => editHandlers.toggle()}
-                        password={savedPassword}
-                        server={server}
-                    />
+                    <EditServerForm onCancel={() => editHandlers.toggle()} server={server} />
                 ) : (
                     <Stack>
                         <Table layout="fixed" variant="vertical" withTableBorder>
@@ -81,7 +47,7 @@ export const ServerListItem = ({ server }: ServerListItemProps) => {
                         <Group grow>
                             <Button
                                 leftSection={<Icon icon="edit" />}
-                                onClick={() => handleEdit()}
+                                onClick={editHandlers.open}
                                 tooltip={{
                                     label: t('page.manageServers.editServerDetailsTooltip'),
                                 }}

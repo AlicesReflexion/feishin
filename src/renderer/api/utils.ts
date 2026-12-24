@@ -1,12 +1,8 @@
-import isElectron from 'is-electron';
-
 import i18n from '/@/i18n/i18n';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useAuthStore } from '/@/renderer/store';
 import { toast } from '/@/shared/components/toast/toast';
 import { ServerListItem } from '/@/shared/types/types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
 
 const AUTH_FAILURE_TOAST_ID = 'auth-failure';
 
@@ -23,10 +19,6 @@ export const authenticationFailure = (currentServer: null | ServerListItem, mess
         return;
     }
 
-    console.error(
-        `token is expired: ${currentServer?.ndCredential ?? store.currentServer?.ndCredential}`,
-    );
-    localSettings?.passwordRemove(serverId);
     void queryClient.cancelQueries({ queryKey: [serverId] });
     queryClient.removeQueries({ queryKey: [serverId] });
 
@@ -35,10 +27,6 @@ export const authenticationFailure = (currentServer: null | ServerListItem, mess
     if (store.currentServer) {
         store.actions.logout();
     } else {
-        store.actions.updateServer(serverId, {
-            credential: '',
-            ndCredential: undefined,
-            savePassword: false,
-        });
+        store.actions.updateServer(serverId, { credential: '' });
     }
 };

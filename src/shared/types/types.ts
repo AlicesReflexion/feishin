@@ -84,10 +84,6 @@ export type RouteSlug = {
 
 export const toServerType = (value?: string): null | ServerType => {
     switch (value?.toLowerCase()) {
-        case ServerType.JELLYFIN:
-            return ServerType.JELLYFIN;
-        case ServerType.NAVIDROME:
-            return ServerType.NAVIDROME;
         case ServerType.SUBSONIC:
             return ServerType.SUBSONIC;
         default:
@@ -208,12 +204,6 @@ export enum TableColumn {
     YEAR = 'year',
 }
 
-export type DiscoveredServerItem = {
-    name: string;
-    type: ServerType;
-    url: string;
-};
-
 export type GridCardData = {
     cardControls: any;
     cardRows: CardRow<Album | AlbumArtist | Artist | Playlist | Song>[];
@@ -268,10 +258,8 @@ export type ServerListItem = {
     features?: ServerFeatures;
     id: string;
     name: string;
-    ndCredential?: string;
     preferRemoteUrl?: boolean;
     remoteUrl?: string;
-    savePassword?: boolean;
     type: ServerType;
     url: string;
     userId: null | string;

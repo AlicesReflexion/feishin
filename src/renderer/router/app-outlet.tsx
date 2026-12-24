@@ -7,7 +7,6 @@ import { isServerLock } from '/@/renderer/features/action-required/utils/window-
 import { usePageHistory } from '/@/renderer/router/page-history';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore, useAuthStoreActions } from '/@/renderer/store';
-import { ServerType } from '/@/shared/types/domain-types';
 
 export const AppOutlet = () => {
     usePageHistory();
@@ -17,8 +16,6 @@ export const AppOutlet = () => {
                 ? {
                       credential: state.currentServer.credential,
                       id: state.currentServer.id,
-                      ndCredential: state.currentServer.ndCredential,
-                      type: state.currentServer.type,
                       url: state.currentServer.url,
                   }
                 : null,
@@ -37,11 +34,7 @@ export const AppOutlet = () => {
         return configuredUrl !== persistedUrl;
     }, [currentServer]);
 
-    const hasMissingCredentials = Boolean(
-        currentServer &&
-        (!currentServer.credential ||
-            (currentServer.type === ServerType.NAVIDROME && !currentServer.ndCredential)),
-    );
+    const hasMissingCredentials = Boolean(currentServer && !currentServer.credential);
 
     useEffect(() => {
         if (hasServerLockMismatch && currentServer && window.SERVER_URL) {
@@ -57,7 +50,7 @@ export const AppOutlet = () => {
         if (hasMissingCredentials) {
             setCurrentServer(null);
         }
-    }, [currentServer?.id, currentServer?.type, hasMissingCredentials, setCurrentServer]);
+    }, [currentServer?.id, hasMissingCredentials, setCurrentServer]);
 
     const isActionsRequired = !currentServer || hasServerLockMismatch || hasMissingCredentials;
 

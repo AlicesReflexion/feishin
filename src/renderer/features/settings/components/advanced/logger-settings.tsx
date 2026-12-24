@@ -80,12 +80,10 @@ export const LoggerSettings = memo(() => {
                 rendererSettings: getRendererSettingsForExport(),
                 server: currentServer
                     ? {
-                          enableAudiobooks: currentServer.enableAudiobooks,
                           isAdmin: currentServer.isAdmin,
                           isLocalUrl: isLocalUrl(currentServer.url),
                           musicFolderId: currentServer.musicFolderId,
                           name: currentServer.name,
-                          preferInstantMix: currentServer.preferInstantMix,
                           preferRemoteUrl: currentServer.preferRemoteUrl,
                           ...(currentServer.remoteUrl
                               ? {

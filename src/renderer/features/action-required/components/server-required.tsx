@@ -1,12 +1,9 @@
 import { closeAllModals, openModal } from '@mantine/modals';
-import isElectron from 'is-electron';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import styles from '/@/renderer/features/action-required/components/server-required.module.css';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
-import JellyfinLogo from '/@/renderer/features/servers/assets/jellyfin.png';
-import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
 import { AddServerForm } from '/@/renderer/features/servers/components/add-server-form';
 import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
@@ -19,13 +16,7 @@ import { Icon } from '/@/shared/components/icon/icon';
 import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
-import {
-    ServerListItem,
-    ServerListItemWithCredential,
-    ServerType,
-} from '/@/shared/types/domain-types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
+import { ServerListItem, ServerListItemWithCredential } from '/@/shared/types/domain-types';
 
 export const ServerRequired = () => {
     const serverList = useServerList();
@@ -61,24 +52,10 @@ function ServerSelector() {
         setCurrentServer(server);
     };
 
-    const handleCredentialsModal = async (server: ServerListItem) => {
-        let password: null | string = null;
-
-        try {
-            if (localSettings && server.savePassword) {
-                password = await localSettings.passwordGet(server.id);
-            }
-        } catch (error) {
-            console.error(error);
-        }
+    const handleCredentialsModal = (server: ServerListItem) => {
         openModal({
             children: server && (
-                <EditServerForm
-                    isUpdate
-                    onCancel={closeAllModals}
-                    password={password}
-                    server={server}
-                />
+                <EditServerForm isUpdate onCancel={closeAllModals} server={server} />
             ),
             size: 'sm',
             title: t('form.updateServer.title'),
@@ -89,19 +66,7 @@ function ServerSelector() {
         <>
             {Object.keys(serverList).map((serverId) => {
                 const server = serverList[serverId];
-                const isNavidromeExpired =
-                    server.type === ServerType.NAVIDROME && !server.ndCredential;
-                const isJellyfinExpired = server.type === ServerType.JELLYFIN && !server.credential;
-                const isSubsonicExpired = server.type === ServerType.SUBSONIC && !server.credential;
-                const isSessionExpired =
-                    isNavidromeExpired || isJellyfinExpired || isSubsonicExpired;
-
-                const logo =
-                    server.type === ServerType.NAVIDROME
-                        ? NavidromeLogo
-                        : server.type === ServerType.JELLYFIN
-                          ? JellyfinLogo
-                          : OpenSubsonicLogo;
+                const isSessionExpired = !server.credential;
 
                 return (
                     <Button
@@ -123,7 +88,7 @@ function ServerSelector() {
                     >
                         <Group className={styles.serverRow} justify="space-between">
                             <Group>
-                                <img alt="" className={styles.serverLogo} src={logo} />
+                                <img alt="" className={styles.serverLogo} src={OpenSubsonicLogo} />
                                 <Text fw={600} size="lg">
                                     {server.name}
                                 </Text>

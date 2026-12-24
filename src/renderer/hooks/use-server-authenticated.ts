@@ -1,5 +1,4 @@
 import { isAxiosError } from 'axios';
-import isElectron from 'is-electron';
 import isEqual from 'lodash/isEqual';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -11,8 +10,6 @@ import { getServerById, useAuthStoreActions, useCurrentServerId } from '/@/rende
 import { logger } from '/@/renderer/utils/logger';
 import { toast } from '/@/shared/components/toast/toast';
 import { AuthState } from '/@/shared/types/types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
 
 const MAX_NETWORK_RETRIES = 1;
 const NETWORK_RETRY_DELAY_MS = 500;
@@ -106,14 +103,14 @@ export const useServerAuthenticated = () => {
                     hasPersistedCredentials(serverWithAuth) ? AuthState.VALID : AuthState.LOADING,
                 );
 
-                // Use userId if available, otherwise fall back to username (for Subsonic/Navidrome)
+                // Use userId if available, otherwise fall back to username
                 const userId = serverWithAuth.userId || serverWithAuth.username;
 
                 if (!userId) {
                     throw new Error('No user ID or username available');
                 }
 
-                // First, try getUserInfo to check if current credentials are still valid
+                // Check that the current credentials are still valid
                 logger.info('Authenticating server', {
                     method: 'getUserInfo',
                     serverId: serverWithAuth.id,
@@ -121,113 +118,40 @@ export const useServerAuthenticated = () => {
                     serverType: serverWithAuth.type,
                 });
 
-                try {
-                    const userInfo = await api.controller.getUserInfo({
-                        apiClientProps: {
-                            serverId: serverWithAuth.id,
-                        },
-                        query: {
-                            id: userId,
-                            username: serverWithAuth.username,
-                        },
-                    });
-
-                    if (!userInfo) {
-                        throw new Error('Failed to get user info');
-                    }
-
-                    if (!isCurrent()) return;
-
-                    // Update server with user info (in case isAdmin changed)
-                    updateServer(serverWithAuth.id, {
-                        isAdmin: userInfo.isAdmin,
-                    });
-
-                    await refreshServerInfo(serverWithAuth, isCurrent);
-
-                    logger.info('Server authentication successful', {
-                        isAdmin: userInfo.isAdmin,
-                        method: 'getUserInfo',
+                const userInfo = await api.controller.getUserInfo({
+                    apiClientProps: {
                         serverId: serverWithAuth.id,
-                        serverName: serverWithAuth.name,
-                        serverType: serverWithAuth.type,
-                        userId: userInfo.id,
-                    });
+                    },
+                    query: {
+                        id: userId,
+                        username: serverWithAuth.username,
+                    },
+                });
 
-                    if (isCurrent()) setReady(AuthState.VALID);
-                    return;
-                } catch (getUserInfoError: any) {
-                    // Check if it's a forbidden/authentication error (401 or 403)
-                    const isForbiddenError =
-                        getUserInfoError?.response?.status === 401 ||
-                        getUserInfoError?.response?.status === 403 ||
-                        getUserInfoError?.message?.toLowerCase().includes('forbidden') ||
-                        getUserInfoError?.message?.toLowerCase().includes('unauthorized');
-
-                    // Only reauthenticate if it's a forbidden error AND password is saved
-                    if (isForbiddenError && serverWithAuth.savePassword && localSettings) {
-                        const password = await localSettings.passwordGet(serverWithAuth.id);
-
-                        if (password) {
-                            logger.info('Authenticating server', {
-                                method: 'authenticate',
-                                reason: 'getUserInfo failed with forbidden error',
-                                serverId: serverWithAuth.id,
-                                serverName: serverWithAuth.name,
-                                serverType: serverWithAuth.type,
-                                url: serverWithAuth.url,
-                            });
-
-                            // Authenticate using the API controller
-                            const authData = await api.controller.authenticate(
-                                serverWithAuth.url,
-                                {
-                                    legacy: false,
-                                    password,
-                                    username: serverWithAuth.username,
-                                },
-                                serverWithAuth.type,
-                            );
-
-                            if (!authData) {
-                                throw new Error('Authentication failed: No data returned');
-                            }
-
-                            if (!isCurrent()) return;
-
-                            // Update server with new credentials
-                            const updatedServer = {
-                                credential: authData.credential,
-                                isAdmin: authData.isAdmin,
-                                userId: authData.userId,
-                                username: authData.username,
-                                ...(authData.ndCredential !== undefined && {
-                                    ndCredential: authData.ndCredential,
-                                }),
-                            };
-
-                            updateServer(serverWithAuth.id, updatedServer);
-
-                            await refreshServerInfo(serverWithAuth, isCurrent);
-
-                            logger.info('Server authentication successful', {
-                                isAdmin: authData.isAdmin,
-                                method: 'authenticate',
-                                serverId: serverWithAuth.id,
-                                serverName: serverWithAuth.name,
-                                serverType: serverWithAuth.type,
-                                userId: authData.userId,
-                                username: authData.username,
-                            });
-
-                            if (isCurrent()) setReady(AuthState.VALID);
-                            return;
-                        }
-                    }
-
-                    // If not a forbidden error, or no password saved, rethrow the error
-                    throw getUserInfoError;
+                if (!userInfo) {
+                    throw new Error('Failed to get user info');
                 }
+
+                if (!isCurrent()) return;
+
+                // Update server with user info (in case isAdmin changed)
+                updateServer(serverWithAuth.id, {
+                    isAdmin: userInfo.isAdmin,
+                });
+
+                await refreshServerInfo(serverWithAuth, isCurrent);
+
+                logger.info('Server authentication successful', {
+                    isAdmin: userInfo.isAdmin,
+                    method: 'getUserInfo',
+                    serverId: serverWithAuth.id,
+                    serverName: serverWithAuth.name,
+                    serverType: serverWithAuth.type,
+                    userId: userInfo.id,
+                });
+
+                if (isCurrent()) setReady(AuthState.VALID);
+                return;
             } catch (error) {
                 if (!isCurrent()) return;
 
@@ -283,11 +207,6 @@ export const useServerAuthenticated = () => {
                     serverName: serverWithAuth.name,
                     serverType: serverWithAuth.type,
                 });
-
-                // Clear server credentials and saved password on failure
-                if (serverWithAuth.savePassword && localSettings) {
-                    localSettings.passwordRemove(serverWithAuth.id);
-                }
 
                 toast.error({
                     message: errorMessage,

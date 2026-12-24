@@ -1,6 +1,5 @@
-import isElectron from 'is-electron';
 import { nanoid } from 'nanoid/non-secure';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 
@@ -14,16 +13,8 @@ import {
     isLegacyAuth,
     isServerLock,
 } from '/@/renderer/features/action-required/utils/window-properties';
-import JellyfinIcon from '/@/renderer/features/servers/assets/jellyfin.png';
-import NavidromeIcon from '/@/renderer/features/servers/assets/navidrome.png';
 import SubsonicIcon from '/@/renderer/features/servers/assets/opensubsonic.png';
 import { IgnoreCorsSslSwitches } from '/@/renderer/features/servers/components/ignore-cors-ssl-switches';
-import { JellyfinQuickConnectButton } from '/@/renderer/features/servers/components/jellyfin-quick-connect-button';
-import {
-    JellyfinSignInMethod,
-    JellyfinSignInMethodPicker,
-} from '/@/renderer/features/servers/components/jellyfin-sign-in-method-picker';
-import { useJellyfinQuickConnect } from '/@/renderer/features/servers/hooks/use-jellyfin-quick-connect';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -47,20 +38,6 @@ import { toast } from '/@/shared/components/toast/toast';
 import { useForm } from '/@/shared/hooks/use-form';
 import { AuthenticationResponse, ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerType, toServerType } from '/@/shared/types/types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
-
-const SERVER_ICONS: Record<ServerType, string> = {
-    [ServerType.JELLYFIN]: JellyfinIcon,
-    [ServerType.NAVIDROME]: NavidromeIcon,
-    [ServerType.SUBSONIC]: SubsonicIcon,
-};
-
-const SERVER_NAMES: Record<ServerType, string> = {
-    [ServerType.JELLYFIN]: 'Jellyfin',
-    [ServerType.NAVIDROME]: 'Navidrome',
-    [ServerType.SUBSONIC]: 'OpenSubsonic',
-};
 
 const LoginRoute = () => {
     const { t } = useTranslation();
@@ -112,66 +89,6 @@ const LoginRoute = () => {
         },
     });
 
-    const [signInMethod, setSignInMethod] = useState<JellyfinSignInMethod>('password');
-    const showQuickConnect = serverType === ServerType.JELLYFIN && signInMethod === 'quickConnect';
-
-    const {
-        code: quickConnectCode,
-        isLoading: isQuickConnectLoading,
-        start: startQuickConnect,
-        stop: stopQuickConnect,
-    } = useJellyfinQuickConnect({
-        onAuthenticated: (data) => {
-            const normalizedUrl = normalizeServerUrl(serverUrl);
-            const normalizedRemoteURL = normalizeServerUrl(remoteUrl);
-            const existingServer = serverLock
-                ? findExistingServerLockServer(serverList, normalizedUrl, serverType)
-                : undefined;
-
-            const serverId = existingServer?.id ?? nanoid();
-            const serverItem: ServerListItemWithCredential = {
-                credential: data.credential,
-                id: serverId,
-                isAdmin: data.isAdmin,
-                name: serverName,
-                remoteUrl: normalizedRemoteURL,
-                type: serverType as ServerType,
-                url: normalizedUrl,
-                userId: data.userId,
-                username: data.username,
-            };
-
-            if (existingServer) {
-                updateServer(existingServer.id, {
-                    credential: data.credential,
-                    isAdmin: data.isAdmin,
-                    name: serverName,
-                    remoteUrl: normalizedRemoteURL,
-                    url: normalizedUrl,
-                    userId: data.userId,
-                    username: data.username,
-                });
-                const updated = getServerById(existingServer.id);
-                if (updated) setCurrentServer(updated);
-            } else {
-                addServer(serverItem);
-                setCurrentServer(serverItem);
-            }
-
-            if (serverLock) {
-                Object.values(useAuthStore.getState().serverList).forEach((server) => {
-                    if (server.id !== serverId) deleteServer(server.id);
-                });
-            }
-
-            toast.success({ message: t('form.addServer.success') });
-        },
-    });
-
-    useEffect(() => {
-        if (!showQuickConnect) stopQuickConnect();
-    }, [showQuickConnect, stopQuickConnect]);
-
     // If server lock is not enabled, or we already have a server, redirect to home
     if (currentServer) {
         return <Navigate replace to={AppRoute.HOME} />;
@@ -211,7 +128,7 @@ const LoginRoute = () => {
                     password: values.password,
                     username: values.username,
                 },
-                serverType as ServerType,
+                ServerType.SUBSONIC,
             );
 
             if (!data) {
@@ -233,7 +150,7 @@ const LoginRoute = () => {
                 isAdmin: data.isAdmin,
                 name: serverName,
                 remoteUrl: normalizedRemoteURL,
-                type: serverType as ServerType,
+                type: ServerType.SUBSONIC,
                 url: normalizedUrl,
                 userId: data.userId,
                 username: data.username,
@@ -249,16 +166,10 @@ const LoginRoute = () => {
                     userId: data.userId,
                     username: data.username,
                 };
-                if (data.ndCredential !== undefined) {
-                    updates.ndCredential = data.ndCredential;
-                }
                 updateServer(existingServer.id, updates);
                 const updated = getServerById(existingServer.id);
                 if (updated) setCurrentServer(updated);
             } else {
-                if (data.ndCredential !== undefined) {
-                    serverItem.ndCredential = data.ndCredential;
-                }
                 addServer(serverItem);
                 setCurrentServer(serverItem);
             }
@@ -274,17 +185,6 @@ const LoginRoute = () => {
             toast.success({
                 message: t('form.addServer.success'),
             });
-
-            if (localSettings && values.password) {
-                const saved = await localSettings.passwordSet(values.password, serverId);
-                if (!saved) {
-                    toast.error({
-                        message: t('form.addServer.error', {
-                            context: 'savePassword',
-                        }),
-                    });
-                }
-            }
         } catch (err: any) {
             setIsLoading(false);
             return toast.error({ message: err?.message });
@@ -293,9 +193,7 @@ const LoginRoute = () => {
         return setIsLoading(false);
     });
 
-    const isSubmitDisabled = !showQuickConnect && (!form.values.username || !form.values.password);
-    const serverIcon = SERVER_ICONS[serverType as ServerType];
-    const serverDisplayName = SERVER_NAMES[serverType as ServerType];
+    const isSubmitDisabled = !form.values.username || !form.values.password;
 
     return (
         <AnimatedPage>
@@ -305,78 +203,49 @@ const LoginRoute = () => {
                     <form onSubmit={handleSubmit}>
                         <Stack gap="xl">
                             <Stack align="center" gap="md">
-                                <img
-                                    alt={serverDisplayName}
-                                    height="80"
-                                    src={serverIcon}
-                                    width="80"
-                                />
+                                <img alt="OpenSubsonic" height="80" src={SubsonicIcon} width="80" />
                                 <Text fw={600} size="xl">
                                     {serverName}
                                 </Text>
                                 {serverName && (
                                     <Text c="dimmed" size="sm">
-                                        {serverDisplayName}
+                                        OpenSubsonic
                                     </Text>
                                 )}
                             </Stack>
 
                             <Stack gap="md">
                                 <IgnoreCorsSslSwitches />
-                                {serverType === ServerType.JELLYFIN && (
-                                    <JellyfinSignInMethodPicker
-                                        onChange={(method) => {
-                                            setSignInMethod(method);
-                                            if (method !== 'quickConnect') stopQuickConnect();
-                                        }}
-                                        value={signInMethod}
-                                    />
-                                )}
-                                {!showQuickConnect && (
-                                    <>
-                                        <TextInput
-                                            data-autofocus
-                                            label={t('form.addServer.input', {
-                                                context: 'username',
-                                            })}
-                                            required
-                                            variant="filled"
-                                            {...form.getInputProps('username')}
-                                        />
-                                        <PasswordInput
-                                            label={t('form.addServer.input', {
-                                                context: 'password',
-                                            })}
-                                            required
-                                            variant="filled"
-                                            {...form.getInputProps('password')}
-                                        />
-                                    </>
-                                )}
+                                <TextInput
+                                    data-autofocus
+                                    label={t('form.addServer.input', {
+                                        context: 'username',
+                                    })}
+                                    required
+                                    variant="filled"
+                                    {...form.getInputProps('username')}
+                                />
+                                <PasswordInput
+                                    label={t('form.addServer.input', {
+                                        context: 'password',
+                                    })}
+                                    required
+                                    variant="filled"
+                                    {...form.getInputProps('password')}
+                                />
                             </Stack>
 
-                            {!showQuickConnect && (
-                                <Button
-                                    disabled={isSubmitDisabled}
-                                    fullWidth
-                                    loading={isLoading}
-                                    type="submit"
-                                    variant="filled"
-                                >
-                                    {t('common.login', {
-                                        defaultValue: 'Login',
-                                    })}
-                                </Button>
-                            )}
-                            {showQuickConnect && (
-                                <JellyfinQuickConnectButton
-                                    code={quickConnectCode}
-                                    isLoading={isQuickConnectLoading}
-                                    onStart={() => startQuickConnect(serverUrl)}
-                                    onStop={stopQuickConnect}
-                                    url={serverUrl}
-                                />
-                            )}
+                            <Button
+                                disabled={isSubmitDisabled}
+                                fullWidth
+                                loading={isLoading}
+                                type="submit"
+                                variant="filled"
+                            >
+                                {t('common.login', {
+                                    defaultValue: 'Login',
+                                })}
+                            </Button>
                         </Stack>
                     </form>
                 </Paper>

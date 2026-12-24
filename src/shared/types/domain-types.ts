@@ -82,16 +82,13 @@ export interface SavedCollection {
 }
 
 export type ServerListItem = {
-    enableAudiobooks?: boolean;
     features?: ServerFeatures;
     id: string;
     isAdmin?: boolean;
     musicFolderId?: string[];
     name: string;
-    preferInstantMix?: boolean;
     preferRemoteUrl?: boolean;
     remoteUrl?: string;
-    savePassword?: boolean;
     type: ServerType;
     url: string;
     userId: null | string;
@@ -99,10 +96,7 @@ export type ServerListItem = {
     version?: string;
 };
 
-export type ServerListItemWithCredential = ServerListItem & {
-    credential: string;
-    ndCredential?: string;
-};
+export type ServerListItemWithCredential = ServerListItem & { credential: string };
 
 export type User = {
     createdAt: null | string;
@@ -258,7 +252,6 @@ export type Artist = Omit<AlbumArtist, '_itemType'> & {
 export type AuthenticationResponse = {
     credential: string;
     isAdmin?: boolean;
-    ndCredential?: string;
     userId: null | string;
     username: string;
 };

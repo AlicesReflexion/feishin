@@ -1,5 +1,4 @@
 import { closeAllModals } from '@mantine/modals';
-import isElectron from 'is-electron';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,12 +24,9 @@ import {
     ServerType,
 } from '/@/shared/types/domain-types';
 
-const localSettings = isElectron() ? window.api.localSettings : null;
-
 interface EditServerFormProps {
     isUpdate?: boolean;
     onCancel: () => void;
-    password: null | string;
     server: ServerListItem;
 }
 
@@ -42,7 +38,7 @@ const ModifiedFieldIndicator = () => {
     );
 };
 
-export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditServerFormProps) => {
+export const EditServerForm = ({ isUpdate, onCancel, server }: EditServerFormProps) => {
     const { t } = useTranslation();
     const { setCurrentServer, updateServer } = useAuthStoreActions();
     const focusTrapRef = useFocusTrap();
@@ -50,23 +46,16 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
 
     const form = useForm({
         initialValues: {
-            enableAudiobooks: server.enableAudiobooks,
             isAdmin: server?.isAdmin,
             legacyAuth: false,
             name: server?.name,
-            password: password || '',
-            preferInstantMix: server.preferInstantMix,
+            password: '',
             preferRemoteUrl: server?.preferRemoteUrl || false,
             remoteUrl: server?.remoteUrl || '',
-            savePassword: server.savePassword,
-            type: server?.type,
             url: server?.url,
             username: server?.username,
         },
     });
-
-    const isSubsonic = form.values.type === ServerType.SUBSONIC;
-    const isNavidrome = form.values.type === ServerType.NAVIDROME;
 
     const handleSubmit = form.onSubmit(async (values) => {
         try {
@@ -76,11 +65,9 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
             const usernameChanged = values.username !== server.username;
             const passwordProvided = values.password && values.password.trim() !== '';
             const urlChanged = values.url !== server.url;
-            const typeChanged = values.type !== server.type;
 
-            // Skip authentication if username hasn't changed, password is empty, and URL/type haven't changed
-            const canSkipAuth =
-                !usernameChanged && !passwordProvided && !urlChanged && !typeChanged;
+            // Skip authentication if username hasn't changed, password is empty, and URL hasn't changed
+            const canSkipAuth = !usernameChanged && !passwordProvided && !urlChanged;
 
             let data: AuthenticationResponse | undefined;
             let serverItem: ServerListItemWithCredential;
@@ -98,7 +85,6 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     ...existingServer,
                     id: server.id,
                     name: values.name,
-                    type: values.type,
                     url: values.url,
                 };
             } else {
@@ -118,7 +104,7 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                         password: values.password,
                         username: values.username,
                     },
-                    values.type,
+                    ServerType.SUBSONIC,
                 );
 
                 if (!data) {
@@ -132,30 +118,14 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     id: server.id,
                     isAdmin: data.isAdmin,
                     name: values.name,
-                    type: values.type,
+                    type: ServerType.SUBSONIC,
                     url: values.url,
                     userId: data.userId,
                     username: data.username,
                 };
-
-                if (data.ndCredential !== undefined) {
-                    serverItem.ndCredential = data.ndCredential;
-                }
             }
 
             // Update optional fields
-            if (values.preferInstantMix !== undefined) {
-                serverItem.preferInstantMix = values.preferInstantMix;
-            }
-
-            if (values.enableAudiobooks !== undefined) {
-                serverItem.enableAudiobooks = values.enableAudiobooks;
-            }
-
-            if (values.savePassword !== undefined) {
-                serverItem.savePassword = values.savePassword;
-            }
-
             if (values.remoteUrl?.trim()) {
                 serverItem.remoteUrl = values.remoteUrl.trim().replace(/\/$/, '');
             } else {
@@ -180,31 +150,6 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
             toast.success({
                 message: t('form.updateServer.title'),
             });
-
-            // Handle password saving in local settings
-            if (localSettings) {
-                if (canSkipAuth) {
-                    // If we skipped auth, only update savePassword preference
-                    // Don't change the actual saved password
-                    if (!values.savePassword) {
-                        localSettings.passwordRemove(server.id);
-                    }
-                } else {
-                    // If we authenticated, update password if savePassword is enabled
-                    if (values.savePassword && passwordProvided) {
-                        const saved = await localSettings.passwordSet(values.password, server.id);
-                        if (!saved) {
-                            toast.error({
-                                message: t('form.addServer.error', {
-                                    context: 'savePassword',
-                                }),
-                            });
-                        }
-                    } else if (!values.savePassword) {
-                        localSettings.passwordRemove(server.id);
-                    }
-                }
-            }
 
             queryClient.removeQueries();
         } catch (err: any) {
@@ -273,52 +218,14 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     })}
                     {...form.getInputProps('password')}
                 />
-                {localSettings && isNavidrome && (
-                    <Checkbox
-                        label={t('form.addServer.input', {
-                            context: 'savePassword',
-                        })}
-                        {...form.getInputProps('savePassword', {
-                            type: 'checkbox',
-                        })}
-                    />
-                )}
-                {isSubsonic && (
-                    <Checkbox
-                        label={t('form.addServer.input', {
-                            context: 'legacyAuthentication',
-                        })}
-                        {...form.getInputProps('legacyAuth', {
-                            type: 'checkbox',
-                        })}
-                    />
-                )}
-                {form.values.type === ServerType.JELLYFIN && (
-                    <>
-                        <Checkbox
-                            description={t('form.addServer.input', {
-                                context: 'preferInstantMixDescription',
-                            })}
-                            label={t('form.addServer.input', {
-                                context: 'preferInstantMix',
-                            })}
-                            {...form.getInputProps('preferInstantMix', {
-                                type: 'checkbox',
-                            })}
-                        />
-                        <Checkbox
-                            description={t('form.addServer.input', {
-                                context: 'enableAudiobooksDescription',
-                            })}
-                            label={t('form.addServer.input', {
-                                context: 'enableAudiobooks',
-                            })}
-                            {...form.getInputProps('enableAudiobooks', {
-                                type: 'checkbox',
-                            })}
-                        />
-                    </>
-                )}
+                <Checkbox
+                    label={t('form.addServer.input', {
+                        context: 'legacyAuthentication',
+                    })}
+                    {...form.getInputProps('legacyAuth', {
+                        type: 'checkbox',
+                    })}
+                />
                 <Group justify="flex-end">
                     <ModalButton onClick={onCancel}>{t('common.cancel')}</ModalButton>
                     <ModalButton loading={isLoading} type="submit" variant="filled">

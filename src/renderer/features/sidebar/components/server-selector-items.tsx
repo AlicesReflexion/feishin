@@ -1,13 +1,10 @@
 import { closeAllModals, openModal } from '@mantine/modals';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import isElectron from 'is-electron';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { controller } from '/@/renderer/api/controller';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
-import JellyfinLogo from '/@/renderer/features/servers/assets/jellyfin.png';
-import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
 import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
@@ -19,14 +16,8 @@ import { hasFeature } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
-import {
-    ServerListItem,
-    ServerListItemWithCredential,
-    ServerType,
-} from '/@/shared/types/domain-types';
+import { ServerListItem, ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
 
 export const ServerSelectorItems = () => {
     const { t } = useTranslation();
@@ -48,26 +39,9 @@ export const ServerSelectorItems = () => {
         setMusicFolderId(undefined);
     };
 
-    const handleCredentialsModal = async (server: ServerListItem) => {
-        let password: null | string = null;
-
-        try {
-            if (localSettings && server.savePassword) {
-                password = await localSettings.passwordGet(server.id);
-            }
-        } catch (error) {
-            console.error(error);
-        }
-
+    const handleCredentialsModal = (server: ServerListItem) => {
         openModal({
-            children: (
-                <EditServerForm
-                    isUpdate
-                    onCancel={closeAllModals}
-                    password={password}
-                    server={server}
-                />
-            ),
+            children: <EditServerForm isUpdate onCancel={closeAllModals} server={server} />,
             size: 'sm',
             title: t('form.updateServer.title'),
         });
@@ -127,12 +101,9 @@ export const ServerSelectorItems = () => {
     };
 
     const handleLogout = async () => {
-        const serverId = currentServer.id;
-
         // Cancel in-flight requests before clearing credentials so they don't
         // retry/refetch with an empty token and surface auth error toasts.
         await queryClient.cancelQueries();
-        localSettings?.passwordRemove(serverId);
         logout();
 
         // Defer cache clear until after authenticated routes unmount.
@@ -162,25 +133,15 @@ export const ServerSelectorItems = () => {
         <>
             <DropdownMenu.Label>{t('page.appMenu.selectServer')}</DropdownMenu.Label>
             {Object.values(serverList).map((server) => {
-                const isNavidromeExpired =
-                    server.type === ServerType.NAVIDROME && !server.ndCredential;
-                const isJellyfinExpired = server.type === ServerType.JELLYFIN && !server.credential;
-                const isSubsonicExpired = server.type === ServerType.SUBSONIC && !server.credential;
-                const isSessionExpired =
-                    isNavidromeExpired || isJellyfinExpired || isSubsonicExpired;
-
-                const logo =
-                    server.type === ServerType.NAVIDROME
-                        ? NavidromeLogo
-                        : server.type === ServerType.JELLYFIN
-                          ? JellyfinLogo
-                          : OpenSubsonicLogo;
+                const isSessionExpired = !server.credential;
 
                 return (
                     <DropdownMenu.Item
                         isSelected={currentServer?.id === server.id && !isSessionExpired}
                         key={`server-${server.id}`}
-                        leftSection={<img src={logo} style={{ height: '1rem', width: '1rem' }} />}
+                        leftSection={
+                            <img src={OpenSubsonicLogo} style={{ height: '1rem', width: '1rem' }} />
+                        }
                         onClick={() => {
                             if (isSessionExpired) {
                                 handleCredentialsModal(server);

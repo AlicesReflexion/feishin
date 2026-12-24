@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './server-selector.module.css';
 
-import JellyfinLogo from '/@/renderer/features/servers/assets/jellyfin.png';
-import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
@@ -18,7 +16,6 @@ import { Icon } from '/@/shared/components/icon/icon';
 import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
-import { ServerType } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
 export const ServerSelector = () => {
@@ -69,20 +66,13 @@ export const ServerSelector = () => {
             ? [t('common.scanningLibrary'), ...scanProgressParts].filter(Boolean).join(' · ')
             : null;
 
-    const logo =
-        currentServer.type === ServerType.NAVIDROME
-            ? NavidromeLogo
-            : currentServer.type === ServerType.JELLYFIN
-              ? JellyfinLogo
-              : OpenSubsonicLogo;
-
     return (
         <DropdownMenu offset={0} position="right-start" withinPortal={false}>
             <DropdownMenu.Target>
                 <div className={styles.popoverTarget}>
                     <Box className={styles.buttonContainer}>
                         <Group className={styles.buttonGroup} gap="sm">
-                            <img className={styles.logo} src={logo} />
+                            <img className={styles.logo} src={OpenSubsonicLogo} />
                             <Stack className={styles.buttonStack} gap={2}>
                                 <Text fw={600} size="sm" truncate>
                                     {currentServer.name}

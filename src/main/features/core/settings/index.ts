@@ -7,7 +7,6 @@ import {
     ipcMain,
     nativeTheme,
     OpenDialogOptions,
-    safeStorage,
     shell,
 } from 'electron';
 import { promises as fs, watch as fsWatch } from 'fs';
@@ -121,6 +120,9 @@ export const store = new JsonStore({
     logger: log,
 });
 
+// Only Navidrome servers could save their password here, and those are no longer supported
+if (store.get('server')) store.delete('server');
+
 ipcMain.handle('settings-get', (_event, data: { property: string }) => {
     return store.get(`${data.property}`);
 });
@@ -139,49 +141,6 @@ ipcMain.handle('settings-set-sync', (__event, data: { property: string; value: a
     } else {
         store.set(data.property, data.value);
     }
-});
-
-ipcMain.handle('password-get', (_event, server: string): null | string => {
-    if (safeStorage.isEncryptionAvailable()) {
-        const servers = store.get('server') as Record<string, string> | undefined;
-
-        if (!servers) {
-            return null;
-        }
-
-        const encrypted = servers[server];
-        if (!encrypted) return null;
-
-        const decrypted = safeStorage.decryptString(Buffer.from(encrypted, 'hex'));
-        return decrypted;
-    }
-
-    log.warn('Password encryption unavailable', { serverId: server });
-    return null;
-});
-
-ipcMain.on('password-remove', (_event, server: string) => {
-    const passwords = store.get('server', {}) as Record<string, string>;
-    if (server in passwords) {
-        delete passwords[server];
-    }
-    store.set({ server: passwords });
-    log.info('Password removed', { serverId: server });
-});
-
-ipcMain.handle('password-set', (_event, password: string, server: string) => {
-    if (safeStorage.isEncryptionAvailable()) {
-        const encrypted = safeStorage.encryptString(password);
-        const passwords = store.get('server', {}) as Record<string, string>;
-        passwords[server] = encrypted.toString('hex');
-        store.set({ server: passwords });
-
-        log.info('Password saved', { serverId: server });
-        return true;
-    }
-
-    log.warn('Password encryption unavailable', { serverId: server });
-    return false;
 });
 
 ipcMain.on('theme-set', (_event, theme: TitleTheme) => {
