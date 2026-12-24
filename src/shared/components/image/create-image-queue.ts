@@ -95,7 +95,8 @@ export function createImageQueue(load: LoadImage) {
 
     const isWanted = ({ listeners }: Waiting) => [...listeners].some(({ isActive }) => isActive());
 
-    const isAhead = ({ listeners }: Waiting) => [...listeners].every(({ isAhead }) => isAhead);
+    const isOnScreen = ({ listeners }: Waiting) =>
+        [...listeners].some(({ isActive, isAhead }) => !isAhead && isActive());
 
     // Starts whatever may start now. Call it when pages have moved to the front or the back.
     const update = () => {
@@ -104,15 +105,17 @@ export function createImageQueue(load: LoadImage) {
         const now = Date.now();
         const isPassing = isScrolling();
         const scrollEnd = scrolledAt + SCROLL_END_MS;
-        const queue = [...waiting.values()];
+        const queue = [...waiting.values()].filter(
+            (entry) => hasRoom(entry.server) && isWanted(entry),
+        );
         // In a scroll, the ones that came last stay on screen the longest
         if (isPassing) queue.reverse();
-        queue.sort((a, b) => Number(isAhead(a)) - Number(isAhead(b)));
+        const ahead = new Set(queue.filter((entry) => !isOnScreen(entry)));
+        queue.sort((a, b) => Number(ahead.has(a)) - Number(ahead.has(b)));
         let wait = Infinity;
         for (const entry of queue) {
             if (!hasRoom(entry.server)) continue;
-            if (!isWanted(entry)) continue;
-            const startsAt = isAhead(entry) ? scrollEnd : entry.since + DWELL_MS;
+            const startsAt = ahead.has(entry) ? scrollEnd : entry.since + DWELL_MS;
             const left = isPassing ? startsAt - now : 0;
             if (left > 0) wait = Math.min(wait, left, scrollEnd - now);
             else start(entry);
@@ -122,9 +125,10 @@ export function createImageQueue(load: LoadImage) {
 
     return {
         // Whether images are on their way or about to be, not counting the ones that take too long
+        // or wait ahead of time
         isBusy: () =>
             [...servers.values()].some(({ late, loading }) => loading > late) ||
-            [...waiting.values()].some((entry) => hasRoom(entry.server) && isWanted(entry)),
+            [...waiting.values()].some((entry) => hasRoom(entry.server) && isOnScreen(entry)),
         isLoaded: (url: string) => loaded.has(url),
         isScrolling,
         onScroll: () => {

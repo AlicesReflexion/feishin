@@ -146,6 +146,24 @@ test('a cover asked for ahead of time waits for the end of a scroll', () => {
     assert.equal(queue.isBusy(), false);
 });
 
+test('a cover that only a page in the back shows still counts as ahead of time', () => {
+    const { add, queue, shown, tick } = setup();
+    add('same', 'pi', () => false);
+    add('same', 'pi', undefined, true);
+    add(0);
+    queue.onScroll();
+    tick(149);
+    assert.deepEqual(shown, []);
+    tick(1);
+    assert.deepEqual(shown, [0, 'same', 'same']);
+});
+
+test('a cover that waits ahead of time does not make it busy', () => {
+    const { add, queue } = setup();
+    add('ahead', 'pi', undefined, true);
+    assert.equal(queue.isBusy(), false);
+});
+
 test('it is busy until everything has loaded or takes too long', () => {
     const { add, finish, queue, tick } = setup();
     assert.equal(queue.isBusy(), false);

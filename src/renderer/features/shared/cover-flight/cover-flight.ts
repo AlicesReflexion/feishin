@@ -49,6 +49,7 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
     if (link === hovered && !isPressed) return;
     hovered = link;
     cancelHover?.();
+    cancelHover = undefined;
     if (!link) return;
     const load = () => {
         // Answers would arrive in the middle of the motion
@@ -72,6 +73,7 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
 export function expectNothing() {
     hovered = undefined;
     cancelHover?.();
+    cancelHover = undefined;
 }
 
 // Ref for the cover on the album page. PageStack may be rebuilding one in the background.
