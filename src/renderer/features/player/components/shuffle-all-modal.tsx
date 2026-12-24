@@ -254,9 +254,12 @@ const randomFetchQuery = (args: { query: RandomSongListQuery; serverId: string }
 };
 
 const shuffleAlbumListQuery = (args: { query: AlbumListQuery; serverId: string }) => {
-    return albumQueries.list({
-        query: args.query,
-        serverId: args.serverId,
+    return queryOptions({
+        ...albumQueries.list({
+            query: args.query,
+            serverId: args.serverId,
+        }),
+        queryKey: queryKeys.player.fetch({ type: 'shuffleAlbums' }),
     });
 };
 

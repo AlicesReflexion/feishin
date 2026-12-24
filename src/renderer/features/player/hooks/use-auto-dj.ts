@@ -62,7 +62,7 @@ export const useAutoDJ = () => {
                     return;
                 }
 
-                // Without a network they would wait, and then all add their songs at once
+                // The one before this would add songs too
                 void queryClient.cancelQueries({
                     queryKey: queryKeys.player.fetch({ clickedAt: lastRun.current }),
                 });
@@ -86,8 +86,8 @@ export const useAutoDJ = () => {
                     const hasMusicFolder = server?.musicFolderId && server.musicFolderId.length > 0;
                     const musicFolderId =
                         hasMusicFolder && server?.musicFolderId ? server.musicFolderId : undefined;
-                    // Similar songs cannot be limited to a music folder, and only the server knows them
-                    const trySimilarSongs = !hasMusicFolder && navigator.onLine;
+                    // Similar songs cannot be limited to a music folder
+                    const trySimilarSongs = !hasMusicFolder;
 
                     const runnerDepsBase = {
                         allowDuplicates: settings.allowDuplicates,
@@ -127,7 +127,7 @@ export const useAutoDJ = () => {
                                 LibraryItem.ALBUM,
                                 Play.LAST,
                                 // It can also be gone once these are loaded
-                                { clickedAt, filter: () => !isGone() },
+                                { clickedAt, filter: () => !isGone(), isAutoDj: true },
                             );
 
                             eventEmitter.emit('AUTODJ_QUEUE_ADDED', {

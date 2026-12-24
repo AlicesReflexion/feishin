@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
-import { ignoreFailure } from '/@/renderer/features/player/auto-dj/auto-dj-songs';
+import { orNone } from '/@/renderer/features/player/auto-dj/auto-dj-songs';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { AUTO_DJ_STRATEGY, type AutoDJStrategy } from '/@/renderer/store/settings.store';
 import { shuffle } from '/@/renderer/utils/shuffle';
@@ -85,8 +85,8 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
     const remainingCount = () => args.itemCount - selectedAlbumIds.length;
 
     if (args.trySimilarSongs && args.currentSong?.id) {
-        const similarSongsFromSimilarApi = await args.queryClient
-            .fetchQuery({
+        const similarSongsFromSimilarApi = await orNone(
+            args.queryClient.fetchQuery({
                 ...songsQueries.similar({
                     query: {
                         count: args.itemCount * 4,
@@ -98,8 +98,9 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
                     ...args.run,
                     similarSongAlbumDj: args.currentSong.id,
                 }),
-            })
-            .catch(ignoreFailure);
+                retry: false,
+            }),
+        );
 
         const similarSlotsToFill = remainingCount();
         const shuffledSimilarAlbumIds = shuffle(

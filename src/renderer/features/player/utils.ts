@@ -17,8 +17,8 @@ import {
     SortOrder,
 } from '/@/shared/types/domain-types';
 
-// The play buttons wait for these, so they don't go on until the server is back
-const RETRY = 1;
+// The play buttons wait for these, so they don't go on until the server or the network is back
+const QUEUE_OPTIONS = { networkMode: 'always', retry: 1 } as const;
 
 export const getPlaylistSongsById = async (args: {
     id: string;
@@ -37,14 +37,14 @@ export const getPlaylistSongsById = async (args: {
         });
 
     // The page of the playlist goes on until the server is back, so don't wait for that one
-    const isLoading = queryClient.getQueryState(queryKey)?.fetchStatus === 'fetching';
+    const isLoading = (queryClient.getQueryState(queryKey)?.fetchStatus ?? 'idle') !== 'idle';
     const res = isLoading
         ? await request(args.signal)
         : await queryClient.fetchQuery({
               gcTime: 1000 * 60,
               queryFn: ({ signal }) => request(signal),
               queryKey,
-              retry: RETRY,
+              ...QUEUE_OPTIONS,
               staleTime: 1000 * 60,
           });
 
@@ -89,7 +89,7 @@ export const getAlbumSongsById = async (args: {
                 query: queryFilter,
             }),
         queryKey,
-        retry: RETRY,
+        ...QUEUE_OPTIONS,
         staleTime: 1000 * 60,
     });
 
@@ -134,7 +134,7 @@ export const getGenreSongsById = async (args: {
                     query: queryFilter,
                 }),
             queryKey,
-            retry: RETRY,
+            ...QUEUE_OPTIONS,
             staleTime: 1000 * 60,
         });
 
@@ -177,7 +177,7 @@ export const getAlbumArtistSongsById = async (args: {
                 query: queryFilter,
             }),
         queryKey,
-        retry: RETRY,
+        ...QUEUE_OPTIONS,
         staleTime: 1000 * 60,
     });
 
@@ -276,7 +276,7 @@ export const getSongsByFolder = async (args: {
                 serverId,
             }),
             gcTime: 0,
-            retry: RETRY,
+            ...QUEUE_OPTIONS,
             staleTime: 0,
         });
 

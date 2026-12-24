@@ -1,6 +1,5 @@
 import type { Query, QueryKey } from '@tanstack/react-query';
 
-import { queryKeys } from '/@/renderer/api/query-keys';
 import { ChangeName } from '/@/renderer/api/subsonic/library/library-sync';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { queryClient } from '/@/renderer/lib/react-query';
@@ -57,8 +56,6 @@ export const allowOffline = (serverId: string) => {
     for (const resource of RESOURCES) {
         queryClient.setQueryDefaults([serverId, resource], { networkMode: 'offlineFirst' });
     }
-    // Collects songs for the player from those
-    queryClient.setQueryDefaults(queryKeys.player.fetch(), { networkMode: 'offlineFirst' });
     // Stars, ratings and plays wait in the queue, not in the page
     for (const key of ['set-favorite', 'set-rating', 'scrobble']) {
         queryClient.setMutationDefaults([key], { networkMode: 'offlineFirst' });

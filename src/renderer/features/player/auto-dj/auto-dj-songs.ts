@@ -39,11 +39,19 @@ export const runAutoDjSongs = async (args: AutoDjSongCollectArgs): Promise<Song[
     }
 };
 
-// There are other ways to find songs, also without the server. Unless the queue is gone.
-export const ignoreFailure = (error: unknown): Song[] => {
-    if (error instanceof CancelledError) throw error;
-    return [];
-};
+const SIMILAR_TIMEOUT_MS = 10_000;
+
+// Only the server knows similar songs. Without it, there are other ways to find some, and it can
+// take a while until it is clear that it is gone.
+export const orNone = (similarSongs: Promise<Song[]>) =>
+    Promise.race([
+        similarSongs.catch((error): Song[] => {
+            // The queue is gone
+            if (error instanceof CancelledError) throw error;
+            return [];
+        }),
+        new Promise<Song[]>((resolve) => setTimeout(() => resolve([]), SIMILAR_TIMEOUT_MS)),
+    ]);
 
 const isSongAvailable = (
     song: Song,
@@ -85,8 +93,8 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
     const remainingCount = () => args.itemCount - selected.length;
 
     if (args.trySimilarSongs) {
-        const similarSongs = await args.queryClient
-            .fetchQuery({
+        const similarSongs = await orNone(
+            args.queryClient.fetchQuery({
                 ...songsQueries.similar({
                     query: {
                         count: args.itemCount,
@@ -98,8 +106,9 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                     ...args.run,
                     similarSongs: args.currentSong?.id,
                 }),
-            })
-            .catch(ignoreFailure);
+                retry: false,
+            }),
+        );
 
         const slotsToFill = remainingCount();
         const shuffledSimilarSongs = shuffleInPlace(

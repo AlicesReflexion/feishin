@@ -40,8 +40,8 @@ export const queryClient = new QueryClient({
 });
 
 // Songs for the queue are only asked for once. The play buttons are off while they are loading, so
-// that can't go on until the server is back.
-queryClient.setQueryDefaults(['player'], { gcTime: 0, retry: 1 });
+// that can't go on until the server or the network is back.
+queryClient.setQueryDefaults(['player'], { gcTime: 0, networkMode: 'always', retry: 1 });
 
 export type InfiniteQueryHookArgs<T> = {
     options?: UseInfiniteQueryOptions;

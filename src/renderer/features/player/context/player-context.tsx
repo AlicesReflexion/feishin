@@ -164,13 +164,6 @@ const getRootQueryKey = (itemType: LibraryItem, serverId: string) => {
     }
 };
 
-// The copy of the library doesn't have them. Without a network they are paused, so the play buttons
-// still work.
-const getNetworkMode = (itemType: LibraryItem) =>
-    itemType === LibraryItem.FOLDER || itemType === LibraryItem.PLAYLIST
-        ? { networkMode: 'online' as const }
-        : {};
-
 const isReplaceQueueType = (type: AddToQueueType): boolean => {
     if (typeof type === 'object') return false;
     return type === Play.NOW || type === Play.SHUFFLE;
@@ -178,7 +171,6 @@ const isReplaceQueueType = (type: AddToQueueType): boolean => {
 
 // For songs that only the server can pick, like those of a radio
 export const getRemoteOptions = (clickedAt: number, type?: string) => ({
-    networkMode: 'online' as const,
     queryKey: queryKeys.player.fetch({ clickedAt, type }),
     staleTime: 0,
 });
@@ -413,7 +405,10 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             const clickedAt = options?.clickedAt ?? performance.now();
             if (clickedAt < replacedAt.current) return;
 
-            const hideProgress = showProgress(fetchId, itemType, serverId);
+            const isAutoDj = options?.isAutoDj;
+            const hideProgress = isAutoDj
+                ? () => undefined
+                : showProgress(fetchId, itemType, serverId);
 
             try {
                 logger.debug('Added to queue by fetch', { ids: id, itemType, serverId, type });
@@ -428,8 +423,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         });
                     },
                     // Not the songs of another click that still waits
-                    queryKey: queryKeys.player.fetch({ clickedAt, fetchId }),
-                    ...getNetworkMode(itemType),
+                    queryKey: queryKeys.player.fetch({ clickedAt, fetchId, isAutoDj }),
                     // What it asks for does that
                     retry: false,
                     staleTime: 0,
@@ -491,6 +485,11 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 }
             } catch (err: any) {
                 if (instanceOfCancellationError(err)) {
+                    return;
+                }
+
+                if (isAutoDj) {
+                    logger.error('Failed to load songs for auto DJ', { error: err.message });
                     return;
                 }
 
@@ -563,7 +562,6 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         query: { ...fetchQuery },
                         serverId,
                     }),
-                    ...getNetworkMode(itemType),
                     gcTime: 0,
                     queryKey: queryKeys.player.fetch({ clickedAt, fetchId }),
                     staleTime: 0,
@@ -596,7 +594,6 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                             query: pageQuery,
                             serverId,
                         }),
-                        ...getNetworkMode(itemType),
                         gcTime: 0,
                         queryKey: queryKeys.player.fetch({ clickedAt, fetchId, startIndex }),
                         staleTime: 0,
