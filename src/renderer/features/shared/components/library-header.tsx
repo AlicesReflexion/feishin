@@ -228,7 +228,7 @@ export const LibraryHeader = forwardRef(
                         )}
                     </div>
                 )}
-                {title && (
+                {(title || children) && (
                     <div className={styles.metadataSection}>
                         {item.children ? (
                             <div className={styles.itemType}>{item.children}</div>
@@ -252,7 +252,8 @@ export const LibraryHeader = forwardRef(
                                 fontSize: calculateTitleSize(title),
                             }}
                         >
-                            {title}
+                            {/* Hold the line while the name loads */}
+                            {title || '\u00a0'}
                         </h1>
                         {children}
                     </div>

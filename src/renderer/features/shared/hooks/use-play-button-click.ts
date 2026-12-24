@@ -74,9 +74,19 @@ export const usePlayButtonClick = ({
     const handleMouseDown = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
             e.stopPropagation();
+            if (isDisabled) return;
             longPressHandlers.onMouseDown?.(e);
         },
-        [longPressHandlers],
+        [isDisabled, longPressHandlers],
+    );
+
+    // Disabled buttons still get touch events, and a press must not start before it is enabled
+    const handleTouchStart = useCallback(
+        (e: React.TouchEvent) => {
+            if (isDisabled) return;
+            longPressHandlers.onTouchStart?.(e);
+        },
+        [isDisabled, longPressHandlers],
     );
 
     const handleClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
@@ -92,16 +102,16 @@ export const usePlayButtonClick = ({
             onMouseUp: longPressHandlers.onMouseUp,
             onTouchCancel: longPressHandlers.onTouchCancel,
             onTouchEnd: longPressHandlers.onTouchEnd,
-            onTouchStart: longPressHandlers.onTouchStart,
+            onTouchStart: handleTouchStart,
         }),
         [
             handleClick,
             handleMouseDown,
+            handleTouchStart,
             longPressHandlers.onMouseLeave,
             longPressHandlers.onMouseUp,
             longPressHandlers.onTouchCancel,
             longPressHandlers.onTouchEnd,
-            longPressHandlers.onTouchStart,
         ],
     );
 
