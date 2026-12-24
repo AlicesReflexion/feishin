@@ -129,7 +129,7 @@ const toSong = (data: LibraryData, row: SongRow) => {
         id: row.id,
         isDir: false,
         parent: row.albumId,
-        path: `${album.path}/${row.filename}`,
+        path: album.path === '.' ? row.filename : `${album.path}/${row.filename}`,
         playCount: Math.ceil(user?.playCount ?? 0),
         replayGain:
             row.trackGain === null && row.albumGain === null
@@ -240,10 +240,10 @@ const albumArtists = (data: LibraryData, folder: string) =>
             }
         }
         return sorted(
-            [...data.tables.artists.values()].flatMap((artist) => {
-                const albumCount = counts.get(artist.id);
-                return albumCount ? { ...artist, albumCount } : [];
-            }),
+            [...counts].map(([id, albumCount]) => ({
+                ...getComplete(data.tables.artists, id),
+                albumCount,
+            })),
             (a, b) => compare(artistOrder(a), artistOrder(b)),
             (a, b) => compare(a.name.toLowerCase(), b.name.toLowerCase()),
         );
@@ -403,7 +403,7 @@ const searchLibrary = (data: LibraryData, params: LibraryParams) => {
                     );
                     return search(searchable, words);
                 },
-                query,
+                words.join(' '),
             );
         return getPage(words.length ? matches() : rows(), params[`${kind}Offset`], count);
     };
@@ -530,7 +530,7 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         getRandomSongs: (data, { fromYear, genre, musicFolderId, size, toYear }) => {
             const [from, to] = [fromYear, toYear].map((year) => year && Number(year[0]));
             const songs = allSongs(data, musicFolderId?.[0]).filter((song) => {
-                const year = data.tables.albums.get(song.albumId)?.year ?? 0;
+                const year = getComplete(data.tables.albums, song.albumId).year ?? 0;
                 return (
                     (from === undefined || year >= from) &&
                     (to === undefined || year <= to) &&

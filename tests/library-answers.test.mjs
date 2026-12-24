@@ -233,6 +233,19 @@ test('the server answers what has only arrived in part', () => {
     assert.equal(ask(data, 'getRandomSongs', { musicFolderId: 0, size: 1 }), null);
     assert.notEqual(ask(data, 'search3', { query: 'may' }), null);
     assert.equal(ask(data, 'getSong', { id: 'tr-2' }).body.song.album, 'Älg');
+    data.apply({
+        more: false,
+        revision: '3',
+        tables: { albums: albums({ artists: ['ar-30'], id: 'al-30', name: 'Lost', path: '.' }) },
+    });
+    assert.equal(ask(data, 'getArtists'), null);
+    data.apply({
+        more: false,
+        revision: '4',
+        tables: { artists: artists({ id: 'ar-30', name: 'Stranger' }) },
+    });
+    assert.notEqual(ask(data, 'getArtists'), null);
+    assert.equal(ask(data, 'getSong', { id: 'tr-30' }).body.song.path, 'song.flac');
 });
 
 test('artists have the albums they only appear on, but are not listed for those', () => {
