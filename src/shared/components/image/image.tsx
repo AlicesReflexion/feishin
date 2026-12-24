@@ -86,9 +86,7 @@ export function BaseImage({
         () => imageRequest ?? (src ? { cacheKey: src, url: src } : undefined),
         [imageRequest, src],
     );
-    const isInSessionCache = Boolean(
-        rawImageRequest?.cacheKey && imageQueue.isLoaded(rawImageRequest.cacheKey),
-    );
+    const isInSessionCache = !!rawImageRequest && imageQueue.isLoaded(rawImageRequest.url);
     const [debouncedImageRequest] = useDebouncedValue(rawImageRequest, 100, {
         waitForInitial: true,
     });
@@ -110,7 +108,7 @@ export function BaseImage({
     const isQueued =
         fetchPriority !== 'high' &&
         !!effectiveImageRequest &&
-        !imageQueue.isLoaded(effectiveImageRequest.cacheKey) &&
+        !imageQueue.isLoaded(effectiveImageRequest.url) &&
         /^https?:/.test(effectiveImageRequest.url);
     const containerRef = useRef<HTMLDivElement>(null);
     const [startedUrl, setStartedUrl] = useState<string>();
@@ -118,7 +116,7 @@ export function BaseImage({
 
     useEffect(() => {
         if (!shouldLoadImage || isStarted || !effectiveImageRequest) return undefined;
-        return imageQueue.request(effectiveImageRequest, {
+        return imageQueue.request(effectiveImageRequest.url, {
             // PageStack makes every page inert except the current one
             isActive: () =>
                 !!containerRef.current?.isConnected && !containerRef.current.closest('[inert]'),
@@ -139,8 +137,8 @@ export function BaseImage({
         shouldLoadImage && isStarted && !isDirectError ? effectiveImageRequest?.url : undefined;
 
     const handleLoad: ImgHTMLAttributes<HTMLImageElement>['onLoad'] = (event) => {
-        if (effectiveImageRequest?.cacheKey) {
-            imageQueue.remember(effectiveImageRequest.cacheKey);
+        if (effectiveImageRequest) {
+            imageQueue.remember(effectiveImageRequest.url);
             setHasLoadedInInstance(true);
             setDirectErrorUrl(null);
         }

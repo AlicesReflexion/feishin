@@ -41,7 +41,11 @@ app.page.on('Network.requestServedFromCache', ({ requestId }) => {
 });
 app.page.on('Network.responseReceived', note('answered'));
 app.page.on('Network.loadingFinished', note('done'));
-app.page.on('Network.loadingFailed', note('failed'));
+app.page.on('Network.loadingFailed', (event) => {
+    note('failed')(event);
+    const request = requests.get(event.requestId);
+    if (request) request.canceled = event.canceled;
+});
 
 const ms = (seconds) => Math.round(seconds * 1000);
 const counts = (list) => {
@@ -51,7 +55,7 @@ const counts = (list) => {
 };
 const fromServer = () => [...requests.values()].filter(({ cached }) => !cached);
 // Cancelled before an answer. The server may have worked on these or never seen them.
-const isUnsure = ({ failed, sent }) => failed && !sent;
+const isUnsure = ({ canceled, sent }) => canceled && !sent;
 
 // Covers on screen that are still on their way. One that failed or does not exist has neither an
 // image nor a place in line.
@@ -120,6 +124,7 @@ try {
     const all = fromServer();
     result.total = counts(all);
     result.cancelledEarly = counts(all.filter(isUnsure));
+    result.failed = counts(all.filter(({ canceled, failed }) => failed && !canceled));
     result.megabytes = Number(
         (all.reduce((sum, { bytes = 0 }) => sum + bytes, 0) / 1e6).toFixed(1),
     );

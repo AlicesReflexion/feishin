@@ -12,20 +12,18 @@ const setup = () => {
     const url = (n, host = 'pi') => `http://${host}/cover?id=${n}`;
     return {
         add: (n, host, isActive = () => true) =>
-            queue.request(
-                { cacheKey: `key-${n}`, url: url(n, host) },
-                { isActive, onStart: () => shown.push(n) },
-            ),
+            queue.request(url(n, host), { isActive, onStart: () => shown.push(n) }),
         finish: (n, isLoaded = true, host = 'pi') => loads.get(url(n, host))(isLoaded),
         loads,
         queue,
         shown,
         tick: (ms) => mock.timers.tick(ms),
+        url,
     };
 };
 
 test('four covers load at a time, in the order they came on screen', () => {
-    const { add, finish, queue, shown, tick } = setup();
+    const { add, finish, queue, shown, tick, url } = setup();
     for (let n = 0; n < 7; n++) add(n);
     tick(0);
     assert.deepEqual(shown, [0, 1, 2, 3]);
@@ -33,8 +31,8 @@ test('four covers load at a time, in the order they came on screen', () => {
     assert.deepEqual(shown, [0, 1, 2, 3, 4]);
     finish(0, false);
     assert.deepEqual(shown, [0, 1, 2, 3, 4, 5]);
-    assert.equal(queue.isLoaded('key-2'), true);
-    assert.equal(queue.isLoaded('key-0'), false);
+    assert.equal(queue.isLoaded(url(2)), true);
+    assert.equal(queue.isLoaded(url(0)), false);
 });
 
 test('covers that only pass by during a scroll are never asked for', () => {
@@ -80,17 +78,17 @@ test('a cover that left keeps its turn until the server is done with it', () => 
 
 test('the same cover in two places loads once, and leaving one place keeps the other', () => {
     const { loads, queue, shown, tick } = setup();
-    const request = { cacheKey: 'same', url: 'http://pi/same' };
+    const same = 'http://pi/same';
     const listen = (name) => ({ isActive: () => true, onStart: () => shown.push(name) });
-    const leave = queue.request(request, listen('a'));
-    queue.request(request, listen('b'));
+    const leave = queue.request(same, listen('a'));
+    queue.request(same, listen('b'));
     leave();
     tick(0);
-    queue.request(request, listen('c'));
+    queue.request(same, listen('c'));
     assert.deepEqual(shown, ['b', 'c']);
-    loads.get(request.url)(true);
+    loads.get(same)(true);
     // Not on screen when the first one finished, but there before the queue looked again
-    queue.request(request, listen('d'));
+    queue.request(same, listen('d'));
     assert.deepEqual(shown, ['b', 'c', 'd']);
     assert.equal(loads.size, 1);
 });

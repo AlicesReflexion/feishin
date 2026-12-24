@@ -268,6 +268,8 @@ export function createFlight(options: FlightOptions): Flight {
             const isReady = await Promise.race([decoded, sleep(STILL_WAIT_MS)]);
             if (isStale()) return;
             if (!isReady) {
+                // It was hidden below a video that has no place here
+                showStill(true);
                 const remove = keepStill(still, goal);
                 void decoded?.then((isDecoded) => isDecoded && remove());
             }
@@ -538,9 +540,12 @@ export async function loadSharpStill(artwork: HTMLElement) {
     const image = artwork.querySelector('img');
     const small = image?.src ?? waiting.dataset.waitingFor;
     if (!small || artwork.querySelector('[data-playing]')) return undefined;
-    const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
     // Without a size the server sends the original
-    const url = small.replace(/&size=\d+/, size ? `&size=${size}` : '');
+    const original = small.replace(/&size=\d+/, '');
+    if (image && small === original) return undefined;
+    const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
+    const isSized = !!size && small.includes('/rest/getCoverArt');
+    const url = isSized ? `${original}&size=${size}` : original;
     if (url === small && image) return undefined;
     // Asked for when the pointer comes near, and again when it goes down
     if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };

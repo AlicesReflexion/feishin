@@ -1,5 +1,3 @@
-import type { ImageRequest } from '/@/shared/types/domain-types';
-
 // Decides when a cover may be asked for. The browser opens six connections to a server and a small
 // server finishes every cover it has started, so covers nobody stops at would hold up the lists,
 // the albums and the covers that are looked at.
@@ -34,12 +32,13 @@ interface Server {
 
 interface Waiting {
     listeners: Set<ImageListener>;
-    request: ImageRequest;
     server: Server;
     since: number;
+    url: string;
 }
 
 export function createImageQueue(load: LoadImage) {
+    // By URL, as the browser has to fetch a cover again once its URL has changed
     const loaded = new Set<string>();
     // By URL, in the order they came on screen
     const waiting = new Map<string, Waiting>();
@@ -49,9 +48,9 @@ export function createImageQueue(load: LoadImage) {
     let scrolledAt = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const remember = (cacheKey: string) => {
-        loaded.delete(cacheKey);
-        loaded.add(cacheKey);
+    const remember = (url: string) => {
+        loaded.delete(url);
+        loaded.add(url);
         if (loaded.size > MAX_LOADED) loaded.delete(loaded.values().next().value as string);
     };
 
@@ -62,8 +61,7 @@ export function createImageQueue(load: LoadImage) {
         return server;
     };
 
-    const start = ({ listeners, request, server }: Waiting) => {
-        const { cacheKey, url } = request;
+    const start = ({ listeners, server, url }: Waiting) => {
         waiting.delete(url);
         loading.add(url);
         server.loading++;
@@ -75,7 +73,7 @@ export function createImageQueue(load: LoadImage) {
         }, PATIENCE_MS);
         load(url, (isLoaded) => {
             clearTimeout(patience);
-            if (isLoaded) remember(cacheKey);
+            if (isLoaded) remember(url);
             if (isLate) server.late--;
             loading.delete(url);
             server.loading--;
@@ -107,24 +105,23 @@ export function createImageQueue(load: LoadImage) {
     };
 
     return {
-        isLoaded: (cacheKey: string) => loaded.has(cacheKey),
+        isLoaded: (url: string) => loaded.has(url),
         onScroll: () => {
             scrolledAt = Date.now();
         },
         remember,
         // Puts an image in line. Returns a function that takes it out again. An image that has
         // started is loaded to its end, as the server would do so anyway.
-        request: (request: ImageRequest, listener: ImageListener) => {
-            const { cacheKey, url } = request;
-            if (loading.has(url) || loaded.has(cacheKey)) {
+        request: (url: string, listener: ImageListener) => {
+            if (loading.has(url) || loaded.has(url)) {
                 listener.onStart();
                 return () => undefined;
             }
             const entry = waiting.get(url) ?? {
                 listeners: new Set(),
-                request,
                 server: getServer(url),
                 since: Date.now(),
+                url,
             };
             waiting.set(url, entry);
             entry.listeners.add(listener);
