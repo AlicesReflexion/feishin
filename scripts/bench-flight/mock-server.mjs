@@ -401,11 +401,14 @@ export async function startMockServer() {
                 if (state.latency) {
                     await new Promise((resolve) => setTimeout(resolve, state.latency));
                 }
-                if (message.type === 'subscribe') {
-                    client.send(
-                        JSON.stringify({ more: false, revision: message.since, type: 'changes' }),
-                    );
-                }
+                // Remembers nobody's stars, but confirms them
+                client.send(
+                    JSON.stringify(
+                        message.type === 'subscribe'
+                            ? { more: false, revision: message.since, type: 'changes' }
+                            : { id: message.id, type: 'done' },
+                    ),
+                );
             });
         });
     });

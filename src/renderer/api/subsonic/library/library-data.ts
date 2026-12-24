@@ -112,6 +112,11 @@ const TABLE_NAMES: TableName[] = [
     'userSongs',
 ];
 
+const USER_TABLES: Record<string, 'userAlbums' | 'userArtists' | undefined> = {
+    al: 'userAlbums',
+    ar: 'userArtists',
+};
+
 const toRows = (columns: Columns) => {
     const names = Object.keys(columns);
     return columns.id.map((_, i) => {
@@ -162,6 +167,17 @@ export class LibraryData {
         for (const name of changed) this.versions[name]++;
         this.revision = revision;
         return changed;
+    }
+
+    // Stars and ratings show before the server has them. It only sends the row again with both.
+    setUser(item: string, change: Partial<UserRow>) {
+        const name = USER_TABLES[item.split('-')[0]] ?? 'userSongs';
+        const table = this.tables[name] as Map<string, UserRow>;
+        const empty = { id: item, rating: 0, starred: null };
+        const plays = { playCount: 0, playDuration: 0, played: null };
+        const row = table.get(item) ?? (name === 'userSongs' ? { ...empty, ...plays } : empty);
+        table.set(item, { ...row, ...change });
+        this.versions[name]++;
     }
 
     toFile(): LibraryFile {

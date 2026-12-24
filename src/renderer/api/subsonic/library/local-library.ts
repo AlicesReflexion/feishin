@@ -4,6 +4,7 @@ import type {
     ToWorker,
 } from '/@/renderer/api/subsonic/library/library-worker';
 
+import { isAction } from '/@/renderer/api/subsonic/library/library-actions';
 import {
     canAnswer,
     LibraryAnswer,
@@ -106,7 +107,8 @@ export const askLibrary = async (
     params: LibraryParams,
     ping: () => Promise<boolean>,
 ): Promise<LibraryAnswer | null> => {
-    if (!hasFeature(server, ServerFeature.LIBRARY_SYNC) || !canAnswer(endpoint)) return null;
+    if (!hasFeature(server, ServerFeature.LIBRARY_SYNC)) return null;
+    if (!canAnswer(endpoint) && !isAction(endpoint)) return null;
 
     // A list can still be loading after its server was changed or removed
     const current = useAuthStore.getState().serverList[server.id];

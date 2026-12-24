@@ -60,8 +60,8 @@ class FakeSocket {
     }
 }
 
-const start = async ({ files = [], isUp = true, stored } = {}) => {
-    const seen = { changes: [], pings: 0, sockets: [], written: [] };
+const start = async ({ actions, files = [], isUp = true, stored } = {}) => {
+    const seen = { actions: [], changes: [], pings: 0, sockets: [], written: [] };
     const sync = new LibrarySync({
         connect: () => {
             seen.sockets.push(new FakeSocket());
@@ -73,6 +73,7 @@ const start = async ({ files = [], isUp = true, stored } = {}) => {
             return await isUp;
         },
         read: async () => stored,
+        readActions: async () => actions,
         request: async () => {
             const next = await files.shift();
             if (!next) throw new Error('Not there');
@@ -80,6 +81,9 @@ const start = async ({ files = [], isUp = true, stored } = {}) => {
         },
         write: async (written) => {
             seen.written.push(written.revision);
+        },
+        writeActions: async (queued) => {
+            seen.actions = structuredClone(queued);
         },
     });
     await settle();
@@ -279,7 +283,7 @@ test('a library that cannot be loaded is tried again later', async () => {
     assert.deepEqual(await names(), ['Rock']);
 });
 
-test('the copy is stored again once a scan is over', async () => {
+test('the copy is only stored again after many changes', async () => {
     const { sockets, written } = await start({ stored: file('r1') });
     await sockets[0].open();
     const change = (revision, count) =>
@@ -313,4 +317,128 @@ test('the copy is stored again some time after small changes', async () => {
         mock.timers.tick(30_000);
     }
     assert.deepEqual(written, ['r10', 'r20']);
+});
+
+const starred = async (sync) => {
+    const { body } = await sync.answer('getStarred2', {});
+    return body.starred2.album.map(({ id }) => id);
+};
+const albums = (...ids) => ({
+    albums: {
+        artists: ids.map(() => ['ar-1']),
+        discTitles: ids.map(() => []),
+        genres: ids.map(() => []),
+        id: ids,
+        name: ids,
+        path: ids,
+        recordLabels: ids.map(() => []),
+        releaseTypes: ids.map(() => []),
+    },
+});
+const withAlbums = () => {
+    const stored = file('r1');
+    const artists = { id: ['ar-1'], name: ['Artist'], roles: [['albumartist']] };
+    Object.assign(stored.tables, { ...albums('al-1', 'al-2'), artists });
+    return stored;
+};
+
+test('actions are sent one after the other, and show right away', async () => {
+    const { seen, sockets, sync } = await start({ stored: withAlbums() });
+    // Not before it is clear that the socket works
+    assert.equal(await sync.answer('star', { albumId: ['al-1'] }), null);
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    const results = [];
+    const act = (endpoint, params) =>
+        sync.answer(endpoint, params).then((result) => results.push([endpoint, result]));
+    act('star', { albumId: ['al-1', 'al-2'] });
+    act('unstar', { albumId: ['al-1'] });
+    act('setRating', { id: ['al-2'], rating: ['4'] });
+    await settle();
+    assert.deepEqual(await starred(sync), ['al-2']);
+    // The server is still behind
+    await sockets[0].say({
+        more: false,
+        revision: 'r2',
+        tables: { userAlbums: { id: ['al-1', 'al-2'], rating: [0, 0], starred: [5, null] } },
+        type: 'changes',
+    });
+    assert.deepEqual(await starred(sync), ['al-2']);
+    assert.equal(seen.actions.length, 4);
+
+    const sent = () => sockets[0].sent.slice(1);
+    assert.deepEqual(
+        sent().map(({ item, type }) => [type, item]),
+        [['star', 'al-1']],
+    );
+    await sockets[0].say({ id: 'another', type: 'done' });
+    assert.equal(sent().length, 1);
+    await sockets[0].say({ id: sent()[0].id, type: 'done' });
+    assert.deepEqual(results, []);
+    await sockets[0].say({ id: sent()[1].id, type: 'done' });
+    assert.deepEqual(results, [['star', { body: {} }]]);
+
+    // It has a problem right now
+    await sockets[0].say({ code: 'error', id: sent()[2].id, retry: true, type: 'failed' });
+    assert.equal(sent().length, 3);
+    mock.timers.tick(5000);
+    assert.deepEqual(sent()[3], sent()[2]);
+    // It never takes this one, so it gets a normal request, which has its own error
+    await sockets[0].say({ code: 'notFound', id: sent()[3].id, retry: false, type: 'failed' });
+    assert.deepEqual(results.at(-1), ['unstar', null]);
+    assert.equal(sent()[4].rating, 4);
+    await sockets[0].say({ id: sent()[4].id, type: 'done' });
+    assert.deepEqual(seen.actions, []);
+    assert.equal(sent().length, 5);
+});
+
+test('actions wait for the server to come back', async () => {
+    const { seen, sockets, sync } = await start({ isUp: false, stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    const star = sync.answer('star', { albumId: ['al-1'] });
+    await settle();
+    await sockets[0].drop();
+    assert.deepEqual(await star, { body: {} });
+    assert.deepEqual(await sync.answer('star', { albumId: ['al-2'] }), { body: {} });
+    assert.equal(seen.actions.length, 2);
+
+    // Even until the next start
+    const next = await start({ actions: seen.actions, stored: withAlbums() });
+    assert.deepEqual((await starred(next.sync)).toSorted(), ['al-1', 'al-2']);
+    // This one has to wait for those
+    assert.deepEqual(await next.sync.answer('unstar', { albumId: ['al-1'] }), { body: {} });
+    await next.sockets[0].open();
+    assert.deepEqual(next.sockets[0].sent[0], sockets[0].sent[1]);
+    assert.deepEqual(
+        next.seen.actions.map(({ item, type }) => [type, item]),
+        [
+            ['star', 'al-1'],
+            ['star', 'al-2'],
+            ['unstar', 'al-1'],
+        ],
+    );
+});
+
+test('a play counts from the start of the song', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+    const { sockets, sync } = await start({ stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    const scrobble = async (id, submission) => {
+        void sync.answer('scrobble', { id: [id], submission: [submission] });
+        await settle();
+        const { id: sentId, time, type } = sockets[0].sent.at(-1);
+        await sockets[0].say({ id: sentId, type: 'done' });
+        return [type, time];
+    };
+    assert.deepEqual(await scrobble('tr-1', 'false'), ['nowPlaying', 1000]);
+    mock.timers.tick(500);
+    assert.deepEqual(await scrobble('tr-1', 'true'), ['play', 1000]);
+    // Two plays never have the same time
+    assert.deepEqual(await scrobble('tr-1', 'true'), ['play', 1500]);
+    await scrobble('tr-1', 'false');
+    mock.timers.tick(500);
+    assert.deepEqual(await scrobble('tr-2', 'true'), ['play', 2000]);
 });

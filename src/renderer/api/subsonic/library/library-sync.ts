@@ -1,4 +1,12 @@
 import {
+    ActionQueue,
+    ActionReply,
+    isAction,
+    LibraryAction,
+    QueuedAction,
+    toActions,
+} from '/@/renderer/api/subsonic/library/library-actions';
+import {
     answer,
     LibraryAnswer,
     LibraryParams,
@@ -18,11 +26,14 @@ export interface LibraryHost {
     // Whether the server answers normal requests
     ping: () => Promise<boolean>;
     read: () => Promise<LibraryFile | undefined>;
+    readActions: () => Promise<QueuedAction[] | undefined>;
     request: (signal: AbortSignal) => Promise<LibraryFile>;
     write: (file: LibraryFile) => Promise<void>;
+    writeActions: (actions: QueuedAction[]) => Promise<void>;
 }
 
-type Message = (LibraryChanges & { type: 'changes' }) | { type: 'alive' } | { type: 'reset' };
+type Message =
+    ActionReply | (LibraryChanges & { type: 'changes' }) | { type: 'alive' } | { type: 'reset' };
 
 // The server says something every 25 seconds
 const SILENCE_MS = 60_000;
@@ -40,12 +51,18 @@ export class LibrarySync {
     private readonly changed = new Set<TableName>();
     private checks = 0;
     private data: LibraryData | null = null;
+    // The socket works with this server, so what can't be sent now will be later
+    private hasFollowed = false;
     // The server is there, but what it says about changes doesn't get here, or the copy is of no use
     // to it anymore. The server answers until that is over.
     private isBehind = false;
     // Changes come in over this connection
     private isFollowing = false;
     private isLate = true;
+    // Without storage they are lost with the app, but still sent
+    private readonly queue = new ActionQueue(
+        (actions) => void this.host.writeActions(actions).catch(() => undefined),
+    );
     private readonly ready: Promise<void>;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
@@ -61,6 +78,9 @@ export class LibrarySync {
     // Null if the server has to be asked instead
     async answer(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
         await this.ready;
+        if (isAction(endpoint)) {
+            return (await this.act(toActions(endpoint, params))) ? { body: {} } : null;
+        }
         return this.data && !this.isBehind ? answer(this.data, endpoint, params) : null;
     }
 
@@ -72,9 +92,18 @@ export class LibrarySync {
         this.connect();
     }
 
+    // False if the server has to be told in another way
+    private async act(actions: LibraryAction[]): Promise<boolean> {
+        if (!this.data || !this.hasFollowed || this.isBehind) return false;
+        const result = this.queue.add(actions);
+        this.showActions(this.data);
+        return result;
+    }
+
     private apply(changes: LibraryChanges) {
         if (!this.data) return;
         for (const name of this.data.apply(changes)) this.changed.add(name);
+        this.showActions(this.data);
         for (const columns of Object.values(changes.tables ?? {})) {
             this.unwrittenRows += columns?.id.length ?? 0;
         }
@@ -112,6 +141,7 @@ export class LibrarySync {
             if (signal.aborted) return;
             controller.abort();
             clearTimeout(this.silenceTimer);
+            this.queue.disconnect();
             socket.close();
             if (!this.isFollowing) void this.checkServer();
             this.isFollowing = false;
@@ -130,6 +160,7 @@ export class LibrarySync {
         };
         listen();
         socket.onopen = () => {
+            this.queue.connect((action) => socket.send(JSON.stringify(action)));
             this.checks++;
             void subscribe().catch(close);
         };
@@ -138,11 +169,13 @@ export class LibrarySync {
             listen();
             const message = JSON.parse(data) as Message;
             if (message.type === 'changes') {
+                this.hasFollowed = true;
                 this.isFollowing = true;
                 wasReset = false;
                 this.retryMs = MIN_RETRY_MS;
                 this.apply(message);
             }
+            if (message.type === 'done' || message.type === 'failed') this.queue.settle(message);
             if (message.type === 'reset') {
                 this.isFollowing = false;
                 this.fallBehind();
@@ -173,6 +206,7 @@ export class LibrarySync {
         if (signal.aborted) return;
         this.data = new LibraryData(file);
         this.isBehind = false;
+        this.showActions(this.data);
         this.writeCopy(file);
         // What came from the server before is just as new
         if (isFirst) return;
@@ -180,9 +214,14 @@ export class LibrarySync {
     }
 
     private async readCopy() {
+        this.queue.actions = (await this.host.readActions().catch(() => undefined)) ?? [];
+        // Nothing may overtake those from the last time
+        this.hasFollowed = this.queue.actions.length > 0;
         try {
             const file = await this.host.read();
-            if (file) this.data = new LibraryData(file);
+            if (!file) return;
+            this.data = new LibraryData(file);
+            this.showActions(this.data);
         } catch {
             // Loads it from the server then
         }
@@ -194,6 +233,15 @@ export class LibrarySync {
         if (!this.changed.size) return;
         this.host.onChange([...this.changed], isLate);
         this.changed.clear();
+    }
+
+    // What the server doesn't know yet. Plays only count once it does.
+    private showActions(data: LibraryData) {
+        for (const action of this.queue.actions) {
+            if (action.type === 'star') data.setUser(action.item, { starred: action.time });
+            if (action.type === 'unstar') data.setUser(action.item, { starred: null });
+            if (action.type === 'rate') data.setUser(action.item, { rating: action.rating });
+        }
     }
 
     private writeCopy(file = this.data!.toFile()) {

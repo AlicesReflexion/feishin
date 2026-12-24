@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import i18n from '/@/i18n/i18n';
 import { validateResponse } from '/@/renderer/api/response-validation';
+import { isAction } from '/@/renderer/api/subsonic/library/library-actions';
 import { askLibrary } from '/@/renderer/api/subsonic/library/local-library';
 import { authenticationFailure } from '/@/renderer/api/utils';
 import { useAuthStore } from '/@/renderer/store';
@@ -546,12 +547,13 @@ export const ssApiClient = (args: {
             const authParams: Record<string, any> = {};
 
             const { params, path: api } = parsePath(path);
+            const endpoint = api.replace('.view', '');
 
             const getLocalResponse = async () => {
                 if (!server) return null;
                 const local = await askLibrary(
                     server,
-                    api.replace('.view', ''),
+                    endpoint,
                     params,
                     async () => (await ssApiClient({ server }).ping()).status === 200,
                 );
@@ -670,7 +672,7 @@ export const ssApiClient = (args: {
                 });
 
                 // The library can have changed since the server was asked, and be complete now
-                const newerResponse = await getLocalResponse();
+                const newerResponse = isAction(endpoint) ? null : await getLocalResponse();
                 if (newerResponse) return newerResponse;
 
                 return {

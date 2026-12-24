@@ -1,6 +1,11 @@
 import { LibraryAnswer, LibraryParams } from '/@/renderer/api/subsonic/library/library-answers';
 import { LibraryFile, TableName } from '/@/renderer/api/subsonic/library/library-data';
-import { readLibrary, writeLibrary } from '/@/renderer/api/subsonic/library/library-store';
+import {
+    readActions,
+    readLibrary,
+    writeActions,
+    writeLibrary,
+} from '/@/renderer/api/subsonic/library/library-store';
 import { LibrarySync } from '/@/renderer/api/subsonic/library/library-sync';
 
 export interface LibraryServer {
@@ -41,6 +46,7 @@ const open = ({ credential, id, url, username }: LibraryServer) => {
                 post({ id, type: 'ping' });
             }),
         read: () => readLibrary(id, username),
+        readActions: () => readActions(id, username),
         request: async (signal) => {
             const response = await fetch(address('getLibrary'), {
                 cache: 'no-store',
@@ -49,6 +55,7 @@ const open = ({ credential, id, url, username }: LibraryServer) => {
             return (await response.json()) as LibraryFile;
         },
         write: (file) => writeLibrary(id, username, file),
+        writeActions: (actions) => writeActions(id, username, actions),
     });
     addEventListener('online', () => sync.retryNow());
 };

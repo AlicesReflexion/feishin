@@ -21,6 +21,8 @@ const queryCache = new QueryCache({
 
 const queryConfig: DefaultOptions = {
     mutations: {
+        // Stars, ratings and plays wait in the copy of the library, not in the page
+        networkMode: 'offlineFirst',
         retry: process.env.NODE_ENV === 'production' ? 3 : false,
     },
     queries: {
