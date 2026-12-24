@@ -354,7 +354,8 @@ function sortAndPaginate<T>(
 
     const totalCount = sortedItems.length;
     const startIndex = options.startIndex || 0;
-    const limit = options.limit || totalCount;
+    // -1 asks for all of them
+    const limit = options.limit && options.limit > 0 ? options.limit : totalCount;
     const paginatedItems = sortedItems.slice(startIndex, startIndex + limit);
 
     return {
