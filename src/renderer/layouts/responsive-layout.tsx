@@ -13,6 +13,7 @@ import { useGarbageCollection } from '/@/renderer/hooks/use-garbage-collection';
 import { HotkeyItem, useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { DefaultLayout } from '/@/renderer/layouts/default-layout';
+import { goBack } from '/@/renderer/router/back-closes-fullscreen';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useCommandPaletteState,
@@ -156,7 +157,7 @@ const LayoutHotkeys = () => {
         () => [
             [bindings.globalSearch.hotkey, open],
             ...(slashBound ? [] : ([['/', open]] as HotkeyItem[])),
-            [bindings.browserBack.hotkey, () => navigate(-1)],
+            [bindings.browserBack.hotkey, goBack],
             [bindings.browserForward.hotkey, () => navigate(1)],
             [bindings.navigateHome.hotkey, () => navigate(AppRoute.HOME)],
             ...(localSettings

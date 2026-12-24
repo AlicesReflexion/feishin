@@ -3,6 +3,18 @@ import { useLocation } from 'react-router';
 
 import { useFullScreenPlayerStore } from '/@/renderer/store';
 
+// The first page has nothing behind it, so Back fires no popstate there
+const closeOnFirstPage = () => {
+    const { actions, expanded } = useFullScreenPlayerStore.getState();
+    if (!expanded || window.history.state?.idx) return false;
+    actions.setStore({ expanded: false });
+    return true;
+};
+
+export const goBack = () => {
+    if (!closeOnFirstPage()) window.history.back();
+};
+
 // Back closes the full screen player and leaves the page under it alone. A popstate can't be
 // cancelled, so hide it from the router and step forward again.
 //
@@ -37,8 +49,17 @@ export const BackClosesFullscreen = () => {
             actions.setStore({ expanded: false });
         };
 
+        const handleMouseUp = (event: MouseEvent) => {
+            // In a browser, Back could otherwise leave for the site before this one
+            if (event.button === 3 && closeOnFirstPage()) event.preventDefault();
+        };
+
         window.addEventListener('popstate', handlePopState);
-        return () => window.removeEventListener('popstate', handlePopState);
+        window.addEventListener('mouseup', handleMouseUp, { capture: true });
+        return () => {
+            window.removeEventListener('popstate', handlePopState);
+            window.removeEventListener('mouseup', handleMouseUp, { capture: true });
+        };
     }, []);
 
     return null;

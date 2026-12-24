@@ -9,6 +9,7 @@ import { UpdateAvailableButton } from '/@/renderer/features/settings/components/
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
 import { ServerSelector } from '/@/renderer/features/sidebar/components/server-selector';
 import { openReleaseNotesModal } from '/@/renderer/release-notes-modal';
+import { goBack } from '/@/renderer/router/back-closes-fullscreen';
 import {
     useAppStore,
     useAppStoreActions,
@@ -143,7 +144,7 @@ export const AppMenu = () => {
             icon: 'arrowLeftS',
             id: 'go-back',
             label: t('page.appMenu.goBack'),
-            onClick: () => navigate(-1),
+            onClick: goBack,
             type: 'item',
         },
         {
