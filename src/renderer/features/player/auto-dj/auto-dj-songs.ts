@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { CancelledError, type QueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
@@ -14,14 +14,14 @@ import {
 
 export type AutoDjSongCollectArgs = {
     allowDuplicates: boolean;
-    // Songs for a queue that is gone by then are not loaded
-    clickedAt: number;
     currentSong: QueueSong;
     itemCount: number;
     musicFolderId: string | string[] | undefined;
     onlySimilar: boolean;
     queryClient: QueryClient;
     queueSongIdSet: Set<string>;
+    // Part of every query key, see use-auto-dj.ts
+    run: { clickedAt: number; isAutoDj: true };
     server: null | ServerListItem | undefined;
     serverId: string;
     songStrategy: AutoDJStrategy;
@@ -37,6 +37,12 @@ export const runAutoDjSongs = async (args: AutoDjSongCollectArgs): Promise<Song[
             return collectSongsSimilar(args);
         }
     }
+};
+
+// There are other ways to find songs, also without the server. Unless the queue is gone.
+export const ignoreFailure = (error: unknown): Song[] => {
+    if (error instanceof CancelledError) throw error;
+    return [];
 };
 
 const isSongAvailable = (
@@ -62,7 +68,7 @@ const collectSongsLibraryRandom = async (args: AutoDjSongCollectArgs): Promise<S
         }),
         queryKey: queryKeys.player.fetch({
             autoDjLibraryRandomSongs: args.currentSong.id,
-            clickedAt: args.clickedAt,
+            ...args.run,
         }),
     });
 
@@ -79,19 +85,21 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
     const remainingCount = () => args.itemCount - selected.length;
 
     if (args.trySimilarSongs) {
-        const similarSongs = await args.queryClient.fetchQuery({
-            ...songsQueries.similar({
-                query: {
-                    count: args.itemCount,
-                    songId: args.currentSong?.id,
-                },
-                serverId: args.serverId,
-            }),
-            queryKey: queryKeys.player.fetch({
-                clickedAt: args.clickedAt,
-                similarSongs: args.currentSong?.id,
-            }),
-        });
+        const similarSongs = await args.queryClient
+            .fetchQuery({
+                ...songsQueries.similar({
+                    query: {
+                        count: args.itemCount,
+                        songId: args.currentSong?.id,
+                    },
+                    serverId: args.serverId,
+                }),
+                queryKey: queryKeys.player.fetch({
+                    ...args.run,
+                    similarSongs: args.currentSong?.id,
+                }),
+            })
+            .catch(ignoreFailure);
 
         const slotsToFill = remainingCount();
         const shuffledSimilarSongs = shuffleInPlace(
@@ -124,7 +132,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                     serverId: args.serverId,
                 }),
                 queryKey: queryKeys.player.fetch({
-                    clickedAt: args.clickedAt,
+                    ...args.run,
                     genre,
                     similarSongs: args.currentSong?.id,
                 }),
@@ -139,7 +147,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                         serverId: args.serverId,
                     }),
                     queryKey: queryKeys.player.fetch({
-                        clickedAt: args.clickedAt,
+                        ...args.run,
                         limit: randomSongCount,
                     }),
                 });
@@ -202,7 +210,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                 }),
                 queryKey: queryKeys.player.fetch({
                     albumArtist,
-                    clickedAt: args.clickedAt,
+                    ...args.run,
                     similarSongs: args.currentSong?.id,
                 }),
             });
@@ -236,7 +244,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                 query: { limit: 50 },
                 serverId: args.serverId,
             }),
-            queryKey: queryKeys.player.fetch({ clickedAt: args.clickedAt, limit: 50 }),
+            queryKey: queryKeys.player.fetch({ ...args.run, limit: 50 }),
         });
 
         const randomSlotsToFill = remainingCount();

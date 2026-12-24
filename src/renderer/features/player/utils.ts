@@ -8,7 +8,6 @@ import { logger } from '/@/renderer/utils/logger';
 import { resolveSongPath } from '/@/renderer/utils/resolve-song-path';
 import { sortSongList } from '/@/shared/api/utils';
 import {
-    PlaylistSongListQuery,
     PlaylistSongListQueryClientSide,
     Song,
     SongDetailQuery,
@@ -26,32 +25,28 @@ export const getPlaylistSongsById = async (args: {
     query?: Partial<PlaylistSongListQueryClientSide>;
     queryClient: QueryClient;
     serverId: string;
+    signal?: AbortSignal;
 }) => {
     const { id, query, queryClient, serverId } = args;
 
-    const queryFilter: PlaylistSongListQuery = {
-        id,
-    };
+    const queryKey = queryKeys.playlists.songList(serverId, id);
+    const request = (signal?: AbortSignal) =>
+        api.controller.getPlaylistSongList({
+            apiClientProps: { serverId, signal },
+            query: { id },
+        });
 
-    const pageKey = queryKeys.playlists.songList(serverId, id);
-    // The page of the playlist goes on until the server is back
-    const isFailing = Boolean(queryClient.getQueryState(pageKey)?.fetchFailureCount);
-    const queryKey = isFailing ? queryKeys.player.fetch({ playlist: id, serverId }) : pageKey;
-
-    const res = await queryClient.fetchQuery({
-        gcTime: 1000 * 60,
-        queryFn: async ({ signal }) =>
-            api.controller.getPlaylistSongList({
-                apiClientProps: {
-                    serverId,
-                    signal,
-                },
-                query: queryFilter,
-            }),
-        queryKey,
-        retry: RETRY,
-        staleTime: 1000 * 60,
-    });
+    // The page of the playlist goes on until the server is back, so don't wait for that one
+    const isLoading = queryClient.getQueryState(queryKey)?.fetchStatus === 'fetching';
+    const res = isLoading
+        ? await request(args.signal)
+        : await queryClient.fetchQuery({
+              gcTime: 1000 * 60,
+              queryFn: ({ signal }) => request(signal),
+              queryKey,
+              retry: RETRY,
+              staleTime: 1000 * 60,
+          });
 
     if (res) {
         res.items = sortSongList(

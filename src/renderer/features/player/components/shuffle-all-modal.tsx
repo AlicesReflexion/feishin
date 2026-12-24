@@ -22,6 +22,7 @@ import { NumberInput } from '/@/shared/components/number-input/number-input';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Select } from '/@/shared/components/select/select';
 import { Stack } from '/@/shared/components/stack/stack';
+import { toast } from '/@/shared/components/toast/toast';
 import {
     AlbumListQuery,
     AlbumListSort,
@@ -133,35 +134,35 @@ export const ShuffleAllContextModal = () => {
 
     const fetchTypeRef = useRef<Play>(null);
 
+    // It failed, or was closed. Going on without songs would leave an empty queue.
+    const showError = (error: Error | null) => {
+        if (error) toast.error({ message: error.message, title: t('error.genericError') });
+    };
+
     const handlePlay = async (playType: Play) => {
         const clickedAt = performance.now();
         fetchTypeRef.current = playType;
 
         if (playbackKind === 'albums') {
-            const { data } = await refetchAlbums();
+            const { data, error } = await refetchAlbums();
+            if (error || !data) return showError(error);
 
             closeAllModals();
 
             addToQueueByFetch(
                 server.id,
-                data?.items.map((a) => a.id) ?? [],
+                data.items.map((a) => a.id),
                 LibraryItem.ALBUM,
                 playType,
                 { clickedAt },
             );
         } else {
-            const { data } = await refetchSongs();
+            const { data, error } = await refetchSongs();
+            if (error || !data) return showError(error);
 
             closeAllModals();
 
-            addToQueueByData(
-                data?.items || [],
-                playType,
-                undefined,
-                undefined,
-                undefined,
-                clickedAt,
-            );
+            addToQueueByData(data.items, playType, undefined, undefined, undefined, clickedAt);
         }
     };
 

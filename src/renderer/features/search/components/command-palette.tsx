@@ -204,6 +204,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     };
 
     const activate = async (hit: Hit) => {
+        const clickedAt = performance.now();
         close();
         const stored = { ...hit, item: undefined };
         const next = [stored, ...recent.filter((r) => !sameHit(r, hit))].slice(0, RECENT_LIMIT);
@@ -241,7 +242,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 }
                 if (recentSongReqRef.current !== reqId) return;
             }
-            addToQueueByData([song], Play.NOW);
+            addToQueueByData([song], Play.NOW, undefined, undefined, undefined, clickedAt);
         }
     };
 

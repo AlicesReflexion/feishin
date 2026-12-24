@@ -1093,6 +1093,7 @@ export async function fetchSongsByItemType(
                         query: args.params,
                         queryClient,
                         serverId,
+                        signal: args.signal,
                     }),
                 );
             }
@@ -1107,7 +1108,11 @@ export async function fetchSongsByItemType(
 }
 
 export const useIsPlayerFetching = () => {
-    const playerFetchCount = useIsFetching({ queryKey: queryKeys.player.fetch() });
+    const playerFetchCount = useIsFetching({
+        // Nobody asked for those, so nobody has to wait for them
+        predicate: ({ queryKey }) => !(queryKey[2] as undefined | { isAutoDj?: boolean })?.isAutoDj,
+        queryKey: queryKeys.player.fetch(),
+    });
 
     return playerFetchCount > 0;
 };

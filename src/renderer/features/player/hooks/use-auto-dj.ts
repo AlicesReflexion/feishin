@@ -91,11 +91,12 @@ export const useAutoDJ = () => {
 
                     const runnerDepsBase = {
                         allowDuplicates: settings.allowDuplicates,
-                        clickedAt,
                         itemCount: settings.itemCount,
                         musicFolderId,
                         onlySimilar: settings.onlySimilar,
                         queryClient,
+                        // Goes with the queue, and doesn't turn the play buttons off
+                        run: { clickedAt, isAutoDj: true as const },
                         server,
                         serverId,
                         trySimilarSongs,
@@ -125,7 +126,8 @@ export const useAutoDJ = () => {
                                 albumsToAdd,
                                 LibraryItem.ALBUM,
                                 Play.LAST,
-                                { clickedAt },
+                                // It can also be gone once these are loaded
+                                { clickedAt, filter: () => !isGone() },
                             );
 
                             eventEmitter.emit('AUTODJ_QUEUE_ADDED', {
