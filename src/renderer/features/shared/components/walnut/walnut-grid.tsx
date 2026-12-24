@@ -3,7 +3,15 @@ import { ReactNode, RefObject, useEffect, useLayoutEffect, useMemo, useRef, useS
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigationType } from 'react-router';
 
-import { gridItems, GridLayout, gridPages, gridRange, gridSlice, Skipped } from './grid-window';
+import {
+    gridItems,
+    GridLayout,
+    gridPages,
+    gridRange,
+    gridSlice,
+    keepPages,
+    Skipped,
+} from './grid-window';
 import { WalnutTileSkeleton } from './walnut-components';
 import styles from './walnut.module.css';
 
@@ -61,10 +69,20 @@ function GridBody<T extends { id: string }>({
         identity,
     );
     const { end, start } = range;
-    // Half a page ahead, so the next one is usually there before its first tile is
-    const wanted = end + pageSize / 2;
-    const { first, last } = gridPages(start, wanted, pageSize, pages, skipped);
-    const { data, loading, refresh, refreshing, retry } = useGridQueries(pageQuery, first, last);
+    // Half a page ahead once someone scrolls, so the next one is usually there before its first tile
+    const wanted = start ? end + pageSize / 2 : end;
+    const needed = gridPages(start, wanted, pageSize, pages, skipped);
+    const prevWindow = useRef(needed);
+    const { first, last } = single ? needed : keepPages(prevWindow.current, needed);
+    useLayoutEffect(() => {
+        prevWindow.current = { first, last };
+    }, [first, last]);
+    const { data, loading, refresh, refreshing, retry } = useGridQueries(
+        pageQuery,
+        first,
+        last,
+        single,
+    );
     const all = data[0]?.items;
     const local = useMemo(() => {
         if (items) return items;

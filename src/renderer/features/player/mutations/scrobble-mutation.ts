@@ -6,7 +6,7 @@ import { queryKeys } from '/@/renderer/api/query-keys';
 import { MutationOptions } from '/@/renderer/lib/react-query';
 import { HomeItem } from '/@/renderer/store';
 import { incrementQueuePlayCount } from '/@/renderer/store/player.store';
-import { ScrobbleArgs, ScrobbleResponse } from '/@/shared/types/domain-types';
+import { AlbumListSort, ScrobbleArgs, ScrobbleResponse } from '/@/shared/types/domain-types';
 
 export const useSendScrobble = (options?: MutationOptions) => {
     const queryClient = useQueryClient();
@@ -41,6 +41,14 @@ export const useSendScrobble = (options?: MutationOptions) => {
                             refetchType: 'none',
                         });
                     }
+                }
+
+                // The same for the pages of the album list in these orders
+                for (const sortBy of [AlbumListSort.RECENTLY_PLAYED, AlbumListSort.PLAY_COUNT]) {
+                    queryClient.invalidateQueries({
+                        queryKey: [...queryKeys.albums.list(serverId), { sortBy }],
+                        refetchType: 'none',
+                    });
                 }
 
                 // Invalidate album artist top songs

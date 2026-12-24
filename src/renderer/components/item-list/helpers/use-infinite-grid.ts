@@ -18,6 +18,9 @@ import { BasePaginatedResponse } from '/@/shared/types/domain-types';
 
 export type GridPageQuery<T> = (page: number) => UseQueryOptions<BasePaginatedResponse<T[]>>;
 
+// As long as they are fresh, so scrolling back asks the server for nothing
+const GRID_CACHE_TIME = 1000 * 60 * 5;
+
 type Card = NonNullable<ItemCardProps['data']>;
 
 interface InfiniteGridProps<T extends Card> {
@@ -28,19 +31,22 @@ interface InfiniteGridProps<T extends Card> {
     saveScrollOffset: boolean;
 }
 
-// Plain list keys keep optimistic updates working. Pages that leave the range stay in the cache, so
-// scrolling back asks the server for nothing.
+// Plain list keys keep optimistic updates working.
 export function useGridQueries<T>(
     pageQuery: GridPageQuery<T> | undefined,
     first: number,
     last: number,
+    single = false,
 ) {
     const queries = useMemo(
         () =>
             pageQuery
-                ? Array.from({ length: last - first + 1 }, (_, i) => pageQuery(first + i))
+                ? Array.from({ length: last - first + 1 }, (_, i) => ({
+                      ...pageQuery(first + i),
+                      ...(!single && { gcTime: GRID_CACHE_TIME }),
+                  }))
                 : [],
-        [first, last, pageQuery],
+        [first, last, pageQuery, single],
     );
     const results = useQueries({ queries });
     const dataRef = useRef<(BasePaginatedResponse<T[]> | undefined)[]>([]);
