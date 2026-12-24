@@ -8,6 +8,7 @@ export type EventMap = {
     AUTODJ_QUEUE_ADDED: AutoDJQueueAddedEventPayload;
     ITEM_LIST_REFRESH: ItemListRefreshEventPayload;
     ITEM_LIST_UPDATE_ITEM: ItemListUpdateItemEventPayload;
+    LIBRARY_CHANGE: LibraryChangeEventPayload;
     MEDIA_NEXT: MediaNextEventPayload;
     MEDIA_PREV: MediaPrevEventPayload;
     MPV_RELOAD: MpvReloadEventPayload;
@@ -34,6 +35,10 @@ export type ItemListUpdateItemEventPayload = {
     index: number;
     item: unknown;
     key: string;
+};
+
+export type LibraryChangeEventPayload = {
+    serverId: string;
 };
 
 export type MediaNextEventPayload = {

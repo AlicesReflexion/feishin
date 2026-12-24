@@ -554,6 +554,7 @@ export const ssApiClient = (args: {
                     params,
                     async () => (await ssApiClient({ server }).ping()).status === 200,
                 );
+                signal?.throwIfAborted();
                 if (local) {
                     return {
                         body: local.body,

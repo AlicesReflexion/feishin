@@ -74,7 +74,7 @@ const start = async ({ files = [], isUp = true, stored } = {}) => {
         },
         read: async () => stored,
         request: async () => {
-            const next = files.shift();
+            const next = await files.shift();
             if (!next) throw new Error('Not there');
             return next;
         },
@@ -145,6 +145,36 @@ test('the library is loaded again if the server lost track', async () => {
     assert.deepEqual(changes, [[TABLES, true]]);
 });
 
+test('a copy the server cannot use anymore does not answer', async () => {
+    const files = [];
+    const { names, sockets } = await start({ files, stored: file('r1', 'Old') });
+    await sockets[0].open();
+    await sockets[0].say({ type: 'reset' });
+    // It could not be loaded
+    assert.equal(sockets[0].readyState, 3);
+    assert.equal(await names(), null);
+    files.push(file('r9', 'New'));
+    mock.timers.tick(1000);
+    await sockets[1].open();
+    await sockets[1].say({ type: 'reset' });
+    await sockets[1].say({ more: false, revision: 'r9', type: 'changes' });
+    assert.deepEqual(await names(), ['New']);
+});
+
+test('a library that arrives after its connection is gone is not used', async () => {
+    const late = Promise.withResolvers();
+    const { names, sockets, written } = await start({ files: [late.promise, file('r2', 'New')] });
+    await sockets[0].open();
+    await sockets[0].drop();
+    mock.timers.tick(1000);
+    await sockets[1].open();
+    late.resolve(file('r1', 'Old'));
+    await settle();
+    await sockets[1].say({ more: false, revision: 'r2', type: 'changes' });
+    assert.deepEqual(await names(), ['New']);
+    assert.deepEqual(written, ['r2']);
+});
+
 test('it connects again and goes on from where it was', async () => {
     const { names, pings, seen, sockets, sync } = await start({ stored: file('r1', 'Rock') });
     await sockets[0].open();
@@ -158,6 +188,7 @@ test('it connects again and goes on from where it was', async () => {
     await sockets[1].open();
     assert.deepEqual(sockets[1].sent, [{ since: 'r2', type: 'subscribe' }]);
     assert.equal(pings, 0);
+    await sockets[1].say({ more: false, revision: 'r2', type: 'changes' });
 
     // A connection that says nothing is dead, even if nobody closes it
     await sockets[1].say({ type: 'alive' });
@@ -185,7 +216,16 @@ test('without a socket the server answers everything', async () => {
     mock.timers.tick(1999);
     assert.equal(sockets.length, 2);
     mock.timers.tick(1);
+    // It also counts for nothing if it only opens
     await sockets[2].open();
+    assert.equal(await names(), null);
+    mock.timers.tick(60_000);
+    await settle();
+    assert.equal(seen.pings, 3);
+    assert.equal(await names(), null);
+    mock.timers.tick(4000);
+    await sockets[3].open();
+    await sockets[3].say({ more: false, revision: 'r1', type: 'changes' });
     assert.deepEqual(await names(), ['Rock']);
 });
 
@@ -220,7 +260,11 @@ test('the copy is only stored again after many changes', async () => {
     mock.timers.tick(30_000);
     assert.deepEqual(written, []);
     await change('r3', 1);
+    // Not while there is more
+    mock.timers.tick(29_000);
     await change('r4', 1);
-    mock.timers.tick(30_000);
+    mock.timers.tick(29_000);
+    assert.deepEqual(written, []);
+    mock.timers.tick(1000);
     assert.deepEqual(written, ['r4']);
 });

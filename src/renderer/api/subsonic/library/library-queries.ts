@@ -1,7 +1,9 @@
-import type { Query } from '@tanstack/react-query';
+import type { Query, QueryKey } from '@tanstack/react-query';
 
 import { TableName } from '/@/renderer/api/subsonic/library/library-data';
+import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { queryClient } from '/@/renderer/lib/react-query';
+import { AlbumListSort } from '/@/shared/types/domain-types';
 
 const RESOURCES = new Set([
     'albumArtists',
@@ -17,26 +19,49 @@ const RESOURCES = new Set([
 const REMOTE = new Set(['albumRadio', 'artistRadio', 'info', 'randomSongList', 'topSongs']);
 // Shown on a page about one thing, so nothing in there changes its place
 const DETAILS = new Set(['detail', 'favoriteSongs']);
-const USER_TABLES = new Set<TableName>(['userAlbums', 'userArtists', 'userSongs']);
+const BY_PLAYS = new Set<unknown>([AlbumListSort.PLAY_COUNT, AlbumListSort.RECENTLY_PLAYED]);
 
-const isRandom = (part: unknown) =>
-    part === 'random' || (part as undefined | { sortBy?: string })?.sortBy === 'random';
+const getSort = (part: unknown) => (part as undefined | { sortBy?: string })?.sortBy;
+const isRandom = (part: unknown) => part === 'random' || getSort(part) === 'random';
+
+// Where stars, ratings and plays show up. What the others change can be anywhere.
+const USER_QUERIES: Partial<Record<TableName, (queryKey: QueryKey) => boolean>> = {
+    userAlbums: ([, resource, kind]) =>
+        ['albums', 'home', 'search'].includes(resource as string) ||
+        (resource === 'albumArtists' && kind === 'detail'),
+    userArtists: ([, resource]) =>
+        ['albumArtists', 'artists', 'search'].includes(resource as string),
+    userSongs: ([, resource, kind, ...rest]) =>
+        ['home', 'search', 'songs'].includes(resource as string) ||
+        kind === 'favoriteSongs' ||
+        (resource === 'albums' &&
+            (kind === 'detail' ||
+                kind === 'songs' ||
+                rest.some((part) => BY_PLAYS.has(getSort(part))))),
+};
 
 // After a change of the library, whoever made it
 export const refreshQueries = (serverId: string, tables: TableName[], isLate: boolean) => {
-    const isLocal = ({ queryKey: [id, resource, kind, ...rest] }: Query) =>
-        id === serverId &&
-        RESOURCES.has(resource as string) &&
-        !REMOTE.has(kind as string) &&
-        ![kind, ...rest].some(isRandom);
+    const isAffected = ({ queryKey }: Query) => {
+        const [id, resource, kind, ...rest] = queryKey;
+        return (
+            id === serverId &&
+            RESOURCES.has(resource as string) &&
+            !REMOTE.has(kind as string) &&
+            ![kind, ...rest].some(isRandom) &&
+            tables.some((name) => USER_QUERIES[name]?.(queryKey) ?? true)
+        );
+    };
 
     // Lists don't move under the pointer because a song was played or got a star. They are up to
     // date the next time they are opened.
-    const isOnlyUser = !isLate && tables.every((name) => USER_TABLES.has(name));
-    void queryClient.invalidateQueries({ predicate: isLocal, refetchType: 'none' });
+    const isOnlyUser = !isLate && tables.every((name) => name in USER_QUERIES);
+    void queryClient.invalidateQueries({ predicate: isAffected, refetchType: 'none' });
     void queryClient.refetchQueries({
         predicate: (query) =>
-            isLocal(query) && (!isOnlyUser || DETAILS.has(query.queryKey[2] as string)),
+            isAffected(query) && (!isOnlyUser || DETAILS.has(query.queryKey[2] as string)),
         type: 'active',
     });
+    // Tables put their pages together themselves
+    if (!isOnlyUser) eventEmitter.emit('LIBRARY_CHANGE', { serverId });
 };

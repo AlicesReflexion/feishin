@@ -11,7 +11,11 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { useListContext } from '/@/renderer/context/list-context';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
-import { UserFavoriteEventPayload, UserRatingEventPayload } from '/@/renderer/events/events';
+import {
+    LibraryChangeEventPayload,
+    UserFavoriteEventPayload,
+    UserRatingEventPayload,
+} from '/@/renderer/events/events';
 import { getListRefreshMutationKey } from '/@/renderer/features/shared/components/list-refresh-button';
 import { LibraryItem, SortKeyRandom } from '/@/shared/types/domain-types';
 
@@ -530,6 +534,25 @@ export const useItemListInfiniteLoader = ({
             eventEmitter.off('ITEM_LIST_REFRESH', handleRefresh);
         };
     }, [eventKey]);
+
+    // Rows on screen are replaced in place. The others are stale and follow when they come into view.
+    useEffect(() => {
+        const handleLibraryChange = (payload: LibraryChangeEventPayload) => {
+            const range = currentVisibleRangeRef.current;
+            if (payload.serverId !== serverId || isRandomSort || !range) return;
+
+            const lastPage = Math.floor(range.stopIndex / itemsPerPage);
+            for (let page = Math.floor(range.startIndex / itemsPerPage); page <= lastPage; page++) {
+                if (isPageStale(page)) fetchPage(page).catch(() => {});
+            }
+        };
+
+        eventEmitter.on('LIBRARY_CHANGE', handleLibraryChange);
+
+        return () => {
+            eventEmitter.off('LIBRARY_CHANGE', handleLibraryChange);
+        };
+    }, [fetchPage, isPageStale, isRandomSort, itemsPerPage, serverId]);
 
     useEffect(() => {
         const handleFavorite = (payload: UserFavoriteEventPayload) => {

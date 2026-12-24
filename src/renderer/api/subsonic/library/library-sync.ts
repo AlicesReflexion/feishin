@@ -18,7 +18,7 @@ export interface LibraryHost {
     // Whether the server answers normal requests
     ping: () => Promise<boolean>;
     read: () => Promise<LibraryFile | undefined>;
-    request: () => Promise<LibraryFile>;
+    request: (signal: AbortSignal) => Promise<LibraryFile>;
     write: (file: LibraryFile) => Promise<void>;
 }
 
@@ -36,14 +36,16 @@ const WRITE_DELAY_MS = 30_000;
 export class LibrarySync {
     private readonly changed = new Set<TableName>();
     private data: LibraryData | null = null;
+    // The server is there, but what it says about changes doesn't get here, or the copy is of no use
+    // to it anymore. The server answers until that is over.
+    private isBehind = false;
+    // Changes come in over this connection
+    private isFollowing = false;
     private isLate = true;
-    // The server can be reached, but not its socket. The copy would get old without anyone knowing.
-    private isSocketBlocked = false;
     private readonly ready: Promise<void>;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
     private silenceTimer?: ReturnType<typeof setTimeout>;
-    private socket: null | WebSocket = null;
     private unwrittenRows = 0;
     private writeTimer?: ReturnType<typeof setTimeout>;
 
@@ -55,13 +57,14 @@ export class LibrarySync {
     // Null if the server has to be asked instead
     async answer(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
         await this.ready;
-        return this.data && !this.isSocketBlocked ? answer(this.data, endpoint, params) : null;
+        return this.data && !this.isBehind ? answer(this.data, endpoint, params) : null;
     }
 
     // Don't wait any longer to connect again
     retryNow() {
         if (this.retryTimer === undefined) return;
         clearTimeout(this.retryTimer);
+        this.retryMs = MIN_RETRY_MS;
         this.connect();
     }
 
@@ -75,26 +78,34 @@ export class LibrarySync {
             this.unwrittenRows += ids?.length ?? 0;
         }
         if (this.unwrittenRows >= WRITE_AFTER_ROWS) {
-            this.writeTimer ??= setTimeout(() => this.writeCopy(), WRITE_DELAY_MS);
+            // Once a scan is over
+            clearTimeout(this.writeTimer);
+            this.writeTimer = setTimeout(() => this.writeCopy(), WRITE_DELAY_MS);
         }
         if (changes.more) return;
+        this.isBehind = false;
         this.reportChange();
+    }
+
+    private async checkServer() {
+        const isUp = await this.host.ping();
+        if (!this.isFollowing) this.isBehind = isUp;
     }
 
     private connect() {
         this.retryTimer = undefined;
         const socket = this.host.connect();
-        this.socket = socket;
-        let isOpen = false;
-        let isClosed = false;
+        const controller = new AbortController();
+        const { signal } = controller;
         const close = () => {
             // Closing takes a while if nobody is on the other side
-            if (isClosed) return;
-            isClosed = true;
+            if (signal.aborted) return;
+            controller.abort();
             clearTimeout(this.silenceTimer);
-            this.socket = null;
-            this.isLate = true;
             socket.close();
+            if (!this.isFollowing) void this.checkServer();
+            this.isFollowing = false;
+            this.isLate = true;
             this.retryTimer = setTimeout(() => this.connect(), this.retryMs);
             this.retryMs = Math.min(this.retryMs * 2, MAX_RETRY_MS);
         };
@@ -102,38 +113,43 @@ export class LibrarySync {
             clearTimeout(this.silenceTimer);
             this.silenceTimer = setTimeout(close, SILENCE_MS);
         };
-        listen();
-        socket.onopen = () => {
-            isOpen = true;
-            this.isSocketBlocked = false;
-            void this.subscribe(socket).catch(close);
+        const subscribe = async (isReset = false) => {
+            if (!this.data || isReset) await this.load(signal);
+            if (signal.aborted) return;
+            socket.send(JSON.stringify({ since: this.data!.revision, type: 'subscribe' }));
         };
+        listen();
+        socket.onopen = () => void subscribe().catch(close);
         socket.onmessage = ({ data }) => {
-            if (isClosed) return;
+            if (signal.aborted) return;
             listen();
             const message = JSON.parse(data) as Message;
             if (message.type === 'changes') {
+                this.isFollowing = true;
                 this.retryMs = MIN_RETRY_MS;
                 this.apply(message);
             }
-            if (message.type === 'reset')
-                void this.load().then(() => this.subscribe(socket), close);
+            if (message.type === 'reset') {
+                this.isFollowing = false;
+                this.isBehind = true;
+                void subscribe(true).catch(close);
+            }
         };
         socket.onclose = ({ code }) => {
+            // The password was changed, which a request finds out too
+            if (code === 1008) this.isFollowing = false;
             close();
-            // Also finds out if the password was changed
-            if (!isOpen || code === 1008) {
-                void this.host.ping().then((isUp) => {
-                    if (this.socket?.readyState !== WebSocket.OPEN) this.isSocketBlocked = isUp;
-                });
-            }
         };
     }
 
-    private async load() {
+    private async load(signal: AbortSignal) {
         const isFirst = !this.data;
-        this.data = new LibraryData(await this.host.request());
-        this.writeCopy();
+        const file = await this.host.request(signal);
+        // The next connection loads its own, and that can already be here
+        if (signal.aborted) return;
+        this.data = new LibraryData(file);
+        this.isBehind = false;
+        this.writeCopy(file);
         // What came from the server before is just as new
         if (isFirst) return;
         for (const name of Object.keys(this.data.tables)) this.changed.add(name as TableName);
@@ -156,17 +172,10 @@ export class LibrarySync {
         this.changed.clear();
     }
 
-    private async subscribe(socket: WebSocket) {
-        if (!this.data) await this.load();
-        if (socket !== this.socket) return;
-        socket.send(JSON.stringify({ since: this.data!.revision, type: 'subscribe' }));
-    }
-
-    private writeCopy() {
+    private writeCopy(file = this.data!.toFile()) {
         clearTimeout(this.writeTimer);
-        this.writeTimer = undefined;
         this.unwrittenRows = 0;
         // Without a stored copy it is only loaded again the next time
-        void this.host.write(this.data!.toFile()).catch(() => undefined);
+        void this.host.write(file).catch(() => undefined);
     }
 }

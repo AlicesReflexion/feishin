@@ -90,8 +90,12 @@ const close = (serverId: string) => {
 useAuthStore.subscribe(({ serverList }, { serverList: before }) => {
     if (serverList === before) return;
     for (const id of Object.keys(before)) {
-        if (!serverList[id]?.credential) close(id);
-        if (!serverList[id]) void deleteLibrary(id).catch(() => undefined);
+        const server = serverList[id];
+        if (server === before[id]) continue;
+        // Another address can be another server
+        const isOther = server?.url !== before[id].url;
+        if (!server?.credential || isOther) close(id);
+        if (isOther) void deleteLibrary(id).catch(() => undefined);
     }
 });
 
@@ -104,7 +108,11 @@ export const askLibrary = async (
 ): Promise<LibraryAnswer | null> => {
     if (!hasFeature(server, ServerFeature.LIBRARY_SYNC) || !canAnswer(endpoint)) return null;
 
+    // A list can still be loading after its server was changed or removed
+    const current = useAuthStore.getState().serverList[server.id];
     const url = getServerUrl(server) ?? '';
+    if (current?.credential !== server.credential || getServerUrl(current) !== url) return null;
+
     let library = libraries.get(server.id);
     if (library?.server.credential !== server.credential || library.server.url !== url) {
         close(server.id);
