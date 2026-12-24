@@ -104,18 +104,22 @@ export const PlaylistDetailSongListHeader = () => {
         ...playlistsQueries.detail({ query: { id: playlistId }, serverId: server?.id }),
         placeholderData: location.state?.item,
     });
-    usePageHistory(detailQuery?.data?.name);
+    // Keep the navigation item if the details fail to load
+    const playlist: Playlist | undefined = detailQuery.data ?? location.state?.item;
+    // The list reports its count once the tracks have loaded
+    const isLoading = itemCount === undefined;
+    usePageHistory(playlist?.name);
 
-    const playlistDuration = detailQuery?.data?.duration;
-    const playlistDescription = detailQuery?.data?.description?.trim();
+    const playlistDuration = playlist?.duration;
+    const playlistDescription = playlist?.description?.trim();
     const foldersEnabled = useSidebarPlaylistFolders();
     const folderSeparator = useSidebarPlaylistFolderSeparator();
     const playlistDisplayName = useMemo(() => {
-        const name = detailQuery?.data?.name;
+        const name = playlist?.name;
         if (!name) return '';
         if (!foldersEnabled) return name;
         return getPlaylistLeafName(name, folderSeparator);
-    }, [detailQuery?.data?.name, folderSeparator, foldersEnabled]);
+    }, [playlist?.name, folderSeparator, foldersEnabled]);
 
     const [collapsed] = useLocalStorage<boolean>({
         defaultValue: false,
@@ -130,12 +134,10 @@ export const PlaylistDetailSongListHeader = () => {
     };
 
     const canUploadPlaylistImage =
-        hasFeature(server, ServerFeature.PLAYLIST_IMAGE_UPLOAD) &&
-        Boolean(detailQuery?.data?._serverId);
+        hasFeature(server, ServerFeature.PLAYLIST_IMAGE_UPLOAD) && Boolean(playlist?._serverId);
 
     const handlePlaylistImageUpload = useCallback(
         async (file: File) => {
-            const playlist = detailQuery?.data;
             if (!playlist?._serverId) return;
 
             const buffer = await file.arrayBuffer();
@@ -147,11 +149,11 @@ export const PlaylistDetailSongListHeader = () => {
                 query: { id: playlist.id },
             });
         },
-        [detailQuery?.data, uploadPlaylistImageMutation],
+        [playlist, uploadPlaylistImageMutation],
     );
 
     const imageUrl = useItemImageUrl({
-        id: detailQuery?.data?.imageId || undefined,
+        id: playlist?.imageId || undefined,
         itemType: LibraryItem.PLAYLIST,
         type: 'header',
     });
@@ -162,6 +164,7 @@ export const PlaylistDetailSongListHeader = () => {
                 <PageHeader>
                     <LibraryHeaderBar ignoreMaxWidth>
                         <LibraryHeaderBar.PlayButton
+                            disabled={isLoading}
                             itemType={LibraryItem.PLAYLIST}
                             songs={listData as Song[]}
                         />
@@ -171,9 +174,7 @@ export const PlaylistDetailSongListHeader = () => {
                                 {formatDurationString(playlistDuration)}
                             </LibraryHeaderBar.Badge>
                         )}
-                        <LibraryHeaderBar.Badge
-                            isLoading={itemCount === null || itemCount === undefined}
-                        >
+                        <LibraryHeaderBar.Badge isLoading={isLoading}>
                             {itemCount}
                         </LibraryHeaderBar.Badge>
                     </LibraryHeaderBar>
@@ -184,18 +185,18 @@ export const PlaylistDetailSongListHeader = () => {
                     compact
                     imageOverlay={
                         <ImageUploadOverlay
-                            data={detailQuery?.data}
+                            data={playlist}
                             onUploadFile={handlePlaylistImageUpload}
                         />
                     }
                     imageUrl={imageUrl}
                     item={{
-                        blurHash: detailQuery?.data?.blurHash,
-                        dominantColor: detailQuery?.data?.dominantColor,
-                        imageId: detailQuery?.data?.imageId,
-                        imageUrl: detailQuery?.data?.imageUrl,
+                        blurHash: playlist?.blurHash,
+                        dominantColor: playlist?.dominantColor,
+                        imageId: playlist?.imageId,
+                        imageUrl: playlist?.imageUrl,
                         route: AppRoute.PLAYLISTS,
-                        thumbHash: detailQuery?.data?.thumbHash,
+                        thumbHash: playlist?.thumbHash,
                         type: LibraryItem.PLAYLIST,
                     }}
                     onImageFileDrop={canUploadPlaylistImage ? handlePlaylistImageUpload : undefined}
@@ -225,6 +226,7 @@ export const PlaylistDetailSongListHeader = () => {
                             </Spoiler>
                         ) : null}
                         <LibraryHeaderMenu
+                            isPlayDisabled={isLoading}
                             onPlay={(type) => handlePlay(type)}
                             onShuffle={() => handlePlay(Play.SHUFFLE)}
                         />
@@ -232,7 +234,7 @@ export const PlaylistDetailSongListHeader = () => {
                 </LibraryHeader>
             )}
             <FilterBar>
-                <PlaylistDetailSongListHeaderFilters />
+                <PlaylistDetailSongListHeaderFilters playlist={playlist} />
             </FilterBar>
         </Stack>
     );

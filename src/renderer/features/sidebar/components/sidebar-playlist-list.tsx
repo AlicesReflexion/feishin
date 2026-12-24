@@ -91,10 +91,7 @@ export interface PlaylistRowButtonProps extends Omit<ButtonProps, 'onContextMenu
 
 export const PlaylistRowButton = memo(
     ({ iconOnly, item, name, onContextMenu, onReorder, to }: PlaylistRowButtonProps) => {
-        const url = {
-            pathname: generatePath(AppRoute.PLAYLISTS_DETAIL_SONGS, { playlistId: to }),
-            state: { item },
-        };
+        const url = generatePath(AppRoute.PLAYLISTS_DETAIL_SONGS, { playlistId: to });
         const { t } = useTranslation();
         const sidebarPlaylistSorting = useSidebarPlaylistSorting();
         const sidebarPlaylistMode = useSidebarPlaylistMode();
@@ -264,6 +261,7 @@ export const PlaylistRowButton = memo(
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
                 ref={ref}
+                state={{ item }}
                 to={url}
                 variants={playlistRowDimVariants}
             >

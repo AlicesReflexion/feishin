@@ -1,5 +1,4 @@
 import { openContextModal } from '@mantine/modals';
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
@@ -12,7 +11,6 @@ import {
 } from '/@/renderer/components/item-list/item-table-list/default-columns';
 import { useListContext } from '/@/renderer/context/list-context';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
-import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { ClientSideSongFilters } from '/@/renderer/features/playlists/components/client-side-song-filters';
 import { usePlaylistSongListFilters } from '/@/renderer/features/playlists/hooks/use-playlist-song-list-filters';
 import { FilterButton } from '/@/renderer/features/shared/components/filter-button';
@@ -28,12 +26,7 @@ import { ListSortOrderToggleButton } from '/@/renderer/features/shared/component
 import { MoreButton } from '/@/renderer/features/shared/components/more-button';
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { useContainerQuery } from '/@/renderer/hooks';
-import {
-    PlaylistTarget,
-    useCurrentServerId,
-    usePlaylistTarget,
-    useSettingsStoreActions,
-} from '/@/renderer/store';
+import { PlaylistTarget, usePlaylistTarget, useSettingsStoreActions } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { Divider } from '/@/shared/components/divider/divider';
@@ -44,7 +37,7 @@ import { Modal } from '/@/shared/components/modal/modal';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
-import { LibraryItem, Song, SongListSort, SortOrder } from '/@/shared/types/domain-types';
+import { LibraryItem, Playlist, Song, SongListSort, SortOrder } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
 const PlaylistSongListFiltersModal = () => {
@@ -110,22 +103,18 @@ const PlaylistSongListFiltersModal = () => {
     );
 };
 
-export const PlaylistDetailSongListHeaderFilters = () => {
+export const PlaylistDetailSongListHeaderFilters = ({ playlist }: { playlist?: Playlist }) => {
     const { t } = useTranslation();
-    const { listData, listKey: listKeyFromContext, mode, setMode } = useListContext();
-    const { playlistId } = useParams() as { playlistId: string };
+    const { itemCount, listData, listKey: listKeyFromContext, mode, setMode } = useListContext();
     const playlistTarget = usePlaylistTarget();
     const { setPlaylistBehavior } = useSettingsStoreActions();
-    const serverId = useCurrentServerId();
-
-    const detailQuery = useQuery(playlistsQueries.detail({ query: { id: playlistId }, serverId }));
 
     const handleMore = (event: React.MouseEvent<HTMLButtonElement>) => {
-        if (!detailQuery.data) return;
+        if (!playlist) return;
 
         ContextMenuController.call({
             cmd: {
-                items: [detailQuery.data],
+                items: [playlist],
                 type: LibraryItem.PLAYLIST,
             },
             event,
@@ -193,12 +182,14 @@ export const PlaylistDetailSongListHeaderFilters = () => {
                 <Divider orientation="vertical" />
                 <PlaylistSongListFiltersModal />
                 <ListRefreshButton disabled={isEditMode} listKey={listKey} />
-                <MoreButton onClick={handleMore} />
+                <MoreButton disabled={!playlist} onClick={handleMore} />
             </Group>
             <Group gap="sm" wrap="nowrap">
                 {isViewEditMode && <SaveAndReplaceButton mode={mode} songIds={tracks} />}
                 {isViewEditMode && (
                     <Button
+                        // Saving before the tracks have loaded would empty the playlist
+                        disabled={itemCount === undefined}
                         onClick={() => setMode?.(mode === 'edit' ? 'view' : 'edit')}
                         uppercase
                         variant={mode === 'edit' ? 'state-error' : 'subtle'}
