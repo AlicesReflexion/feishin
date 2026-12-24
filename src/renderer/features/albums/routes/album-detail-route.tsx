@@ -321,7 +321,7 @@ const AlbumDetailRoute = () => {
                                     )}
                                 </div>
                             </div>
-                            {album.albumArtists[0]?.id && (
+                            {!detailQuery.isPlaceholderData && album.albumArtists[0]?.id && (
                                 <MoreFromArtist
                                     albumId={album.id}
                                     artist={album.albumArtists[0]}

@@ -54,7 +54,7 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
         // Answers would arrive in the middle of the motion
         if (!link.isConnected || link.closest('[inert]') || (flight && !isPressed)) return;
         // First in line for a connection, as the tracks take the server no time
-        void prefetchAlbum(getAlbumId(link), isPressed);
+        prefetchAlbum(getAlbumId(link));
         const artwork = findArtwork(link);
         if (artwork) {
             if (isPressed) void loadSharpStill(artwork);

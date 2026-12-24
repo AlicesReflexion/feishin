@@ -601,7 +601,12 @@ const nextFrame = () => new Promise<unknown>((resolve) => requestAnimationFrame(
 
 // The same image can be on screen already, in another flight or on a tile, and stays there
 function own(image: HTMLImageElement) {
-    if (!image.isConnected) return image;
+    if (!image.isConnected) {
+        // As an earlier flight may have left it
+        image.getAnimations().forEach((fade) => fade.cancel());
+        image.style.visibility = '';
+        return image;
+    }
     const copy = new Image();
     copy.src = image.src;
     return copy;
