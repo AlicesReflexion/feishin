@@ -53,24 +53,28 @@ export const toActions = (endpoint: string, params: LibraryParams) => ACTIONS[en
 // are kept until the server has them, even if that takes until the next start.
 export class ActionQueue {
     actions: QueuedAction[] = [];
+    private hasWaited = false;
     private retryTimer?: ReturnType<typeof setTimeout>;
     private send: ((action: QueuedAction) => void) | null = null;
     // The one the server has yet to answer
     private sentId: null | string = null;
     private startedAt: { item?: string; time: number } = { time: 0 };
 
-    constructor(private readonly write: (actions: QueuedAction[]) => void) {}
+    constructor(
+        private readonly write: (actions: QueuedAction[]) => void,
+        // The server has all of them now, after some had to wait
+        private readonly onCaughtUp: () => void,
+    ) {}
 
     add(actions: LibraryAction[]) {
         this.actions.push(...actions.map((action) => ({ ...action, id: nanoid() })));
-        // Two plays never have the same time
-        if (actions.some(({ type }) => type === 'play')) this.startedAt = { time: 0 };
         this.write(this.actions);
         this.sendNext();
     }
 
     connect(send: (action: QueuedAction) => void) {
         this.send = send;
+        this.hasWaited = this.actions.length > 0;
         this.sendNext();
     }
 
@@ -96,14 +100,16 @@ export class ActionQueue {
     fromStart(action: LibraryAction): LibraryAction {
         const { startedAt } = this;
         if (action.type === 'nowPlaying') this.startedAt = action;
-        const isEnd = action.type === 'play' && startedAt.item === action.item;
-        return isEnd ? { ...action, time: startedAt.time } : action;
+        if (action.type !== 'play') return action;
+        this.startedAt = { time: 0 };
+        return startedAt.item === action.item ? { ...action, time: startedAt.time } : action;
     }
 
     // It only fails for good if the item is gone, and then the star is gone with it
     settle({ id, retry }: ActionReply) {
         if (this.sentId !== id) return;
         if (retry) {
+            this.hasWaited = true;
             this.retryTimer = setTimeout(() => {
                 this.sentId = null;
                 this.sendNext();
@@ -113,6 +119,10 @@ export class ActionQueue {
         this.sentId = null;
         this.actions = this.actions.filter((action) => action.id !== id);
         this.write(this.actions);
+        if (this.hasWaited && !this.actions.length) {
+            this.hasWaited = false;
+            this.onCaughtUp();
+        }
         this.sendNext();
     }
 

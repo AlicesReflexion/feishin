@@ -70,7 +70,7 @@ class LocalLibrary {
                 break;
             case 'change':
                 this.changes++;
-                refreshQueries(this.server.id, message.tables, message.isLate);
+                refreshQueries(this.server.id, message.names, message.isLate);
                 break;
             case 'ping':
                 void this.ping()

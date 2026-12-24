@@ -70,7 +70,7 @@ const start = async ({ actions, files = [], isUp = true, stored } = {}) => {
         onChange: (tables, isLate) => seen.changes.push([tables, isLate]),
         ping: async () => {
             seen.pings++;
-            return await isUp;
+            return typeof isUp === 'function' ? isUp() : isUp;
         },
         read: async () => stored,
         readActions: async () => actions,
@@ -121,8 +121,8 @@ test('the stored copy answers at once and gets what it missed', async () => {
     await sockets[0].say({ more: true, revision: 'r2', tables: genres('Jazz'), type: 'changes' });
     assert.deepEqual(changes, []);
     await sockets[0].say({ more: false, revision: 'r2', type: 'changes' });
-    // Everything, as what the server has shown until now can have another order
-    assert.deepEqual(changes, [[TABLES, true]]);
+    // What the server has shown until now can have another order
+    assert.deepEqual(changes, [[['order', 'genres'], true]]);
     assert.deepEqual(await names(), ['Jazz', 'Rock']);
 
     await sockets[0].say({
@@ -151,7 +151,7 @@ test('the library is loaded again if the server lost track', async () => {
     // When the server takes over, and when the new copy does
     assert.deepEqual(changes, [
         [TABLES, true],
-        [TABLES, true],
+        [['order', ...TABLES], true],
     ]);
 });
 
@@ -265,6 +265,25 @@ test('without a socket the server answers everything', async () => {
     await sockets[3].open();
     await sockets[3].say({ more: false, revision: 'r1', type: 'changes' });
     assert.deepEqual(await names(), ['Rock']);
+});
+
+test('the copy takes over once the server is down too', async () => {
+    let isUp = true;
+    const { names, seen, sockets } = await start({
+        isUp: () => isUp,
+        stored: file('r1', 'Rock'),
+    });
+    await sockets[0].drop();
+    assert.equal(await names(), null);
+    isUp = false;
+    mock.timers.tick(1000);
+    await sockets[1].drop();
+    assert.deepEqual(await names(), ['Rock']);
+    // The first time for what the server showed, and now for what the copy does
+    assert.deepEqual(seen.changes, [
+        [TABLES, true],
+        [['order'], true],
+    ]);
 });
 
 test('without the server the copy still answers', async () => {
@@ -420,12 +439,16 @@ test('actions wait for the server to come back', async () => {
     for (const { id } of next.seen.actions) await socket.say({ id, type: 'done' });
     assert.deepEqual(next.seen.actions, []);
     await socket.say(change);
-    await socket.say(change);
     assert.deepEqual(next.seen.changes, [
-        [TABLES, true],
-        [['userAlbums'], true],
+        [['order'], true],
+        // Once, after the last one
+        [['actions', 'userAlbums', 'userArtists', 'userSongs'], true],
         [['userAlbums'], false],
     ]);
+    // This one doesn't have to wait
+    await next.sync.answer('star', { albumId: ['al-1'] });
+    await socket.say({ id: socket.sent.at(-1).id, type: 'done' });
+    assert.equal(next.seen.changes.length, 3);
 });
 
 test('what the server does not know yet is not stored as if it did', async () => {
@@ -503,8 +526,6 @@ test('the start of a song counts even if the server was told in another way', as
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
     const { sockets, sync } = await start({ stored: withAlbums() });
     assert.equal(await sync.answer('scrobble', { id: ['tr-1'], submission: ['false'] }), null);
-    // This one fails, and is tried again
-    assert.equal(await sync.answer('scrobble', { id: ['tr-1'], submission: ['true'] }), null);
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
     mock.timers.tick(500);

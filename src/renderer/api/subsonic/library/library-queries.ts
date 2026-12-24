@@ -1,6 +1,7 @@
 import type { Query, QueryKey } from '@tanstack/react-query';
 
-import { TableName } from '/@/renderer/api/subsonic/library/library-data';
+import { queryKeys } from '/@/renderer/api/query-keys';
+import { ChangeName } from '/@/renderer/api/subsonic/library/library-sync';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { AlbumListSort } from '/@/shared/types/domain-types';
@@ -24,21 +25,22 @@ const BY_PLAYS = new Set<unknown>([AlbumListSort.PLAY_COUNT, AlbumListSort.RECEN
 const getSort = (part: unknown) => (part as undefined | { sortBy?: string })?.sortBy;
 const isOfFavorites = (part: unknown) =>
     Boolean((part as undefined | { favorite?: boolean })?.favorite);
-// They come from the server, which didn't have the stars that had to wait. Not worth a request after
-// every song.
+// They come from the server. Not worth a request after every song.
 const isPlaylist = ([, resource, kind]: QueryKey) =>
     resource === 'playlists' && kind === 'songList';
 const isRandom = (part: unknown) => part === 'random' || getSort(part) === 'random';
 
-// Where stars, ratings and plays show up. What the others change can be anywhere.
-const USER_QUERIES: Partial<Record<TableName, (queryKey: QueryKey) => boolean>> = {
+// Where something shows up. What the other tables change can be anywhere.
+const AFFECTED: Partial<Record<ChangeName, (queryKey: QueryKey) => boolean>> = {
+    actions: isPlaylist,
+    order: ([, , kind]) => kind !== 'count' && !DETAILS.has(kind as string),
     userAlbums: ([, resource, kind]) =>
         ['albums', 'home', 'search'].includes(resource as string) ||
         (resource === 'albumArtists' && kind === 'detail'),
     userArtists: ([, resource]) =>
         ['albumArtists', 'artists', 'search'].includes(resource as string),
     userSongs: ([, resource, kind, ...rest]) =>
-        ['home', 'playlists', 'search'].includes(resource as string) ||
+        ['home', 'search'].includes(resource as string) ||
         // How many there are only changes for favorites, and is a lot to count
         (resource === 'songs' && (kind !== 'count' || rest.some(isOfFavorites))) ||
         kind === 'favoriteSongs' ||
@@ -54,6 +56,8 @@ export const allowOffline = (serverId: string) => {
     for (const resource of RESOURCES) {
         queryClient.setQueryDefaults([serverId, resource], { networkMode: 'offlineFirst' });
     }
+    // Collects songs for the player from those
+    queryClient.setQueryDefaults(queryKeys.player.fetch(), { networkMode: 'offlineFirst' });
     // Stars, ratings and plays wait in the queue, not in the page
     for (const key of ['set-favorite', 'set-rating', 'scrobble']) {
         queryClient.setMutationDefaults([key], { networkMode: 'offlineFirst' });
@@ -61,21 +65,21 @@ export const allowOffline = (serverId: string) => {
 };
 
 // After a change of the library, whoever made it
-export const refreshQueries = (serverId: string, tables: TableName[], isLate: boolean) => {
+export const refreshQueries = (serverId: string, names: ChangeName[], isLate: boolean) => {
     const isAffected = ({ queryKey }: Query) => {
         const [id, resource, kind, ...rest] = queryKey;
         return (
             id === serverId &&
-            (RESOURCES.has(resource as string) || (isLate && isPlaylist(queryKey))) &&
+            (RESOURCES.has(resource as string) || isPlaylist(queryKey)) &&
             !REMOTE.has(kind as string) &&
             ![kind, ...rest].some(isRandom) &&
-            tables.some((name) => USER_QUERIES[name]?.(queryKey) ?? true)
+            names.some((name) => AFFECTED[name]?.(queryKey) ?? !isPlaylist(queryKey))
         );
     };
 
     // Lists don't move under the pointer because a song was played or got a star. They are up to
     // date the next time they are opened, and tables once they are scrolled.
-    const isOnlyUser = !isLate && tables.every((name) => name in USER_QUERIES);
+    const isOnlyUser = !isLate && names.every((name) => name.startsWith('user'));
     void queryClient.invalidateQueries({ predicate: isAffected, refetchType: 'none' });
     void queryClient.refetchQueries({
         predicate: (query) =>

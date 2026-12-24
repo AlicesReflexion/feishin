@@ -18,11 +18,16 @@ import {
     TableName,
 } from '/@/renderer/api/subsonic/library/library-data';
 
+// A table, or something else that makes what a page shows out of date:
+// `actions`: the server didn't have all actions of the user until now
+// `order`: the copy answers instead of the server, and sorts some lists in another way
+export type ChangeName = 'actions' | 'order' | TableName;
+
 // What it needs from the outside, so tests can run without a server
 export interface LibraryHost {
     connect: () => WebSocket;
-    // `isLate` if it happened while there was no connection, or had to wait for one
-    onChange: (tables: TableName[], isLate: boolean) => void;
+    // `isLate` if it happened while there was no connection
+    onChange: (names: ChangeName[], isLate: boolean) => void;
     // Whether the server answers normal requests
     ping: () => Promise<boolean>;
     read: () => Promise<LibraryFile | undefined>;
@@ -50,7 +55,7 @@ const WRITE_DELAY_AFTER_MANY_MS = 30_000;
 export class LibrarySync {
     // The stored copy is there, or it is clear that there is none
     readonly ready: Promise<void>;
-    private readonly changed = new Set<TableName>();
+    private readonly changed = new Set<ChangeName>();
     private checks = 0;
     private close?: () => void;
     private data: LibraryData | null = null;
@@ -65,6 +70,7 @@ export class LibrarySync {
     // Without storage they are lost with the app, but still sent
     private readonly queue = new ActionQueue(
         (actions) => void this.host.writeActions(actions).catch(() => undefined),
+        () => this.host.onChange(['actions', 'userAlbums', 'userArtists', 'userSongs'], true),
     );
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
@@ -94,6 +100,8 @@ export class LibrarySync {
     // The network is back, or another one, where the old connection may be dead
     retryNow() {
         this.close?.();
+        // The new connection finds out by itself whether the server is there
+        this.checks++;
         if (this.retryTimer === undefined) return;
         clearTimeout(this.retryTimer);
         this.retryMs = MIN_RETRY_MS;
@@ -140,7 +148,12 @@ export class LibrarySync {
         // A later check or connection knows better
         if (this.isFollowing || this.checks !== check) return;
         if (isUp) this.fallBehind();
-        else if (this.isBehind) this.takeOver();
+        else if (this.isBehind) {
+            this.takeOver();
+            // There are no changes to wait for
+            this.host.onChange([...this.changed], true);
+            this.changed.clear();
+        }
     }
 
     private connect() {
@@ -217,6 +230,9 @@ export class LibrarySync {
         const file = await this.host.request(signal);
         // The next connection loads its own, and that can already be here
         if (signal.aborted) return;
+        // Between the two files, anything can have changed
+        const names = this.data ? (Object.keys(this.data.tables) as TableName[]) : [];
+        for (const name of names) this.changed.add(name);
         this.data = new LibraryData(file);
         this.takeOver();
         this.showActions(this.data);
@@ -240,7 +256,7 @@ export class LibrarySync {
 
     private reportChange() {
         const { isLate } = this;
-        if (!this.queue.actions.length) this.isLate = false;
+        this.isLate = false;
         if (!this.changed.size) return;
         this.host.onChange([...this.changed], isLate);
         this.changed.clear();
@@ -255,11 +271,10 @@ export class LibrarySync {
         }
     }
 
-    // The copy answers instead of the server from now on. Its lists can have another order, so pages
-    // of both don't fit together.
+    // The copy answers instead of the server from now on
     private takeOver() {
         this.isBehind = false;
-        for (const name of Object.keys(this.data!.tables)) this.changed.add(name as TableName);
+        this.changed.add('order');
     }
 
     private writeCopy(file = this.data!.toFile()) {

@@ -1,4 +1,4 @@
-import { createStore, delMany, get, keys, set } from 'idb-keyval';
+import { createStore, get, promisifyRequest, set } from 'idb-keyval';
 
 import { QueuedAction } from '/@/renderer/api/subsonic/library/library-actions';
 import { LibraryFile } from '/@/renderer/api/subsonic/library/library-data';
@@ -28,10 +28,8 @@ export const readActions = (serverId: string, username: string) =>
 export const writeActions = (serverId: string, username: string, actions: QueuedAction[]) =>
     set(getQueueKey(serverId, username), actions, store);
 
-export const deleteLibrary = async (serverId: string) => {
-    const all = await keys<string>(store);
-    await delMany(
-        all.filter((key) => key.startsWith(serverId)),
-        store,
+// All of its keys
+export const deleteLibrary = (serverId: string) =>
+    store('readwrite', (all) =>
+        promisifyRequest(all.delete(IDBKeyRange.bound(serverId, `${serverId}\uffff`))),
     );
-};

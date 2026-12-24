@@ -1,12 +1,12 @@
 import { LibraryAnswer, LibraryParams } from '/@/renderer/api/subsonic/library/library-answers';
-import { LibraryFile, TableName } from '/@/renderer/api/subsonic/library/library-data';
+import { LibraryFile } from '/@/renderer/api/subsonic/library/library-data';
 import {
     readActions,
     readLibrary,
     writeActions,
     writeLibrary,
 } from '/@/renderer/api/subsonic/library/library-store';
-import { LibrarySync } from '/@/renderer/api/subsonic/library/library-sync';
+import { ChangeName, LibrarySync } from '/@/renderer/api/subsonic/library/library-sync';
 
 export interface LibraryServer {
     credential: string;
@@ -17,7 +17,7 @@ export interface LibraryServer {
 export type ToPage =
     | { answer: LibraryAnswer | null; error?: unknown; id: number; type: 'answer' }
     | { id: number; type: 'ping' }
-    | { isLate: boolean; tables: TableName[]; type: 'change' }
+    | { isLate: boolean; names: ChangeName[]; type: 'change' }
     | { type: 'ready' };
 export type ToWorker =
     | { endpoint: string; id: number; params: LibraryParams; type: 'ask' }
@@ -39,7 +39,7 @@ const open = ({ credential, id, url, username }: LibraryServer) => {
 
     sync = new LibrarySync({
         connect: () => new WebSocket(address('librarySocket').replace(/^http/, 'ws')),
-        onChange: (tables, isLate) => post({ isLate, tables, type: 'change' }),
+        onChange: (names, isLate) => post({ isLate, names, type: 'change' }),
         ping: () =>
             new Promise((resolve) => {
                 const id = nextPing++;
