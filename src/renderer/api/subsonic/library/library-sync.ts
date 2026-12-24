@@ -94,12 +94,21 @@ export class LibrarySync {
         if (isAction(endpoint)) {
             return this.act(toActions(endpoint, params)) ? { body: {} } : null;
         }
-        return this.data && !this.isBehind ? answer(this.data, endpoint, params) : null;
+        const { data } = this;
+        if (!data) return null;
+        // Until it has caught up, the server knows better about all others
+        if (endpoint === 'userSongs' && this.isLate) {
+            const id = params.id?.filter((item) => !data.isConfirmed(item));
+            return answer(data, endpoint, { id });
+        }
+        return this.isBehind ? null : answer(data, endpoint, params);
     }
 
     // The network is gone, which the socket only finds out much later
     disconnect() {
         this.close?.();
+        // Even if there was no connection, the server could still be there
+        void this.checkServer();
     }
 
     // The network is back, or another one, where the old connection may be dead

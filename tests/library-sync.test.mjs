@@ -627,6 +627,33 @@ test('the answers of the server about songs get what it does not know yet', asyn
     assert.equal(body['tr-3'], undefined);
 });
 
+test('they keep what the server knows better, until the copy has caught up', async () => {
+    const stored = withAlbums();
+    Object.assign(stored.tables, { songs: { id: ['tr-1', 'tr-2'] } });
+    const { sockets, sync } = await start({ stored });
+    const known = async () =>
+        Object.keys((await sync.answer('userSongs', { id: ['tr-1', 'tr-2'] })).body);
+    await sync.answer('star', { id: ['tr-1'] });
+    assert.deepEqual(await known(), ['tr-1']);
+    await sockets[0].open();
+    await sockets[0].say({ more: true, revision: 'r2', type: 'changes' });
+    assert.deepEqual(await known(), ['tr-1']);
+    await sockets[0].say({ more: false, revision: 'r3', type: 'changes' });
+    assert.deepEqual(await known(), ['tr-1', 'tr-2']);
+});
+
+test('the copy takes over at once if the network goes away', async () => {
+    let isUp = true;
+    const { names, sockets, sync } = await start({ isUp: () => isUp, stored: file('r1', 'Rock') });
+    // The server is there, but not its socket
+    await sockets[0].drop();
+    assert.equal(await names(), null);
+    isUp = false;
+    sync.disconnect();
+    await settle();
+    assert.deepEqual(await names(), ['Rock']);
+});
+
 test('the start of a song counts even if the server was told in another way', async () => {
     mock.timers.reset();
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
