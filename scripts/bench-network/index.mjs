@@ -68,7 +68,7 @@ const MISSING = `[...document.querySelectorAll('[data-page]:not([inert]) [data-g
 }).length`;
 const TILE = `[...document.querySelectorAll('[data-page]:not([inert]) [data-grid-index] a')].find(
     (link) => { const { bottom, top } = link.getBoundingClientRect(); return top > 100 && bottom < innerHeight; })`;
-// Or the news that there is none
+// Its image is ready, even if a flight still hides it, or the news that there is none
 const COVER = `[...document.querySelectorAll('[data-page]:not([inert]) [data-album-cover]')].some(
     (cover) => cover.querySelector('img')?.complete ?? !!cover.querySelector('svg'))`;
 const TRACKS = `document.querySelector('[data-page]:not([inert]) [data-album-cover]') &&
@@ -115,6 +115,8 @@ try {
             },
         ),
     );
+    // Not in the middle of the flight, which would only turn around
+    await app.until(`!document.querySelector('[data-flying]')`);
     start = Date.now();
     await app.evaluate('history.back()');
     await app.until(`!document.querySelector('[data-flying]') && ${TILE} && !${MISSING}`, 30000);

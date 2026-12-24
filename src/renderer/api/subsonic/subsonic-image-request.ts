@@ -1,15 +1,18 @@
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ImageArgs, ImageRequest, ReplaceApiClientProps } from '/@/shared/types/domain-types';
 
+// Share a cached URL only between near-identical small tiers (e.g. 80 and 96 -> 100, 200 -> 300).
+// Larger sizes and full-res (0/undefined) are passed through unchanged.
+export const getCoverTier = (size?: number) =>
+    size && size > 0 ? (size <= 100 ? 100 : size <= 300 ? 300 : size) : size;
+
 export const getSubsonicImageRequest = ({
     apiClientProps: { server },
     baseUrl,
     query,
 }: ReplaceApiClientProps<ImageArgs>): ImageRequest | null => {
     const { id, size } = query;
-    // Share a cached URL only between near-identical small tiers (e.g. 80 and 96 -> 100,
-    // 200 -> 300). Larger sizes and full-res (0/undefined) are passed through unchanged.
-    const imageSize = size && size > 0 ? (size <= 100 ? 100 : size <= 300 ? 300 : size) : size;
+    const imageSize = getCoverTier(size);
     const url = baseUrl || getServerUrl(server);
 
     if (!url || !server?.credential) {

@@ -1,6 +1,7 @@
 import styles from './cover-flight.module.css';
 import { createMotion, FLIGHT_MS } from './flight-motion';
 
+import { getCoverTier } from '/@/renderer/api/subsonic/subsonic-image-request';
 import { borrowCover, type CoverLoan } from '/@/renderer/components/item-image/cover-playback';
 import {
     DETAIL_COVER_WIDTH,
@@ -270,6 +271,10 @@ export function createFlight(options: FlightOptions): Flight {
             if (!isReady) {
                 // It was hidden below a video that has no place here
                 showStill(true);
+                // And a flight that turned around has faded its sharp still out again
+                still
+                    .querySelectorAll('img')
+                    .forEach((image) => image.getAnimations().forEach((fade) => fade.cancel()));
                 const remove = keepStill(still, goal);
                 void decoded?.then((isDecoded) => isDecoded && remove());
             }
@@ -543,7 +548,7 @@ export async function loadSharpStill(artwork: HTMLElement) {
     // Without a size the server sends the original
     const original = small.replace(/&size=\d+/, '');
     if (image && small === original) return undefined;
-    const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
+    const size = getCoverTier(getDetailCoverSize(DETAIL_COVER_WIDTH));
     const isSized = !!size && small.includes('/rest/getCoverArt');
     const url = isSized ? `${original}&size=${size}` : original;
     if (url === small && image) return undefined;
