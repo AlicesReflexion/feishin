@@ -216,7 +216,7 @@ export async function startMockServer() {
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Access-Control-Allow-Headers', '*');
         if (req.method === 'OPTIONS') return res.end();
-        state.requests.push([Date.now(), method, id]);
+        state.requests.push([Date.now(), method, id, Object.fromEntries(url.searchParams)]);
         if (state.latency) await new Promise((resolve) => setTimeout(resolve, state.latency));
 
         if (method === 'getCoverArt') {

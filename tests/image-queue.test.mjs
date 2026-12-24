@@ -11,8 +11,11 @@ const setup = () => {
     const queue = createImageQueue((url, done) => loads.set(url, done));
     const url = (n, host = 'pi') => `http://${host}/cover?id=${n}`;
     return {
-        add: (n, host) =>
-            queue.request({ cacheKey: `key-${n}`, url: url(n, host) }, () => shown.push(n)),
+        add: (n, host, isActive = () => true) =>
+            queue.request(
+                { cacheKey: `key-${n}`, url: url(n, host) },
+                { isActive, onStart: () => shown.push(n) },
+            ),
         finish: (n, isLoaded = true, host = 'pi') => loads.get(url(n, host))(isLoaded),
         loads,
         queue,
@@ -54,7 +57,7 @@ test('a cover that stays on screen loads in the middle of a slow scroll', () => 
     const { add, queue, shown, tick } = setup();
     queue.onScroll();
     add('slow');
-    for (let ms = 0; ms < 110; ms += 10) {
+    for (let ms = 0; ms < 290; ms += 10) {
         tick(10);
         queue.onScroll();
     }
@@ -78,21 +81,63 @@ test('a cover that left keeps its turn until the server is done with it', () => 
 test('the same cover in two places loads once, and leaving one place keeps the other', () => {
     const { loads, queue, shown, tick } = setup();
     const request = { cacheKey: 'same', url: 'http://pi/same' };
-    const leave = queue.request(request, () => shown.push('a'));
-    queue.request(request, () => shown.push('b'));
+    const listen = (name) => ({ isActive: () => true, onStart: () => shown.push(name) });
+    const leave = queue.request(request, listen('a'));
+    queue.request(request, listen('b'));
     leave();
     tick(0);
-    queue.request(request, () => shown.push('c'));
+    queue.request(request, listen('c'));
     assert.deepEqual(shown, ['b', 'c']);
+    loads.get(request.url)(true);
+    // Not on screen when the first one finished, but there before the queue looked again
+    queue.request(request, listen('d'));
+    assert.deepEqual(shown, ['b', 'c', 'd']);
     assert.equal(loads.size, 1);
 });
 
-test('covers without an answer hold up neither other servers nor their own for long', () => {
-    const { add, shown, tick } = setup();
-    for (let n = 0; n < 5; n++) add(n, 'dead');
+test('in a scroll, the covers that came on screen last go first', () => {
+    const { add, finish, queue, shown, tick } = setup();
+    for (let n = 0; n < 7; n++) add(n);
+    for (let ms = 0; ms < 300; ms += 50) {
+        queue.onScroll();
+        tick(50);
+    }
+    assert.deepEqual(shown, [6, 5, 4, 3]);
+    finish(6);
+    assert.equal(shown.at(-1), 2);
+    // From top to bottom again once it stands still
+    tick(100);
+    finish(5);
+    assert.equal(shown.at(-1), 0);
+});
+
+test('covers of a page in the back wait until it is in front again', () => {
+    const { add, queue, shown, tick } = setup();
+    let front = 'grid';
+    for (let n = 0; n < 6; n++) add(`grid ${n}`, 'pi', () => front === 'grid');
+    front = 'album';
+    add('album 0', 'pi', () => front === 'album');
+    tick(0);
+    assert.deepEqual(shown, ['album 0']);
+    front = 'grid';
+    queue.update();
+    assert.deepEqual(shown, ['album 0', 'grid 0', 'grid 1', 'grid 2']);
+});
+
+test('covers without an answer hold up other servers never, and their own for a while', () => {
+    const { add, finish, shown, tick } = setup();
+    for (let n = 0; n < 8; n++) add(n, 'slow');
     add('other', 'pi');
     tick(0);
     assert.deepEqual(shown, [0, 1, 2, 3, 'other']);
+    // One more, but never so many that nothing else gets a connection
     tick(10_000);
     assert.deepEqual(shown, [0, 1, 2, 3, 'other', 4]);
+    tick(60_000);
+    assert.equal(shown.length, 6);
+    finish(4, true, 'slow');
+    assert.equal(shown.at(-1), 5);
+    // All late ones are back
+    for (const n of [0, 1, 2, 3]) finish(n, true, 'slow');
+    assert.deepEqual(shown.slice(-2), [6, 7]);
 });

@@ -37,6 +37,7 @@ import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { ContentRoutes, loadAlbumDetail } from '/@/renderer/router/content-routes';
 import { PageContext } from '/@/renderer/router/page-context';
 import { createPage, navigate, type Page, type Stack } from '/@/renderer/router/page-stack-state';
+import { imageQueue } from '/@/shared/components/image/image-queue';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 
 // The transition in page-stack.module.css
@@ -105,6 +106,8 @@ function DesktopPages() {
         // First, because no other cover may start while one is flying
         onPageChange(root.current!, isBack);
         updateCovers();
+        // Covers of the page in the back wait until it returns
+        imageQueue.update();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current.id]);
     useLayoutEffect(onPageShown, [shown]);

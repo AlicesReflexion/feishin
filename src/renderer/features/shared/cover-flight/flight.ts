@@ -524,12 +524,14 @@ let lastSharp: undefined | { image: Promise<HTMLImageElement | undefined>; url: 
 
 // The still the album page is going to load, for a cover that is not hidden by its video anyway
 export async function loadSharpStill(artwork: HTMLElement) {
-    const small = artwork.querySelector('img');
+    // A cover that waits for its turn has no image yet
+    const waiting = artwork.querySelector<HTMLElement>('[data-waiting-for]') ?? artwork;
+    const small = artwork.querySelector('img')?.src ?? waiting.dataset.waitingFor;
     if (!small || artwork.querySelector('[data-playing]')) return undefined;
     const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
     // Without a size the server sends the original
-    const url = small.src.replace(/&size=\d+/, size ? `&size=${size}` : '');
-    if (url === small.src) return undefined;
+    const url = small.replace(/&size=\d+/, size ? `&size=${size}` : '');
+    if (url === small) return undefined;
     // Asked for when the pointer comes near, and again when it goes down
     if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };
     return lastSharp.image;

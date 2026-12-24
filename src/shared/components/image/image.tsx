@@ -8,6 +8,7 @@ import {
     ReactNode,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 
@@ -18,6 +19,7 @@ import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useInViewport } from '/@/shared/hooks/use-in-viewport';
+import { useMergedRef } from '/@/shared/hooks/use-merged-ref';
 import { ImageRequest } from '/@/shared/types/domain-types';
 
 export interface ImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
@@ -77,7 +79,7 @@ export function BaseImage({
 }: ImageProps) {
     const viewport = useInViewport<HTMLDivElement>(!enableViewport);
     // An eager still can have an overlay that should only play while visible.
-    const ref = enableViewport || overlay ? viewport.ref : undefined;
+    const viewportRef = enableViewport || overlay ? viewport.ref : undefined;
     const { className: containerPropsClassName, ...restContainerProps } = imageContainerProps || {};
 
     const rawImageRequest = useMemo(
@@ -107,17 +109,23 @@ export function BaseImage({
     // Whatever a page is about goes straight ahead, everything else gets in line
     const isQueued =
         fetchPriority !== 'high' &&
-        !isInSessionCache &&
-        /^https?:/.test(effectiveImageRequest?.url ?? '');
+        !!effectiveImageRequest &&
+        !imageQueue.isLoaded(effectiveImageRequest.cacheKey) &&
+        /^https?:/.test(effectiveImageRequest.url);
+    const containerRef = useRef<HTMLDivElement>(null);
     const [startedUrl, setStartedUrl] = useState<string>();
     const isStarted = !isQueued || startedUrl === effectiveImageRequest?.url;
 
     useEffect(() => {
         if (!shouldLoadImage || isStarted || !effectiveImageRequest) return undefined;
-        return imageQueue.request(effectiveImageRequest, () =>
-            setStartedUrl(effectiveImageRequest.url),
-        );
+        return imageQueue.request(effectiveImageRequest, {
+            // PageStack makes every page inert except the current one
+            isActive: () => !containerRef.current?.closest('[inert]'),
+            onStart: () => setStartedUrl(effectiveImageRequest.url),
+        });
     }, [effectiveImageRequest, isStarted, shouldLoadImage]);
+
+    const ref = useMergedRef(containerRef, viewportRef);
 
     // Tracked by URL, not cacheKey: the cacheKey omits credentials, so a rotated credential
     // (new URL, same key) must retry instead of staying in the failed state
@@ -149,6 +157,8 @@ export function BaseImage({
         <ImageContainer
             className={clsx(containerClassName, containerPropsClassName)}
             {...restContainerProps}
+            // For a flight that takes off before there is an image to look at
+            data-waiting-for={isStarted ? undefined : effectiveImageRequest?.url}
             hashUrl={hashUrl}
             isExplicit={isExplicit}
             ref={ref}

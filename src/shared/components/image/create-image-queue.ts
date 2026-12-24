@@ -6,22 +6,36 @@ import type { ImageRequest } from '/@/shared/types/domain-types';
 
 // Leaves connections, and time on the server, for everything that is not a cover
 const LIMIT = 4;
-// How long a cover has to stay on screen before it is asked for in the middle of a scroll
-const DWELL_MS = 120;
+// How long a cover has to stay on screen before it is asked for in the middle of a scroll. Shorter
+// than that, it would be gone again by the time a small server has made it.
+const DWELL_MS = 300;
 const SCROLL_END_MS = 100;
-// Until a cover that gets no answer gives up its turn
+// How long four covers without an answer hold up the others. One more may load after that, which
+// still leaves a connection free.
 const PATIENCE_MS = 10_000;
 
 // Bounded (FIFO, Set keeps insertion order) so long sessions cannot grow it without limit
 const MAX_LOADED = 2000;
 
+export interface ImageListener {
+    // Whether the image is on the page in front
+    isActive: () => boolean;
+    // It may be shown now
+    onStart: () => void;
+}
+
 // Calls `done` once, whether it worked or not
 export type LoadImage = (url: string, done: (isLoaded: boolean) => void) => void;
 
+interface Server {
+    late: number;
+    loading: number;
+}
+
 interface Waiting {
-    onStart: Set<() => void>;
-    origin: string;
+    listeners: Set<ImageListener>;
     request: ImageRequest;
+    server: Server;
     since: number;
 }
 
@@ -30,8 +44,8 @@ export function createImageQueue(load: LoadImage) {
     // By URL, in the order they came on screen
     const waiting = new Map<string, Waiting>();
     const loading = new Set<string>();
-    // How many load from each server, so that a slow one holds up only its own
-    const busy = new Map<string, number>();
+    // By origin, so that a slow server holds up only its own covers
+    const servers = new Map<string, Server>();
     let scrolledAt = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -41,46 +55,55 @@ export function createImageQueue(load: LoadImage) {
         if (loaded.size > MAX_LOADED) loaded.delete(loaded.values().next().value as string);
     };
 
-    const start = ({ onStart, origin, request }: Waiting) => {
+    const getServer = (url: string) => {
+        const origin = /^\w+:\/\/[^/]+/.exec(url)?.[0] ?? '';
+        const server = servers.get(origin) ?? { late: 0, loading: 0 };
+        servers.set(origin, server);
+        return server;
+    };
+
+    const start = ({ listeners, request, server }: Waiting) => {
         const { cacheKey, url } = request;
         waiting.delete(url);
         loading.add(url);
-        busy.set(origin, (busy.get(origin) ?? 0) + 1);
-        let isReleased = false;
-        const release = () => {
-            if (isReleased) return;
-            isReleased = true;
-            clearTimeout(patience);
-            loading.delete(url);
-            busy.set(origin, busy.get(origin)! - 1);
-            next();
-        };
-        const patience = setTimeout(release, PATIENCE_MS);
+        server.loading++;
+        let isLate = false;
+        const patience = setTimeout(() => {
+            isLate = true;
+            server.late++;
+            update();
+        }, PATIENCE_MS);
         load(url, (isLoaded) => {
+            clearTimeout(patience);
             if (isLoaded) remember(cacheKey);
-            release();
+            if (isLate) server.late--;
+            loading.delete(url);
+            server.loading--;
+            update();
         });
-        onStart.forEach((listener) => listener());
+        listeners.forEach(({ onStart }) => onStart());
     };
 
-    const next = () => {
+    const hasRoom = ({ late, loading }: Server) => loading < LIMIT + (late ? 1 : 0);
+
+    // Starts whatever may start now. Call it when pages have moved to the front or the back.
+    const update = () => {
         clearTimeout(timer);
         timer = undefined;
         const now = Date.now();
         const isScrolling = now - scrolledAt < SCROLL_END_MS;
+        const queue = [...waiting.values()];
+        // In a scroll, the ones that came last stay on screen the longest
+        if (isScrolling) queue.reverse();
         let wait = Infinity;
-        for (const entry of [...waiting.values()]) {
-            if ((busy.get(entry.origin) ?? 0) >= LIMIT) continue;
+        for (const entry of queue) {
+            if (!hasRoom(entry.server)) continue;
+            if (![...entry.listeners].some(({ isActive }) => isActive())) continue;
             const left = isScrolling ? entry.since + DWELL_MS - now : 0;
             if (left > 0) wait = Math.min(wait, left, scrolledAt + SCROLL_END_MS - now);
             else start(entry);
         }
-        if (wait < Infinity) timer = setTimeout(next, wait);
-    };
-
-    // Lets every cover that comes on screen in the same task get in line first
-    const schedule = () => {
-        timer ??= setTimeout(next, 0);
+        if (wait < Infinity) timer = setTimeout(update, wait);
     };
 
     return {
@@ -89,27 +112,29 @@ export function createImageQueue(load: LoadImage) {
             scrolledAt = Date.now();
         },
         remember,
-        // Calls `onStart` when the image may be shown. Returns a function that takes it out of the
-        // line. An image that has started is loaded to its end, as the server would do so anyway.
-        request: (request: ImageRequest, onStart: () => void) => {
-            const { url } = request;
-            if (loading.has(url)) {
-                onStart();
+        // Puts an image in line. Returns a function that takes it out again. An image that has
+        // started is loaded to its end, as the server would do so anyway.
+        request: (request: ImageRequest, listener: ImageListener) => {
+            const { cacheKey, url } = request;
+            if (loading.has(url) || loaded.has(cacheKey)) {
+                listener.onStart();
                 return () => undefined;
             }
-            let entry = waiting.get(url);
-            if (!entry) {
-                const { origin } = new URL(url);
-                entry = { onStart: new Set(), origin, request, since: Date.now() };
-                waiting.set(url, entry);
-            }
-            const { onStart: listeners } = entry;
-            listeners.add(onStart);
-            schedule();
+            const entry = waiting.get(url) ?? {
+                listeners: new Set(),
+                request,
+                server: getServer(url),
+                since: Date.now(),
+            };
+            waiting.set(url, entry);
+            entry.listeners.add(listener);
+            // Lets every cover that comes on screen in the same task get in line first
+            timer ??= setTimeout(update, 0);
             return () => {
-                listeners.delete(onStart);
-                if (!listeners.size && waiting.get(url)?.onStart === listeners) waiting.delete(url);
+                entry.listeners.delete(listener);
+                if (!entry.listeners.size && waiting.get(url) === entry) waiting.delete(url);
             };
         },
+        update,
     };
 }

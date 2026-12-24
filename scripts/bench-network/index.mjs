@@ -29,12 +29,16 @@ const note = (key) => (event) => {
     request[key] = event.timestamp;
     if (event.encodedDataLength) request.bytes = event.encodedDataLength;
     if (event.response) {
-        request.cached = event.response.fromDiskCache || event.response.fromPrefetchCache;
+        request.cached ||= event.response.fromDiskCache || event.response.fromPrefetchCache;
         // From when it left the queue for a free connection
         request.sent = event.response.timing?.requestTime;
         request.waited = event.response.timing && event.response.timing.sendStart / 1000;
     }
 };
+app.page.on('Network.requestServedFromCache', ({ requestId }) => {
+    const request = requests.get(requestId);
+    if (request) request.cached = true;
+});
 app.page.on('Network.responseReceived', note('answered'));
 app.page.on('Network.loadingFinished', note('done'));
 app.page.on('Network.loadingFailed', note('failed'));
@@ -45,18 +49,23 @@ const counts = (list) => {
     for (const { method } of list) result[method] = (result[method] ?? 0) + 1;
     return result;
 };
-const fromServer = () => [...requests.values()].filter(({ cached }) => !cached);
+// Without what the browser had already, and what was cancelled before it got a connection
+const fromServer = () =>
+    [...requests.values()].filter(({ cached, failed, sent }) => !cached && (sent || !failed));
 
-// Covers on screen that have not been drawn yet
+// Covers on screen that are still on their way. One that failed or does not exist has neither an
+// image nor a place in line.
 const MISSING = `[...document.querySelectorAll('[data-page]:not([inert]) [data-grid-index]')].filter((tile) => {
-    const { bottom, top } = tile.getBoundingClientRect();
+    const { bottom, top } = (tile.querySelector('[style*="--album-pose"]') ?? tile).getBoundingClientRect();
     const list = tile.closest('[data-overlayscrollbars-viewport]').getBoundingClientRect();
-    if (bottom <= list.top || top >= list.bottom) return false;
+    if (bottom <= list.top + 1 || top >= list.bottom - 1) return false;
     const image = tile.querySelector('img');
-    return !image?.complete || !image.naturalWidth;
+    return !tile.querySelector('a') || !!tile.querySelector('[data-waiting-for]') || (image && !image.complete);
 }).length`;
 const TILE = `[...document.querySelectorAll('[data-page]:not([inert]) [data-grid-index] a')].find(
     (link) => { const { bottom, top } = link.getBoundingClientRect(); return top > 100 && bottom < innerHeight; })`;
+const COVER = `[...document.querySelectorAll('[data-page]:not([inert]) [data-album-cover] img')].some(
+    (image) => image.complete && image.naturalWidth)`;
 const TRACKS = `document.querySelector('[data-page]:not([inert]) [data-album-cover]') &&
     document.querySelector('[data-page]:not([inert]) [class*="songs"] button')`;
 
@@ -69,6 +78,7 @@ try {
     await sleep(1000);
     requests.clear();
     app.server.rendered.clear();
+    app.server.requests.length = 0;
 
     start = Date.now();
     const [x, y] = [1300, 700];
@@ -91,12 +101,19 @@ try {
         `(({ x, y, width, height }) => [x + width / 2, y + height / 2])((${TILE}).getBoundingClientRect())`,
     );
     const pressed = Date.now();
-    await app.click(tileX, tileY);
-    await app.until(TRACKS, 30000);
-    result.clickToTracks = Date.now() - pressed;
+    await app.click(tileX, tileY, 0, 70);
+    await Promise.all(
+        Object.entries({ clickToCover: COVER, clickToTracks: TRACKS }).map(
+            async ([name, there]) => {
+                await app.until(there, 30000);
+                result[name] = Date.now() - pressed;
+            },
+        ),
+    );
+    start = Date.now();
     await app.evaluate('history.back()');
     await app.until(`!document.querySelector('[data-flying]') && ${TILE} && !${MISSING}`, 30000);
-    result.stopToCovers = Date.now() - start;
+    result.backToCovers = Date.now() - start;
     await sleep(1500);
 
     const all = fromServer();
@@ -104,7 +121,10 @@ try {
     result.megabytes = Number(
         (all.reduce((sum, { bytes = 0 }) => sum + bytes, 0) / 1e6).toFixed(1),
     );
-    result.renderedByServer = app.server.rendered.size;
+    if (!BENCH_ACCOUNT) {
+        result.seenByServer = app.server.requests.length;
+        result.renderedByServer = app.server.rendered.size;
+    }
     const json = all.filter(({ answered, method }) => answered && !/CoverArt/.test(method));
     // Time spent waiting for one of the six connections, and until the answer
     result.slowestApi = json
