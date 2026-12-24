@@ -52,6 +52,10 @@ export function createImageQueue(load: LoadImage) {
         loaded.delete(url);
         loaded.add(url);
         if (loaded.size > MAX_LOADED) loaded.delete(loaded.values().next().value as string);
+        // It may have been loaded elsewhere, without getting in line
+        const entry = waiting.get(url);
+        waiting.delete(url);
+        entry?.listeners.forEach(({ onStart }) => onStart());
     };
 
     const getServer = (url: string) => {

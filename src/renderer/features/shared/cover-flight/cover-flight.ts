@@ -110,10 +110,13 @@ export const revealDelay = () =>
 
 export function prepareFlight(stack: HTMLElement, target: EventTarget) {
     const artwork = findArtwork(findLink(target));
-    const place = artwork && getPlace(stack);
+    // One that is on its way back to this tile turns around instead, and keeps its sharp still
+    const place = artwork && flight?.tile !== artwork ? getPlace(stack) : undefined;
     dropPrepared();
     prepared =
-        place && createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile: artwork });
+        artwork &&
+        place &&
+        createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile: artwork });
     // The pointer may be let go elsewhere, or drag the link away. A click comes before the timeout.
     window.addEventListener('pointerup', dropUnclicked, { once: true });
     window.addEventListener('pointercancel', dropUnclicked, { once: true });

@@ -272,9 +272,11 @@ export function createFlight(options: FlightOptions): Flight {
                 // It was hidden below a video that has no place here
                 showStill(true);
                 // And a flight that turned around has faded its sharp still out again
-                still
-                    .querySelectorAll('img')
-                    .forEach((image) => image.getAnimations().forEach((fade) => fade.cancel()));
+                if (!isBack) {
+                    still
+                        .querySelectorAll('img')
+                        .forEach((image) => image.getAnimations().forEach((fade) => fade.cancel()));
+                }
                 const remove = keepStill(still, goal);
                 void decoded?.then((isDecoded) => isDecoded && remove());
             }

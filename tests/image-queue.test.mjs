@@ -93,6 +93,15 @@ test('the same cover in two places loads once, and leaving one place keeps the o
     assert.equal(loads.size, 1);
 });
 
+test('a cover that was loaded elsewhere leaves the line', () => {
+    const { add, loads, queue, shown, tick, url } = setup();
+    for (let n = 0; n < 5; n++) add(n);
+    tick(0);
+    queue.remember(url(4));
+    assert.deepEqual(shown, [0, 1, 2, 3, 4]);
+    assert.equal(loads.size, 4);
+});
+
 test('in a scroll, the covers that came on screen last go first', () => {
     const { add, finish, queue, shown, tick } = setup();
     for (let n = 0; n < 7; n++) add(n);
