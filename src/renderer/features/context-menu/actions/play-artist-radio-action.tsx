@@ -1,11 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { getRadioOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
+import { getRemoteOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { useArtistRadioCount, useCurrentServerId, usePlayButtonBehavior } from '/@/renderer/store';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
+import { toast } from '/@/shared/components/toast/toast';
 import { AlbumArtist, Artist } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
@@ -37,7 +38,7 @@ export const PlayArtistRadioAction = ({ artist, disabled }: PlayArtistRadioActio
                         },
                         serverId: serverId,
                     }),
-                    ...getRadioOptions(playType, clickedAt),
+                    ...getRemoteOptions(clickedAt),
                 });
                 if (artistRadioSongs && artistRadioSongs.length > 0) {
                     player.addToQueueByData(
@@ -50,10 +51,15 @@ export const PlayArtistRadioAction = ({ artist, disabled }: PlayArtistRadioActio
                     );
                 }
             } catch (error) {
-                console.error('Failed to load track radio:', error);
+                // Something else replaced the queue
+                if (error instanceof CancelledError) return;
+                toast.error({
+                    message: (error as Error).message,
+                    title: t('error.genericError'),
+                });
             }
         },
-        [artist, artistRadioCount, player, queryClient, serverId],
+        [artist, artistRadioCount, player, queryClient, serverId, t],
     );
 
     const handlePlayArtistRadioNow = useCallback(() => {

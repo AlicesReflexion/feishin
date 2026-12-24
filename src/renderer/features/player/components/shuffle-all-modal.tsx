@@ -134,6 +134,7 @@ export const ShuffleAllContextModal = () => {
     const fetchTypeRef = useRef<Play>(null);
 
     const handlePlay = async (playType: Play) => {
+        const clickedAt = performance.now();
         fetchTypeRef.current = playType;
 
         if (playbackKind === 'albums') {
@@ -146,13 +147,21 @@ export const ShuffleAllContextModal = () => {
                 data?.items.map((a) => a.id) ?? [],
                 LibraryItem.ALBUM,
                 playType,
+                { clickedAt },
             );
         } else {
             const { data } = await refetchSongs();
 
             closeAllModals();
 
-            addToQueueByData(data?.items || [], playType);
+            addToQueueByData(
+                data?.items || [],
+                playType,
+                undefined,
+                undefined,
+                undefined,
+                clickedAt,
+            );
         }
     };
 

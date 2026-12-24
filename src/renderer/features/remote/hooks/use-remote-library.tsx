@@ -5,7 +5,7 @@ import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { getItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
-import { getRadioOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
+import { getRemoteOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { radioQueries } from '/@/renderer/features/radio/api/radio-api';
 import { useRadioStore } from '/@/renderer/features/radio/hooks/use-radio-player';
@@ -380,7 +380,7 @@ export const useRemoteLibrary = () => {
                         query: { count: radioCount, songId: song.id },
                         serverId: server.id,
                     }),
-                    ...getRadioOptions(playType, clickedAt),
+                    ...getRemoteOptions(clickedAt),
                 });
 
                 if (similarSongs && similarSongs.length > 0) {

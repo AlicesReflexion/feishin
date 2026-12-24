@@ -60,6 +60,7 @@ export const useAutoDJ = () => {
                     return;
                 }
 
+                const clickedAt = performance.now();
                 logger.info('Auto DJ triggered', {
                     remaining: properties.remaining,
                     songId: properties.song?.id,
@@ -110,6 +111,7 @@ export const useAutoDJ = () => {
                                 albumsToAdd,
                                 LibraryItem.ALBUM,
                                 Play.LAST,
+                                { clickedAt },
                             );
 
                             eventEmitter.emit('AUTODJ_QUEUE_ADDED', {
@@ -134,7 +136,14 @@ export const useAutoDJ = () => {
                     });
 
                     if (songsToAdd.length > 0) {
-                        player.addToQueueByData(songsToAdd, Play.LAST);
+                        player.addToQueueByData(
+                            songsToAdd,
+                            Play.LAST,
+                            undefined,
+                            undefined,
+                            undefined,
+                            clickedAt,
+                        );
 
                         eventEmitter.emit('AUTODJ_QUEUE_ADDED', {
                             songCount: songsToAdd.length,

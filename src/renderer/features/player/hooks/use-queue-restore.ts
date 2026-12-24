@@ -1,10 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useCallback, useEffect, useRef } from 'react';
 
 import { api } from '/@/renderer/api';
 import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/use-player-events';
-import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { getRemoteOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import {
     setTimestamp,
@@ -198,9 +198,10 @@ export const useRestoreQueue = () => {
         const clickedAt = performance.now();
 
         try {
-            const queue = await queryClient.fetchQuery(
-                songsQueries.getQueue({ query: {}, serverId }),
-            );
+            const queue = await queryClient.fetchQuery({
+                ...songsQueries.getQueue({ query: {}, serverId }),
+                ...getRemoteOptions(clickedAt, 'queue'),
+            });
 
             if (queue) {
                 player.setQueue(
@@ -211,6 +212,8 @@ export const useRestoreQueue = () => {
                 );
             }
         } catch (error) {
+            // Something else replaced the queue
+            if (error instanceof CancelledError) return;
             toast.error({
                 message: (error as Error).message,
                 title: t('error.genericError'),
