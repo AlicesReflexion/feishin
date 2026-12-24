@@ -85,7 +85,13 @@ const RECORD_VIDEO = `(async () => {
     return btoa(text);
 })()`;
 
-export async function launch({ height = 1300, width = 2300 } = {}) {
+// `account` signs in to a real server instead of the mock one
+export async function launch({
+    account: realAccount,
+    height = 1300,
+    storage = {},
+    width = 2300,
+} = {}) {
     const server = await startMockServer();
     // BENCH_PROFILE keeps the profile, to start with a warm shader cache like a second launch
     const kept = process.env.BENCH_PROFILE;
@@ -173,7 +179,7 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
         }
         server.state.video = fs.readFileSync(cached);
 
-        const account = {
+        const account = realAccount ?? {
             credential: 'u=bench&s=salt&t=token',
             features: {},
             id: 'bench',
@@ -183,6 +189,9 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
             userId: 'bench',
             username: 'bench',
         };
+        const extraStorage = Object.entries(storage)
+            .map((entry) => `localStorage.setItem(${entry.map((text) => JSON.stringify(text))});`)
+            .join('\n');
         await page.send('Page.addScriptToEvaluateOnNewDocument', {
             source: `if (location.protocol !== 'about:') {
                 // No release notes, analytics or update dialog
@@ -190,10 +199,11 @@ export async function launch({ height = 1300, width = 2300 } = {}) {
                 localStorage.setItem('umami.disabled', '1');
                 localStorage.setItem('store_authentication', ${JSON.stringify(
                     JSON.stringify({
-                        state: { currentServer: account, serverList: { bench: account } },
+                        state: { currentServer: account, serverList: { [account.id]: account } },
                         version: 2,
                     }),
-                )}); }`,
+                )});
+                ${extraStorage} }`,
         });
 
         await page.send('Page.reload');

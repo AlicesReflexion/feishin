@@ -11,6 +11,7 @@ import {
     useState,
 } from 'react';
 
+import { imageQueue } from './image-queue';
 import styles from './image.module.css';
 
 import { AppIcon, Icon } from '/@/shared/components/icon/icon';
@@ -18,20 +19,6 @@ import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useInViewport } from '/@/shared/hooks/use-in-viewport';
 import { ImageRequest } from '/@/shared/types/domain-types';
-
-// Keys of images loaded this session, so remounts skip the viewport / debounce wait. Bounded
-// (FIFO, Set keeps insertion order) so long sessions cannot grow it without limit.
-const MAX_LOADED_IMAGE_CACHE_KEYS = 2000;
-const loadedImageCacheKeys = new Set<string>();
-
-const rememberLoadedImage = (cacheKey: string) => {
-    loadedImageCacheKeys.delete(cacheKey);
-    loadedImageCacheKeys.add(cacheKey);
-
-    if (loadedImageCacheKeys.size > MAX_LOADED_IMAGE_CACHE_KEYS) {
-        loadedImageCacheKeys.delete(loadedImageCacheKeys.values().next().value as string);
-    }
-};
 
 export interface ImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
     containerClassName?: string;
@@ -98,7 +85,7 @@ export function BaseImage({
         [imageRequest, src],
     );
     const isInSessionCache = Boolean(
-        rawImageRequest?.cacheKey && loadedImageCacheKeys.has(rawImageRequest.cacheKey),
+        rawImageRequest?.cacheKey && imageQueue.isLoaded(rawImageRequest.cacheKey),
     );
     const [debouncedImageRequest] = useDebouncedValue(rawImageRequest, 100, {
         waitForInitial: true,
@@ -117,6 +104,21 @@ export function BaseImage({
         (!enableViewport || isInSessionCache || viewport.inViewport || hasLoadedInInstance),
     );
 
+    // Whatever a page is about goes straight ahead, everything else gets in line
+    const isQueued =
+        fetchPriority !== 'high' &&
+        !isInSessionCache &&
+        /^https?:/.test(effectiveImageRequest?.url ?? '');
+    const [startedUrl, setStartedUrl] = useState<string>();
+    const isStarted = !isQueued || startedUrl === effectiveImageRequest?.url;
+
+    useEffect(() => {
+        if (!shouldLoadImage || isStarted || !effectiveImageRequest) return undefined;
+        return imageQueue.request(effectiveImageRequest, () =>
+            setStartedUrl(effectiveImageRequest.url),
+        );
+    }, [effectiveImageRequest, isStarted, shouldLoadImage]);
+
     // Tracked by URL, not cacheKey: the cacheKey omits credentials, so a rotated credential
     // (new URL, same key) must retry instead of staying in the failed state
     const [directErrorUrl, setDirectErrorUrl] = useState<null | string>(null);
@@ -124,11 +126,12 @@ export function BaseImage({
 
     // Bound directly, so Blink's HTTP and decoded image caches serve repeat views (e.g. scrolling
     // back in a virtualized list) without a skeleton
-    const displaySrc = shouldLoadImage && !isDirectError ? effectiveImageRequest?.url : undefined;
+    const displaySrc =
+        shouldLoadImage && isStarted && !isDirectError ? effectiveImageRequest?.url : undefined;
 
     const handleLoad: ImgHTMLAttributes<HTMLImageElement>['onLoad'] = (event) => {
         if (effectiveImageRequest?.cacheKey) {
-            rememberLoadedImage(effectiveImageRequest.cacheKey);
+            imageQueue.remember(effectiveImageRequest.cacheKey);
             setHasLoadedInInstance(true);
             setDirectErrorUrl(null);
         }

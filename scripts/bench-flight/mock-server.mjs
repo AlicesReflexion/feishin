@@ -139,7 +139,7 @@ const range = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i));
 const routes = {
     getAlbum: (q, state) => {
         const n = Number(q.get('id').slice(3));
-        if (n < TOTAL && !state.missing.has(q.get('id'))) return { album: album(n, true) };
+        if (n < state.albums && !state.missing.has(q.get('id'))) return { album: album(n, true) };
         return { error: { code: 70, message: 'Album not found' }, status: 'failed' };
     },
     getAlbumInfo2: () => ({
@@ -149,11 +149,13 @@ const routes = {
             ),
         },
     }),
-    getAlbumList2: (q) => {
+    getAlbumList2: (q, state) => {
         const offset = Number(q.get('offset') ?? 0);
         const size = Number(q.get('size') ?? 10);
         return {
-            albumList2: { album: range(Math.min(size, TOTAL - offset), (i) => album(offset + i)) },
+            albumList2: {
+                album: range(Math.min(size, state.albums - offset), (i) => album(offset + i)),
+            },
         };
     },
     getArtist: (q) => {
@@ -176,17 +178,36 @@ const routes = {
 };
 
 // `state` can be changed between runs: latency in ms, `failing` image ids, `stalled` image ids,
-// `missing` album ids, `artless` albums (no image at all), `down` for a server that only answers with errors
+// `missing` album ids, `albums` in the list, `cores` and `renderMs` for a small server that resizes
+// every cover the first time it is asked for that size, even if nobody waits for it anymore, `videoEvery` how many albums there are per video `artless` albums (no image at all), `down` for a server that only answers with errors
 export async function startMockServer() {
     const state = {
+        albums: TOTAL,
         artless: new Set(),
+        cores: 4,
         down: false,
         failing: new Set(),
         latency: 0,
         missing: new Set(),
+        rendered: new Map(),
+        renderMs: 0,
         requests: [],
         stalled: new Set(),
         video: null,
+        videoEvery: 2,
+    };
+    let busy = 0;
+    const queue = [];
+    const work = async (ms) => {
+        if (busy >= state.cores) await new Promise((resolve) => queue.push(resolve));
+        else busy++;
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        if (queue.length) queue.shift()();
+        else busy--;
+    };
+    const render = (key) => {
+        if (!state.rendered.has(key)) state.rendered.set(key, work(state.renderMs));
+        return state.rendered.get(key);
     };
     const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, 'http://localhost');
@@ -205,9 +226,11 @@ export async function startMockServer() {
                 return res.end();
             }
             const size = Math.min(1200, Number(url.searchParams.get('size')) || 1200);
+            if (state.renderMs) await render(`${id}:${size}`);
             res.setHeader('Content-Type', 'image/png');
             res.setHeader('Cache-Control', 'max-age=31536000');
-            return res.end(cover(Number(id.slice(3)) + (id.startsWith('ar') ? 500 : 0), size));
+            const seed = Number(id.slice(3)) % 200;
+            return res.end(cover(seed + (id.startsWith('ar') ? 500 : 0), size));
         }
         if (method === 'getAnimatedCoverArt') {
             const file = state.video;
@@ -228,6 +251,7 @@ export async function startMockServer() {
             res.statusCode = 503;
             return res.end();
         }
+        if (state.renderMs) await work(20);
         const body = routes[method]?.(url.searchParams, state) ?? {};
         res.setHeader('Content-Type', 'application/json');
         return res.end(
@@ -242,8 +266,12 @@ export async function startMockServer() {
                         ...body,
                     },
                 },
-                (key, value) =>
-                    key === 'coverArt' && state.artless.has(value) ? undefined : value,
+                (key, value) => {
+                    if (key === 'coverArt' && state.artless.has(value)) return undefined;
+                    if (key === 'animatedCoverArt' && value[0].id.slice(3) % state.videoEvery)
+                        return undefined;
+                    return value;
+                },
             ),
         );
     });
