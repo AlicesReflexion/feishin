@@ -28,12 +28,13 @@ interface UsePlayButtonClickReturn {
 }
 
 export const usePlayButtonClick = ({
+    disabled,
     loading,
     onClick,
     onLongPress,
 }: UsePlayButtonClickOptions): UsePlayButtonClickReturn => {
     const isPlayerFetching = useIsPlayerFetching();
-    const isDisabled = Boolean(isPlayerFetching || loading);
+    const isDisabled = Boolean(disabled || isPlayerFetching || loading);
     const [isPressing, setIsPressing] = useState(false);
     const [isLongPressing, setIsLongPressing] = useState(false);
 

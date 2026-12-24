@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
@@ -99,13 +99,18 @@ export const PlaylistDetailSongListHeader = () => {
     const { itemCount, listData } = useListContext();
     const server = useCurrentServer();
     const location = useLocation();
+    // Searching replaces the URL and drops its state, so keep the item we arrived with
+    const [initialItem] = useState<Playlist | undefined>(() => {
+        const item = location.state?.item;
+        return item?.id === playlistId && item._serverId === server?.id ? item : undefined;
+    });
 
     const detailQuery = useQuery({
         ...playlistsQueries.detail({ query: { id: playlistId }, serverId: server?.id }),
-        placeholderData: location.state?.item,
+        placeholderData: initialItem,
     });
     // Keep the navigation item if the details fail to load
-    const playlist: Playlist | undefined = detailQuery.data ?? location.state?.item;
+    const playlist = detailQuery.data ?? initialItem;
     // The list reports its count once the tracks have loaded
     const isLoading = itemCount === undefined;
     usePageHistory(playlist?.name);
@@ -234,7 +239,10 @@ export const PlaylistDetailSongListHeader = () => {
                 </LibraryHeader>
             )}
             <FilterBar>
-                <PlaylistDetailSongListHeaderFilters playlist={playlist} />
+                <PlaylistDetailSongListHeaderFilters
+                    // Its menu can edit the playlist, so it needs current details
+                    playlist={detailQuery.isPlaceholderData ? undefined : detailQuery.data}
+                />
             </FilterBar>
         </Stack>
     );

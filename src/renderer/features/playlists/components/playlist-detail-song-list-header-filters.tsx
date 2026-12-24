@@ -1,5 +1,5 @@
 import { openContextModal } from '@mantine/modals';
-import { useCallback, useMemo } from 'react';
+import { Suspense, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
@@ -34,6 +34,7 @@ import { Flex } from '/@/shared/components/flex/flex';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Modal } from '/@/shared/components/modal/modal';
+import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
@@ -97,7 +98,9 @@ const PlaylistSongListFiltersModal = () => {
                     </Group>
                 }
             >
-                <ClientSideSongFilters />
+                <Suspense fallback={<Spinner container />}>
+                    <ClientSideSongFilters />
+                </Suspense>
             </Modal>
         </>
     );

@@ -368,6 +368,7 @@ export const LibraryHeaderMenu = ({
     const isPlayerFetching = useIsPlayerFetching();
 
     const handlePlayNow = usePlayButtonClick({
+        disabled: isPlayDisabled,
         onClick: () => {
             onPlay?.(Play.NOW);
         },
@@ -377,6 +378,7 @@ export const LibraryHeaderMenu = ({
     });
 
     const handlePlayNext = usePlayButtonClick({
+        disabled: isPlayDisabled,
         onClick: () => {
             onPlay?.(Play.NEXT);
         },
@@ -386,6 +388,7 @@ export const LibraryHeaderMenu = ({
     });
 
     const handlePlayLast = usePlayButtonClick({
+        disabled: isPlayDisabled,
         onClick: () => {
             onPlay?.(Play.LAST);
         },
@@ -397,26 +400,12 @@ export const LibraryHeaderMenu = ({
     return (
         <div className={styles.libraryHeaderMenu}>
             <Group wrap="nowrap">
+                {onPlay && <PlayTextButton {...handlePlayNow.handlers} {...handlePlayNow.props} />}
                 {onPlay && (
-                    <PlayTextButton
-                        {...handlePlayNow.handlers}
-                        {...handlePlayNow.props}
-                        disabled={isPlayDisabled || handlePlayNow.props.disabled}
-                    />
+                    <PlayNextTextButton {...handlePlayNext.handlers} {...handlePlayNext.props} />
                 )}
                 {onPlay && (
-                    <PlayNextTextButton
-                        {...handlePlayNext.handlers}
-                        {...handlePlayNext.props}
-                        disabled={isPlayDisabled || handlePlayNext.props.disabled}
-                    />
-                )}
-                {onPlay && (
-                    <PlayLastTextButton
-                        {...handlePlayLast.handlers}
-                        {...handlePlayLast.props}
-                        disabled={isPlayDisabled || handlePlayLast.props.disabled}
-                    />
+                    <PlayLastTextButton {...handlePlayLast.handlers} {...handlePlayLast.props} />
                 )}
                 {onAlbumRadio && (
                     <ActionIcon
