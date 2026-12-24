@@ -6,7 +6,6 @@ import {
     gridPages,
     gridRange,
     gridSlice,
-    keepPages,
     pageStart,
 } from '../src/renderer/features/shared/components/walnut/grid-window.ts';
 
@@ -55,14 +54,4 @@ test('exclusive boundaries and returns to a shortened list', () => {
     assert.deepEqual(gridSlice(900, 940, 11), {end: 11, start: 0});
     assert.deepEqual(gridSlice(900, 940, 151, 5), {end: 151, start: 115});
     assert.deepEqual(gridSlice(900, 940, 0), {end: 0, start: 0});
-});
-
-test('keepPages retains adjacent pages across jitter without expanding big jumps', () => {
-    assert.deepEqual(keepPages({ first: 0, last: 1 }, { first: 0, last: 0 }), { first: 0, last: 1 });
-    assert.deepEqual(keepPages({ first: 0, last: 1 }, { first: 1, last: 2 }), { first: 0, last: 2 });
-    assert.deepEqual(keepPages({ first: 0, last: 2 }, { first: 2, last: 3 }), { first: 1, last: 3 });
-    assert.deepEqual(keepPages({ first: 0, last: 1 }, { first: 49, last: 50 }), {
-        first: 49,
-        last: 50,
-    });
 });

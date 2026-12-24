@@ -123,7 +123,8 @@ export const ALBUM_SORT_KEYS: AlbumSortKey[] = [
     'random',
 ];
 
-export const ALBUM_PAGE_SIZE = 60;
+// More than a screen, as a small server needs about as long for 120 albums as for 60
+export const ALBUM_PAGE_SIZE = 120;
 
 const ALBUM_SORT_STORAGE_KEY = 'walnut-album-sort';
 

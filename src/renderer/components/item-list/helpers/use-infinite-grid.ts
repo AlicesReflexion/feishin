@@ -18,8 +18,6 @@ import { BasePaginatedResponse } from '/@/shared/types/domain-types';
 
 export type GridPageQuery<T> = (page: number) => UseQueryOptions<BasePaginatedResponse<T[]>>;
 
-const GRID_CACHE_TIME = 30_000;
-
 type Card = NonNullable<ItemCardProps['data']>;
 
 interface InfiniteGridProps<T extends Card> {
@@ -30,22 +28,19 @@ interface InfiniteGridProps<T extends Card> {
     saveScrollOffset: boolean;
 }
 
-// Plain list keys keep optimistic updates working. Release pages as their observers leave the range.
+// Plain list keys keep optimistic updates working. Pages that leave the range stay in the cache, so
+// scrolling back asks the server for nothing.
 export function useGridQueries<T>(
     pageQuery: GridPageQuery<T> | undefined,
     first: number,
     last: number,
-    single = false,
 ) {
     const queries = useMemo(
         () =>
             pageQuery
-                ? Array.from({ length: last - first + 1 }, (_, i) => ({
-                      ...pageQuery(first + i),
-                      ...(!single && { gcTime: GRID_CACHE_TIME }),
-                  }))
+                ? Array.from({ length: last - first + 1 }, (_, i) => pageQuery(first + i))
                 : [],
-        [first, last, pageQuery, single],
+        [first, last, pageQuery],
     );
     const results = useQueries({ queries });
     const dataRef = useRef<(BasePaginatedResponse<T[]> | undefined)[]>([]);
@@ -58,20 +53,6 @@ export function useGridQueries<T>(
     useLayoutEffect(() => {
         dataRef.current = data;
     }, [data]);
-    const client = useQueryClient();
-    const previous = useRef<typeof queries>([]);
-    useEffect(() => {
-        if (single) return;
-        // Leave the final window warm for quick Back navigation. While scrolling,
-        // immediately discard pages that no view is using anymore.
-        const cache = client.getQueryCache();
-        for (const { queryKey } of previous.current) {
-            const page = cache.find({ exact: true, queryKey });
-            if (page && !page.getObserversCount() && page.gcTime === GRID_CACHE_TIME)
-                cache.remove(page);
-        }
-        previous.current = queries;
-    }, [client, queries, single]);
     return {
         data,
         loading: results.some((result) => !result.data && result.isFetching),

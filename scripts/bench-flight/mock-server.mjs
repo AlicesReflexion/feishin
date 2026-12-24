@@ -221,6 +221,7 @@ export async function startMockServer() {
         const id = url.searchParams.get('id');
         res.setHeader('Access-Control-Allow-Origin', '*');
         res.setHeader('Access-Control-Allow-Headers', '*');
+        res.setHeader('Access-Control-Expose-Headers', 'X-Total-Count');
         if (req.method === 'OPTIONS') return res.end();
         state.requests.push([Date.now(), method, id, Object.fromEntries(url.searchParams)]);
         if (state.latency) await new Promise((resolve) => setTimeout(resolve, state.latency));
@@ -269,6 +270,7 @@ export async function startMockServer() {
         }
         if (state.renderMs) await work(20);
         const body = routes[method]?.(url.searchParams, state) ?? {};
+        if (method === 'getAlbumList2') res.setHeader('X-Total-Count', state.albums);
         res.setHeader('Content-Type', 'application/json');
         return res.end(
             JSON.stringify(

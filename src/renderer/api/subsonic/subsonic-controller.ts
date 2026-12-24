@@ -963,6 +963,9 @@ export const SubsonicController: InternalControllerEndpoint = {
             }
         }
 
+        // Asks for one album first, as some servers send the total along with any page
+        let size = 1;
+
         while (fetchNextPage) {
             const res = await ssApiClient(apiClientProps).getAlbumList2({
                 query: {
@@ -970,7 +973,7 @@ export const SubsonicController: InternalControllerEndpoint = {
                     genre: query.genreIds?.length ? query.genreIds[0] : undefined,
                     musicFolderId: getLibraryId(query.musicFolderId),
                     offset: startIndex,
-                    size: MAX_SUBSONIC_ITEMS,
+                    size,
                     toYear,
                     type,
                 },
@@ -978,7 +981,7 @@ export const SubsonicController: InternalControllerEndpoint = {
 
             const headers = res.headers;
 
-            // Navidrome returns the total count in the header
+            // Navidrome and gonic return the total count in the header
             if (headers.get('x-total-count')) {
                 fetchNextPage = false;
                 totalRecordCount = Number(headers.get('x-total-count'));
@@ -994,7 +997,8 @@ export const SubsonicController: InternalControllerEndpoint = {
             totalRecordCount += albumCount;
             startIndex += albumCount;
 
-            fetchNextPage = albumCount === MAX_SUBSONIC_ITEMS;
+            fetchNextPage = albumCount === size;
+            size = MAX_SUBSONIC_ITEMS;
         }
 
         return totalRecordCount;

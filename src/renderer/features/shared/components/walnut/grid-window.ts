@@ -21,18 +21,6 @@ export const gridRange = (layout: GridLayout, scrollTop: number) => {
 // Remember only those exceptions, never a row or its artwork.
 export type Skipped = Record<number, number>;
 
-// Retain one adjacent page from the previous window so jitter across a page break does not refetch.
-export const keepPages = (
-    prev: { first: number; last: number },
-    next: { first: number; last: number },
-) => ({
-    first:
-        next.first > 0 && next.first - 1 >= prev.first && next.first - 1 <= prev.last
-            ? next.first - 1
-            : next.first,
-    last: next.last + 1 >= prev.first && next.last + 1 <= prev.last ? next.last + 1 : next.last,
-});
-
 export const pageStart = (page: number, size: number, skipped: Skipped) => {
     let start = page * size;
     for (const key in skipped) {
