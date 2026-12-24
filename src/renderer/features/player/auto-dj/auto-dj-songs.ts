@@ -14,6 +14,8 @@ import {
 
 export type AutoDjSongCollectArgs = {
     allowDuplicates: boolean;
+    // Songs for a queue that is gone by then are not loaded
+    clickedAt: number;
     currentSong: QueueSong;
     itemCount: number;
     musicFolderId: string | string[] | undefined;
@@ -58,7 +60,10 @@ const collectSongsLibraryRandom = async (args: AutoDjSongCollectArgs): Promise<S
             },
             serverId: args.serverId,
         }),
-        queryKey: queryKeys.player.fetch({ autoDjLibraryRandomSongs: args.currentSong.id }),
+        queryKey: queryKeys.player.fetch({
+            autoDjLibraryRandomSongs: args.currentSong.id,
+            clickedAt: args.clickedAt,
+        }),
     });
 
     const pool = randomSongs.items.filter(
@@ -82,7 +87,11 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                 },
                 serverId: args.serverId,
             }),
-            queryKey: queryKeys.player.fetch({ similarSongs: args.currentSong?.id }),
+            networkMode: 'online',
+            queryKey: queryKeys.player.fetch({
+                clickedAt: args.clickedAt,
+                similarSongs: args.currentSong?.id,
+            }),
         });
 
         const slotsToFill = remainingCount();
@@ -116,6 +125,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                     serverId: args.serverId,
                 }),
                 queryKey: queryKeys.player.fetch({
+                    clickedAt: args.clickedAt,
                     genre,
                     similarSongs: args.currentSong?.id,
                 }),
@@ -189,6 +199,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                 }),
                 queryKey: queryKeys.player.fetch({
                     albumArtist,
+                    clickedAt: args.clickedAt,
                     similarSongs: args.currentSong?.id,
                 }),
             });

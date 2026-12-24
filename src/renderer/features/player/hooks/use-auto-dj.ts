@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect } from 'react';
 
 import { eventEmitter } from '/@/renderer/events/event-emitter';
@@ -78,6 +78,7 @@ export const useAutoDJ = () => {
 
                     const runnerDepsBase = {
                         allowDuplicates: settings.allowDuplicates,
+                        clickedAt,
                         itemCount: settings.itemCount,
                         musicFolderId,
                         onlySimilar: settings.onlySimilar,
@@ -150,6 +151,8 @@ export const useAutoDJ = () => {
                         });
                     }
                 } catch (error) {
+                    // The queue was replaced
+                    if (error instanceof CancelledError) return;
                     logger.error('Auto DJ failed', {
                         error: (error as Error).message,
                         songId: properties.song?.id,

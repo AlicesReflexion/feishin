@@ -181,8 +181,6 @@ export const getRemoteOptions = (clickedAt: number, type?: string) => ({
     gcTime: 0,
     networkMode: 'online' as const,
     queryKey: queryKeys.player.fetch({ clickedAt, type }),
-    // The play buttons wait for it, and by default it would go on until the server is back
-    retry: 1,
     staleTime: 0,
 });
 
@@ -225,7 +223,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     const confirmQueueChange = useCallback(
-        (onConfirm: () => void) => {
+        // Gets the time of the confirmation, if there was one. That is what the user did last then.
+        (onConfirm: (confirmedAt?: number) => void) => {
             const shouldConfirm = useSettingsStore.getState().general.confirmQueueChanges;
 
             if (!shouldConfirm || storeActions.getQueue().items.length === 0) {
@@ -242,7 +241,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         }}
                         onConfirm={() => {
                             closeAllModals();
-                            onConfirm();
+                            onConfirm(performance.now());
                         }}
                     >
                         <Stack>
@@ -363,8 +362,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 filteredData = tagPlaylistContext(filteredData, resolvedContextId);
             }
 
-            const addToQueue = () => {
-                if (isReplaceQueueType(type)) markReplaced(clickedAt);
+            const addToQueue = (confirmedAt = clickedAt) => {
+                if (isReplaceQueueType(type)) markReplaced(confirmedAt);
                 if (typeof type === 'object' && 'edge' in type && type.edge !== null) {
                     const edge = type.edge === 'top' ? 'top' : 'bottom';
 
@@ -413,6 +412,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
         ) => {
             const fetchId = nanoid();
             const clickedAt = options?.clickedAt ?? performance.now();
+            if (clickedAt < replacedAt.current) return;
+
             const hideProgress = showProgress(fetchId, itemType, serverId);
 
             try {
@@ -430,6 +431,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     // Not the songs of another click that still waits
                     queryKey: queryKeys.player.fetch({ clickedAt, fetchId }),
                     ...getNetworkMode(itemType),
+                    // What it asks for does that
+                    retry: false,
                     staleTime: 0,
                 });
 
@@ -466,8 +469,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     filteredSongs = tagPlaylistContext(filteredSongs, resolvedContextId);
                 }
 
-                const addToQueue = () => {
-                    if (isReplaceQueueType(type)) markReplaced(clickedAt);
+                const addToQueue = (confirmedAt = clickedAt) => {
+                    if (isReplaceQueueType(type)) markReplaced(confirmedAt);
                     if (typeof type === 'object' && 'edge' in type && type.edge !== null) {
                         const edge = type.edge === 'top' ? 'top' : 'bottom';
                         storeActions.addToQueueByUniqueId(
@@ -787,14 +790,14 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
         (data: Song[], index?: number, position?: number, clickedAt = performance.now()) => {
             if (clickedAt < replacedAt.current) return;
 
-            confirmQueueChange(() => {
+            confirmQueueChange((confirmedAt = clickedAt) => {
                 logger.debug('Set queue', {
                     data: data.length,
                     index,
                     position,
                 });
 
-                markReplaced(clickedAt);
+                markReplaced(confirmedAt);
                 storeActions.setQueue(data, index, position);
             });
         },

@@ -39,6 +39,10 @@ export const queryClient = new QueryClient({
     queryCache,
 });
 
+// The play buttons are off while songs for the queue are loading, so that can't go on until the
+// server is back
+queryClient.setQueryDefaults(['player'], { retry: 1 });
+
 export type InfiniteQueryHookArgs<T> = {
     options?: UseInfiniteQueryOptions;
     query: T;

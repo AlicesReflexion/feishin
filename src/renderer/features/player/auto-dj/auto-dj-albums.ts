@@ -15,6 +15,8 @@ import {
 export type AutoDjAlbumCollectArgs = {
     albumStrategy: AutoDJStrategy;
     allowDuplicates: boolean;
+    // Songs for a queue that is gone by then are not loaded
+    clickedAt: number;
     currentSong: QueueSong;
     itemCount: number;
     musicFolderId: string | string[] | undefined;
@@ -62,7 +64,10 @@ const collectAlbumsLibraryRandom = async (args: AutoDjAlbumCollectArgs): Promise
             },
             serverId: args.serverId,
         }),
-        queryKey: queryKeys.player.fetch({ autoDjAlbumLibraryRandom: args.currentSong?.id }),
+        queryKey: queryKeys.player.fetch({
+            autoDjAlbumLibraryRandom: args.currentSong?.id,
+            clickedAt: args.clickedAt,
+        }),
     });
 
     const ids = page.items
@@ -87,7 +92,9 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
                 },
                 serverId: args.serverId,
             }),
+            networkMode: 'online',
             queryKey: queryKeys.player.fetch({
+                clickedAt: args.clickedAt,
                 similarSongAlbumDj: args.currentSong.id,
             }),
         });
@@ -140,6 +147,7 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
                     serverId: args.serverId,
                 }),
                 queryKey: queryKeys.player.fetch({
+                    clickedAt: args.clickedAt,
                     genreAlbumDj: genreIds,
                     song: args.currentSong.id,
                 }),
@@ -159,6 +167,7 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
                         serverId: args.serverId,
                     }),
                     queryKey: queryKeys.player.fetch({
+                        clickedAt: args.clickedAt,
                         genreAlbumDjMixRandom: args.currentSong.id,
                     }),
                 });
@@ -230,6 +239,7 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
                 }),
                 queryKey: queryKeys.player.fetch({
                     artistAlbumDj: albumArtist.id,
+                    clickedAt: args.clickedAt,
                     song: args.currentSong.id,
                 }),
             });
@@ -274,6 +284,7 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
                 serverId: args.serverId,
             }),
             queryKey: queryKeys.player.fetch({
+                clickedAt: args.clickedAt,
                 fallbackAlbumDj: args.currentSong.id,
             }),
         });

@@ -43,6 +43,8 @@ export const getPlaylistSongsById = async (args: {
                 query: queryFilter,
             }),
         queryKey,
+        // Never in the copy of the library, so this doesn't wait until the server is back
+        retry: 1,
         staleTime: 1000 * 60,
     });
 
@@ -271,6 +273,7 @@ export const getSongsByFolder = async (args: {
                 serverId,
             }),
             gcTime: 0,
+            retry: 1,
             staleTime: 0,
         });
 
