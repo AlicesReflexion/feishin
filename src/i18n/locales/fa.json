@@ -194,7 +194,6 @@
         "dismiss": "رد",
         "year": "سال",
         "manage": "مدیریت",
-        "limit": "محدود",
         "minimize": "کمینه",
         "modified": "ویراسته شده",
         "duration": "مدت",
@@ -233,7 +232,6 @@
         "channel_one": "کانال",
         "channel_other": "کانال",
         "disable": "غیرفعال",
-        "sortOrder": "ترتیب",
         "none": "هیچ",
         "menu": "منو",
         "restartRequired": "راه‌اندازی دوباره لازم است",
@@ -242,7 +240,6 @@
         "quit": "خروج",
         "expand": "گسترش",
         "search": "جست‌وجو",
-        "saveAs": "ذخیره کن با اسم",
         "disc": "دیسک",
         "yes": "بله",
         "random": "تصادفی",
@@ -260,7 +257,6 @@
         "trackPeak": "اوج قطعه",
         "translation": "ترجمه",
         "preview": "پیش‌نمایش",
-        "share": "اشتراک‌گذاری",
         "codec": "کدک"
     },
     "error": {
@@ -279,7 +275,6 @@
         "mpvRequired": "وجود MPV ضروری است",
         "audioDeviceFetchError": "هنگام دسترسی به دستگاه صوتی خطایی رخ داد",
         "localFontAccessDenied": "دسترسی به فونت‌های محلی پذیرفته نشد",
-        "loginRateError": "تلاش‌های بسیار برای ورود انجام داده‌اید،‌لطفاً بعد از چند ثانیه دوباره امتحان کنید",
         "networkError": "خطای شبکه رخ داد",
         "badAlbum": "شما این صفحه را می‌بینید چون‌که این آهنگ قسمتی از یک آلبوم نیست. شما احتمالا این مسأله را به این خاطر می‌بینید که آهنگی در پوشه‌ی سطح بالای آهنگ‌هایتان دارید. جلی‌فین فقط قطعه‌هایی را گروه‌بندی می‌کند که در یک پوشه قرار دارند",
         "invalidServer": "سرویس‌دهنده‌ی نامعتبر",
@@ -291,11 +286,9 @@
         "mostPlayed": "بیشتر پخش شده",
         "comment": "نظر",
         "playCount": "تعداد پخش",
-        "recentlyUpdated": "به تازگی به روز شده",
         "channels": "$t(common.channel_other)",
         "recentlyPlayed": "به تازگی پخش شده",
         "isRated": "امتیاز داده شده است",
-        "owner": "$t(common.owner)",
         "title": "عنوان",
         "rating": "امتیاز",
         "search": "جست‌وجو",
@@ -310,7 +303,6 @@
         "path": "مسیر",
         "favorited": "موردعلاقه",
         "albumArtist": "$t(entity.albumArtist, {\"count\": 1})",
-        "isRecentlyPlayed": "به تازگی پخش شده است",
         "isFavorited": "موردعلاقه است",
         "bpm": "BPM",
         "releaseYear": "سال انتشار",
@@ -320,15 +312,12 @@
         "songCount": "تعداد ترانه",
         "artist": "$t(entity.artist, {\"count\": 1})",
         "duration": "مدت",
-        "isPublic": "عمومی است",
         "random": "تصادفی",
         "lastPlayed": "به تازگی پخش شده",
         "toYear": "تا سال",
         "fromYear": "از سال",
-        "criticRating": "امتیاز منتقدین",
         "album": "$t(entity.album, {\"count\": 1})",
         "trackNumber": "قطعه",
-        "communityRating": "رتبه بندی جامعه",
         "isCompilation": "مخلوط است"
     },
     "form": {
@@ -338,12 +327,9 @@
             "input_confirm": "برای تایید، نام $t(entity.playlist, {\"count\": 1}) را وارد کنید"
         },
         "createPlaylist": {
-            "input_description": "$t(common.description)",
             "title": "ساخت $t(entity.playlist, {\"count\": 1})",
-            "input_public": "عمومی",
             "input_name": "$t(common.name)",
-            "success": "$t(entity.playlist, {\"count\": 1}) ساخته شد",
-            "input_owner": "$t(common.owner)"
+            "success": "$t(entity.playlist, {\"count\": 1}) ساخته شد"
         },
         "addServer": {
             "title": "افزودن سرویس دهنده",
@@ -352,8 +338,6 @@
             "input_password": "رمز عبور",
             "input_name": "نام سرویس‌دهنده",
             "success": "سرویس‌دهنده افزوده شد",
-            "input_savePassword": "ذخیرهٔ رمز",
-            "error_savePassword": "هنگام ذخیره رمز خطایی رخ داد",
             "ignoreCors": "نادیده گرفتن هسته‌ها ($t(common.restartRequired))",
             "input_legacyAuthentication": "فعال‌سازی احراز هویت سنتی",
             "ignoreSsl": "نادیده گرفتن ssl ($t(common.restartRequired))"
@@ -371,20 +355,7 @@
         },
         "editPlaylist": {
             "title": "ویرایش $t(entity.playlist, {\"count\": 1})",
-            "success": "$t(entity.playlist, {\"count\": 1}) با موفقیت بروزرسانی شد",
-            "publicJellyfinNote": "جلی‌فین به دلیلی این‌که فهرست پخش عمومی‌ست یا خصوصی را فاش نمی‌کند. اگر می‌خواهید این عمومی باقی بماند، لطفاٌ ورودی پیش‌رو را منتخب داشته باشید"
-        },
-        "queryEditor": {
-            "input_optionMatchAny": "همخوانی داشتن هر کدام",
-            "input_optionMatchAll": "همخوانی داشتن همه"
-        },
-        "shareItem": {
-            "expireInvalid": "انقضا باید در آینده باشد",
-            "description": "بازنمود",
-            "setExpiration": "تنظیم انقضا",
-            "success": "پیوند اشتراک‌گذاری در کلیپ‌بورد کپی شد (یا اینجا را کلیک کنید تا باز شود)",
-            "allowDownloading": "اجازه دادن بارگیری",
-            "createFailed": "ناکامی در ساخت پیوند اشتراک‌گذاری (آیا اشتراک‌گذاری فعال است؟)"
+            "success": "$t(entity.playlist, {\"count\": 1}) با موفقیت بروزرسانی شد"
         },
         "updateServer": {
             "success": "سرویس‌دهنده با موفقیت بروزرسانی شد",
@@ -416,7 +387,6 @@
         "artistWithCount_other": "{{count}} هنرمند",
         "folder_one": "پوشه",
         "folder_other": "پوشه‌ها",
-        "smartPlaylist": "$t(entity.playlist, {\"count\": 1}) هوشمند",
         "album_one": "آلبوم",
         "album_other": "آلبوم‌ها",
         "genreWithCount_one": "{{count}} ژانر",
@@ -467,7 +437,6 @@
             "removeFromFavorites": "$t(action.removeFromFavorites)",
             "deselectAll": "$t(action.deselectAll)",
             "download": "بارگیری",
-            "shareItem": "اشتراک‌گذاری آیتم",
             "removeFromPlaylist": "$t(action.removeFromPlaylist)",
             "showDetails": "دریافت داده",
             "playSimilarSongs": "$t(player.playSimilarSongs)",

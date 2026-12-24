@@ -89,7 +89,6 @@
         "left": "Sol",
         "manage": "Yönet",
         "increase": "Arttır",
-        "limit": "Sınır",
         "maximize": "Ekranı kapla",
         "menu": "Menü",
         "minimize": "Simge durumuna küçült",
@@ -118,13 +117,10 @@
         "sampleRate": "Örnekleme hızı",
         "save": "Kaydet",
         "saveAndReplace": "Kaydet ve değiştir",
-        "saveAs": "Farklı kaydet",
         "search": "Arama",
         "setting_one": "Ayar",
         "setting_other": "Ayarlar",
-        "share": "Paylaş",
         "size": "Boyut",
-        "sortOrder": "Sıralama düzeni",
         "tags": "Etiketler",
         "title": "Başlık",
         "trackNumber": "Parça",
@@ -197,7 +193,6 @@
         "play_other": "{{count}} oynatma",
         "playlistWithCount_one": "{{count}} oynatma listesi",
         "playlistWithCount_other": "{{count}} oynatma listesi",
-        "smartPlaylist": "Akıllı $t(entity.playlist, {\"count\": 1})",
         "track_one": "Parça",
         "track_other": "Parçalar",
         "song_one": "Şarkı",
@@ -213,8 +208,7 @@
         "apiRouteError": "İstek yönlendirilemiyor",
         "audioDeviceFetchError": "Ses aygıtları alınmaya çalışılırken bir hata oluştu",
         "authenticationFailed": "Kimlik doğrulaması başarısız",
-        "badAlbum": "Bu sayfayı görüyorsunuz çünkü bu şarkı bir albümün parçası değil. büyük olasılıkla müzik klasörünüzün en üst seviyesinde bir şarkınız varsa bu sorunu görüyorsunuz. Jellyfin yalnızca bir klasör içindeyse parçaları gruplandırır",
-        "badValue": "Geçersiz seçenek \"{{value}}\". bu değer artık mevcut değil",
+        "badAlbum": "Bu sayfayı görüyorsunuz çünkü bu şarkı bir albümün parçası değil. büyük olasılıkla müzik klasörünüzün en üst seviyesinde bir şarkınız varsa bu sorunu görüyorsunuz",
         "remotePortError": "Uzak sunucu bağlantı noktası ayarlanmaya çalışılırken bir hata oluştu",
         "remotePortWarning": "Yeni bağlantı noktasını uygulamak için sunucuyu yeniden başlatın",
         "serverNotSelectedError": "Sunucu seçili değil",
@@ -225,7 +219,6 @@
         "genericError": "Bir hata oluştu",
         "invalidServer": "Geçersiz sunucu",
         "localFontAccessDenied": "Yerel fontlara erişim reddedildi",
-        "loginRateError": "Çok fazla giriş denemesi, lütfen birkaç saniye içinde tekrar deneyin",
         "mpvRequired": "MPV gerekli",
         "networkError": "Bir ağ hatası meydana geldi",
         "notificationDenied": "Bildirimler için izinler reddedildi. bu ayarın hiçbir etkisi yoktur",
@@ -234,7 +227,6 @@
         "credentialsRequired": "Ki̇mli̇k bi̇lgi̇leri̇ gerekli",
         "remoteDisableError": "Uzak sunucuyu $t(common.disable) yapmaya çalışırken bir hata oluştu",
         "remoteEnableError": "Uzak sunucuyu $t(common.enable) yapmaya çalışırken bir hata oluştu",
-        "invalidJson": "Geçersiz JSON",
         "noNetwork": "Sunucu erişilemez durumda",
         "noNetworkDescription": "Sunucuya bağlanılamadı",
         "playbackPausedDueToError": "Bir hata nedeniyle oynatma duraklatıldı"
@@ -245,8 +237,6 @@
         "bitrate": "Bit hızı",
         "bpm": "Bpm",
         "comment": "Yorum",
-        "communityRating": "Topluluk derecelendirmesi",
-        "criticRating": "Eleştirmen derecelendirmesi",
         "dateAdded": "Tarih eklendi",
         "disc": "Disk",
         "duration": "Süre",
@@ -255,21 +245,17 @@
         "id": "Kimlik",
         "isCompilation": "Derleme",
         "isFavorited": "Favorilendi",
-        "isPublic": "Halka açıktır",
         "isRated": "Oylandı",
-        "isRecentlyPlayed": "Yakın zamanda çalındı",
         "lastPlayed": "Son çalınan",
         "mostPlayed": "En çok çalınan",
         "name": "İsim",
         "note": "Not",
-        "owner": "$t(common.owner)",
         "path": "Yol",
         "playCount": "Çalma sayısı",
         "random": "Rastgele",
         "rating": "Oylama",
         "recentlyAdded": "Yakın zamanda eklendi",
         "recentlyPlayed": "Yakın zamanda oynadı",
-        "recentlyUpdated": "Yakın zamanda güncellendi",
         "releaseDate": "Çıkış tarihi",
         "releaseYear": "Çıkış yılı",
         "search": "Arama",
@@ -287,19 +273,15 @@
     },
     "form": {
         "addServer": {
-            "error_savePassword": "Şifreyi kaydetmeye çalışırken bir hata oluştu",
             "ignoreCors": "Cors'u $t(common.restartRequired) görmezden gel",
             "ignoreSsl": "Ssl bağlantısını görmezden gel $t(common.restartRequired)",
             "input_legacyAuthentication": "Eski kimlik doğrulamayı etkinleştir",
             "input_name": "Sunucu ismi",
             "input_password": "Şifre",
-            "input_savePassword": "Şifreyi kaydet",
             "input_url": "URL",
             "input_username": "Kullanıcı ismi",
             "success": "Sunucu başarıyla eklendi",
             "title": "Sunucu ekle",
-            "input_preferInstantMix": "Anında mix tercih et",
-            "input_preferInstantMixDescription": "Sadece benzer şarkılari bulmak icin anında mix kullan. Bu davranışı değiştiren eklentilere sahipseniz faydalı",
             "input_preferRemoteUrl": "Herkese Açık URL'yi Tercih Et",
             "input_remoteUrl": "Herkese Açık URL",
             "input_remoteUrlPlaceholder": "İsteğe bağlı: Dışardan erişim özellikleri için genel URL"
@@ -313,10 +295,7 @@
             "noneAdded": "$t(entity.playlist, {\"count\": 1}) {{playlist}} çalma listesine parça eklenmedi"
         },
         "createPlaylist": {
-            "input_description": "$t(common.description)",
             "input_name": "$t(common.name)",
-            "input_owner": "$t(common.owner)",
-            "input_public": "Herkese açık",
             "success": "$t(entity.playlist, {\"count\": 1}) listesi başarıyla oluşturuldu",
             "title": "$t(entity.playlist, {\"count\": 1}) listesini oluştur"
         },
@@ -326,7 +305,6 @@
             "title": "$t(entity.playlist, {\"count\": 1}) listesini sil"
         },
         "editPlaylist": {
-            "publicJellyfinNote": "Jellyfin bazı nedenlerden dolayı bir çalma listesinin herkese açık olup olmadığını göstermez. Bunun herkese açık kalmasını istiyorsanız, lütfen aşağıdaki girdiyi seçin",
             "success": "$t(entity.playlist, {\"count\": 1}) listesi başarıyla güncellendi",
             "title": "$t(entity.playlist, {\"count\": 1}) listesini düzenle"
         },
@@ -334,24 +312,6 @@
             "input_artist": "$t(entity.artist, {\"count\": 1})",
             "input_name": "$t(common.name)",
             "title": "Şarkı sözü arama"
-        },
-        "queryEditor": {
-            "title": "Sorgu düzenleyici",
-            "input_optionMatchAll": "Hepsini eşleştir",
-            "input_optionMatchAny": "Herhangi biriyle eşleştir",
-            "removeRuleGroup": "Kural grubunu kaldır",
-            "resetToDefault": "Varsayılan ayarlara dön",
-            "clearFilters": "Filtreleri temizle"
-        },
-        "shareItem": {
-            "allowDownloading": "İndirmeye izin ver",
-            "description": "Açıklama",
-            "setExpiration": "Sona erme tarihi ayarla",
-            "success": "Paylaşma bağlantısı panoya kopyalandı (veya açmak için buraya tıklayın)",
-            "expireInvalid": "Son kullanma tarihi gelecekte olmalı",
-            "createFailed": "Paylaşım oluşturulamadı (paylaşım etkin mi?)",
-            "copyToClipboard": "Panoya kopyala: Ctrl+C, Enter",
-            "successMustClick": "Paylaşım başarıyla oluşturuldu. Görüntülemek için tıklayın"
         },
         "updateServer": {
             "success": "Sunucu başarıyla güncellendi",
@@ -415,7 +375,6 @@
             "setRating": "$t(action.setRating)",
             "addFavorite": "$t(action.addToFavorites)",
             "playShuffled": "$t(player.shuffle)",
-            "shareItem": "Öğeyi paylaş",
             "showDetails": "Bilgi al",
             "goToAlbum": "$t(entity.album, {\"count\": 1}) sayfasına git",
             "goToAlbumArtist": "$t(entity.albumArtist, {\"count\": 1}) sayfasına git"
@@ -643,8 +602,6 @@
         "discordListening": "Durumu dinleme olarak göster",
         "discordListening_description": "Durumu çalma yerine dinleme olarak göster",
         "discordRichPresence_description": "{{discord}} \"Rich Presence\" oynatma durumunu etkinleştirin. Görüntü tuşları şunlardır: {{icon}}, {{playing}} ve {{paused}}",
-        "discordServeImage": "Sunucudan {{discord}} resimleri servis et",
-        "discordServeImage_description": "{{discord}} zengin durum bilgisi için kapak görselini sunucudan paylaşır. Yalnızca Jellyfin ve Navidrome için kullanılabilir. {{discord}}, görselleri almak için bir bot kullanır, bu nedenle sunucunuzun internet üzerinden erişilebilir olması gerekir",
         "discordUpdateInterval": "{{discord}} rich presence güncelleme aralığı",
         "discordUpdateInterval_description": "Her güncelleme arasındaki saniye cinsinden süre (minimum 15 saniye)",
         "gaplessAudio": "Aralıksız ses",
@@ -842,7 +799,7 @@
         "autoDJ_strategy_option_library_random": "Rastgele",
         "autoDJ_strategy_option_similar": "Benzer",
         "autosave": "Oynatma kuyruğunu otomatik kaydet",
-        "autosave_description": "Oynatma kuyruğunu sunucunuza otomatik olarak kaydetmeyi etkinleştirin. Bu özellik yalnızca Navidrome/Subsonic kullanırken mümkündür ve karışık bir oynatma kuyruğu kullanamazsınız.",
+        "autosave_description": "Oynatma kuyruğunu sunucunuza otomatik olarak kaydetmeyi etkinleştirin. Bu özellik yalnızca Subsonic kullanırken mümkündür ve karışık bir oynatma kuyruğu kullanamazsınız.",
         "autosaveCount": "Oynatma kuyruğu otomatik kaydetme sıklığı",
         "autosaveCount_description": "Kuyruğun kaydedilmesinden önce kaç parça değişikliği yapılmalı. 1 (minimum) her şarkı değişiminde kaydeder",
         "useThemeAccentColor": "Tema ana rengini kullan",
@@ -990,8 +947,5 @@
     },
     "filterOperator": {
         "notContains": "İçermez"
-    },
-    "queryBuilder": {
-        "customTags": "Özel etiketler"
     }
 }

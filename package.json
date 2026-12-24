@@ -4,8 +4,6 @@
     "description": "A modern self-hosted music player.",
     "keywords": [
         "subsonic",
-        "navidrome",
-        "jellyfin",
         "react",
         "electron"
     ],

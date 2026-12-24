@@ -230,7 +230,6 @@
         "dismiss": "Odbaci",
         "year": "Godina",
         "manage": "Upravljaj",
-        "limit": "Limit",
         "minimize": "Minimiziraj",
         "modified": "Modifikovan",
         "duration": "Trajanje",
@@ -275,7 +274,6 @@
         "channel_few": "kanali",
         "channel_other": "Kanala",
         "disable": "Onemogući",
-        "sortOrder": "Redosled",
         "none": "Nijedan",
         "menu": "Meni",
         "restartRequired": "Restart potreban",
@@ -284,7 +282,6 @@
         "quit": "Izađi",
         "expand": "Proširi",
         "search": "Pretraga",
-        "saveAs": "Sačuvaj kao",
         "disc": "Disk",
         "yes": "Da",
         "random": "Nasumično",
@@ -377,19 +374,16 @@
         "remoteDisableError": "Došlo je do greške prilikom pokušaja onemogućavanja udaljenog servera",
         "mpvRequired": "MPV je obavezan",
         "audioDeviceFetchError": "Došlo je do greške prilikom pokušaja dobijanja audio uređaja",
-        "invalidServer": "Neispravan server",
-        "loginRateError": "Previše pokušaja prijave, molimo pokušajte ponovo za nekoliko sekundi"
+        "invalidServer": "Neispravan server"
     },
     "filter": {
         "mostPlayed": "Najviše puštana",
         "comment": "Komentar",
         "playCount": "Broj slušanja",
-        "recentlyUpdated": "Skorije ažurirana",
         "channels": "$t(common.channel_other)",
         "isCompilation": "Je kompilacija",
         "recentlyPlayed": "Skorije puštana",
         "isRated": "Je ocenjena",
-        "owner": "$t(common.owner)",
         "title": "Naziv",
         "rating": "Rejting",
         "search": "Pretraga",
@@ -401,11 +395,9 @@
         "dateAdded": "Datum dodavanja",
         "releaseDate": "Datum izdavanja",
         "albumCount": "$t(entity.album, {\"count\": 2}) albuma",
-        "communityRating": "Ocena zajednice",
         "path": "Putanja",
         "favorited": "Favoriti",
         "albumArtist": "$t(entity.albumArtist, {\"count\": 1})",
-        "isRecentlyPlayed": "Je skorije puštana",
         "isFavorited": "Je favorit",
         "bpm": "Bpm",
         "releaseYear": "Godina izdavanja",
@@ -415,12 +407,10 @@
         "songCount": "Broj pesama",
         "artist": "$t(entity.artist, {\"count\": 1})",
         "duration": "Trajanje",
-        "isPublic": "Je javna",
         "random": "Nasumično",
         "lastPlayed": "Zadnje puštana",
         "toYear": "Do godine",
         "fromYear": "Iz godine",
-        "criticRating": "Ocena kritičara",
         "album": "$t(entity.album, {\"count\": 1})",
         "trackNumber": "Pesma"
     },
@@ -534,12 +524,9 @@
             "input_confirm": "Unesite ime $t(entity.playlist, {\"count\": 1}) za potvrdu"
         },
         "createPlaylist": {
-            "input_description": "$t(common.description)",
             "title": "Kreiraj $t(entity.playlist, {\"count\": 1})",
-            "input_public": "Javno",
             "input_name": "$t(common.name)",
-            "success": "$t(entity.playlist, {\"count\": 1}) uspešno kreiran",
-            "input_owner": "$t(common.owner)"
+            "success": "$t(entity.playlist, {\"count\": 1}) uspešno kreiran"
         },
         "addServer": {
             "title": "Dodaj server",
@@ -549,10 +536,8 @@
             "input_legacyAuthentication": "Omogući staru autentikaciju",
             "input_name": "Ime servera",
             "success": "Server uspešno dodat",
-            "input_savePassword": "Sačuvaj lozinku",
             "ignoreSsl": "Ignoriši SSL ($t(common.restartRequired))",
-            "ignoreCors": "Ignoriši CORS ($t(common.restartRequired))",
-            "error_savePassword": "Došlo je do greške prilikom pokušaja čuvanja lozinke"
+            "ignoreCors": "Ignoriši CORS ($t(common.restartRequired))"
         },
         "addToPlaylist": {
             "success": "Dodato {{message}} $t(entity.track, {\"count\": 2}) u {{numOfPlaylists}} $t(entity.playlist, {\"count\": 2})",
@@ -563,10 +548,6 @@
         "updateServer": {
             "title": "Ažuriraj server",
             "success": "Server uspešno ažuriran"
-        },
-        "queryEditor": {
-            "input_optionMatchAll": "Pronađi sve",
-            "input_optionMatchAny": "Pronađi bilo koji"
         },
         "lyricSearch": {
             "input_name": "$t(common.name)",
@@ -614,7 +595,6 @@
         "folder_one": "Folder",
         "folder_few": "Foldera",
         "folder_other": "Foldera",
-        "smartPlaylist": "Pametna $t(entity.playlist, {\"count\": 1})",
         "album_one": "Album",
         "album_few": "Albumi",
         "album_other": "Albuma",

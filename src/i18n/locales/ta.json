@@ -78,7 +78,6 @@
         "duration": "காலம்",
         "edit": "தொகு",
         "enable": "இயக்கு",
-        "saveAs": "என சேமி",
         "expand": "விரிவாக்கு",
         "favorite": "பிடித்த",
         "filter_one": "வடிப்பி",
@@ -90,7 +89,6 @@
         "home": "வீடு",
         "increase": "அதிகரிப்பு",
         "left": "இடது",
-        "limit": "வரம்பு",
         "manage": "நிர்வகிக்கவும்",
         "maximize": "அதிகரிக்கவும்",
         "menu": "பட்டியல்",
@@ -117,9 +115,7 @@
         "search": "தேடல்",
         "setting_one": "அமைத்தல்",
         "setting_other": "அமைப்புகள்",
-        "share": "பங்கு",
         "size": "அளவு",
-        "sortOrder": "ஒழுங்கு",
         "unknown": "தெரியவில்லை",
         "version": "பதிப்பு",
         "year": "ஆண்டு",
@@ -189,7 +185,6 @@
         "play_other": "{{count}} நாடகங்கள்",
         "playlistWithCount_one": "{{count}} பிளேலிச்ட்",
         "playlistWithCount_other": "{{count}} பிளேலிச்ட்கள்",
-        "smartPlaylist": "அறிவுள்ள $t(entity.playlist, {\"count\": 1})",
         "track_one": "மின்தடம்",
         "track_other": "தடங்கள்",
         "song_one": "பாடல்",
@@ -217,16 +212,13 @@
         "genericError": "பிழை ஏற்பட்டது",
         "invalidServer": "தவறான சேவையகம்",
         "localFontAccessDenied": "உள்ளக எழுத்துருக்களுக்கு மறுக்கப்பட்டது",
-        "loginRateError": "பல உள்நுழைவு முயற்சிகள், தயவுசெய்து சில நொடிகளில் மீண்டும் முயற்சிக்கவும்",
         "networkError": "பிணைய பிழை ஏற்பட்டது",
         "openError": "கோப்பைத் திறக்க முடியவில்லை",
         "playbackError": "ஊடகங்களை விளையாட முயற்சிக்கும்போது பிழை ஏற்பட்டது",
         "remoteDisableError": "தொலைநிலை சேவையகத்தை $t(common.disable) முயற்சிக்கும்போது பிழை ஏற்பட்டது",
         "sessionExpiredError": "உங்கள் அமர்வு காலாவதியானது",
         "systemFontError": "கணினி எழுத்துருக்களைப் பெற முயற்சிக்கும்போது பிழை ஏற்பட்டது",
-        "badValue": "தவறான விருப்பம் \"{{value}}\". இந்த மதிப்பு இனி இல்லை",
         "notificationDenied": "அறிவிப்புகளுக்கான அனுமதிகள் மறுக்கப்பட்டன. இந்த அமைப்பு எந்த விளைவையும் ஏற்படுத்தாது",
-        "invalidJson": "தவறான சாதொபொகு",
         "multipleServerSaveQueueError": "நாடக வரிசையில் ஒன்று அல்லது அதற்கு மேற்பட்ட பாடல்கள் உள்ளன, அவை தற்போதைய சேவையகத்திலிருந்து இல்லை. இது ஆதரிக்கப்படவில்லை",
         "noNetwork": "சர்வர் கிடைக்கவில்லை",
         "noNetworkDescription": "இந்த சேவையகத்துடன் இணைக்க முடியவில்லை",
@@ -243,13 +235,11 @@
         "bpm": "பிபிஎம்",
         "channels": "$t(common.channel, {\"count\": 2})",
         "comment": "கருத்து",
-        "communityRating": "சமூக மதிப்பீடு",
         "path": "பாதை",
         "playCount": "விளையாட்டு எண்ணிக்கை",
         "random": "சீரற்ற",
         "rating": "செயல்வரம்பு",
         "album": "$t(entity.album, {\"count\": 1})",
-        "criticRating": "விமர்சகர் மதிப்பீடு",
         "dateAdded": "தேதி சேர்க்கப்பட்டது",
         "disc": "வட்டு",
         "duration": "காலம்",
@@ -259,17 +249,13 @@
         "id": "ஐடி",
         "isCompilation": "தொகுப்பு",
         "isFavorited": "பிடித்தது",
-        "isPublic": "பொது",
         "isRated": "மதிப்பிடப்படுகிறது",
-        "isRecentlyPlayed": "அண்மைக் காலத்தில் விளையாடியது",
         "lastPlayed": "கடைசியாக விளையாடியது",
         "mostPlayed": "அதிகம் விளையாடியது",
         "name": "பெயர்",
         "note": "குறிப்பு",
-        "owner": "$t(common.owner)",
         "recentlyAdded": "அண்மைக் காலத்தில் சேர்க்கப்பட்டது",
         "recentlyPlayed": "அண்மைக் காலத்தில் விளையாடியது",
-        "recentlyUpdated": "அண்மைக் காலத்தில் புதுப்பிக்கப்பட்டது",
         "releaseDate": "வெளியீட்டு தேதி",
         "releaseYear": "வெளியீட்டு ஆண்டு",
         "search": "தேடல்",
@@ -285,18 +271,14 @@
     "form": {
         "addServer": {
             "input_password": "கடவுச்சொல்",
-            "error_savePassword": "கடவுச்சொல்லை சேமிக்க முயற்சிக்கும்போது பிழை ஏற்பட்டது",
             "ignoreCors": "CORS ஐ புறக்கணிக்கவும் ($t(common.restartRequired))",
             "ignoreSsl": "SSL ஐ புறக்கணிக்கவும் ($t(common.restartRequired))",
             "input_legacyAuthentication": "மரபு அங்கீகாரத்தை இயக்கவும்",
             "input_name": "சேவையக பெயர்",
-            "input_savePassword": "கடவுச்சொல்லைச் சேமிக்கவும்",
             "input_url": "முகவரி",
             "input_username": "பயனர்பெயர்",
             "success": "சேவையகம் வெற்றிகரமாக சேர்க்கப்பட்டது",
             "title": "சேவையகத்தைச் சேர்க்கவும்",
-            "input_preferInstantMix": "உடனடி கலவையை விரும்புகிறது",
-            "input_preferInstantMixDescription": "ஒரே மாதிரியான பாடல்களைப் பெற உடனடி கலவையை மட்டுமே பயன்படுத்தவும். இந்த நடத்தையை மாற்றும் செருகுநிரல்கள் உங்களிடம் இருந்தால் பயனுள்ளதாக இருக்கும்",
             "input_preferRemoteUrl": "பொது முகவரி ஐ விரும்பு",
             "input_remoteUrl": "பொது முகவரி",
             "input_remoteUrlPlaceholder": "விருப்பத்தேர்வு: வெளிப்புற அம்சங்களுக்கான பொது முகவரி"
@@ -308,7 +290,6 @@
         },
         "editPlaylist": {
             "title": "திருத்து $t(entity.playlist, {\"count\": 1})",
-            "publicJellyfinNote": "சில காரணங்களால் செல்லிஃபின் ஒரு பிளேலிச்ட் பொதுவில் இல்லையா என்பதை அம்பலப்படுத்தவில்லை. இது பொதுவில் இருக்க விரும்பினால், தயவுசெய்து பின்வரும் உள்ளீட்டைத் தேர்ந்தெடுக்கவும்",
             "success": "$t(entity.playlist, {\"count\": 1}) வெற்றிகரமாகப் புதுப்பிக்கப்பட்டது"
         },
         "lyricSearch": {
@@ -316,32 +297,10 @@
             "input_name": "$t(common.name)",
             "title": "பாடல் தேடல்"
         },
-        "queryEditor": {
-            "input_optionMatchAll": "அனைத்தையும் பொருத்துங்கள்",
-            "input_optionMatchAny": "எந்த பொருத்தவும்",
-            "title": "வினவல் ஆசிரியர்",
-            "addRuleGroup": "விதி குழுவைச் சேர்க்கவும்",
-            "removeRuleGroup": "விதி குழுவை அகற்று",
-            "resetToDefault": "இயல்புநிலைக்கு மீட்டமைக்கவும்",
-            "clearFilters": "தெளிவான வடிகட்டிகள்"
-        },
-        "shareItem": {
-            "description": "விவரம்",
-            "setExpiration": "காலாவதியை அமைக்கவும்",
-            "expireInvalid": "காலாவதி எதிர்காலத்தில் இருக்க வேண்டும்",
-            "allowDownloading": "பதிவிறக்க அனுமதிக்கவும்",
-            "success": "இடைநிலைப்பலகைக்கு நகலெடுக்கப்பட்ட இணைப்பைப் பகிரவும் (அல்லது திறக்க இங்கே சொடுக்கு செய்க)",
-            "createFailed": "பங்கை உருவாக்கத் தவறிவிட்டது (பகிர்வு இயக்கப்பட்டதா?)",
-            "copyToClipboard": "இடைநிலைப்பலகைக்கு நகலெடு: Ctrl+C, உள்ளிடவும்",
-            "successMustClick": "பகிர்வு வெற்றிகரமாக உருவாக்கப்பட்டது. திறக்க இங்கே சொடுக்கு செய்யவும்"
-        },
         "createPlaylist": {
             "success": "$t(entity.playlist, {\"count\": 1}) வெற்றிகரமாக உருவாக்கப்பட்டது",
             "title": "$t(entity.playlist, {\"count\": 1}) ஐ உருவாக்கவும்",
-            "input_description": "$t(common.description)",
-            "input_name": "$t(common.name)",
-            "input_owner": "$t(common.owner)",
-            "input_public": "பொது"
+            "input_name": "$t(common.name)"
         },
         "addToPlaylist": {
             "input_playlists": "$t(entity.playlist, {\"count\": 2})",
@@ -379,11 +338,7 @@
             "input_genre": "$t(entity.genre, {\"count\": 1})",
             "input_limit": "எத்தனை பாடல்கள்?",
             "input_minYear": "ஆண்டு முதல்",
-            "input_maxYear": "ஆண்டுக்கு",
-            "input_played": "விளையாடு வடிகட்டி",
-            "input_played_optionAll": "அனைத்து தடங்கள்",
-            "input_played_optionUnplayed": "இயக்கப்படாத தடங்கள் மட்டுமே",
-            "input_played_optionPlayed": "டிராக்குகளை மட்டுமே இயக்கியது"
+            "input_maxYear": "ஆண்டுக்கு"
         },
         "privateMode": {
             "enabled": "தனிப்பட்ட பயன்முறை இயக்கப்பட்டது, பின்னணி நிலை இப்போது வெளிப்புற ஒருங்கிணைப்புகளிலிருந்து மறைக்கப்பட்டுள்ளது",
@@ -424,8 +379,7 @@
             "privateModeOff": "தனிப்பட்ட பயன்முறையை அணைக்கவும்",
             "privateModeOn": "தனிப்பட்ட பயன்முறையை இயக்கவும்",
             "selectMusicFolder": "இசை கோப்புறையைத் தேர்ந்தெடுக்கவும்",
-            "noMusicFolder": "இசை கோப்புறை எதுவும் தேர்ந்தெடுக்கப்படவில்லை",
-            "multipleMusicFolders": "{{count}} இசை கோப்புறைகள் தேர்ந்தெடுக்கப்பட்டன"
+            "noMusicFolder": "இசை கோப்புறை எதுவும் தேர்ந்தெடுக்கப்படவில்லை"
         },
         "manageServers": {
             "url": "முகவரி",
@@ -453,7 +407,6 @@
             "addLast": "$t(player.addLast)",
             "moveToNext": "$t(action.moveToNext)",
             "play": "$t(player.play)",
-            "shareItem": "உருப்படியைப் பகிரவும்",
             "showDetails": "தகவலைப் பெறுங்கள்",
             "addToFavorites": "$t(action.addToFavorites)",
             "addToPlaylist": "$t(action.addToPlaylist)",
@@ -529,7 +482,6 @@
             "updates": "புதுப்பிப்பு",
             "cache": "தற்காலிக சேமிப்பு",
             "application": "விண்ணப்பம்",
-            "queryBuilder": "வினவல் கட்டுபவர்",
             "theme": "கருப்பொருள்",
             "controls": "கட்டுப்பாடுகள்",
             "sidebar": "பக்கப்பட்டி",
@@ -867,8 +819,6 @@
         "zoom_description": "பயன்பாட்டிற்கான சூம் சதவீதத்தை அமைக்கிறது",
         "discordPausedStatus": "இடைநிறுத்தப்படும்போது பணக்கார இருப்பைக் காட்டுங்கள்",
         "discordPausedStatus_description": "இயக்கப்பட்டால், பிளேயர் இடைநிறுத்தப்படும்போது நிலை காண்பிக்கப்படும்",
-        "discordServeImage": "சேவையகத்திலிருந்து {{discord}} படங்களை பரிமாறவும்",
-        "discordServeImage_description": "சேவையகத்திலிருந்தே {{discord}} சிறந்த இருப்புக்கான கவர் ஆர்ட்டைப் பகிரவும், செல்லிஃபின் மற்றும் நவிட்ரோமுக்கு மட்டுமே கிடைக்கும். படங்களைப் பெற {{discord}} ஒரு போட்டைப் பயன்படுத்துகிறது, எனவே உங்கள் சர்வர் பொது இணையத்திலிருந்து அணுகக்கூடியதாக இருக்க வேண்டும்",
         "preferLocalLyrics": "உள்ளக பாடல்களை விரும்புங்கள்",
         "preferLocalLyrics_description": "கிடைக்கும்போது தொலைநிலை பாடல்களை விட உள்ளக பாடல்களை விரும்புங்கள்",
         "lastfm": "Last.fm இணைப்புகளைக் காட்டு",
@@ -997,12 +947,7 @@
         "sidebarPlaylistListFilterRegex": "பிளேலிச்ட் வடிகட்டி வழக்கவெளி",
         "mediaSession_description": "மீடியா அமர்வு ஒருங்கிணைப்பை செயல்படுத்துகிறது, மீடியா கட்டுப்பாடுகள் மற்றும் மெட்டாடேட்டாவை கணினி தொகுதி மேலடுக்கு மற்றும் பூட்டுத் திரையில் காண்பிக்கும்",
         "mediaSession": "ஊடக அமர்வை இயக்கவும்",
-        "transcode": "டிரான்ச்கோடிங்கை இயக்கவும்",
-        "queryBuilder": "வினவல் கட்டுபவர்",
-        "queryBuilderCustomFields_inputLabel": "சிட்டை",
-        "queryBuilderCustomFields_inputTag": "குறிச்சொல்",
-        "queryBuilderCustomFields": "விருப்ப புலங்கள்",
-        "queryBuilderCustomFields_description": "வினவல் பில்டர்களில் பயன்படுத்த தனிப்பயன் புலங்களைச் சேர்க்கவும்"
+        "transcode": "டிரான்ச்கோடிங்கை இயக்கவும்"
     },
     "table": {
         "config": {
@@ -1126,7 +1071,6 @@
         "beforeDate": "முன் (தேதி)",
         "contains": "கொண்டுள்ளது",
         "endsWith": "உடன் முடிகிறது",
-        "inPlaylist": "உள்ளது",
         "inTheLast": "கடைசியில் உள்ளது",
         "inTheRange": "வரம்பில் உள்ளது",
         "inTheRangeDate": "வரம்பில் உள்ளது (தேதி)",
@@ -1136,13 +1080,8 @@
         "isLessThan": "விட குறைவாக உள்ளது",
         "matchesRegex": "ரெசெக்சுடன் பொருந்துகிறது",
         "notContains": "கொண்டிருக்கவில்லை",
-        "notInPlaylist": "உள்ளே இல்லை",
         "notInTheLast": "கடைசியில் இல்லை",
         "startsWith": "உடன் தொடங்குகிறது"
-    },
-    "queryBuilder": {
-        "standardTags": "நிலையான குறிச்சொற்கள்",
-        "customTags": "விருப்ப குறிச்சொற்கள்"
     },
     "releaseType": {
         "primary": {

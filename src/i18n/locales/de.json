@@ -68,7 +68,6 @@
         "dismiss": "Verwerfen",
         "year": "Jahr",
         "manage": "Verwalten",
-        "limit": "Limit",
         "minimize": "Minimieren",
         "modified": "Geändert",
         "duration": "Dauer",
@@ -110,7 +109,6 @@
         "channel_one": "Kanal",
         "channel_other": "Kanäle",
         "disable": "Deaktivieren",
-        "sortOrder": "Reihenfolge",
         "none": "Keine",
         "menu": "Menü",
         "restartRequired": "Neustart benötigt",
@@ -119,7 +117,6 @@
         "quit": "Verlassen",
         "expand": "Erweitern",
         "search": "Suchen",
-        "saveAs": "Speichern als",
         "disc": "Disc",
         "yes": "Ja",
         "random": "Zufällig",
@@ -131,7 +128,6 @@
         "mbid": "MusicBrainz ID",
         "grouping": "Gruppierung",
         "close": "Schließen",
-        "share": "Teilen",
         "translation": "Übersetzung",
         "trackGain": "Titel-Verstärkung",
         "trackPeak": "Maximaler Titel-Pegel",
@@ -198,28 +194,22 @@
         "mpvRequired": "MPV benötigt",
         "audioDeviceFetchError": "Beim Abrufen der Audiogeräte ist ein Fehler aufgetreten",
         "invalidServer": "Ungültiger Server",
-        "loginRateError": "Zu viele Anmeldeversuche, bitte versuche es in einigen Sekunden erneut",
-        "badAlbum": "Sie sehen diese Seite, weil dieses Lied nicht Teil eines Albums ist. Dieses Problem tritt meist auf, wenn sich ein Lied im Überordner befindet. Jellyfin gruppiert Tracks nur, wenn diese sich innerhalb eines Verzeichnisses befinden",
+        "badAlbum": "Sie sehen diese Seite, weil dieses Lied nicht Teil eines Albums ist. Dieses Problem tritt meist auf, wenn sich ein Lied im Überordner befindet",
         "networkError": "Ein Netzwerkfehler ist aufgetreten",
         "openError": "Datei kann nicht geöffnet werden",
-        "badValue": "Ungültige option \"{{value}}\". Dieser Wert existiert nicht mehr",
         "notificationDenied": "Berechtigungen über Benachrichtigungen wurden verweigert. Diese Einstellung hat keine Wirkung",
         "saveQueueFailed": "Warteschlange konnte nicht gespeichert werden",
         "multipleServerSaveQueueError": "Die Wiedergabeliste enthält einen oder mehrere Titel, die nicht vom aktuellen Server stammen. Dies wird nicht unterstützt",
         "noNetwork": "Server nicht verfügbar",
         "noNetworkDescription": "Verbindung zum Server konnte nicht hergestellt werden",
-        "invalidJson": "Ungültiges JSON",
         "serverLockSingleServer": "Nur ein Server ist erlaubt, wenn der Server gesperrt ist",
         "settingsSyncError": "Es wurden Unstimmigkeiten zwischen den Einstellungen im Renderer und dem Hauptprozess gefunden. Starte die Anwendung neu, um die Änderungen zu übernehmen",
-        "playbackPausedDueToError": "Aufgrund eines Fehlers wurde die Wiedergabe pausiert",
-        "jellyfinQuickConnectDeactivated": "Quick Connect Anfrage abgelaufen",
-        "jellyfinQuickConnectNotActive": "Quick Connect ist auf diesem Server nicht aktiv"
+        "playbackPausedDueToError": "Aufgrund eines Fehlers wurde die Wiedergabe pausiert"
     },
     "filter": {
         "mostPlayed": "Meistgespielt",
         "comment": "Kommentar",
         "playCount": "Anzahl abgespielt",
-        "recentlyUpdated": "Kürzlich aktualisiert",
         "isCompilation": "Ist zusammenstellung",
         "recentlyPlayed": "Kürzlich gespielt",
         "isRated": "Ist bewertet",
@@ -233,11 +223,9 @@
         "dateAdded": "Hinzugefügt am",
         "releaseDate": "Veröffentlichungsdatum",
         "albumCount": "$t(entity.album, {\"count\": 2}) anzahl",
-        "communityRating": "Community-wertung",
         "path": "Pfad",
         "favorited": "Favorisiert",
         "albumArtist": "$t(entity.albumArtist, {\"count\": 1})",
-        "isRecentlyPlayed": "Wurde kürzlich gespielt",
         "isFavorited": "Wird favorisiert",
         "bpm": "Bpm",
         "releaseYear": "Erscheinungsjahr",
@@ -246,16 +234,13 @@
         "biography": "Biografie",
         "songCount": "Anzahl lieder",
         "duration": "Dauer",
-        "isPublic": "Ist öffentlich",
         "random": "Zufällig",
         "lastPlayed": "Zuletzt gespielt",
         "toYear": "Bis jahr",
         "fromYear": "Ab jahr",
-        "criticRating": "Kritikerbewertung",
         "album": "$t(entity.album, {\"count\": 1})",
         "trackNumber": "Titel",
         "channels": "$t(common.channel,{\"count\":2})",
-        "owner": "$t(common.owner)",
         "genre": "$t(entity.genre, {\"count\": 1})",
         "artist": "$t(entity.artist, {\"count\": 1})",
         "explicitStatus": "$t(common.explicitStatus)",
@@ -272,12 +257,9 @@
             "input_confirm": "Geben sie zur bestätigung den namen von $t(entity.playlist, {\"count\": 1}) ein"
         },
         "createPlaylist": {
-            "input_description": "$t(common.description)",
             "title": "$t(entity.playlist, {\"count\": 1}) erstellen",
-            "input_public": "Öffentlich",
             "success": "$t(entity.playlist, {\"count\": 1}) erfolgreich erstellt",
-            "input_name": "$t(common.name)",
-            "input_owner": "$t(common.owner)"
+            "input_name": "$t(common.name)"
         },
         "addServer": {
             "title": "Server hinzufügen",
@@ -287,28 +269,12 @@
             "input_legacyAuthentication": "Alte authentifizierung verwenden",
             "input_name": "Servername",
             "success": "Server erfolgreich hinzugefügt",
-            "input_savePassword": "Passwort speichern",
             "ignoreSsl": "SSL ignorieren ($t(common.restartRequired))",
             "ignoreCors": "CORS ignorieren ($t(common.restartRequired))",
-            "error_savePassword": "Beim Speichern des Passworts ist ein Fehler aufgetreten",
-            "input_preferInstantMix": "Instant Mix bevorzugen",
-            "input_preferInstantMixDescription": "Nur Instant-Mix verwenden, um ähnliche Songs zu erhalten. Nützlich bei Verwendung von Plugins, die in dieses Verhalten eingreifen",
             "input_preferRemoteUrl": "Öffentliche URL bevorzugen",
             "input_remoteUrl": "Öffentliche URL",
             "input_remoteUrlPlaceholder": "Optional: öffentliche URL für externe Funktionen",
-            "input_passwordNoSSO": "Reverse Proxy (SSO) Authentifizierung wird nicht unterstützt. Nur Benutzername/Passwort- und Subsonic Authentifizierung werden unterstützt",
-            "input_jellyfinQuickConnect": "Quick Connect",
-            "input_jellyfinQuickConnectCode": "Geben Sie diesen Code in der Jellyfin-Weboberfläche zur Autorisierung ein",
-            "input_jellyfinQuickConnectCodeCopied": "Kopiert",
-            "input_jellyfinQuickConnectCodeCopy": "Code kopieren",
-            "input_jellyfinQuickConnectOpen": "Öffne Quick Connect",
-            "input_jellyfinQuickConnectWaiting": "Warten auf die Genehmigung des Jellyfin-Servers…",
-            "input_jellyfinSignInMethod": "Anmelden mit",
-            "input_jellyfinSignInMethodPassword": "Passwort",
-            "input_jellyfinSignInMethodQuickConnect": "Quick Connect",
-            "input_remoteUrlDescription": "Wird anstelle der URL für externe Funktionen wie geteilte Links verwendet. Lassen Sie dieses Feld leer, es sei denn, Ihr Server ist von außerhalb Ihres Netzwerks unter einer anderen Adresse erreichbar.",
-            "input_enableAudiobooks": "Hörbücher aktivieren",
-            "input_enableAudiobooksDescription": "Zeige Hörbuchinhalte von \"Bücher\" Bibliotheken"
+            "input_remoteUrlDescription": "Wird anstelle der URL für externe Funktionen verwendet. Lassen Sie dieses Feld leer, es sei denn, Ihr Server ist von außerhalb Ihres Netzwerks unter einer anderen Adresse erreichbar."
         },
         "addToPlaylist": {
             "success": "$t(entity.trackWithCount, {\"count\": {{message}} }) zu $t(entity.playlistWithCount, {\"count\": {{numOfPlaylists}} }) hinzugefügt",
@@ -323,36 +289,14 @@
             "title": "Server aktualisieren",
             "success": "Server erfolgreich aktualisiert"
         },
-        "queryEditor": {
-            "input_optionMatchAll": "Treffer alle",
-            "input_optionMatchAny": "Treffer einige",
-            "title": "Query bearbeiten",
-            "clearFilters": "Filter löschen",
-            "addRuleGroup": "Regelgruppe hinzufügen",
-            "removeRuleGroup": "Regelgruppe entfernen",
-            "resetToDefault": "Auf standard zurücksetzen"
-        },
         "editPlaylist": {
             "title": "$t(entity.playlist, {\"count\": 1}) bearbeiten",
-            "success": "$t(entity.playlist, {\"count\": 1}) erfolgreich aktualisiert",
-            "publicJellyfinNote": "Jellyfin legt aus irgendwelchen Gründen nicht offen, ob eine Wiedergabeliste öffentlich ist oder nicht. Wenn du möchtest, dass sie öffentlich bleibt, wähle bitte diese Option aus"
+            "success": "$t(entity.playlist, {\"count\": 1}) erfolgreich aktualisiert"
         },
         "lyricSearch": {
             "title": "Songtext-Suche",
             "input_name": "$t(common.name)",
             "input_artist": "$t(entity.artist, {\"count\": 1})"
-        },
-        "shareItem": {
-            "description": "Beschreibung",
-            "setExpiration": "Ablauf setzen",
-            "expireInvalid": "Das Ablaufdatum muss in der Zukunft liegen",
-            "allowDownloading": "Herunterladen zulassen",
-            "success": "Link in die zwischenablage kopiert (oder hier klicken, um zu öffnen)",
-            "createFailed": "Fehler beim Teilen (Ist Teilen aktiviert?)",
-            "copyToClipboard": "In zwischenablage kopieren: strg+c, enter",
-            "successMustClick": "Freigabe erfolgreich erstellt. Hier klicken zum Öffnen",
-            "setExpiration_description": "Leer lassen, um die Standard Ablaufzeit des Servers zu verwenden",
-            "setExpiration_serverDefault": "Server Standard"
         },
         "privateMode": {
             "enabled": "Privater Modus aktiviert, Wiedergabe-Status wird externen Quellen nicht preisgegeben",
@@ -369,10 +313,6 @@
             "input_limit": "Wie viele songs?",
             "input_minYear": "Ab jahr",
             "input_maxYear": "Bis jahr",
-            "input_played_optionAll": "Alle tracks",
-            "input_played_optionUnplayed": "Nur nicht gespielte tracks",
-            "input_played_optionPlayed": "Nur gespielte tracks",
-            "input_played": "Wiedergabefilter",
             "input_kind_albums": "Alben",
             "input_kind_songs": "Songs",
             "input_kind": "Zufallsauswahl",
@@ -436,7 +376,6 @@
         "genreWithCount_other": "{{count}} Genres",
         "trackWithCount_one": "{{count}} Titel",
         "trackWithCount_other": "{{count}} Titel",
-        "smartPlaylist": "Intelligente $t(entity.playlist, {\"count\": 1})",
         "play_one": "{{count}} wiedergabe",
         "play_other": "{{count}} wiedergaben",
         "song_one": "Song",
@@ -630,7 +569,6 @@
             "commandPalette": "Befehlspalette öffnen",
             "selectMusicFolder": "Musikverzeichnis wählen",
             "noMusicFolder": "Kein Musikverzeichnis gewählt",
-            "multipleMusicFolders": "{{count}} Musikverzeichnis ausgewählt",
             "rescanLibrary": "Bibliothek neu scannen",
             "logout": "Ausloggen"
         },
@@ -678,7 +616,6 @@
             "download": "Herunterladen",
             "playSimilarSongs": "$t(player.playSimilarSongs)",
             "moveToNext": "$t(action.moveToNext)",
-            "shareItem": "Teilen",
             "showDetails": "Informationen",
             "goToAlbum": "Zu $t(entity.album, {\"count\": 1}) gehen",
             "goToAlbumArtist": "Zu $t(entity.albumArtist, {\"count\": 1}) gehen",
@@ -716,7 +653,6 @@
             "updates": "Aktualisierung",
             "cache": "Zwischenspeicher",
             "application": "Anwendung",
-            "queryBuilder": "Abfrage-Editor",
             "theme": "Erscheinungsbild",
             "controls": "Steuerelemente",
             "sidebar": "Seitenleiste",
@@ -728,8 +664,7 @@
             "playerFilters": "Player-Filter",
             "remote": "Fernsteuerung",
             "lyricsDisplay": "Songtext-Anzeige",
-            "lyricsTranslation": "Songtextübersetzung",
-            "sharing": "Teilen"
+            "lyricsTranslation": "Songtextübersetzung"
         },
         "albumArtistList": {
             "title": "$t(entity.albumArtist, {\"count\": 2})"
@@ -1094,8 +1029,6 @@
         "discordPausedStatus_description": "Wenn aktiviert, wird der Status auch angezeigt, falls die Wiedergabe pausiert wird",
         "discordPausedStatus": "Zeige rich presence bei pause",
         "discordRichPresence": "{{discord}} rich presence",
-        "discordServeImage": "Bilder für {{discord}} vom server beziehen",
-        "discordServeImage_description": "Bezieht die coverbilder für {{discord}} rich presence vom server selbst. Nur verfügbar für Jellyfin und Navidrome. Damit der bot von {{discord}} die coverbilder abrufen kann, muss der server öffentlich erreichbar sein",
         "enableAutoTranslation": "Automatische übersetzung aktivieren",
         "externalLinks": "Externe links anzeigen",
         "externalLinks_description": "Aktiviert die anzeige externer links (Last.fm, MusicBrainz) auf artist/album seiten",
@@ -1157,8 +1090,6 @@
         "hotkey_navigateHome": "Zurück zur startseite",
         "translationTargetLanguage_description": "Legt die Zielsprache für die automatische Übersetzung fest",
         "translationTargetLanguage": "Zielsprache der Übersetzung",
-        "queryBuilderCustomFields": "Benutzerdefinierte Felder",
-        "queryBuilderCustomFields_inputTag": "Tag",
         "homeFeatureStyle_optionMultiple": "Mehrere",
         "imageResolution": "Bildauflösung",
         "imageResolution_optionTable": "Tabelle",
@@ -1212,11 +1143,8 @@
         "preventSleepOnPlayback_description": "Verhindert das Abschalten des Displays während der Musikwiedergabe",
         "preventSleepOnPlayback": "Verhindert den Energiesparmodus während der Musikwiedergabe",
         "trayEnabled_description": "Tray-Symbol anzeigen/verbergen. Bei Deaktivierung werden auch Minimieren/Beenden zum Tray deaktiviert",
-        "queryBuilder": "Abfrage-editor",
-        "queryBuilderCustomFields_inputLabel": "Label",
-        "queryBuilderCustomFields_description": "Füge benutzerdefinierte Felder für den Abfrage-Editor hinzu",
         "autosave": "Automatisch aktuelle Wiedergabeliste speichern",
-        "autosave_description": "Aktiviere die automatische Speicherung der aktuellen Wiedergabe auf dem Server. Diese Funktion ist nur bei Navidrome/Subsonic Servern verfügbar und es darf sich nicht um eine gemischte Wiedergabeliste handeln.",
+        "autosave_description": "Aktiviere die automatische Speicherung der aktuellen Wiedergabe auf dem Server. Diese Funktion ist nur bei Subsonic Servern verfügbar und es darf sich nicht um eine gemischte Wiedergabeliste handeln.",
         "autosaveCount": "Häufigkeit der automatischen Speicherung bei Wiedergabelisten",
         "autosaveCount_description": "Wieviele Lieder gespielt werden, bevor die Wiedergabeliste gespeichert wird. 1 (Minimum) bedeutet die Speicherung nach jedem gespielten Lied",
         "useThemeAccentColor_description": "Verwendet die primäre Farbe des gewählten Designs",
@@ -1338,8 +1266,6 @@
         "scrobbleMinimumMode_optionPercentage": "Prozentsatz",
         "scrobbleMinimumMode_optionBoth": "Beides",
         "transcodeNote": "Die Transkodierung erfolgt serverseitig und wird ab dem nächsten Titel angewendet",
-        "transcodeSampleRate_description": "Maximale Abtastrate in Hz für transkodiertes Audio, z. B. 192000. Leer lassen, um die Quellrate beizubehalten. Nur Jellyfin",
-        "transcodeSampleRate": "Maximale Abtastrate für die Transkodierung",
         "windowBarTrackinfo": "Titelinformationen im Fenstertitel",
         "windowBarTrackinfo_description": "Titel und Interpret des aktuellen Stücks, die Position in der Warteschlange sowie den Wiedergabestatus (Wiedergabe/Pause) in der Titelleiste des Fensters anzeigen.",
         "imagePlaceholderPriority_optionThumbhash": "ThumbHash"
@@ -1352,14 +1278,12 @@
     "filterOperator": {
         "contains": "Enthält",
         "endsWith": "Endet mit",
-        "inPlaylist": "Ist in",
         "inTheLast": "Ist in den letzten",
         "is": "Ist",
         "isNot": "Ist nicht",
         "isGreaterThan": "Ist größer als",
         "isLessThan": "Ist kleiner als",
         "notContains": "Enthält nicht",
-        "notInPlaylist": "Ist nicht in",
         "notInTheLast": "Ist nicht in den letzten",
         "startsWith": "Beginnt mit",
         "after": "Ist nach",
@@ -1368,13 +1292,7 @@
         "beforeDate": "Ist vor (datum)",
         "inTheRange": "Ist im bereich",
         "inTheRangeDate": "Ist im bereich (datum)",
-        "matchesRegex": "Entspricht regex",
-        "isMissing": "Fehlt",
-        "isPresent": "Vorhanden"
-    },
-    "queryBuilder": {
-        "standardTags": "Standardtags",
-        "customTags": "Benutzerdefinierte tags"
+        "matchesRegex": "Entspricht regex"
     },
     "releaseType": {
         "primary": {
@@ -1403,14 +1321,7 @@
         "minuteShort": "Min",
         "secondShort": "Sek",
         "hourShort": "Std",
-        "dayShort": "Tag",
-        "secondLong": "Sekunde",
-        "minuteLong": "Minute",
-        "hourLong": "Stunde",
-        "dayLong": "Tag",
-        "weekLong": "Woche",
-        "monthLong": "Monat",
-        "yearLong": "Jahr"
+        "dayShort": "Tag"
     },
     "visualizer": {
         "options": {

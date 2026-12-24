@@ -89,7 +89,6 @@
         "gap": "Hézag",
         "increase": "Megnövelés",
         "left": "Bal",
-        "limit": "Korlát",
         "manage": "Kezelés",
         "maximize": "Maximalizálás",
         "menu": "Menü",
@@ -123,10 +122,7 @@
         "translation": "Fordítás",
         "rating": "Értékelés",
         "reload": "Újratöltés",
-        "share": "Megosztás",
-        "sortOrder": "Sorrend",
         "saveAndReplace": "Mentés és felülírás",
-        "saveAs": "Mentés másként",
         "size": "Méret",
         "year": "Év",
         "trackGain": "Sáv erőssége",
@@ -186,7 +182,6 @@
         "song_other": "Dalok",
         "album_one": "Album",
         "album_other": "Albumok",
-        "smartPlaylist": "Intelligens $t(entity.playlist, {\"count\": 1})",
         "artistWithCount_one": "{{count}} előadó",
         "artistWithCount_other": "{{count}} előadók",
         "playlist_one": "Lejátszási lista",
@@ -220,8 +215,7 @@
         "remotePortWarning": "Indítsd újra a szervert az új port használatához",
         "genericError": "Hiba történt",
         "endpointNotImplementedError": "A(z) {{endpoint}} végpont nincs implementálva a következőhöz: {{serverType}}",
-        "badAlbum": "Azért látod ezt az oldalt mert ez a zeneszám nem része egy albumnak. ez általában akkor történik amikor egy szám a zenekönyvtárad gyökerébe kerül. a Jellyfin csak mappákba rendezett számokat csoportosít",
-        "loginRateError": "Túl sok bejelentkezési kísérlet, kérlek próbáld újra pár másodperc múlva",
+        "badAlbum": "Azért látod ezt az oldalt mert ez a zeneszám nem része egy albumnak. ez általában akkor történik amikor egy szám a zenekönyvtárad gyökerébe kerül",
         "mpvRequired": "MPV szükséges",
         "invalidServer": "Érvénytelen szerver",
         "remoteDisableError": "Hiba történt a távoli szerver műveletkor: $t(common.disable)",
@@ -230,13 +224,11 @@
         "serverRequired": "Szerver szükséges",
         "serverNotSelectedError": "Nincs szerver kiválasztva",
         "notificationDenied": "Az értesítések engedélyezése megtagadva. Ez a beállítás hatástalan",
-        "badValue": "Érvénytelen opció \"{{value}}\". ez az érték már nem létezik",
         "noNetwork": "Szerver nem elérhető",
         "noNetworkDescription": "Nem tudok csatlakozni a szerverhez",
         "saveQueueFailed": "Műsorlista mentése sikertelen",
         "settingsSyncError": "Eltéréseket találtam a leképző és a fő folyamat beállításai között. Indítsd újra az alkalmazást",
         "multipleServerSaveQueueError": "A műsorlistában egy vagy több olyan dal található, amely nem az aktuális szerverről származik. Ez nem támogatott",
-        "invalidJson": "Érvénytelen JSON",
         "playbackPausedDueToError": "Lejátszás szüneteltetve hiba miatt",
         "serverLockSingleServer": "A szerver zárolása esetén csak egy szerver engedélyezett"
     },
@@ -260,22 +252,16 @@
         "songCount": "Dal szám",
         "title": "Cím",
         "disc": "Lemez",
-        "criticRating": "Kritikusok értékelése",
-        "communityRating": "Közösségi értékelés",
         "albumArtist": "$t(entity.albumArtist, {\"count\": 1})",
         "biography": "Életrajz",
         "album": "$t(entity.album, {\"count\": 1})",
         "favorited": "Kedvelt",
-        "isRecentlyPlayed": "Mostanában lejátszott",
         "name": "Név",
-        "owner": "$t(common.owner)",
         "id": "Id",
         "recentlyPlayed": "Nemrég lejátszott",
         "isFavorited": "Kedvelt",
         "search": "Keresés",
-        "isPublic": "Nyilvános",
         "playCount": "Lejátszások száma",
-        "recentlyUpdated": "Nemrég módosult",
         "path": "Elérési út",
         "toYear": "Évhez",
         "trackNumber": "Sáv",
@@ -289,7 +275,6 @@
     },
     "form": {
         "addServer": {
-            "error_savePassword": "Hiba történt a jelszó mentésekor",
             "ignoreCors": "CORS figyelmen kívül hagyása $t(common.restartRequired)",
             "ignoreSsl": "SSL figyelmen kívül hagyása $t(common.restartRequired)",
             "input_password": "Jelszó",
@@ -298,10 +283,7 @@
             "success": "Szerver sikeresen hozzáadva",
             "title": "Szerver hozzáadása",
             "input_name": "Szervernév",
-            "input_savePassword": "Jelszó mentése",
-            "input_legacyAuthentication": "Klasszikus hitelesítés bekapcsolása",
-            "input_preferInstantMix": "Az instant mixet részesítem előnyben",
-            "input_preferInstantMixDescription": "Az instant mix használata csak a hasonló dalokhoz javasolt. Hasznos, ha vannak olyan bővítmények, amelyek módosítják ezt a viselkedést"
+            "input_legacyAuthentication": "Klasszikus hitelesítés bekapcsolása"
         },
         "addToPlaylist": {
             "input_skipDuplicates": "Duplikátumok átugrása",
@@ -312,10 +294,7 @@
             "searchOrCreate": "Keresés $t(entity.playlist, {\"count\": 2}) vagy új létrehozása"
         },
         "createPlaylist": {
-            "input_description": "$t(common.description)",
             "input_name": "$t(common.name)",
-            "input_owner": "$t(common.owner)",
-            "input_public": "Publikus",
             "title": "$t(entity.playlist, {\"count\": 1}) létrehozása",
             "success": "$t(entity.playlist, {\"count\": 1}) sikeresen létrehozva"
         },
@@ -326,30 +305,12 @@
         },
         "editPlaylist": {
             "success": "$t(entity.playlist, {\"count\": 1}) sikeresen módosítva",
-            "publicJellyfinNote": "A Jellyfin valamiért nem teszi közzé, hogy egy lejátszási lista publikus-e vagy sem. Amennyiben azt szeretnéd, hogy publikus maradjon, válaszd ki az alábbi beviteli mezőt",
             "title": "Szerkesztés $t(entity.playlist, {\"count\": 1})"
         },
         "lyricSearch": {
             "input_artist": "$t(entity.artist, {\"count\": 1})",
             "input_name": "$t(common.name)",
             "title": "Dalszöveg kereső"
-        },
-        "queryEditor": {
-            "title": "Lekérdezés szerkesztő",
-            "input_optionMatchAll": "Összes egyezés",
-            "input_optionMatchAny": "Bármelyik egyező",
-            "addRuleGroup": "Szabálycsoport hozzáadás",
-            "removeRuleGroup": "Szabálycsoport eltávolítás",
-            "resetToDefault": "Alapértelmezettre visszaállítás",
-            "clearFilters": "Szűrők törlése"
-        },
-        "shareItem": {
-            "allowDownloading": "Letöltés engedélyezése",
-            "description": "Leírás",
-            "setExpiration": "Lejárat beállítása",
-            "success": "Link másolva a vágólapra (vagy kattintson ide a megnyitáshoz)",
-            "expireInvalid": "A lejáratnak a jövőben kell lennie",
-            "createFailed": "A megosztás létrehozása sikertelen (a megosztás engedélyezve van?)"
         },
         "updateServer": {
             "success": "Szerver sikeresen frissítve",
@@ -369,11 +330,7 @@
             "input_genre": "$t(entity.genre, {\"count\": 1})",
             "input_limit": "Hány dal?",
             "input_minYear": "Ettől az évtől",
-            "input_maxYear": "Eddig az évig",
-            "input_played_optionAll": "Összes sáv",
-            "input_played": "Csak szűrt zenék",
-            "input_played_optionUnplayed": "Csak a még nem lejátszottak",
-            "input_played_optionPlayed": "Csak a játszottak számok"
+            "input_maxYear": "Eddig az évig"
         },
         "createRadioStation": {
             "success": "Rádió állomás sikeresen létrehozva",
@@ -431,7 +388,6 @@
             "version": "Verzió {{version}}",
             "selectMusicFolder": "Zene mappa kiválasztása",
             "noMusicFolder": "Nincs zene mappa kiválasztva",
-            "multipleMusicFolders": "{{count}} kiválasztott zene mappák",
             "commandPalette": "Parancspaletta"
         },
         "manageServers": {
@@ -463,7 +419,6 @@
             "removeFromQueue": "$t(action.removeFromQueue)",
             "setRating": "$t(action.setRating)",
             "playShuffled": "$t(player.shuffle)",
-            "shareItem": "Megosztás",
             "goToAlbum": "Menj az $t(entity.album, {\"count\": 1})",
             "goToAlbumArtist": "Menj a $t(entity.albumArtist, {\"count\": 1})",
             "showDetails": "Info",
@@ -546,7 +501,6 @@
             "lyrics": "Dalszöveg",
             "transcoding": "Átkódolás",
             "discord": "Discord",
-            "queryBuilder": "Lekérdezés-építő",
             "playerFilters": "Lejátszó szűrők",
             "logger": "Naplózó"
         },
@@ -708,8 +662,6 @@
         "discordPausedStatus": "Rich presence megjelenítése szüneteltetéskor",
         "discordRichPresence": "{{discord}} rich presence",
         "discordRichPresence_description": "Engedélyezze a lejátszási állapotot a {{discord}} rich presence-ben. A kép kulcsok: {{icon}}, {{playing}} és {{paused}}",
-        "discordServeImage": "{{discord}} képek kiszolgálása a szerverről",
-        "discordServeImage_description": "Megosztja a {{discord}} borítóképet a szerverről (csak Jellyfin és Navidrome esetén elérhető). A {{discord}} botot használ a képek letöltéséhez, ezért a szervernek elérhetőnek kell lennie a nyilvános interneten",
         "discordUpdateInterval": "{{discord}} rich presence frissítési intervallum",
         "discordUpdateInterval_description": "Az egyes frissítések közötti idő másodpercben (minimum 15 másodperc)",
         "enableAutoTranslation_description": "A dalszöveg betöltésekor automatikusan engedélyezze a fordítást",
@@ -924,11 +876,6 @@
         "showLyricsInSidebar": "Dalszövegek megjelenítése a lejátszó oldalsávban",
         "showVisualizerInSidebar_description": "A lejátszó oldalsávjához egy panel kerül hozzáadásra, amely megjeleníti a vizualizáció",
         "showVisualizerInSidebar": "Vizualizáció megjelenítése a lejátszó oldalsávban",
-        "queryBuilder": "Lekérdezés-építő",
-        "queryBuilderCustomFields_inputLabel": "Címke",
-        "queryBuilderCustomFields_inputTag": "Jelölés",
-        "queryBuilderCustomFields": "Egyéni mezők",
-        "queryBuilderCustomFields_description": "Egyéni mezők hozzáadása a lekérdezés-építőhöz",
         "autoDJ": "Auto DJ",
         "autoDJ_timing": "Időzítés",
         "autoDJ_itemCount": "Elem szám",
@@ -1052,17 +999,12 @@
             "sampleRate": "Mintavételi frekvencia"
         }
     },
-    "queryBuilder": {
-        "standardTags": "Általános címkék",
-        "customTags": "Egyedi címkék"
-    },
     "filterOperator": {
         "after": "Után",
         "afterDate": "(Dátum) után",
         "before": "Előtt",
         "beforeDate": "(Dátum) előtt",
         "contains": "Tartalmaz",
-        "inPlaylist": "Benne",
         "endsWith": "Végződik",
         "inTheLast": "Elmúlt",
         "inTheRange": "Tartományban",
@@ -1070,7 +1012,6 @@
         "isGreaterThan": "Nagyobb mint",
         "isLessThan": "Kisebb mint",
         "notContains": "Nem tartalmazza",
-        "notInPlaylist": "Nincs benne",
         "startsWith": "Kezdődik",
         "notInTheLast": "Nem az elmúlt",
         "matchesRegex": "Illeszkedik a regexre",

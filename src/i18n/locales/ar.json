@@ -106,7 +106,6 @@
         "home": "الرئيسية",
         "increase": "زيادة",
         "left": "يسار",
-        "limit": "حد",
         "manage": "إدارة",
         "maximize": "تكبير",
         "menu": "القائمة",
@@ -136,7 +135,6 @@
         "sampleRate": "معدل العينة (sample rate)",
         "save": "حفظ",
         "saveAndReplace": "حفظ واستبدال",
-        "saveAs": "حفظ بإسم",
         "search": "بحث",
         "setting_zero": "إعداد",
         "setting_one": "",
@@ -144,9 +142,7 @@
         "setting_few": "",
         "setting_many": "",
         "setting_other": "",
-        "share": "نشر",
         "size": "حجم",
-        "sortOrder": "الترتيب",
         "tags": "العلامات",
         "title": "العنوان",
         "trackNumber": "رقم المسار",
@@ -283,7 +279,6 @@
         "playlistWithCount_few": "{{count}} قوائم تشغيل",
         "playlistWithCount_many": "{{count}} قوائم تشغيل",
         "playlistWithCount_other": "{{count}} قوائم تشغيل",
-        "smartPlaylist": "$t(entity.playlist, {\"count\": 1}) قائمة تشغيل ذكية",
         "track_zero": "مقطع",
         "track_one": "مقطع",
         "track_two": "مقطعان",
@@ -307,10 +302,9 @@
         "apiRouteError": "تعذّر توجيه الطلب",
         "audioDeviceFetchError": "حصل خطأ أثناء محاولة الحصول على أجهزة الصوت",
         "authenticationFailed": "فشلت المصادقة",
-        "badAlbum": "أنت ترى هذة الصفحة لأن هذه الأغنية ليست جزءاً من ألبوم. على الأرجح تظهر لك هذه المشكلة إذا كان لديك أغنية في المستوى الأعلى من مجلد الموسيقى. يقوم Jellyfin بتجميع الأغاني فقط إذا كانت داخل مجلد",
+        "badAlbum": "أنت ترى هذة الصفحة لأن هذه الأغنية ليست جزءاً من ألبوم. على الأرجح تظهر لك هذه المشكلة إذا كان لديك أغنية في المستوى الأعلى من مجلد الموسيقى",
         "credentialsRequired": "يتطلب بيانات اعتماد",
         "genericError": "حدث خطأ",
-        "loginRateError": "تجاوزت الحد لمحاولات الدخول. حاول مجدداً بعد بضع ثوان",
         "mpvRequired": "يتطلب MPV",
         "multipleServerSaveQueueError": "قائمة التشغيل تحتوي على أغنية أو أكثر من خادم مختلف. هذا غير مدعوم",
         "networkError": "حصل خطأ في الشبكة",
@@ -331,7 +325,6 @@
         "sessionExpiredError": "انتهت صلاحية جلستك",
         "systemFontError": "حدث خطأ أثناء محاولة الحصول على خطوط النظام",
         "settingsSyncError": "تم اكتشاف تعارضات بين إعدادات العارض والعملية الرئيسية. أعد تشغيل التطبيق لتطبيق التغييرات",
-        "invalidJson": "JSON غير صالح",
         "invalidServer": "خادم غير صالح",
         "localFontAccessDenied": "تم رفض الوصول إلى الخطوط المحلية"
     },
@@ -344,8 +337,6 @@
         "bitrate": "معدل البت (البت ريت)",
         "bpm": "نبضة في الدقيقة",
         "comment": "تعليق",
-        "communityRating": "تقييم المجتمع",
-        "criticRating": "تقييم الناقد",
         "dateAdded": "تاريخ الإضافة",
         "disc": "قرص",
         "duration": "المدة",
@@ -353,9 +344,7 @@
         "fromYear": "من سنة",
         "id": "معرف",
         "isFavorited": "مفضل",
-        "isPublic": "عام",
         "isRated": "مقيم",
-        "isRecentlyPlayed": "تم التشغيل حديثاً",
         "lastPlayed": "أخر تشغيل",
         "mostPlayed": "أكثر تشغيل",
         "name": "الأسم",
@@ -366,7 +355,6 @@
         "rating": "التقييم",
         "recentlyAdded": "مضاف حديثاً",
         "recentlyPlayed": "تم التشغيل حديثاً",
-        "recentlyUpdated": "محدث حديثاً",
         "releaseDate": "تاريخ الإصدار",
         "releaseYear": "سنة الإصدار",
         "search": "بحث",
@@ -390,7 +378,6 @@
         "beforeDate": "قبل (تاريخ)",
         "contains": "يحتوي على",
         "endsWith": "ينتهي بـ",
-        "inPlaylist": "في",
         "inTheLast": "في أخِر",
         "inTheRange": "في مدى",
         "inTheRangeDate": "في مدى (تاريخ)",
@@ -400,25 +387,20 @@
         "isLessThan": "أقل من",
         "matchesRegex": "يطابق التعبير النمطي",
         "notContains": "لا يحتوي على",
-        "notInPlaylist": "ليس في",
         "notInTheLast": "ليس في أخِر",
         "startsWith": "يبدأ بـ"
     },
     "form": {
         "addServer": {
-            "error_savePassword": "حدث خطأ أثناء محاولة حفظ كلمة السر",
             "input_legacyAuthentication": "تفعيل المصادقة القديمة",
             "input_name": "أسم الخادم",
             "input_password": "كلمة السر",
             "input_preferRemoteUrl": "تفضيل رابط عام",
             "input_remoteUrl": "رابط عام",
-            "input_savePassword": "حفظ كلمة السر",
             "input_url": "الرابط",
             "input_username": "أسم المستخدم",
             "success": "تمت إضافة الخادم بنجاح",
             "title": "إضافة خادم",
-            "input_preferInstantMix": "تفضيل الميكس الفوري",
-            "input_preferInstantMixDescription": "استخدم الميكس الفوري فقط للحصول على أغاني مشابهة. مفيد إذا كان لديك إضافات تعدّل هذا السلوك",
             "input_remoteUrlPlaceholder": "اختياري: عنوان URL عام للميزات الخارجية"
         },
         "largeFetchConfirmation": {
@@ -429,9 +411,6 @@
             "input_skipDuplicates": "تخطي العناصر المكررة",
             "title": "أضف إلى $t(entity.playlist, {\"count\": 1})",
             "create": "إنشاء $t(entity.playlist, {\"count\": 1}) {{playlist}}"
-        },
-        "createPlaylist": {
-            "input_public": "عام"
         },
         "createRadioStation": {
             "input_homepageUrl": "رابط الرئيسية",
@@ -450,8 +429,7 @@
         },
         "editPlaylist": {
             "success": "تم تحديث $t(entity.playlist, {\"count\": 1}) بنجاح",
-            "title": "تعديل $t(entity.playlist, {\"count\": 1})",
-            "publicJellyfinNote": "لسبب ما، لا يكشف Jellyfin عما إذا كانت قائمة التشغيل عامة أم لا. إذا كنت ترغب في إبقائها عامة، يرجى التأكد من تحديد الخيار التالي"
+            "title": "تعديل $t(entity.playlist, {\"count\": 1})"
         },
         "lyricsExport": {
             "export": "تصدير الكلمات",
@@ -459,18 +437,6 @@
         },
         "lyricSearch": {
             "title": "البحث بالكلمات"
-        },
-        "queryEditor": {
-            "input_optionMatchAll": "تطابق الجميع",
-            "input_optionMatchAny": "تطابق أي",
-            "title": "محرر الاستعلامات",
-            "addRuleGroup": "إضافة مجموعة قواعد",
-            "removeRuleGroup": "إزالة مجموعة قواعد",
-            "resetToDefault": "استعادة الإعدادات الافتراضية"
-        },
-        "shareItem": {
-            "allowDownloading": "السماح بالتحميل",
-            "description": "الوصف"
         },
         "shuffleAll": {
             "title": "تشغيل عشوائي",

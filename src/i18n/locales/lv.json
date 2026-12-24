@@ -100,7 +100,6 @@
         "home": "Sākums",
         "increase": "Palielināt",
         "left": "Kreisajā pusē",
-        "limit": "Ierobežojums",
         "manage": "Pārvaldīt",
         "maximize": "Palielināt līdz maksimālajam izmēram",
         "menu": "Izvēlne",
@@ -140,13 +139,10 @@
         "sampleRate": "Paraugu ņemšanas frekvence",
         "save": "Saglabāt",
         "saveAndReplace": "Saglabāt un aizstāt",
-        "saveAs": "Saglabāt kā",
         "search": "Meklēt",
         "slower": "Lēnāks",
-        "share": "Dalīties",
         "size": "Izmērs",
         "sort": "Kārtot",
-        "sortOrder": "Kārtot",
         "tags": "Atzīmes",
         "title": "Nosaukums",
         "trackNumber": "Dziesma",
@@ -164,22 +160,16 @@
         "itemsMore": "Vēl {{count}}",
         "newVersionAvailable": "Ir pieejama jauna versija"
     },
-    "entity": {
-        "smartPlaylist": "Viedais $t(entity.playlist, {\"count\": 1})"
-    },
     "error": {
         "apiRouteError": "Nevarēja apstrādāt pieprasījumu",
         "audioDeviceFetchError": "Radās kļūda, mēģinot iegūt audio ierīces",
         "authenticationFailed": "Autentifikācija neizdevās",
-        "badAlbum": "Jūs redzat šo lapu, jo šī dziesma neietilpst albumā. Visticamāk, jūs redzat šo problēmu, ja jūsu mūzikas mapē ir dziesma, kas atrodas augstākajā līmenī. Jellyfin grupē dziesmas tikai tad, ja tās atrodas mapē",
-        "badValue": "Nederīga opcija \"{{value}}\". Šī vērtība vairs nav pieejama",
+        "badAlbum": "Jūs redzat šo lapu, jo šī dziesma neietilpst albumā. Visticamāk, jūs redzat šo problēmu, ja jūsu mūzikas mapē ir dziesma, kas atrodas augstākajā līmenī",
         "credentialsRequired": "Nepieciešami autentifikācijas dati",
         "endpointNotImplementedError": "Galamērķis {{endpoint}} nav ieviests tipam {{serverType}}",
         "genericError": "Radās kļūda",
-        "invalidJson": "Nederīgs JSON",
         "invalidServer": "Nederīgs serveris",
         "localFontAccessDenied": "Aizliegta piekļuve lokālajiem fontiem",
-        "loginRateError": "Pārmērīgs pieteikšanās mēģinājumu skaits, lūdzu, mēģiniet vēlreiz pēc dažām sekundēm",
         "mpvRequired": "Nepieciešams MPV",
         "multipleServerSaveQueueError": "Atskaņošanas rindā ir viena vai vairākas dziesmas, kas neatrodas pašreizējā serverī. Tas nav atbalstīts",
         "networkError": "Notika tīkla kļūda",
@@ -213,8 +203,6 @@
         "bpm": "BPM",
         "channels": "$t(common.channel, {\"count\": 2})",
         "comment": "Komentārs",
-        "communityRating": "Lietotāju vērtējums",
-        "criticRating": "Kritiķu vērtējums",
         "dateAdded": "Pievienošanas datums",
         "disc": "Disks",
         "duration": "Ilgums",
@@ -224,21 +212,17 @@
         "id": "ID",
         "isCompilation": "Vai ir apkopojums",
         "isFavorited": "Ir pievienots izlasei",
-        "isPublic": "Ir publisks",
         "isRated": "Ir novērtēts",
-        "isRecentlyPlayed": "Vai ir nesen atskaņots",
         "lastPlayed": "Pēdējo reizi atskaņots",
         "mostPlayed": "Visbiežāk atskaņotie",
         "name": "Nosaukums",
         "note": "Piezīme",
-        "owner": "$t(common.owner)",
         "path": "Ceļš",
         "playCount": "Atskaņošanas skaits",
         "random": "Izlases",
         "rating": "Vērtējums",
         "recentlyAdded": "Nesen pievienots",
         "recentlyPlayed": "Nesen atskaņotie",
-        "recentlyUpdated": "Nesen atjaunināts",
         "releaseDate": "Izdevuma datums",
         "releaseYear": "Izdevuma gads",
         "search": "Meklēt",
@@ -262,37 +246,28 @@
         "beforeDate": "Ir pirms (%1)",
         "contains": "Ietver",
         "endsWith": "Beidzas ar",
-        "inPlaylist": "Atrodas",
         "inTheLast": "Atrodas pēdējā",
         "inTheRange": "Atrodas šajā diapazonā",
         "inTheRangeDate": "Ietilpst datumu diapazonā (datums)",
         "is": "Ir",
         "isNot": "Nav",
-        "isMissing": "Trūkst",
-        "isPresent": "Ir pieejams",
         "isGreaterThan": "Ir lielāks par",
         "isLessThan": "Ir mazāks par",
         "matchesRegex": "Atbilst regulārajai izteiksmei",
         "notContains": "Nesatur",
-        "notInPlaylist": "Nav iekļauts",
         "notInTheLast": "Nav pēdējā",
         "startsWith": "Sākas ar"
     },
     "form": {
         "addServer": {
-            "error_savePassword": "Paroles saglabāšanas laikā radās kļūda",
             "ignoreCors": "Ignorēt CORS ($t(common.restartRequired))",
             "ignoreSsl": "Ignorēt SSL ($t(common.restartRequired))",
             "input_legacyAuthentication": "Iespējot vecās versijas autentifikāciju",
             "input_name": "Servera nosaukums",
             "input_password": "Parole",
-            "input_passwordNoSSO": "Apgrieztā starpniekservera (SSO) autentifikācija netiek atbalstīta. Tiek atbalstīta tikai lietotājvārda/paroles autentifikācija un Subsonic autentifikācija",
-            "input_preferInstantMix": "Izvēlieties momentālu miksu",
-            "input_preferInstantMixDescription": "Izmantojiet tikai funkciju ātrā miksēšana”, lai iegūtu līdzīgas dziesmas. Noderīgi, ja izmantojat spraudņus, kas maina šo darbību",
             "input_preferRemoteUrl": "Izmantot publisku URL",
             "input_remoteUrl": "Publiskā URL adrese",
             "input_remoteUrlPlaceholder": "Pēc izvēles: publiska URL adrese ārējām funkcijām",
-            "input_savePassword": "Saglabāt paroli",
             "input_url": "URL",
             "input_username": "Lietotājvārds",
             "success": "Serveris veiksmīgi pievienots",
@@ -312,10 +287,7 @@
             "title": "Pievienot $t(entity.playlist, {\"count\": 1})"
         },
         "createPlaylist": {
-            "input_description": "$t(common.description)",
             "input_name": "$t(common.name)",
-            "input_owner": "$t(common.owner)",
-            "input_public": "Publisks",
             "success": "$t(entity.playlist, {\"count\": 1}) veiksmīgi izveidots",
             "title": "Izveidot $t(entity.playlist, {\"count\": 1})"
         },
@@ -338,7 +310,6 @@
             "title": "Dzēst $t(entity.playlist, {\"count\": 1})"
         },
         "editPlaylist": {
-            "publicJellyfinNote": "Jellyfin kādu iemeslu dēļ neatspoguļo, vai atskaņošanas saraksts ir publisks, vai nē. Ja vēlaties, lai tas paliek publisks, lūdzu, atlasiet šo opciju",
             "success": "Atjaunināts $t(entity.playlist, {\"count\": 1}) — veiksmīgi",
             "title": "Rediģēt $t(entity.playlist, {\"count\": 1})"
         },
@@ -352,27 +323,8 @@
             "input_name": "$t(common.name)",
             "title": "Dziesmu tekstu meklēšana"
         },
-        "queryEditor": {
-            "title": "Vaicājumu redaktors",
-            "input_optionMatchAll": "Atbilst visiem",
-            "input_optionMatchAny": "Atbilst jebkuram",
-            "addRuleGroup": "Pievienot noteikumu grupu",
-            "removeRuleGroup": "Noņemt noteikumu grupa",
-            "resetToDefault": "Atiestatīt uz noklusējumu",
-            "clearFilters": "Atjaunot filtrus"
-        },
         "saveQueue": {
             "success": "Saglabāta atskaņošanas rinda serverī"
-        },
-        "shareItem": {
-            "allowDownloading": "Atļaut lejupielādi",
-            "copyToClipboard": "Kopēt starplaikā: Ctrl+C, Enter",
-            "description": "Apraksts",
-            "setExpiration": "Iestatiet derīguma termiņu",
-            "success": "Dalieties saites kopija ir kopēta starplaikā (vai noklikšķiniet šeit, lai atvērtu)",
-            "successMustClick": "Dalieties veiksmīgi. Noklikšķiniet šeit, lai atvērtu",
-            "expireInvalid": "Derīguma termiņš jābūt nākotnē",
-            "createFailed": "Neizdevās izveidot koplietošanas saiti (vai koplietošana ir aktivizēta?)"
         },
         "shuffleAll": {
             "title": "Atskaņot nejaušā secībā",
@@ -384,11 +336,7 @@
             "input_genre": "$t(entity.genre, {\"count\": 1})",
             "input_limit": "Cik daudz dziesmu?",
             "input_minYear": "No gada",
-            "input_maxYear": "Līdz gadam",
-            "input_played": "Atskaņošanas filtrs",
-            "input_played_optionAll": "Visas dziesmas",
-            "input_played_optionUnplayed": "Tikai neatskaņotās dziesmas",
-            "input_played_optionPlayed": "Tikai atskaņotās dziesmas"
+            "input_maxYear": "Līdz gadam"
         },
         "updateServer": {
             "success": "Serveris veiksmīgi atjaunināts",
@@ -460,7 +408,6 @@
             "selectServer": "Izvēlieties serveri",
             "selectMusicFolder": "Izvēlēties mūzikas mapi",
             "noMusicFolder": "Nav atlasīta neviena mūzikas mape",
-            "multipleMusicFolders": "Ir izvēlētas {{count}} mūzikas mapes",
             "settings": "$t(common.setting, {\"count\": 2})",
             "version": "Versija {{version}}"
         },
@@ -494,7 +441,6 @@
             "removeFromQueue": "$t(action.removeFromQueue)",
             "setRating": "$t(action.setRating)",
             "playShuffled": "$t(player.shuffle)",
-            "shareItem": "Dalīties ar elementu",
             "goTo": "Pāriet uz",
             "goToAlbum": "Pārejiet uz $t(entity.album, {\"count\": 1})",
             "goToAlbumArtist": "Pāriet uz $t(entity.albumArtist, {\"count\": 1})",
@@ -583,7 +529,6 @@
             "updates": "Atjaunināt",
             "cache": "Kešatmiņa",
             "application": "Lietojumprogramma",
-            "queryBuilder": "Vaicājumu veidotājs",
             "theme": "Tēma",
             "controls": "Vadības elementi",
             "sidebar": "Sānjosla",
@@ -677,10 +622,6 @@
         "sleepTimer_cancel": "Atcelt taimeri",
         "scrobbleForceSubmit": "Piespiedu skroblēšana"
     },
-    "queryBuilder": {
-        "standardTags": "Standarta tagi",
-        "customTags": "Pielāgoti tagi"
-    },
     "releaseType": {
         "primary": {
             "album": "$t(entity.album, {\"count\": 1})",
@@ -720,7 +661,7 @@
         "autoDJ_strategy_option_library_random": "Izlases",
         "autoDJ_strategy_option_similar": "Līdzīgi",
         "autosave": "Automātiski saglabāt atskaņošanas rindu",
-        "autosave_description": "Iespējojiet automātisku atskaņošanas rindas saglabāšanu jūsu serverī. Tas ir iespējams tikai, izmantojot Navidrome/Subsonic, un jums nevar būt jaukti atskaņošanas rindas.",
+        "autosave_description": "Iespējojiet automātisku atskaņošanas rindas saglabāšanu jūsu serverī. Tas ir iespējams tikai, izmantojot Subsonic, un jums nevar būt jaukti atskaņošanas rindas.",
         "autosaveCount": "Automātiskās atskaņošanas rindas saglabāšanas biežums",
         "autosaveCount_description": "Cik daudz dziesmu izmaiņu jāveic, pirms rinda tiek saglabāta. 1 (minimālais skaits) nozīmē, ka rinda tiek saglabāta pēc katras dziesmas izmaiņas",
         "accentColor_description": "Iestata lietojumprogrammas akcenta krāsu",
@@ -802,8 +743,6 @@
         "discordPausedStatus": "Rādīt bagātīgu klātbūtni, kad atskaņošana ir apturēta",
         "discordRichPresence": "{{discord}} bagātīga klātbūtne",
         "discordRichPresence_description": "Iespējojiet atskaņošanas statusa rādīšanu {{discord}} bagātīgajā klātbūtnē. Attēlu atslēgas: {{icon}}, {{playing}} un {{paused}}",
-        "discordServeImage": "Apkalpojiet {{discord}} attēlus no servera",
-        "discordServeImage_description": "Koplietojiet vāka attēlu {{discord}} bagātīgajai klātbūtnei, ņemot to no paša servera, un tas ir pieejams tikai Jellyfin un Navidrome. {{discord}} izmanto botu, lai iegūtu attēlus, tāpēc jūsu serverim jābūt pieejamam no publiskā interneta",
         "discordStateIcon": "Rādīt atskaņošanas ikonu",
         "discordStateIcon_description": "Rādīt nelielu atskaņošanas ikonu bagātīgās klātbūtnes statusā. Pauzes ikona vienmēr tiek rādīta, ja ir ieslēgta opcija rādīt bagātīgo klātbūtni pauzes režīmā”",
         "discordUpdateInterval": "{{discord}} bagātīgās klātbūtnes atjaunināšanas intervāls",
@@ -1146,11 +1085,6 @@
         "windowBarTrackinfo_description": "Rādīt pašreizējās dziesmas nosaukumu un izpildītāju, pozīciju rindā un atskaņošanas/pauzes statusu loga virsrakstā.",
         "zoom_description": "Iestata tālummaiņas procentuālo vērtību lietojumprogrammai",
         "zoom": "Tālummaiņas procents",
-        "queryBuilder": "Vaicājumu veidotājs",
-        "queryBuilderCustomFields_inputLabel": "Uzraksts",
-        "queryBuilderCustomFields_inputTag": "Atzīme",
-        "queryBuilderCustomFields": "Pielāgoti lauki",
-        "queryBuilderCustomFields_description": "Pievienojiet pielāgotus laukus, lai tos izmantotu vaicājumu veidotājos",
         "microtonalPitchControls": "Mikrotonālas skaņas regulēšanas elementi",
         "microtonalPitchControls_description": "Pievienojiet vairāk toņu regulēšanas elementu, lai varētu pārslēgties starp pusotonīm"
     },

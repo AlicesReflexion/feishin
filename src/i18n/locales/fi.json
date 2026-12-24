@@ -2,7 +2,6 @@
     "common": {
         "size": "Koko",
         "search": "Etsi",
-        "sortOrder": "Järjestys",
         "setting_one": "Asetus",
         "setting_other": "Asetukset",
         "title": "Otsikko",
@@ -31,7 +30,6 @@
         "gap": "Väli",
         "home": "Koti",
         "left": "Vasen",
-        "limit": "Raja",
         "manage": "Hallitse",
         "menu": "Valikko",
         "minimize": "Minimoi",
@@ -51,7 +49,6 @@
         "right": "Oikea",
         "save": "Tallenna",
         "saveAndReplace": "Tallenna ja korvaa",
-        "saveAs": "Tallenna nimellä",
         "unknown": "Tuntematon",
         "version": "Versio",
         "year": "Vuosi",
@@ -77,7 +74,6 @@
         "forward": "Eteenpäin",
         "maximize": "Maksimoi",
         "mbid": "MusicBrainz ID",
-        "share": "Jaa",
         "random": "Satunnainen",
         "reload": "Lataa uudelleen",
         "quit": "Poistu",
@@ -148,7 +144,6 @@
         "genre_other": "Genret",
         "genreWithCount_one": "{{count}} genre",
         "genreWithCount_other": "{{count}} genreä",
-        "smartPlaylist": "Älykäs $t(entity.playlist, {\"count\": 1})",
         "track_one": "Raita",
         "track_other": "Raidat",
         "trackWithCount_one": "{{count}} raita",
@@ -214,10 +209,9 @@
         "invalidServer": "Virheellinen palvelin",
         "audioDeviceFetchError": "Äänentoistolaitteita haettaessa tapahtui virhe",
         "authenticationFailed": "Tunnistautuminen epäonnistui",
-        "badAlbum": "Näet tämän sivun koska tämä kappale ei ole osa albumia. Näet tämän todennäköisesti jos kappaleesi on päämusiikkikansiosi juuressa. Jellyfin ryhmittää kappaleet vain jos ne ovat kansiossa",
+        "badAlbum": "Näet tämän sivun koska tämä kappale ei ole osa albumia. Näet tämän todennäköisesti jos kappaleesi on päämusiikkikansiosi juuressa",
         "apiRouteError": "Pyynnön reititys epäonnistui",
         "credentialsRequired": "Käyttäjätunnuksia vaaditaan",
-        "loginRateError": "Liian monta kirjautumisyritystä, kokeile muutaman sekuntin päästä uudestaan",
         "mpvRequired": "MPV vaadittu",
         "networkError": "Verkkoyhteysvirhe",
         "openError": "Tiedostoa ei voitu avata",
@@ -225,9 +219,7 @@
         "playbackError": "Mediaa toistaessa tapahtui virhe",
         "remotePortWarning": "Käynnistä palvelin uudestaan ottaaksesi uuden portin käyttöön",
         "endpointNotImplementedError": "Päätepiste {{endpoint}} ei ole toteutettu {{serverType}} varten",
-        "badValue": "Kelpaamaton optio \"{{value}}\". tätä arvoa ei ole enää olemassa",
         "notificationDenied": "Luvat ilmouilmoituksia varten evättiin. tällä asetuksella ei ole vaikutusta",
-        "invalidJson": "Virheellinen JSON",
         "multipleServerSaveQueueError": "Soittojonossa on yksi tai useampi kappale, jotka eivät ole nykyiseltä palvelimelta. tätä ei ole tuettu",
         "noNetwork": "Palvelin ei ole käytettävissä",
         "noNetworkDescription": "Ei voida yhdistää palvelimeen",
@@ -249,16 +241,13 @@
         "dateAdded": "Lisätty päivänä",
         "lastPlayed": "Viimeksi toistettu",
         "mostPlayed": "Eniten toistettu",
-        "isRecentlyPlayed": "On äskettäin toistettu",
         "rating": "Arvostelu",
         "recentlyAdded": "Äskettäin lisätty",
-        "recentlyUpdated": "Äskettäin päivitetty",
         "releaseDate": "Julkaisupäivä",
         "toYear": "Vuoteen",
         "releaseYear": "Julkaisuvuosi",
         "search": "Haku",
         "trackNumber": "Raita",
-        "isPublic": "On julkinen",
         "genre": "$t(entity.genre, {\"count\": 1})",
         "favorited": "Suosikeissa",
         "fromYear": "Vuodelta",
@@ -272,11 +261,8 @@
         "isFavorited": "On suosikeissa",
         "isCompilation": "On osa kokoelmaa",
         "comment": "Kommentti",
-        "communityRating": "Yhteisön arvostelu",
-        "criticRating": "Kriitikon arvostelu",
         "name": "Nimi",
         "note": "Muistiinpano",
-        "owner": "$t(common.owner)",
         "path": "Polku",
         "songCount": "Kappalemäärä",
         "explicitStatus": "$t(common.explicitStatus)",
@@ -290,26 +276,19 @@
             "ignoreCors": "Ohita CORS ($t(common.restartRequired))",
             "input_name": "Palvelimen nimi",
             "ignoreSsl": "Ohita SSL ($t(common.restartRequired))",
-            "input_savePassword": "Tallenna salasana",
             "input_url": "Url-osoite",
             "title": "Lisää palvelin",
-            "error_savePassword": "Salasanaa tallentaessa tapahtui virhe",
             "input_password": "Salasana",
             "input_username": "Käyttäjänimi",
             "success": "Palvelin lisätty onnistuneesti",
-            "input_preferInstantMix": "Suosi pika-miksausta",
-            "input_preferInstantMixDescription": "Käytä vain pika-miksausta saadaksesi samankaltaisia kappaleita. käytännöllinen jos sinulla on lisäosia, jotka muuttavat tätä käytöstä",
             "input_preferRemoteUrl": "Suosi julkista url-osoitetta",
             "input_remoteUrl": "Julkinen url-osoite",
             "input_remoteUrlPlaceholder": "Valinnainen: julkinen url-osoite ulkoisille toiminnoille"
         },
         "createPlaylist": {
-            "input_public": "Julkinen",
             "input_name": "$t(common.name)",
-            "input_owner": "$t(common.owner)",
             "success": "$t(entity.playlist, {\"count\": 1}) luotu onnistuneesti",
-            "title": "Luo $t(entity.playlist, {\"count\": 1})",
-            "input_description": "$t(common.description)"
+            "title": "Luo $t(entity.playlist, {\"count\": 1})"
         },
         "addToPlaylist": {
             "input_skipDuplicates": "Ohita kaksoiskappaleet",
@@ -330,32 +309,12 @@
         },
         "editPlaylist": {
             "success": "$t(entity.playlist, {\"count\": 1}) päivitetty onnistuneesti",
-            "title": "Muokkaa $t(entity.playlist, {\"count\": 1})",
-            "publicJellyfinNote": "Jellyfin ei jostain syystä kerro onko soittolista julkinen vai ei. Jos haluat sen pysyvän julkisena, pidä seuraava valinta valittuna"
+            "title": "Muokkaa $t(entity.playlist, {\"count\": 1})"
         },
         "lyricSearch": {
             "input_artist": "$t(entity.artist, {\"count\": 1})",
             "input_name": "$t(common.name)",
             "title": "Sanojen haku"
-        },
-        "shareItem": {
-            "createFailed": "Jaon luonti epäonnistui (onko jako päällä?)",
-            "allowDownloading": "Salli lataus",
-            "description": "Kuvaus",
-            "setExpiration": "Aseta vanheneminen",
-            "success": "Jakolinkki kopioitu leikepöydälle (tai klikkaa tästä avataksesi)",
-            "expireInvalid": "Vanhetumisen pitää olla tulevaisuudessa",
-            "copyToClipboard": "Kopioi leikepöydälle: Ctrl+C, enter",
-            "successMustClick": "Jako luotu onnistuneesti. paina tästä avataksesi"
-        },
-        "queryEditor": {
-            "input_optionMatchAny": "Sovita joku",
-            "input_optionMatchAll": "Sovita kaikki",
-            "title": "Kyselyeditori",
-            "addRuleGroup": "Lisää sääntöryhmä",
-            "removeRuleGroup": "Poista sääntöryhmä",
-            "resetToDefault": "Palauta oletukset",
-            "clearFilters": "Poista suodattimet"
         },
         "privateMode": {
             "enabled": "Yksityinen tila käytössä, toistotila on nyt piilotettu ulkoisilta integraatioilta",
@@ -386,11 +345,7 @@
             "input_genre": "$t(entity.genre, {\"count\": 1})",
             "input_limit": "Kuinka monta kappaletta?",
             "input_minYear": "Vuodesta",
-            "input_maxYear": "Vuoteen",
-            "input_played": "Toiston suodatin",
-            "input_played_optionAll": "Kaikki raidat",
-            "input_played_optionUnplayed": "Vain toistamattomat raidat",
-            "input_played_optionPlayed": "Vain toistetut raidat"
+            "input_maxYear": "Vuoteen"
         }
     },
     "setting": {
@@ -604,8 +559,6 @@
         "startMinimized": "Käynnistä pienennettynä",
         "useSystemTheme": "Käytä järjestelmän teemaa",
         "volumeWheelStep": "Äänenvoimakkuusrullan askel",
-        "discordServeImage": "Jaa {{discord}} kuvat palvelimelta",
-        "discordServeImage_description": "Jaa kansikuvat {{discord}}n rich presenceä varten suoraan palvelimelta. Saatavilla vain jellyfinille ja navidromelle",
         "musicbrainz_description": "Näytä linkit MusicBrainz sivulle artistin/albumin sivuilla, jos MusicBrainz ID löytyy",
         "lastfm": "Näytä last.fm linkit",
         "lastfm_description": "Näytä linkit Last.fm sivulle artistin/albumin sivuilla",
@@ -667,8 +620,7 @@
             "privateModeOn": "Käännä yksityinen tila käyttöön",
             "commandPalette": "Avaa komentopaletti",
             "selectMusicFolder": "Valitse musiikkikansio",
-            "noMusicFolder": "Musiikkikansiota ei ole valittu",
-            "multipleMusicFolders": "{{count}} musiikkikansio(ta) valittu"
+            "noMusicFolder": "Musiikkikansiota ei ole valittu"
         },
         "contextMenu": {
             "playSimilarSongs": "$t(player.playSimilarSongs)",
@@ -687,7 +639,6 @@
             "moveToBottom": "$t(action.moveToBottom)",
             "moveToTop": "$t(action.moveToTop)",
             "removeFromFavorites": "$t(action.removeFromFavorites)",
-            "shareItem": "Jaa kohde",
             "showDetails": "Lisätietoa",
             "addFavorite": "$t(action.addToFavorites)",
             "addLast": "$t(player.addLast)",
@@ -726,7 +677,6 @@
             "updates": "Päivitä",
             "cache": "Välimuisti",
             "application": "Aplikaatio",
-            "queryBuilder": "Kyselynrakentaja",
             "theme": "Teema",
             "controls": "Säätimet",
             "sidebar": "Sivupalkki",
@@ -1007,7 +957,6 @@
         "beforeDate": "Ennen (päivää)",
         "contains": "Sisältää",
         "endsWith": "Loppuu",
-        "inPlaylist": "On",
         "inTheLast": "On viimeisenä",
         "inTheRange": "On välillä",
         "inTheRangeDate": "On valitulla aikavälillä (päivä)",
@@ -1017,12 +966,7 @@
         "isLessThan": "Vähemmän kuin",
         "matchesRegex": "Vastaa säännöllistä lausetta (regex)",
         "notContains": "Ei sisällä",
-        "notInPlaylist": "Ei ole",
         "notInTheLast": "Ei ole viimeisenä",
         "startsWith": "Alkaa"
-    },
-    "queryBuilder": {
-        "standardTags": "Standardi tagit",
-        "customTags": "Mukautetut tagit"
     }
 }

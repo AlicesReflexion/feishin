@@ -97,7 +97,6 @@
         "home": "Hjem",
         "increase": "Forøg",
         "left": "Venstre",
-        "limit": "Grænse",
         "manage": "Administrer",
         "maximize": "Maksimer",
         "menu": "Menu",
@@ -135,15 +134,12 @@
         "sampleRate": "Samplerate",
         "save": "Gem",
         "saveAndReplace": "Gem og erstat",
-        "saveAs": "Gem som",
         "search": "Søg",
         "setting_one": "Indstilling",
         "setting_other": "Indstillinger",
         "slower": "Langsommere",
-        "share": "Del",
         "size": "Størrelse",
         "sort": "Sorter",
-        "sortOrder": "Rækkefølge",
         "tags": "Tags",
         "title": "Titel",
         "trackNumber": "Spor",
@@ -193,7 +189,6 @@
         "play_other": "{{count}} afspilninger",
         "playlistWithCount_one": "{{count}} playliste",
         "playlistWithCount_other": "{{count}} playlister",
-        "smartPlaylist": "Smart $t(entity.playlist, {\"count\": 1})",
         "track_one": "Nummer",
         "track_other": "Numre",
         "song_one": "Sang",
@@ -204,15 +199,13 @@
     "error": {
         "apiRouteError": "Kunne ikke dirigere forespørgslen",
         "audioDeviceFetchError": "Der opstod en fejl under hentning af lydenheder",
-        "badValue": "Ugyldig indstilling \"{{value}}\". denne værdi eksisterer ikke længere",
         "authenticationFailed": "Godkendelse mislykkedes",
-        "badAlbum": "Du ser denne side, fordi denne sang ikke er en del af et album. du ser sandsynligvis denne fejl, hvis du har en sang i rodmappen af din musikmappe. Jellyfin grupperer kun numre, hvis de er i en mappe",
+        "badAlbum": "Du ser denne side, fordi denne sang ikke er en del af et album. du ser sandsynligvis denne fejl, hvis du har en sang i rodmappen af din musikmappe",
         "credentialsRequired": "Loginoplysninger påkrævet",
         "endpointNotImplementedError": "Endpointet {{endpoint}} er ikke implementeret for {{serverType}}",
         "genericError": "Der opstod en fejl",
         "invalidServer": "Ugyldig server",
         "localFontAccessDenied": "Adgang til lokale skrifttyper nægtet",
-        "loginRateError": "For mange loginforsøg, prøv venligst igen om et par sekunder",
         "mpvRequired": "MPV påkrævet",
         "multipleServerSaveQueueError": "Afspilningskøen indeholder et eller flere numre, der ikke er fra den aktuelle server. dette understøttes ikke",
         "networkError": "Der opstod en netværksfejl",
@@ -242,8 +235,6 @@
         "bpm": "Bpm",
         "channels": "$t(common.channel, {\"count\": 2})",
         "comment": "Kommentar",
-        "communityRating": "Fællesskabsbedømmelse",
-        "criticRating": "Anmelderbedømmelse",
         "dateAdded": "Tilføjelsesdato",
         "disc": "Disk",
         "duration": "Varighed",
@@ -253,16 +244,12 @@
         "id": "Id",
         "isCompilation": "Er samling",
         "isFavorited": "Er favoriseret",
-        "isPublic": "Er offentlig",
         "isRated": "Er bedømt",
-        "isRecentlyPlayed": "Er afspillet for nylig",
         "recentlyPlayed": "Nyligt afspillet",
-        "recentlyUpdated": "Nyligt opdateret",
         "lastPlayed": "Sidst afspillet",
         "mostPlayed": "Mest afspillet",
         "name": "Navn",
         "note": "Note",
-        "owner": "$t(common.owner)",
         "path": "Sti",
         "playCount": "Afspilninger",
         "random": "Tilfældig",
@@ -291,7 +278,6 @@
         "beforeDate": "Er før (dato)",
         "contains": "Indeholder",
         "endsWith": "Slutter med",
-        "inPlaylist": "Er i",
         "inTheLast": "Er inden for de seneste",
         "inTheRange": "Er i intervallet",
         "inTheRangeDate": "Er i intervallet (dato)",
@@ -301,24 +287,19 @@
         "isLessThan": "Er mindre end",
         "matchesRegex": "Matcher regex",
         "notContains": "Indeholder ikke",
-        "notInPlaylist": "Er ikke i",
         "notInTheLast": "Er ikke inden for de seneste",
         "startsWith": "Starter med"
     },
     "form": {
         "addServer": {
-            "error_savePassword": "Der opstod en fejl under forsøg på at gemme adgangskoden",
             "ignoreCors": "Ignorer cors ($t(common.restartRequired))",
             "ignoreSsl": "Ignorer ssl ($t(common.restartRequired))",
             "input_legacyAuthentication": "Aktiver ældre godkendelse",
             "input_name": "Servernavn",
             "input_password": "Adgangskode",
-            "input_preferInstantMix": "Foretræk øjeblikkeligt mix",
-            "input_preferInstantMixDescription": "Brug kun øjeblikkeligt mix til at finde lignende sange. nyttigt hvis du har plugins der ændrer denne adfærd",
             "input_preferRemoteUrl": "Foretræk offentlig url",
             "input_remoteUrl": "Offentlig url",
             "input_remoteUrlPlaceholder": "Valgfrit: offentlig url til eksterne funktioner",
-            "input_savePassword": "Gem adgangskode",
             "input_url": "Url",
             "input_username": "Brugernavn",
             "success": "Server tilføjet",
@@ -337,10 +318,7 @@
             "title": "Tilføj til $t(entity.playlist, {\"count\": 1})"
         },
         "createPlaylist": {
-            "input_description": "$t(common.description)",
             "input_name": "$t(common.name)",
-            "input_owner": "$t(common.owner)",
-            "input_public": "Offentlig",
             "success": "$t(entity.playlist, {\"count\": 1}) oprettet",
             "title": "Opret $t(entity.playlist, {\"count\": 1})"
         },
@@ -357,7 +335,6 @@
             "title": "Slet $t(entity.playlist, {\"count\": 1})"
         },
         "editPlaylist": {
-            "publicJellyfinNote": "Jellyfin viser af en eller anden grund ikke, om en playliste er offentlig eller ej. Hvis du ønsker, at den forbliver offentlig, skal du have følgende felt markeret",
             "success": "$t(entity.playlist, {\"count\": 1}) opdateret",
             "title": "Rediger $t(entity.playlist, {\"count\": 1})"
         },
@@ -371,36 +348,15 @@
             "input_name": "$t(common.name)",
             "title": "Søg efter sangtekst"
         },
-        "queryEditor": {
-            "title": "Forespørgselseditor",
-            "input_optionMatchAll": "Match alle",
-            "input_optionMatchAny": "Match enhver",
-            "addRuleGroup": "Tilføj regelgruppe",
-            "removeRuleGroup": "Fjern regelgruppe",
-            "resetToDefault": "Nulstil til standard",
-            "clearFilters": "Ryd filtre"
-        },
         "saveQueue": {
             "success": "Afspilningskø gemt på serveren"
-        },
-        "shareItem": {
-            "allowDownloading": "Tillad download",
-            "description": "Beskrivelse",
-            "setExpiration": "Sæt udløbsdato",
-            "success": "Delingslink kopieret til udklipsholder (eller klik her for at åbne)",
-            "expireInvalid": "Udløbsdatoen skal være i fremtiden",
-            "createFailed": "Kunne ikke oprette deling (er deling aktiveret?)"
         },
         "shuffleAll": {
             "title": "Afspil tilfældigt",
             "input_genre": "$t(entity.genre, {\"count\": 1})",
             "input_limit": "Hvor mange sange?",
             "input_minYear": "Fra år",
-            "input_maxYear": "Til år",
-            "input_played": "Afspilningsfilter",
-            "input_played_optionAll": "Alle numre",
-            "input_played_optionUnplayed": "Kun uafspillede numre",
-            "input_played_optionPlayed": "Kun afspillede numre"
+            "input_maxYear": "Til år"
         },
         "updateServer": {
             "success": "Server opdateret",
@@ -472,7 +428,6 @@
             "selectServer": "Vælg server",
             "selectMusicFolder": "Vælg musikmappe",
             "noMusicFolder": "Ingen musikmappe valgt",
-            "multipleMusicFolders": "{{count}} musikmapper valgt",
             "settings": "$t(common.setting, {\"count\": 2})",
             "version": "Version {{version}}"
         },
@@ -506,7 +461,6 @@
             "removeFromQueue": "$t(action.removeFromQueue)",
             "setRating": "$t(action.setRating)",
             "playShuffled": "$t(player.shuffle)",
-            "shareItem": "Del element",
             "goTo": "Gå til",
             "goToAlbum": "Gå til $t(entity.album, {\"count\": 1})",
             "goToAlbumArtist": "Gå til $t(entity.albumArtist, {\"count\": 1})",
@@ -585,7 +539,6 @@
             "updates": "Opdatering",
             "cache": "Cache",
             "application": "Program",
-            "queryBuilder": "Forespørgselsbygger",
             "theme": "Tema",
             "controls": "Kontroller",
             "sidebar": "Sidebjælke",
@@ -664,10 +617,6 @@
         "unfavorite": "Fjern fra favoritter",
         "pause": "Pause",
         "viewQueue": "Vis kø"
-    },
-    "queryBuilder": {
-        "standardTags": "Standardtags",
-        "customTags": "Brugerdefinerede tags"
     },
     "releaseType": {
         "primary": {
@@ -767,8 +716,6 @@
         "discordPausedStatus": "Vis rich presence ved pause",
         "discordRichPresence": "{{discord}} rich presence",
         "discordRichPresence_description": "Aktiver afspilningsstatus i {{discord}} Rich Presence. Billednøgler er: {{icon}}, {{playing}} og {{paused}}",
-        "discordServeImage": "Server {{discord}}-billeder fra serveren",
-        "discordServeImage_description": "Del coverart til {{discord}} rich presence fra selve serveren, kun tilgængelig for Jellyfin og Navidrome. {{discord}} bruger en bot til at hente billeder, så din server skal være tilgængelig fra det offentlige internet",
         "discordUpdateInterval": "{{discord}} rich presence-opdateringsinterval",
         "discordUpdateInterval_description": "Tiden i sekunder mellem hver opdatering (minimum 15 sekunder)",
         "enableAutoTranslation_description": "Aktiver oversættelse automatisk, når sangtekster indlæses",
@@ -1029,11 +976,6 @@
         "windowBarStyle": "Vinduesbjælkestil",
         "zoom_description": "Angiver zoomprocenten for programmet",
         "zoom": "Zoomprocent",
-        "queryBuilder": "Forespørgselsbygger",
-        "queryBuilderCustomFields_inputLabel": "Etiket",
-        "queryBuilderCustomFields_inputTag": "Tag",
-        "queryBuilderCustomFields": "Brugerdefinerede felter",
-        "queryBuilderCustomFields_description": "Tilføj brugerdefinerede felter til brug i forespørgselsbyggere",
         "customFontPath_description": "Angiver stien til den brugerdefinerede skrifttype, der skal bruges i programmet"
     },
     "table": {
