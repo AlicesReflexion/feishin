@@ -49,9 +49,9 @@ const counts = (list) => {
     for (const { method } of list) result[method] = (result[method] ?? 0) + 1;
     return result;
 };
-// Without what the browser had already, and what was cancelled before it got a connection
-const fromServer = () =>
-    [...requests.values()].filter(({ cached, failed, sent }) => !cached && (sent || !failed));
+const fromServer = () => [...requests.values()].filter(({ cached }) => !cached);
+// Cancelled before an answer. The server may have worked on these or never seen them.
+const isUnsure = ({ failed, sent }) => failed && !sent;
 
 // Covers on screen that are still on their way. One that failed or does not exist has neither an
 // image nor a place in line.
@@ -64,8 +64,9 @@ const MISSING = `[...document.querySelectorAll('[data-page]:not([inert]) [data-g
 }).length`;
 const TILE = `[...document.querySelectorAll('[data-page]:not([inert]) [data-grid-index] a')].find(
     (link) => { const { bottom, top } = link.getBoundingClientRect(); return top > 100 && bottom < innerHeight; })`;
-const COVER = `[...document.querySelectorAll('[data-page]:not([inert]) [data-album-cover] img')].some(
-    (image) => image.complete && image.naturalWidth)`;
+// Or the news that there is none
+const COVER = `[...document.querySelectorAll('[data-page]:not([inert]) [data-album-cover]')].some(
+    (cover) => cover.querySelector('img')?.complete ?? !!cover.querySelector('svg'))`;
 const TRACKS = `document.querySelector('[data-page]:not([inert]) [data-album-cover]') &&
     document.querySelector('[data-page]:not([inert]) [class*="songs"] button')`;
 
@@ -118,11 +119,12 @@ try {
 
     const all = fromServer();
     result.total = counts(all);
+    result.cancelledEarly = counts(all.filter(isUnsure));
     result.megabytes = Number(
         (all.reduce((sum, { bytes = 0 }) => sum + bytes, 0) / 1e6).toFixed(1),
     );
     if (!BENCH_ACCOUNT) {
-        result.seenByServer = app.server.requests.length;
+        result.seenByServer = counts(app.server.requests.map(([, method]) => ({ method })));
         result.renderedByServer = app.server.rendered.size;
     }
     const json = all.filter(({ answered, method }) => answered && !/CoverArt/.test(method));

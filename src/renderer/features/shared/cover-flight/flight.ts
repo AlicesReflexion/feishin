@@ -268,7 +268,7 @@ export function createFlight(options: FlightOptions): Flight {
             const isReady = await Promise.race([decoded, sleep(STILL_WAIT_MS)]);
             if (isStale()) return;
             if (!isReady) {
-                const remove = keepStill(still, goal, image);
+                const remove = keepStill(still, goal);
                 void decoded?.then((isDecoded) => isDecoded && remove());
             }
         }
@@ -485,6 +485,7 @@ function copyFrame(video: HTMLVideoElement) {
 // Without the video, which would load a second time
 function copyStill<T extends Element>(node: T) {
     const copy = node.cloneNode() as T;
+    copy.removeAttribute('data-waiting-for');
     for (const child of node.children) {
         if (!child.matches('[data-cover-slot]')) copy.append(copyStill(child));
     }
@@ -511,12 +512,20 @@ const show = (cover: HTMLElement) =>
         visibility: '',
     });
 
-// Covers the page's own image until that can be shown, for good if it never can
-function keepStill(still: HTMLElement, cover: HTMLElement, image: HTMLImageElement | null) {
+// Covers the page's own image until that can be shown, for good if it never can. The image may not
+// even be there yet, if it waits for its turn to load.
+function keepStill(still: HTMLElement, cover: HTMLElement) {
     const holder = element(styles.art, cover);
     holder.append(still);
-    const remove = () => holder.remove();
-    image?.addEventListener('load', () => void image.decode().then(remove, () => undefined));
+    const remove = () => {
+        holder.remove();
+        cover.removeEventListener('load', onLoad, true);
+    };
+    const onLoad = ({ target }: Event) => {
+        if (!(target instanceof HTMLImageElement) || holder.contains(target)) return;
+        void target.decode().then(remove, () => undefined);
+    };
+    cover.addEventListener('load', onLoad, true);
     return remove;
 }
 
@@ -526,12 +535,13 @@ let lastSharp: undefined | { image: Promise<HTMLImageElement | undefined>; url: 
 export async function loadSharpStill(artwork: HTMLElement) {
     // A cover that waits for its turn has no image yet
     const waiting = artwork.querySelector<HTMLElement>('[data-waiting-for]') ?? artwork;
-    const small = artwork.querySelector('img')?.src ?? waiting.dataset.waitingFor;
+    const image = artwork.querySelector('img');
+    const small = image?.src ?? waiting.dataset.waitingFor;
     if (!small || artwork.querySelector('[data-playing]')) return undefined;
     const size = getDetailCoverSize(DETAIL_COVER_WIDTH);
     // Without a size the server sends the original
     const url = small.replace(/&size=\d+/, size ? `&size=${size}` : '');
-    if (url === small) return undefined;
+    if (url === small && image) return undefined;
     // Asked for when the pointer comes near, and again when it goes down
     if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };
     return lastSharp.image;

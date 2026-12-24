@@ -185,6 +185,9 @@ const isLinkTo = (link: HTMLAnchorElement | null, albumId?: string) =>
 const canFly = (artwork: HTMLElement) =>
     'moveBefore' in Element.prototype &&
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    // Its image may not be there yet
+    !artwork.closest('[data-censored]') &&
+    !artwork.querySelector('[data-censored]') &&
     [...artwork.querySelectorAll('img')].every(
         (image) => getComputedStyle(image).filter === 'none',
     );

@@ -120,7 +120,8 @@ export function BaseImage({
         if (!shouldLoadImage || isStarted || !effectiveImageRequest) return undefined;
         return imageQueue.request(effectiveImageRequest, {
             // PageStack makes every page inert except the current one
-            isActive: () => !containerRef.current?.closest('[inert]'),
+            isActive: () =>
+                !!containerRef.current?.isConnected && !containerRef.current.closest('[inert]'),
             onStart: () => setStartedUrl(effectiveImageRequest.url),
         });
     }, [effectiveImageRequest, isStarted, shouldLoadImage]);
@@ -201,6 +202,7 @@ const ImageContainer = forwardRef(
                 className={clsx(styles.imageContainer, className, {
                     [styles.censored]: isExplicit,
                 })}
+                data-censored={isExplicit || undefined}
                 ref={ref}
                 {...props}
             >
