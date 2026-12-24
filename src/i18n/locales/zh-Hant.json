@@ -1212,6 +1212,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "公開",
             "success": "已成功建立$t(entity.playlist, {\"count\": 1})",
             "title": "建立$t(entity.playlist, {\"count\": 1})"
         },

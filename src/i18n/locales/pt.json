@@ -289,6 +289,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Público",
             "success": "$t(entity.playlist, {\"count\": 1}) criada com sucesso",
             "title": "Criar $t(entity.playlist, {\"count\": 1})"
         },

@@ -1023,6 +1023,7 @@
         },
         "createPlaylist": {
             "title": "创建$t(entity.playlist, {\"count\": 1})",
+            "input_public": "公开",
             "success": "已成功创建 $t(entity.playlist, {\"count\": 1})",
             "input_name": "$t(common.name)"
         },

@@ -1158,6 +1158,7 @@
         },
         "createPlaylist": {
             "title": "$t(entity.playlist, {\"count\": 1}) aanmaken",
+            "input_public": "Publiek",
             "input_name": "$t(common.name)",
             "success": "$t(entity.playlist, {\"count\": 1}) aangemaakt"
         },

@@ -179,6 +179,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Verejný",
             "success": "$t(entity.playlist, {\"count\": 1}) úspešne vytvorený",
             "title": "Vytvoriť $t(entity.playlist, {\"count\": 1})"
         },

@@ -786,6 +786,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Publikoa",
             "title": "$t(entity.playlist, {\"count\": 1}) sortu",
             "success": "$t(entity.playlist, {\"count\": 1}) behar bezala sortu da"
         },

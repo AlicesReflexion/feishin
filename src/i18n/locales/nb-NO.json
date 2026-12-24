@@ -291,6 +291,7 @@
     },
     "form": {
         "createPlaylist": {
+            "input_public": "Offentlig",
             "title": "Opprett $t(entity.playlist, {\"count\": 1})",
             "input_name": "$t(common.name)",
             "success": "$t(entity.playlist, {\"count\": 1}) opprettet"

@@ -300,7 +300,8 @@
         "createPlaylist": {
             "success": "$t(entity.playlist, {\"count\": 1}) வெற்றிகரமாக உருவாக்கப்பட்டது",
             "title": "$t(entity.playlist, {\"count\": 1}) ஐ உருவாக்கவும்",
-            "input_name": "$t(common.name)"
+            "input_name": "$t(common.name)",
+            "input_public": "பொது"
         },
         "addToPlaylist": {
             "input_playlists": "$t(entity.playlist, {\"count\": 2})",

@@ -257,6 +257,7 @@
         },
         "createPlaylist": {
             "title": "Skapa $t(entity.playlist, {\"count\": 1})",
+            "input_public": "Offentlig",
             "input_name": "$t(common.name)",
             "success": "Spellistan har skapats"
         },

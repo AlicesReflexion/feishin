@@ -286,6 +286,7 @@
             "input_remoteUrlPlaceholder": "Valinnainen: julkinen url-osoite ulkoisille toiminnoille"
         },
         "createPlaylist": {
+            "input_public": "Julkinen",
             "input_name": "$t(common.name)",
             "success": "$t(entity.playlist, {\"count\": 1}) luotu onnistuneesti",
             "title": "Luo $t(entity.playlist, {\"count\": 1})"

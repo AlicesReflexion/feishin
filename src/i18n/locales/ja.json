@@ -1168,6 +1168,7 @@
         },
         "createPlaylist": {
             "title": "$t(entity.playlist, {\"count\": 1})を作成",
+            "input_public": "公開",
             "input_name": "$t(common.name)",
             "success": "$t(entity.playlist, {\"count\": 1})を作成しました"
         },

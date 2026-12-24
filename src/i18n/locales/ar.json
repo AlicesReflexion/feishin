@@ -412,6 +412,9 @@
             "title": "أضف إلى $t(entity.playlist, {\"count\": 1})",
             "create": "إنشاء $t(entity.playlist, {\"count\": 1}) {{playlist}}"
         },
+        "createPlaylist": {
+            "input_public": "عام"
+        },
         "createRadioStation": {
             "input_homepageUrl": "رابط الرئيسية",
             "input_name": "الأسم",

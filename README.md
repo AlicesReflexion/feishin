@@ -89,26 +89,22 @@ The entry should show up in your Application Launcher immediately. If it does no
 
 Visit [https://feishin.vercel.app](https://feishin.vercel.app) to use the hosted web version of Feishin. The web client only supports the web player backend.
 
-Feishin is also available as a Docker image. The images are hosted via `ghcr.io` and are available to view [here](https://github.com/jeffvli/feishin/pkgs/container/feishin). You can run the container using the following commands:
+You can also run this fork as a Docker container. Build the image from a copy of this repository, since the [images on `ghcr.io`](https://github.com/jeffvli/feishin/pkgs/container/feishin) contain the original Feishin:
 
 ```bash
-# Run the latest version
-docker run --name feishin -p 9180:9180 ghcr.io/jeffvli/feishin:latest
-
-# Build the image locally
 docker build -t feishin .
 docker run --name feishin -p 9180:9180 feishin
 ```
 
 #### Docker Compose
 
-To install via Docker Compose, use the following snippet. This also works on Portainer.
+To install via Docker Compose, use the following snippet from the root of this repository.
 
 ```yaml
 services:
     feishin:
         container_name: feishin
-        image: 'ghcr.io/jeffvli/feishin:latest'
+        build: .
         restart: unless-stopped
         environment:
             - SERVER_NAME=subsonic # pre-defined server name

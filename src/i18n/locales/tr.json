@@ -296,6 +296,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Herkese açık",
             "success": "$t(entity.playlist, {\"count\": 1}) listesi başarıyla oluşturuldu",
             "title": "$t(entity.playlist, {\"count\": 1}) listesini oluştur"
         },

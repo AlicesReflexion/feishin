@@ -295,6 +295,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Publikus",
             "title": "$t(entity.playlist, {\"count\": 1}) létrehozása",
             "success": "$t(entity.playlist, {\"count\": 1}) sikeresen létrehozva"
         },

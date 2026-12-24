@@ -339,6 +339,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Avalik",
             "success": "$t(entity.playlist, {\"count\": 1}) loodi edukalt",
             "title": "Loo $t(entity.playlist, {\"count\": 1})"
         },

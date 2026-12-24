@@ -759,6 +759,7 @@
         },
         "createPlaylist": {
             "title": "Создать $t(entity.playlist, {\"count\": 1})",
+            "input_public": "Общедоступный",
             "input_name": "$t(common.name)",
             "success": "$t(entity.playlist, {\"count\": 1}) успешно создан"
         },

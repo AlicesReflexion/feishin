@@ -468,7 +468,8 @@
         "createPlaylist": {
             "input_name": "$t(common.name)",
             "success": "$t(entity.playlist, {\"count\": 1}) s'ha creat amb èxit",
-            "title": "Crea una $t(entity.playlist, {\"count\": 1})"
+            "title": "Crea una $t(entity.playlist, {\"count\": 1})",
+            "input_public": "Públic"
         },
         "deletePlaylist": {
             "success": "$t(entity.playlist, {\"count\": 1}) s'ha eliminat amb èxit",

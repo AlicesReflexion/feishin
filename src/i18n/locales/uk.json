@@ -368,6 +368,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Публічний",
             "success": "Плейлист успішно створено",
             "title": "Створити плейлист"
         },

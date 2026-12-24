@@ -328,6 +328,7 @@
         },
         "createPlaylist": {
             "title": "ساخت $t(entity.playlist, {\"count\": 1})",
+            "input_public": "عمومی",
             "input_name": "$t(common.name)",
             "success": "$t(entity.playlist, {\"count\": 1}) ساخته شد"
         },

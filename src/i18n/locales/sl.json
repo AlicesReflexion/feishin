@@ -273,6 +273,7 @@
         },
         "createPlaylist": {
             "input_name": "$t(common.name)",
+            "input_public": "Javno",
             "success": "$t(entity.playlist, {\"count\": 1}) je bil uspešno ustvarjen",
             "title": "Ustvari $t(entity.playlist, {\"count\": 1})"
         },
