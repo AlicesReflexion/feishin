@@ -369,7 +369,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                             itemType,
                         });
                     },
-                    queryKey: queryKeys.player.fetch(),
+                    // Not the songs of another click that still waits
+                    queryKey: queryKeys.player.fetch({ fetchId }),
                     staleTime: 0,
                 });
 
@@ -507,7 +508,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         serverId,
                     }),
                     gcTime: 0,
-                    queryKey: queryKeys.player.fetch(),
+                    queryKey: queryKeys.player.fetch({ itemType, query: fetchQuery, serverId }),
                     staleTime: 0,
                 })) as number;
                 totalCount = countResult || 0;
@@ -561,7 +562,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                             serverId,
                         }),
                         gcTime: 0,
-                        queryKey: queryKeys.player.fetch({ startIndex }),
+                        queryKey: queryKeys.player.fetch({ itemType, query: pageQuery, serverId }),
                         staleTime: 0,
                     })) as { items: any[] };
 

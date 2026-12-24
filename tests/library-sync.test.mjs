@@ -103,12 +103,14 @@ beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }));
 afterEach(() => mock.timers.reset());
 
 test('the first time, the server answers until the library is there', async () => {
-    const { names, sockets, written } = await start({ files: [file('r1', 'Rock')] });
+    const { changes, names, sockets, written } = await start({ files: [file('r1', 'Rock')] });
     assert.equal(await names(), null);
     await sockets[0].open();
     assert.deepEqual(sockets[0].sent, [{ since: 'r1', type: 'subscribe' }]);
     assert.deepEqual(await names(), ['Rock']);
     assert.deepEqual(written, ['r1']);
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    assert.deepEqual(changes, [[['order', ...TABLES], true]]);
 });
 
 test('the stored copy answers at once and gets what it missed', async () => {
@@ -449,6 +451,17 @@ test('actions wait for the server to come back', async () => {
     await next.sync.answer('star', { albumId: ['al-1'] });
     await socket.say({ id: socket.sent.at(-1).id, type: 'done' });
     assert.equal(next.seen.changes.length, 3);
+});
+
+test('actions that arrive while the copy catches up do not cause a refresh of their own', async () => {
+    const actions = [{ id: 'one', item: 'al-1', time: 1, type: 'star' }];
+    const { changes, sockets } = await start({ actions, stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ id: 'one', type: 'done' });
+    await sockets[0].say({ more: true, revision: 'r2', tables: genres('Jazz'), type: 'changes' });
+    await sockets[0].say({ more: false, revision: 'r3', type: 'changes' });
+    const names = ['order', 'actions', 'userAlbums', 'userArtists', 'userSongs', 'genres'];
+    assert.deepEqual(changes, [[names, true]]);
 });
 
 test('what the server does not know yet is not stored as if it did', async () => {

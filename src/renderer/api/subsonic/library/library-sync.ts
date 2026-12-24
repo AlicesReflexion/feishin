@@ -70,7 +70,12 @@ export class LibrarySync {
     // Without storage they are lost with the app, but still sent
     private readonly queue = new ActionQueue(
         (actions) => void this.host.writeActions(actions).catch(() => undefined),
-        () => this.host.onChange(['actions', 'userAlbums', 'userArtists', 'userSongs'], true),
+        () => {
+            const names: ChangeName[] = ['actions', 'userAlbums', 'userArtists', 'userSongs'];
+            if (this.isFollowing) this.host.onChange(names, true);
+            // Together with the rest, once the copy has it
+            else for (const name of names) this.changed.add(name);
+        },
     );
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
@@ -230,11 +235,10 @@ export class LibrarySync {
         const file = await this.host.request(signal);
         // The next connection loads its own, and that can already be here
         if (signal.aborted) return;
-        // Between the two files, anything can have changed
-        const names = this.data ? (Object.keys(this.data.tables) as TableName[]) : [];
-        for (const name of names) this.changed.add(name);
         this.data = new LibraryData(file);
         this.takeOver();
+        // Anything can have changed since the last file, or since the server answered
+        for (const name of Object.keys(this.data.tables)) this.changed.add(name as TableName);
         this.showActions(this.data);
         this.writeCopy(file);
     }

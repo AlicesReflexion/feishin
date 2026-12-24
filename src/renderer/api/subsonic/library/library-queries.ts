@@ -33,7 +33,8 @@ const isRandom = (part: unknown) => part === 'random' || getSort(part) === 'rand
 // Where something shows up. What the other tables change can be anywhere.
 const AFFECTED: Partial<Record<ChangeName, (queryKey: QueryKey) => boolean>> = {
     actions: isPlaylist,
-    order: ([, , kind]) => kind !== 'count' && !DETAILS.has(kind as string),
+    order: (queryKey) =>
+        queryKey[2] !== 'count' && !DETAILS.has(queryKey[2] as string) && !isPlaylist(queryKey),
     userAlbums: ([, resource, kind]) =>
         ['albums', 'home', 'search'].includes(resource as string) ||
         (resource === 'albumArtists' && kind === 'detail'),
