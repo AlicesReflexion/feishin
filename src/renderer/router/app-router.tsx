@@ -5,6 +5,7 @@ import { RouterErrorBoundary } from '/@/renderer/features/shared/components/rout
 import { AuthenticationOutlet } from '/@/renderer/layouts/authentication-outlet';
 import { ResponsiveLayout } from '/@/renderer/layouts/responsive-layout';
 import { AppOutlet } from '/@/renderer/router/app-outlet';
+import { BackClosesFullscreen } from '/@/renderer/router/back-closes-fullscreen';
 import { PageStack } from '/@/renderer/router/page-stack';
 import { AppRoute } from '/@/renderer/router/routes';
 import { TitlebarOutlet } from '/@/renderer/router/titlebar-outlet';
@@ -151,6 +152,7 @@ const appRouterModals = {
 export const AppRouter = () => {
     const router = (
         <HashRouter useTransitions={false}>
+            <BackClosesFullscreen />
             <ModalsProvider modals={appRouterModals}>
                 <RouterErrorBoundary>
                     <Routes>
