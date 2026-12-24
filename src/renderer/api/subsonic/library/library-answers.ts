@@ -183,12 +183,18 @@ const inFolder = (folder: string) => {
     return (album: AlbumRow | undefined) => folder === '' || album?.musicFolder === index;
 };
 
+// The folder of a song is that of its album
+const songTables = (folder: string): TableName[] => (folder ? ['albums', 'songs'] : ['songs']);
+
 const allSongs = (data: LibraryData, folder = '') =>
-    data.view(`songs ${folder}`, folder ? ['albums', 'songs'] : ['songs'], () => {
+    data.view(`songs ${folder}`, songTables(folder), () => {
         const { albums, songs } = data.tables;
         const isIn = inFolder(folder);
-        const all = [...songs.values()];
-        return sorted(folder ? all.filter((song) => isIn(albums.get(song.albumId))) : all);
+        return sorted(
+            folder
+                ? songs.values().filter((song) => isIn(albums.get(song.albumId)))
+                : songs.values(),
+        );
     });
 
 const songsByAlbum = (data: LibraryData) =>
@@ -307,43 +313,37 @@ const listAlbums = (data: LibraryData, params: LibraryParams): AlbumRow[] | null
             }));
             if (order.used && !Number(params.offset?.[0] ?? 0)) order.albums = shuffle(all());
             order.used = true;
-            return order.albums;
+            // Some may have changed or be gone since then
+            return order.albums.flatMap(({ id }) => data.tables.albums.get(id) ?? []);
         }
         default:
             return null;
     }
 };
 
-// What a search looks at, in the order of the IDs
-const toSearchable = <T extends { id: string }>(
-    rows: Iterable<T>,
-    names: (row: T) => (null | string)[],
-) =>
-    sorted(rows).map((row) => ({
-        names: names(row).flatMap((name) => name?.toLowerCase() || []),
-        row,
-    }));
+const toSearchable = <T>(rows: T[], names: (row: T) => (null | string)[]) =>
+    rows.map((row) => ({ names: names(row).flatMap((name) => name?.toLowerCase() || []), row }));
 
 // Those that have all words in this order, best ones first
-const search = <T>(searchable: { names: string[]; row: T }[], query: string): T[] => {
-    const words = query === '""' ? [] : query.toLowerCase().split(/\s+/).filter(Boolean);
+const search = <T>(searchable: { names: string[]; row: T }[], words: string[]): T[] => {
     const phrase = words.join(' ');
+    const laterPhrase = ` ${phrase}`;
     const rank = (name: string) => {
         let from = 0;
         for (const word of words) {
             const at = name.indexOf(word, from);
-            if (at < 0) return Infinity;
+            if (at < 0) return 4;
             from = at + word.length;
         }
         if (name === phrase) return 0;
         if (name.startsWith(phrase)) return 1;
-        return name.includes(` ${phrase}`) ? 2 : 3;
+        return name.includes(laterPhrase) ? 2 : 3;
     };
     const ranks: T[][] = [[], [], [], []];
     for (const { names, row } of searchable) {
-        let best = words.length ? Infinity : 0;
+        let best = 4;
         for (const name of names) best = Math.min(best, rank(name));
-        ranks[best]?.push(row);
+        if (best < 4) ranks[best].push(row);
     }
     return ranks.flat();
 };
@@ -355,40 +355,46 @@ const isSpecialSearch = (query: string) =>
 const searchLibrary = (data: LibraryData, params: LibraryParams) => {
     const query = params.query?.[0] ?? '';
     const folder = params.musicFolderId?.[0] ?? '';
-    const find = <T extends { id: string }>(
+    const words = query === '""' ? [] : query.toLowerCase().split(/\s+/).filter(Boolean);
+    // `rows` are in the order of their IDs
+    const find = <T>(
         kind: string,
         tables: TableName[],
-        rows: () => Iterable<T>,
+        rows: () => T[],
         names: (row: T) => (null | string)[],
     ) => {
         const count = Number(params[`${kind}Count`]?.[0] ?? 20);
         if (!count) return [];
-        const searchable = () =>
-            data.view(`searchable ${kind} ${folder}`, tables, () => toSearchable(rows(), names));
-        const matches = data.view(
-            `search ${kind} ${folder}`,
-            tables,
-            () => search(searchable(), query),
-            query,
-        );
-        return getPage(matches, params[`${kind}Offset`], count);
+        const matches = () =>
+            data.view(
+                `search ${kind} ${folder}`,
+                tables,
+                () => {
+                    const searchable = data.view(`searchable ${kind} ${folder}`, tables, () =>
+                        toSearchable(rows(), names),
+                    );
+                    return search(searchable, words);
+                },
+                query,
+            );
+        return getPage(words.length ? matches() : rows(), params[`${kind}Offset`], count);
     };
     return {
         album: find(
             'album',
             ['albums'],
-            () => [...data.tables.albums.values()].filter(inFolder(folder)),
+            () => sorted(data.tables.albums.values().filter(inFolder(folder))),
             (album) => [album.name, album.nameLatin],
         ).map((album) => toAlbum(data, album)),
         artist: find(
             'artist',
             ['albums', 'artists'],
-            () => albumArtists(data, folder),
+            () => sorted(albumArtists(data, folder)),
             (artist) => [artist.name, artist.nameLatin],
         ).map((artist) => toArtist(data, artist)),
         song: find(
             'song',
-            ['albums', 'songs'],
+            songTables(folder),
             () => allSongs(data, folder),
             (song) => [song.title, song.titleLatin],
         ).map((song) => toSong(data, song)),
@@ -398,19 +404,20 @@ const searchLibrary = (data: LibraryData, params: LibraryParams) => {
 const getStarred = (data: LibraryData, params: LibraryParams) => {
     const folder = params.musicFolderId?.[0] ?? '';
     const isIn = inFolder(folder);
-    const { albums, songs, userAlbums, userArtists, userSongs } = data.tables;
-    const artists = new Map(albumArtists(data, folder).map((artist) => [artist.id, artist]));
+    const { albums, artists, songs, userAlbums, userArtists, userSongs } = data.tables;
     // Newest star first. What is starred can be gone from the library.
     const starred = <T>(users: Map<string, UserRow>, rows: Map<string, T>) =>
         sorted(
-            [...users.values()].filter((user) => user.starred !== null),
+            users.values().filter((user) => user.starred !== null),
             (a, b) => b.starred! - a.starred!,
         ).flatMap(({ id }) => rows.get(id) ?? []);
     return {
         album: starred(userAlbums, albums)
             .filter(isIn)
             .map((album) => toAlbum(data, album)),
-        artist: starred(userArtists, artists).map((artist) => toArtist(data, artist)),
+        artist: starred(userArtists, artists)
+            .flatMap(({ id }) => albumArtists(data, folder).find((row) => row.id === id) ?? [])
+            .map((artist) => toArtist(data, artist)),
         song: starred(userSongs, songs)
             .filter((song) => isIn(albums.get(song.albumId)))
             .map((song) => toSong(data, song)),
@@ -423,8 +430,10 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
     {
         getAlbum: (data, { id }) => {
             const album = data.tables.albums.get(id?.[0] ?? '');
-            if (!album) return null;
-            const song = (songsByAlbum(data).get(album.id) ?? []).map((row) => toSong(data, row));
+            const songs = songsByAlbum(data).get(album?.id ?? '') ?? [];
+            // During a scan, songs and albums don't arrive together
+            if (!album || album.songCount !== songs.length) return null;
+            const song = songs.map((row) => toSong(data, row));
             return {
                 body: {
                     album: { ...toAlbum(data, { ...album, genres: mergeGenres(album) }), song },
@@ -508,14 +517,16 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         },
         getSong: (data, { id }) => {
             const song = data.tables.songs.get(id?.[0] ?? '');
-            return song ? { body: { song: toSong(data, song) } } : null;
+            return song && data.tables.albums.has(song.albumId)
+                ? { body: { song: toSong(data, song) } }
+                : null;
         },
         getSongsByGenre: (data, { count, genre, musicFolderId, offset }) => {
             const name = genre?.[0] ?? '';
             const folder = musicFolderId?.[0] ?? '';
             const songs = data.view(
                 `songsByGenre ${folder}`,
-                ['albums', 'songs'],
+                songTables(folder),
                 () => allSongs(data, folder).filter((song) => song.genres.includes(name)),
                 name,
             );

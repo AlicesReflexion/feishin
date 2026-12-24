@@ -104,6 +104,7 @@ const library = () =>
                     name: 'Älg',
                     nameLatin: 'Alg',
                     path: 'a/Älg',
+                    songCount: 3,
                     year: 2001,
                 },
                 { created: 4, id: 'al-1', musicFolder: 1, name: 'Mouse', path: 'b/Mouse' },
@@ -184,6 +185,8 @@ test('no album comes twice on the pages of a random list', () => {
         const pages = [0, 1, 2].map((offset) => list(data, 'random', { offset, size: 1 })[0]);
         assert.deepEqual(pages.sort(), ['al-1', 'al-10', 'al-9']);
     }
+    data.apply({ more: false, removed: { albums: ['al-1'] }, revision: '2' });
+    assert.deepEqual(list(data, 'random', { offset: 1 }).at(-1), 2);
 });
 
 test('an album has its songs in order, and the genres of Last.fm first', () => {
@@ -205,6 +208,19 @@ test('an album has its songs in order, and the genres of Last.fm first', () => {
     assert.equal(second.coverArt, 'al-10');
     assert.equal(second.playCount, 1);
     assert.equal(ask(library(), 'getAlbum', { id: 'al-404' }), null);
+});
+
+test('the server answers what has only arrived in part', () => {
+    const data = library();
+    data.apply({
+        more: false,
+        removed: { songs: ['tr-1'] },
+        revision: '2',
+        tables: { songs: songs({ albumId: 'al-30', id: 'tr-30' }) },
+    });
+    assert.equal(ask(data, 'getAlbum', { id: 'al-10' }), null);
+    assert.equal(ask(data, 'getSong', { id: 'tr-30' }), null);
+    assert.equal(ask(data, 'getSong', { id: 'tr-2' }).body.song.album, 'Älg');
 });
 
 test('artists have the albums they only appear on, but are not listed for those', () => {
