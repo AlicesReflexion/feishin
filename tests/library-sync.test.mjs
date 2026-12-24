@@ -631,15 +631,18 @@ test('they keep what the server knows better, until the copy has caught up', asy
     const stored = withAlbums();
     Object.assign(stored.tables, { songs: { id: ['tr-1', 'tr-2'] } });
     const { sockets, sync } = await start({ stored });
-    const known = async () =>
-        Object.keys((await sync.answer('userSongs', { id: ['tr-1', 'tr-2'] })).body);
-    await sync.answer('star', { id: ['tr-1'] });
-    assert.deepEqual(await known(), ['tr-1']);
+    const known = async () => (await sync.answer('userSongs', { id: ['tr-1', 'tr-2'] })).body;
+    await sync.answer('setRating', { id: ['tr-1'], rating: ['4'] });
+    // It can have a star by now
+    assert.deepEqual(await known(), { 'tr-1': { userRating: 4 } });
     await sockets[0].open();
     await sockets[0].say({ more: true, revision: 'r2', type: 'changes' });
-    assert.deepEqual(await known(), ['tr-1']);
+    assert.deepEqual(await known(), { 'tr-1': { userRating: 4 } });
     await sockets[0].say({ more: false, revision: 'r3', type: 'changes' });
-    assert.deepEqual(await known(), ['tr-1', 'tr-2']);
+    assert.deepEqual(await known(), {
+        'tr-1': { starred: undefined, userRating: 4 },
+        'tr-2': { starred: undefined, userRating: undefined },
+    });
 });
 
 test('the copy takes over at once if the network goes away', async () => {

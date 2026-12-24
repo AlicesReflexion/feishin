@@ -45,6 +45,14 @@ const getItems = ({ albumId = [], artistId = [], id = [] }: LibraryParams) => [
     ...artistId,
 ];
 
+// What it changes about a song
+export const toSongFields = (action: LibraryAction) => {
+    if (action.type === 'star') return { starred: new Date(action.time).toISOString() };
+    if (action.type === 'unstar') return { starred: undefined };
+    if (action.type === 'rate') return { userRating: action.rating || undefined };
+    return {};
+};
+
 export const isAction = (endpoint: string) => Object.hasOwn(ACTIONS, endpoint);
 
 export const toActions = (endpoint: string, params: LibraryParams) => ACTIONS[endpoint](params);

@@ -5,6 +5,7 @@ import {
     LibraryAction,
     QueuedAction,
     toActions,
+    toSongFields,
 } from '/@/renderer/api/subsonic/library/library-actions';
 import {
     answer,
@@ -94,14 +95,15 @@ export class LibrarySync {
         if (isAction(endpoint)) {
             return this.act(toActions(endpoint, params)) ? { body: {} } : null;
         }
-        const { data } = this;
-        if (!data) return null;
-        // Until it has caught up, the server knows better about all others
+        // Until the copy has caught up, the server knows better about everything but these
         if (endpoint === 'userSongs' && this.isLate) {
-            const id = params.id?.filter((item) => !data.isConfirmed(item));
-            return answer(data, endpoint, { id });
+            const body: LibraryAnswer['body'] = {};
+            for (const action of this.queue.actions) {
+                body[action.item] = Object.assign(body[action.item] ?? {}, toSongFields(action));
+            }
+            return { body };
         }
-        return this.isBehind ? null : answer(data, endpoint, params);
+        return this.data && !this.isBehind ? answer(this.data, endpoint, params) : null;
     }
 
     // The network is gone, which the socket only finds out much later

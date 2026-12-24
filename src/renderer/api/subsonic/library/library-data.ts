@@ -177,10 +177,6 @@ export class LibraryData {
         return changed;
     }
 
-    isConfirmed(item: string) {
-        return !this.confirmed.has(item);
-    }
-
     // Stars and ratings show before the server has them. It only sends the row again with both.
     setUser(item: string, change: Partial<UserRow>) {
         const name = USER_TABLES[item.split('-')[0]] ?? 'userSongs';
