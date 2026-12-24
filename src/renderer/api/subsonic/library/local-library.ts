@@ -10,7 +10,11 @@ import {
     LibraryAnswer,
     LibraryParams,
 } from '/@/renderer/api/subsonic/library/library-answers';
-import { allowOffline, refreshQueries } from '/@/renderer/api/subsonic/library/library-queries';
+import {
+    allowOffline,
+    refreshQueries,
+    reloadLoadingPlaylists,
+} from '/@/renderer/api/subsonic/library/library-queries';
 import { deleteLibrary } from '/@/renderer/api/subsonic/library/library-store';
 import { AuthState, useAuthStore } from '/@/renderer/store/auth.store';
 import { logger } from '/@/renderer/utils/logger';
@@ -44,6 +48,7 @@ class LocalLibrary {
     }
 
     ask(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
+        if (isAction(endpoint) && endpoint !== 'scrobble') reloadLoadingPlaylists(this.server.id);
         // The server is faster than the start of the worker
         const isEarly = !this.isReady && !isAction(endpoint) && navigator.onLine;
         if (this.isBroken || isEarly) return Promise.resolve(null);

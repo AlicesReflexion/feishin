@@ -121,7 +121,8 @@ export class LibrarySync {
         // An older one can already be on its way over the socket, and must stay before these
         const isQueued = this.queue.isConnected || (this.data !== null && !this.isBehind);
         if (isQueued) this.queue.add(dated);
-        else if (!this.queue.drop(dated)) return false;
+        else this.queue.drop(dated);
+        // Also what goes another way, as the copy can take over before it hears about it
         if (this.data) this.showActions(this.data, dated);
         return isQueued;
     }
@@ -185,8 +186,8 @@ export class LibrarySync {
             clearTimeout(this.silenceTimer);
             this.silenceTimer = setTimeout(close, SILENCE_MS);
         };
-        const subscribe = async (isReset = false) => {
-            if (!this.data || isReset) await this.load(signal);
+        const subscribe = async () => {
+            if (!this.data) await this.load(signal);
             if (signal.aborted) return;
             socket.send(JSON.stringify({ since: this.data!.revision, type: 'subscribe' }));
         };
@@ -210,10 +211,14 @@ export class LibrarySync {
             if (message.type === 'reset') {
                 this.isFollowing = false;
                 this.fallBehind();
+                // The server can have another library now, so not even without it
+                this.data = null;
+                clearTimeout(this.writeTimer);
+                this.writeTimer = undefined;
                 // It doesn't like the new file either. Wait before the next one.
                 if (wasReset) return close();
                 wasReset = true;
-                void subscribe(true).catch(close);
+                void subscribe().catch(close);
             }
         };
         socket.onclose = ({ code }) => {

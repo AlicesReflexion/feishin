@@ -65,6 +65,22 @@ export const allowOffline = (serverId: string) => {
     }
 };
 
+// A playlist that is just loading can come without the star that was set since. The copy is asked
+// again itself.
+export const reloadLoadingPlaylists = (serverId: string, isOnlyNew = false) => {
+    const loading = queryClient.getQueryCache().findAll({
+        fetchStatus: 'fetching',
+        predicate: ({ queryKey, state }) =>
+            queryKey[0] === serverId &&
+            isPlaylist(queryKey) &&
+            (!isOnlyNew || state.data === undefined),
+    });
+    for (const { promise, queryKey } of loading) {
+        const refresh = () => queryClient.invalidateQueries({ exact: true, queryKey });
+        void promise?.then(refresh, () => undefined);
+    }
+};
+
 // After a change of the library, whoever made it
 export const refreshQueries = (serverId: string, names: ChangeName[], isLate: boolean) => {
     const isAffected = ({ queryKey }: Query) => {
@@ -81,17 +97,8 @@ export const refreshQueries = (serverId: string, names: ChangeName[], isLate: bo
     // Lists don't move under the pointer because a song was played or got a star. They are up to
     // date the next time they are opened, and tables once they are scrolled.
     const isOnlyUser = !isLate && names.every((name) => name.startsWith('user'));
-    // A playlist that is just loading can come without the actions. The copy is asked again itself.
-    const loading = queryClient.getQueryCache().findAll({
-        fetchStatus: 'fetching',
-        predicate: (query) => isAffected(query) && isPlaylist(query.queryKey),
-    });
-    for (const { promise, queryKey, state } of loading) {
-        // Those with data are loaded again below
-        if (state.data !== undefined) continue;
-        const refresh = () => queryClient.invalidateQueries({ exact: true, queryKey });
-        void promise?.then(refresh, () => undefined);
-    }
+    // Those with data are loaded again below
+    if (names.includes('actions')) reloadLoadingPlaylists(serverId, true);
     void queryClient.invalidateQueries({ predicate: isAffected, refetchType: 'none' });
     void queryClient.refetchQueries({
         predicate: (query) =>

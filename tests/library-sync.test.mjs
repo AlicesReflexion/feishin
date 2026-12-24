@@ -168,7 +168,6 @@ test('a copy the server cannot use anymore does not answer', async () => {
     files.push(file('r9', 'New'));
     mock.timers.tick(1000);
     await sockets[1].open();
-    await sockets[1].say({ type: 'reset' });
     await sockets[1].say({ more: false, revision: 'r9', type: 'changes' });
     assert.deepEqual(await names(), ['New']);
 });
@@ -581,6 +580,31 @@ test('the copy also takes over if the connection is lost before it is complete',
     mock.timers.tick(1000);
     await sockets[1].open();
     assert.equal(sockets[1].sent.filter(({ type }) => type === 'star').length, 1);
+});
+
+test('a copy that the server rejected is never used again', async () => {
+    let isUp = true;
+    const { names, sockets, sync } = await start({ isUp: () => isUp, stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r2', tables: genres('Rock'), type: 'changes' });
+    isUp = false;
+    // The new one can't be loaded, and the old one was still going to be stored
+    await sockets[0].say({ type: 'reset' });
+    mock.timers.tick(10 * 60_000);
+    assert.equal(await names(), null);
+    assert.equal(await sync.answer('star', { albumId: ['al-1'] }), null);
+});
+
+test('what went over HTTP is there when the server goes away', async () => {
+    let isUp = true;
+    const { sockets, sync } = await start({ isUp: () => isUp, stored: withAlbums() });
+    // The server is there, but not its socket
+    await sockets[0].drop();
+    assert.equal(await sync.answer('star', { albumId: ['al-1'] }), null);
+    isUp = false;
+    mock.timers.tick(1000);
+    await sockets[1].drop();
+    assert.deepEqual(await starred(sync), ['al-1']);
 });
 
 test('playlists are loaded again once the server has many stars', async () => {

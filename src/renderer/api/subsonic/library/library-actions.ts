@@ -92,16 +92,14 @@ export class ActionQueue {
         this.sentId = null;
     }
 
-    // The newer ones go another way, and what they replace must not arrive after them. Returns
-    // whether there was any.
-    drop(newer: LibraryAction[]): boolean {
+    // The newer ones go another way, and what they replace must not arrive after them.
+    drop(newer: LibraryAction[]) {
         const isReplaced = ({ item, type }: LibraryAction) =>
             KINDS[type] !== undefined &&
             newer.some((action) => action.item === item && KINDS[action.type] === KINDS[type]);
-        if (!this.actions.some(isReplaced)) return false;
+        if (!this.actions.some(isReplaced)) return;
         this.actions = this.actions.filter((action) => !isReplaced(action));
         this.write(this.actions);
-        return true;
     }
 
     // A play counts from the start of the song, but it is only one near its end
