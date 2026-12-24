@@ -2,8 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { queryKeys } from '/@/renderer/api/query-keys';
-import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { getRadioOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { useArtistRadioCount, useCurrentServerId, usePlayButtonBehavior } from '/@/renderer/store';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
@@ -38,7 +37,7 @@ export const PlayAlbumRadioAction = ({ album, disabled }: PlayAlbumRadioActionPr
                         },
                         serverId: serverId,
                     }),
-                    queryKey: queryKeys.player.fetch({ albumId: album.id }),
+                    ...getRadioOptions(playType, clickedAt),
                 });
                 if (albumRadioSongs && albumRadioSongs.length > 0) {
                     player.addToQueueByData(

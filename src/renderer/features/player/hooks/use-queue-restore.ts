@@ -195,6 +195,7 @@ export const useRestoreQueue = () => {
 
     const handleRestoreQueue = useCallback(async () => {
         if (!serverId) return;
+        const clickedAt = performance.now();
 
         try {
             const queue = await queryClient.fetchQuery(
@@ -206,6 +207,7 @@ export const useRestoreQueue = () => {
                     queue.entry,
                     queue.currentIndex,
                     queue.positionMs !== undefined ? queue.positionMs / 1000 : undefined,
+                    clickedAt,
                 );
             }
         } catch (error) {

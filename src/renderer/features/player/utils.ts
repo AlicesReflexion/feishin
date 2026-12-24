@@ -99,8 +99,9 @@ export const getGenreSongsById = async (args: {
     query?: Partial<SongListQuery>;
     queryClient: QueryClient;
     serverId: string;
+    signal?: AbortSignal;
 }) => {
-    const { id, query, queryClient, serverId } = args;
+    const { id, query, queryClient, serverId, signal: cancelSignal } = args;
 
     const data: SongListResponse = {
         items: [],
@@ -108,6 +109,7 @@ export const getGenreSongsById = async (args: {
         totalRecordCount: 0,
     };
     for (const genreId of id) {
+        cancelSignal?.throwIfAborted();
         const queryFilter: SongListQuery = {
             genreIds: [genreId],
             sortBy: SongListSort.GENRE,
@@ -252,10 +254,12 @@ export const getSongsByFolder = async (args: {
     query?: Partial<SongListQuery>;
     queryClient: QueryClient;
     serverId: string;
+    signal?: AbortSignal;
 }) => {
-    const { id, queryClient, serverId } = args;
+    const { id, queryClient, serverId, signal: cancelSignal } = args;
 
     const collectSongsFromFolder = async (folderId: string): Promise<Song[]> => {
+        cancelSignal?.throwIfAborted();
         const folderSongs: Song[] = [];
         const folder = await queryClient.fetchQuery({
             ...folderQueries.folder({

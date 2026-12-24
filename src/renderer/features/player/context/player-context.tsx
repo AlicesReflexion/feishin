@@ -95,7 +95,7 @@ export interface PlayerContext {
     moveSelectedToBottom: (items: QueueSong[]) => void;
     moveSelectedToNext: (items: QueueSong[]) => void;
     moveSelectedToTop: (items: QueueSong[]) => void;
-    setQueue: (data: Song[], index?: number, position?: number) => void;
+    setQueue: (data: Song[], index?: number, position?: number, clickedAt?: number) => void;
     setRepeat: (repeat: PlayerRepeat) => void;
     setShuffle: (shuffle: PlayerShuffle) => void;
     setSpeed: (speed: number) => void;
@@ -151,6 +151,8 @@ const getRootQueryKey = (itemType: LibraryItem, serverId: string) => {
             return queryKeys.songs.root(serverId);
         case LibraryItem.ARTIST:
             return queryKeys.songs.root(serverId);
+        case LibraryItem.FOLDER:
+            return queryKeys.folders.folder(serverId);
         case LibraryItem.GENRE:
             return queryKeys.songs.root(serverId);
         case LibraryItem.PLAYLIST:
@@ -162,10 +164,27 @@ const getRootQueryKey = (itemType: LibraryItem, serverId: string) => {
     }
 };
 
+// The copy of the library doesn't have them. Without a network they are paused, so the play buttons
+// still work.
+const getNetworkMode = (itemType: LibraryItem) =>
+    itemType === LibraryItem.FOLDER || itemType === LibraryItem.PLAYLIST
+        ? { networkMode: 'online' as const }
+        : {};
+
 const isReplaceQueueType = (type: AddToQueueType): boolean => {
     if (typeof type === 'object') return false;
     return type === Play.NOW || type === Play.SHUFFLE;
 };
+
+// For songs that only the server can pick, like those of a radio
+export const getRadioOptions = (type: AddToQueueType, clickedAt: number) => ({
+    gcTime: 0,
+    networkMode: 'online' as const,
+    queryKey: queryKeys.player.fetch({
+        clickedAt,
+        replaceAt: isReplaceQueueType(type) ? clickedAt : Infinity,
+    }),
+});
 
 // HashRouter puts the route in location.hash, not pathname.
 const inferPlaylistContextFromUrl = (): null | string => {
@@ -402,17 +421,16 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
 
                 const songs = await queryClient.fetchQuery({
                     gcTime: 0,
-                    queryFn: () => {
+                    queryFn: ({ signal }) => {
                         return fetchSongsByItemType(queryClient, serverId, {
                             id,
                             itemType,
+                            signal,
                         });
                     },
                     // Not the songs of another click that still waits
                     queryKey: queryKeys.player.fetch({ fetchId, replaceAt }),
-                    // The copy of the library has no playlists. Without a network this one is
-                    // paused, so the buttons still work.
-                    ...(itemType === LibraryItem.PLAYLIST && { networkMode: 'online' }),
+                    ...getNetworkMode(itemType),
                     staleTime: 0,
                 });
 
@@ -545,6 +563,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         query: { ...fetchQuery },
                         serverId,
                     }),
+                    ...getNetworkMode(itemType),
                     gcTime: 0,
                     queryKey: queryKeys.player.fetch({ fetchId, replaceAt }),
                     staleTime: 0,
@@ -577,6 +596,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                             query: pageQuery,
                             serverId,
                         }),
+                        ...getNetworkMode(itemType),
                         gcTime: 0,
                         queryKey: queryKeys.player.fetch({ fetchId, replaceAt, startIndex }),
                         staleTime: 0,
@@ -643,6 +663,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             const run = () => {
                 logger.debug('Cleared queue');
 
+                markReplaced(performance.now());
                 storeActions.clearQueue();
             };
 
@@ -657,7 +678,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 confirmQueueChange(run);
             }
         },
-        [confirmQueueChange, storeActions],
+        [confirmQueueChange, markReplaced, storeActions],
     );
 
     const clearSelected = useCallback(
@@ -765,7 +786,9 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
     }, [storeActions]);
 
     const setQueue = useCallback(
-        (data: Song[], index?: number, position?: number) => {
+        (data: Song[], index?: number, position?: number, clickedAt = performance.now()) => {
+            if (clickedAt < replacedAt.current) return;
+
             confirmQueueChange(() => {
                 logger.debug('Set queue', {
                     data: data.length,
@@ -773,7 +796,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     position,
                 });
 
-                markReplaced(performance.now());
+                markReplaced(clickedAt);
                 storeActions.setQueue(data, index, position);
             });
         },
@@ -997,6 +1020,7 @@ export async function fetchSongsByItemType(
         id: string[];
         itemType: LibraryItem;
         params?: Record<string, any>;
+        signal?: AbortSignal;
     },
 ) {
     const songs: Song[] = [];
@@ -1041,6 +1065,7 @@ export async function fetchSongsByItemType(
                 query: args.params,
                 queryClient,
                 serverId,
+                signal: args.signal,
             });
             songs.push(...folderSongsResponse.items);
             break;
@@ -1052,6 +1077,7 @@ export async function fetchSongsByItemType(
                 query: args.params,
                 queryClient,
                 serverId,
+                signal: args.signal,
             });
             songs.push(...genreSongsResponse.items);
             break;

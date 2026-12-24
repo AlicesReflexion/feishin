@@ -5,7 +5,7 @@ import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { getItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
-import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { getRadioOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { radioQueries } from '/@/renderer/features/radio/api/radio-api';
 import { useRadioStore } from '/@/renderer/features/radio/hooks/use-radio-player';
@@ -309,6 +309,7 @@ export const useRemoteLibrary = () => {
         };
 
         remote.requestPlayTrack(async ({ id, playType, requestId }) => {
+            const clickedAt = performance.now();
             const server = useAuthStore.getState().currentServer;
             if (!server) {
                 ackOperation(requestId, 'No server connected');
@@ -340,7 +341,7 @@ export const useRemoteLibrary = () => {
             // on) already happened on the phone, before it ever sent this
             // request — skip it here too, or the confirm modal would open
             // on the desktop screen with no way for the phone to answer it.
-            addToQueueByData([song], playType ?? Play.NOW, song.id, undefined, true);
+            addToQueueByData([song], playType ?? Play.NOW, song.id, undefined, true, clickedAt);
             ackOperation(requestId);
         });
 
@@ -379,7 +380,7 @@ export const useRemoteLibrary = () => {
                         query: { count: radioCount, songId: song.id },
                         serverId: server.id,
                     }),
-                    queryKey: queryKeys.player.fetch({ similarSongs: song.id }),
+                    ...getRadioOptions(playType, clickedAt),
                 });
 
                 if (similarSongs && similarSongs.length > 0) {
