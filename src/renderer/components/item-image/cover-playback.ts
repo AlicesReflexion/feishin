@@ -62,7 +62,7 @@ export function mountCover(slot: HTMLElement, url: string, eager: boolean) {
 
     const prioritize = () => {
         if (!waiting.has(cover) || isHeld() || !isInFront(cover)) return;
-        const delay = imageQueue.isScrolling() ? START_GAP_MS : startDelay();
+        const delay = isTooSoon() ? START_GAP_MS : startDelay();
         if (delay) {
             hoverTimer = window.setTimeout(prioritize, delay);
             return;
@@ -161,6 +161,10 @@ document.addEventListener('visibilitychange', () => {
 const isInFront = (cover: Cover) => !cover.slot.closest('[inert]');
 
 const isHeld = () => document.hidden || loans > 0;
+
+// A video is several megabytes, too much for a tile that may be about to leave, or while there are
+// tiles without any cover
+const isTooSoon = () => imageQueue.isScrolling() || imageQueue.isBusy();
 
 // moveBefore keeps the video playing, where any other way to move it starts it over
 function move(video: HTMLVideoElement, parent: HTMLElement) {
@@ -261,9 +265,7 @@ function startNext() {
         queue.find((cover) => cover.eager) ??
         (playingInGrid().length < GRID_LIMIT ? queue[0] : undefined);
     if (!next) return;
-    // A video is several megabytes, too much for a tile that may be about to leave, or while there
-    // are tiles without any cover
-    if (!next.eager && (imageQueue.isScrolling() || imageQueue.isBusy())) {
+    if (!next.eager && isTooSoon()) {
         scheduleNext(START_GAP_MS);
         return;
     }

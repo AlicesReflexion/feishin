@@ -166,7 +166,7 @@ export function createFlight(options: FlightOptions): Flight {
     // it back on the way home
     const isSmall = tileScale < SHARP_SCALE;
     const secondStill = isBack ? loadSmallStill(tile, cover!) : loadSharpStill(tile);
-    if (!isBack && !isSmall) void secondStill.then((image) => image && still.append(image));
+    if (!isBack && !isSmall) void secondStill.then((image) => image && still.append(own(image)));
 
     let isHome = isBack;
     let isOver = false;
@@ -409,8 +409,9 @@ export function createFlight(options: FlightOptions): Flight {
                 animate(art, { borderRadius: [radius, endRadius] }, easing.scale),
             ];
             if (isSmall) {
-                void Promise.all([secondStill, animations[0].ready]).then(([image]) => {
-                    if (!image || isOver) return;
+                void Promise.all([secondStill, animations[0].ready]).then(([loaded]) => {
+                    if (!loaded || isOver) return;
+                    const image = own(loaded);
                     still.append(image);
                     const fade = (node: Element, [from, to]: number[], opacity: number[]) => {
                         const begin = Math.max(from, elapsed() / duration);
@@ -561,9 +562,7 @@ export async function loadSharpStill(artwork: HTMLElement) {
     if (!url) return undefined;
     // Asked for when the pointer comes near, and again when it goes down
     if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };
-    const image = await lastSharp.image;
-    // One that is on screen, in another flight or on a tile, stays where it is
-    return image?.isConnected ? loadImage(url) : image;
+    return lastSharp.image;
 }
 
 // The still the album page is going to load, for a cover that is not hidden by its video anyway
@@ -599,6 +598,14 @@ async function loadSmallStill(tile: HTMLElement, cover: HTMLElement) {
 }
 
 const nextFrame = () => new Promise<unknown>((resolve) => requestAnimationFrame(resolve));
+
+// The same image can be on screen already, in another flight or on a tile, and stays there
+function own(image: HTMLImageElement) {
+    if (!image.isConnected) return image;
+    const copy = new Image();
+    copy.src = image.src;
+    return copy;
+}
 
 function readTransform(transform: string) {
     const { a, b, e, f } = new DOMMatrix(transform);

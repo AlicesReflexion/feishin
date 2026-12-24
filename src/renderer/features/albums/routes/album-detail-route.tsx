@@ -194,7 +194,8 @@ const AlbumDetailRoute = () => {
     // Last.fm wiki via getAlbumInfo2
     const infoQuery = useQuery({
         ...albumQueries.info({ query: { id: albumId }, serverId }),
-        enabled: !!album,
+        // Behind the tracks, as the server may have to ask others for the notes
+        enabled: !!album && !detailQuery.isPlaceholderData,
     });
     const notes = infoQuery.data?.notes;
     const description = useMemo(() => typeset(plainBiography(notes)), [notes]);

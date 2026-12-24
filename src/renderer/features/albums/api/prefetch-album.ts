@@ -12,9 +12,12 @@ export async function prefetchAlbum(id: string, isPressed: boolean) {
     const serverId = useAuthStore.getState().currentServer?.id;
     if (!serverId) return;
     const { queryKey, ...detail } = albumQueries.detail({ query: { id }, serverId });
-    await queryClient.prefetchQuery({ ...detail, queryKey, retry: isWanted(queryKey) });
-    if (!isPressed) return;
-    const artist = queryClient.getQueryData(queryKey)?.albumArtists[0];
+    // Nothing if it fails, or is called off because the album page has been left again
+    const album = await queryClient
+        .fetchQuery({ ...detail, queryKey, retry: isWanted(queryKey) })
+        .catch(() => undefined);
+    if (!album || !isPressed) return;
+    const artist = album.albumArtists[0];
     if (artist?.id) {
         const { queryKey: listKey, ...list } = artistsQueries.albumArtistAlbums({
             id: artist.id,

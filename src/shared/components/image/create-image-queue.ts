@@ -90,6 +90,8 @@ export function createImageQueue(load: LoadImage) {
 
     const hasRoom = ({ late, loading }: Server) => loading < LIMIT + (late ? 1 : 0);
 
+    const isWanted = ({ listeners }: Waiting) => [...listeners].some(({ isActive }) => isActive());
+
     // Starts whatever may start now. Call it when pages have moved to the front or the back.
     const update = () => {
         clearTimeout(timer);
@@ -102,7 +104,7 @@ export function createImageQueue(load: LoadImage) {
         let wait = Infinity;
         for (const entry of queue) {
             if (!hasRoom(entry.server)) continue;
-            if (![...entry.listeners].some(({ isActive }) => isActive())) continue;
+            if (!isWanted(entry)) continue;
             const left = isPassing ? entry.since + DWELL_MS - now : 0;
             if (left > 0) wait = Math.min(wait, left, scrolledAt + SCROLL_END_MS - now);
             else start(entry);
@@ -111,8 +113,10 @@ export function createImageQueue(load: LoadImage) {
     };
 
     return {
-        // Whether images are on their way, not counting the ones that take too long
-        isBusy: () => [...servers.values()].some(({ late, loading }) => loading > late),
+        // Whether images are on their way or about to be, not counting the ones that take too long
+        isBusy: () =>
+            [...servers.values()].some(({ late, loading }) => loading > late) ||
+            [...waiting.values()].some((entry) => hasRoom(entry.server) && isWanted(entry)),
         isLoaded: (url: string) => loaded.has(url),
         isScrolling,
         onScroll: () => {

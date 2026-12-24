@@ -260,7 +260,7 @@ export async function startMockServer() {
         if (/^getAlbum(Info2)?$/.test(method) && state.lookupMs) {
             if (!state.lookedUp.has(id)) {
                 lookups = lookups.then(
-                    () => new Promise((resolve) => setTimeout(resolve, state.lookupMs)),
+                    () => new Promise((resolve) => setTimeout(resolve, state.lookupMs).unref()),
                 );
                 state.lookedUp.set(id, lookups);
             }
