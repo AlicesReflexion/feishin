@@ -97,7 +97,7 @@ export function BaseImage({
 
     useEffect(() => {
         setHasLoadedInInstance(false);
-    }, [effectiveImageRequest?.cacheKey]);
+    }, [effectiveImageRequest?.url]);
 
     const shouldLoadImage = Boolean(
         effectiveImageRequest &&

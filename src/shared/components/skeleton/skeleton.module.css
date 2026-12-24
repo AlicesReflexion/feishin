@@ -30,6 +30,8 @@
 /* It is painted anew for every frame. Nobody sees that on a page in the back, and a cover in flight
    has no time for it. */
 :global([inert]) .skeleton.animated,
+:global([data-flying]) .skeleton.animated,
+:global([data-flying] ~ [data-page]) .skeleton.animated,
 :global([data-page]:has(~ [data-flying])) .skeleton.animated {
     animation-play-state: paused;
 }

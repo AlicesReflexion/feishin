@@ -44,6 +44,8 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 const FADE_MS = 200;
 // How long the old page stays up for a new one that has nothing to show yet
 const REVEAL_MS = 250;
+// The first frames of a flight are the ones that cost the most
+const TAKEOFF_MS = 50;
 
 function whenIdle(run: () => void) {
     if (typeof window.requestIdleCallback === 'function') {
@@ -106,9 +108,12 @@ function DesktopPages() {
         // First, because no other cover may start while one is flying
         onPageChange(root.current!, isBack);
         updateCovers();
-        // Covers of the page in the back wait until it returns
-        imageQueue.update();
         // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [current.id]);
+    useEffect(() => {
+        // Covers of the page in the back wait until it returns, and until a flight has taken off
+        const timer = window.setTimeout(imageQueue.update, TAKEOFF_MS);
+        return () => window.clearTimeout(timer);
     }, [current.id]);
     useLayoutEffect(onPageShown, [shown]);
     useEffect(() => onStackUnmount, []);
