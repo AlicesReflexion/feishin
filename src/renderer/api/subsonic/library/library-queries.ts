@@ -22,6 +22,8 @@ const DETAILS = new Set(['detail', 'favoriteSongs']);
 const BY_PLAYS = new Set<unknown>([AlbumListSort.PLAY_COUNT, AlbumListSort.RECENTLY_PLAYED]);
 
 const getSort = (part: unknown) => (part as undefined | { sortBy?: string })?.sortBy;
+const isOfFavorites = (part: unknown) =>
+    Boolean((part as undefined | { favorite?: boolean })?.favorite);
 const isRandom = (part: unknown) => part === 'random' || getSort(part) === 'random';
 
 // Where stars, ratings and plays show up. What the others change can be anywhere.
@@ -32,7 +34,9 @@ const USER_QUERIES: Partial<Record<TableName, (queryKey: QueryKey) => boolean>> 
     userArtists: ([, resource]) =>
         ['albumArtists', 'artists', 'search'].includes(resource as string),
     userSongs: ([, resource, kind, ...rest]) =>
-        ['home', 'search', 'songs'].includes(resource as string) ||
+        ['home', 'search'].includes(resource as string) ||
+        // How many there are only changes for favorites, and is a lot to count
+        (resource === 'songs' && (kind !== 'count' || rest.some(isOfFavorites))) ||
         kind === 'favoriteSongs' ||
         (resource === 'albums' &&
             (kind === 'detail' ||

@@ -42,6 +42,7 @@ export class LibrarySync {
     // Changes come in over this connection
     private isFollowing = false;
     private isLate = true;
+    private openings = 0;
     private readonly ready: Promise<void>;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
@@ -88,8 +89,12 @@ export class LibrarySync {
     }
 
     private async checkServer() {
+        const { openings } = this;
         const isUp = await this.host.ping();
-        if (!this.isFollowing) this.isBehind = isUp;
+        // The next connection may know better by now
+        if (this.isFollowing || this.openings !== openings) return;
+        if (isUp) this.fallBehind();
+        else this.isBehind = false;
     }
 
     private connect() {
@@ -97,6 +102,7 @@ export class LibrarySync {
         const socket = this.host.connect();
         const controller = new AbortController();
         const { signal } = controller;
+        let wasReset = false;
         const close = () => {
             // Closing takes a while if nobody is on the other side
             if (signal.aborted) return;
@@ -119,19 +125,26 @@ export class LibrarySync {
             socket.send(JSON.stringify({ since: this.data!.revision, type: 'subscribe' }));
         };
         listen();
-        socket.onopen = () => void subscribe().catch(close);
+        socket.onopen = () => {
+            this.openings++;
+            void subscribe().catch(close);
+        };
         socket.onmessage = ({ data }) => {
             if (signal.aborted) return;
             listen();
             const message = JSON.parse(data) as Message;
             if (message.type === 'changes') {
                 this.isFollowing = true;
+                wasReset = false;
                 this.retryMs = MIN_RETRY_MS;
                 this.apply(message);
             }
             if (message.type === 'reset') {
                 this.isFollowing = false;
-                this.isBehind = true;
+                this.fallBehind();
+                // It doesn't like the new file either. Wait before the next one.
+                if (wasReset) return close();
+                wasReset = true;
                 void subscribe(true).catch(close);
             }
         };
@@ -140,6 +153,13 @@ export class LibrarySync {
             if (code === 1008) this.isFollowing = false;
             close();
         };
+    }
+
+    // What the copy has answered so far can be wrong too
+    private fallBehind() {
+        if (!this.data || this.isBehind) return;
+        this.isBehind = true;
+        this.host.onChange(Object.keys(this.data.tables) as TableName[], true);
     }
 
     private async load(signal: AbortSignal) {

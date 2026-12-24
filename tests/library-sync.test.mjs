@@ -70,7 +70,7 @@ const start = async ({ files = [], isUp = true, stored } = {}) => {
         onChange: (tables, isLate) => seen.changes.push([tables, isLate]),
         ping: async () => {
             seen.pings++;
-            return isUp;
+            return await isUp;
         },
         read: async () => stored,
         request: async () => {
@@ -142,7 +142,11 @@ test('the library is loaded again if the server lost track', async () => {
     assert.deepEqual(sockets[0].sent.at(-1), { since: 'r9', type: 'subscribe' });
     await sockets[0].say({ more: false, revision: 'r9', type: 'changes' });
     assert.deepEqual(await names(), ['New']);
-    assert.deepEqual(changes, [[TABLES, true]]);
+    // When the server takes over, and when the new copy does
+    assert.deepEqual(changes, [
+        [TABLES, true],
+        [TABLES, true],
+    ]);
 });
 
 test('a copy the server cannot use anymore does not answer', async () => {
@@ -159,6 +163,33 @@ test('a copy the server cannot use anymore does not answer', async () => {
     await sockets[1].say({ type: 'reset' });
     await sockets[1].say({ more: false, revision: 'r9', type: 'changes' });
     assert.deepEqual(await names(), ['New']);
+});
+
+test('an answer about the connection before does not bring back such a copy', async () => {
+    const isUp = Promise.withResolvers();
+    const files = [Promise.withResolvers().promise];
+    const { names, sockets } = await start({
+        files,
+        isUp: isUp.promise,
+        stored: file('r1', 'Old'),
+    });
+    await sockets[0].drop();
+    mock.timers.tick(1000);
+    await sockets[1].open();
+    await sockets[1].say({ type: 'reset' });
+    isUp.resolve(false);
+    await settle();
+    assert.equal(await names(), null);
+});
+
+test('it waits if the server never likes the library', async () => {
+    const files = [file('r2'), file('r3')];
+    const { sockets } = await start({ files, stored: file('r1') });
+    await sockets[0].open();
+    await sockets[0].say({ type: 'reset' });
+    await sockets[0].say({ type: 'reset' });
+    assert.equal(files.length, 1);
+    assert.equal(sockets[0].readyState, 3);
 });
 
 test('a library that arrives after its connection is gone is not used', async () => {
@@ -211,6 +242,8 @@ test('without a socket the server answers everything', async () => {
     await sockets[0].drop();
     assert.equal(seen.pings, 1);
     assert.equal(await names(), null);
+    // What it has answered before can be old
+    assert.deepEqual(seen.changes, [[TABLES, true]]);
     mock.timers.tick(1000);
     await sockets[1].drop();
     mock.timers.tick(1999);

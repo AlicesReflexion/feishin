@@ -389,27 +389,25 @@ export const useItemListInfiniteLoader = ({
 
             const isCurrentPageLoaded = currentData?.pagesLoaded[pageNumber] ?? false;
 
-            // Fetch current page if not loaded, or refetch it if its cached query went stale or
-            // was invalidated (e.g. after a favorite, rating or scan) so rows never stay outdated
-            if (!isCurrentPageLoaded || (!isRandomSort && isPageStale(pageNumber))) {
-                await fetchPage(pageNumber);
+            // Pages in view, and the ones next to them once the current page is loaded
+            const lastItem = Math.min(range.stopIndex, (totalItemCount ?? 0) - 1);
+            const lastPageNumber = Math.max(pageNumber, Math.floor(lastItem / itemsPerPage));
+            const pages: number[] = [];
+            for (let page = pageNumber; page <= lastPageNumber; page++) pages.push(page);
+            if (isCurrentPageLoaded) {
+                if (distanceFromStartBoundary <= thresholdDistance && pageNumber > 0) {
+                    pages.push(pageNumber - 1);
+                }
+                if (distanceToEndBoundary <= thresholdDistance && lastPageNumber === pageNumber) {
+                    pages.push(pageNumber + 1);
+                }
             }
 
-            // If current page is loaded, check if we should prefetch adjacent pages
-            if (isCurrentPageLoaded) {
-                if (
-                    distanceFromStartBoundary <= thresholdDistance &&
-                    pageNumber > 0 &&
-                    !currentData?.pagesLoaded[pageNumber - 1]
-                ) {
-                    await fetchPage(pageNumber - 1);
-                }
-
-                if (
-                    distanceToEndBoundary <= thresholdDistance &&
-                    !currentData?.pagesLoaded[pageNumber + 1]
-                ) {
-                    await fetchPage(pageNumber + 1);
+            // Fetch those that are not loaded, or refetch them if their cached query went stale or
+            // was invalidated (e.g. after a favorite, rating or scan) so rows never stay outdated
+            for (const page of pages) {
+                if (!currentData?.pagesLoaded[page] || (!isRandomSort && isPageStale(page))) {
+                    await fetchPage(page);
                 }
             }
         },
@@ -421,6 +419,7 @@ export const useItemListInfiniteLoader = ({
             fetchPage,
             isPageStale,
             isRandomSort,
+            totalItemCount,
         ],
     );
 
@@ -539,12 +538,7 @@ export const useItemListInfiniteLoader = ({
     useEffect(() => {
         const handleLibraryChange = (payload: LibraryChangeEventPayload) => {
             const range = currentVisibleRangeRef.current;
-            if (payload.serverId !== serverId || isRandomSort || !range) return;
-
-            const lastPage = Math.floor(range.stopIndex / itemsPerPage);
-            for (let page = Math.floor(range.startIndex / itemsPerPage); page <= lastPage; page++) {
-                if (isPageStale(page)) fetchPage(page).catch(() => {});
-            }
+            if (payload.serverId === serverId && range) onRangeChangedBase(range).catch(() => {});
         };
 
         eventEmitter.on('LIBRARY_CHANGE', handleLibraryChange);
@@ -552,7 +546,7 @@ export const useItemListInfiniteLoader = ({
         return () => {
             eventEmitter.off('LIBRARY_CHANGE', handleLibraryChange);
         };
-    }, [fetchPage, isPageStale, isRandomSort, itemsPerPage, serverId]);
+    }, [onRangeChangedBase, serverId]);
 
     useEffect(() => {
         const handleFavorite = (payload: UserFavoriteEventPayload) => {
