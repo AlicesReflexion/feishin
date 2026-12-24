@@ -551,6 +551,8 @@ export function expectSharpStill(artwork: HTMLElement) {
         isActive: () =>
             artwork.isConnected &&
             !artwork.closest('[inert]') &&
+            // It would go before the covers on screen, as the last one to get in line
+            !imageQueue.isScrolling() &&
             // Its video may have started to play in the meantime
             getSharpUrl(artwork) === url,
         onStart: () => void loadSharpStill(artwork),

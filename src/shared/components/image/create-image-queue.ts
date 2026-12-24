@@ -7,7 +7,8 @@ const LIMIT = 4;
 // How long a cover has to stay on screen before it is asked for in the middle of a scroll. Shorter
 // than that, it would be gone again by the time a small server has made it.
 const DWELL_MS = 300;
-const SCROLL_END_MS = 100;
+// The steps of a mouse wheel can be more than 100 ms apart
+const SCROLL_END_MS = 150;
 // How long four covers without an answer hold up the others. One more may load after that, which
 // still leaves a connection free.
 const PATIENCE_MS = 10_000;

@@ -47,7 +47,7 @@ test('covers that only pass by during a scroll are never asked for', () => {
     }
     assert.equal(loads.size, 0);
     add('last');
-    tick(100);
+    tick(150);
     assert.deepEqual(shown, ['last']);
 });
 
@@ -113,7 +113,7 @@ test('in a scroll, the covers that came on screen last go first', () => {
     finish(6);
     assert.equal(shown.at(-1), 2);
     // From top to bottom again once it stands still
-    tick(100);
+    tick(150);
     finish(5);
     assert.equal(shown.at(-1), 0);
 });
@@ -139,7 +139,7 @@ test('a scroll ends a moment after its last step', () => {
     const { queue, tick } = setup();
     assert.equal(queue.isScrolling(), false);
     queue.onScroll();
-    tick(99);
+    tick(149);
     assert.equal(queue.isScrolling(), true);
     tick(1);
     assert.equal(queue.isScrolling(), false);
