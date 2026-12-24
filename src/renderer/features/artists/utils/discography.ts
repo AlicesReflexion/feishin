@@ -27,13 +27,21 @@ const releasedOn = (album: Album) =>
 
 export const recordYear = (album: Album) => releasedOn(album).slice(0, 4);
 
+// Whole words only, so "Mono" isn't found in "Monolith"
+const words = (text: string) =>
+    ` ${text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim()} `;
+
 // What sets this release apart from the first one: its name, and its year when it came later
 export const editionOf = (album: Album) => {
-    const { name, releaseYear, version } = album;
+    const { name, releaseYear } = album;
+    const version = album.version?.trim();
     const isLater = !!releaseYear && releaseYear > Number(recordYear(album));
     return {
         // Some servers already add it to the title
-        name: version && !name.toLowerCase().includes(version.toLowerCase()) ? version : null,
+        name: version && !words(name).includes(words(version)) ? version : null,
         // Not twice for a "2019 Remaster"
         year: isLater && !version?.includes(String(releaseYear)) ? releaseYear : null,
     };
@@ -41,7 +49,9 @@ export const editionOf = (album: Album) => {
 
 // MusicBrainz tags self-released records with "[no label]"
 export const labelsOf = (album: Album) =>
-    album.recordLabels.filter((label) => label && label.toLowerCase() !== '[no label]');
+    album.recordLabels
+        .map((label) => label.trim())
+        .filter((label) => label && label.toLowerCase() !== '[no label]');
 
 export const newestFirst = (albums: Album[]) =>
     [...albums].sort((a, b) => releasedOn(b).localeCompare(releasedOn(a)));

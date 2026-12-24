@@ -58,10 +58,10 @@
     -webkit-text-stroke: 0.45px currentcolor;
 }
 
-/* Read across */
+/* Four columns at most, read across: covers grow with the page and would crowd out the text */
 .records {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(460px, 22%)), 1fr));
     gap: 32px 56px;
 }
 

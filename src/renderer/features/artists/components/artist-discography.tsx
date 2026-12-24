@@ -12,8 +12,8 @@ import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.
 import { usePlayerSong } from '/@/renderer/store';
 import { Album } from '/@/shared/types/domain-types';
 
-// As many as browsers request from one server at once
-const EAGER_RECORDS = 6;
+// About as many as a window shows before scrolling
+const EAGER_RECORDS = 12;
 
 interface ArtistDiscographyProps {
     // Records by others that this artist plays on
