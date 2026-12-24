@@ -111,6 +111,8 @@ export function createImageQueue(load: LoadImage) {
     };
 
     return {
+        // Whether images are on their way, not counting the ones that take too long
+        isBusy: () => [...servers.values()].some(({ late, loading }) => loading > late),
         isLoaded: (url: string) => loaded.has(url),
         isScrolling,
         onScroll: () => {

@@ -26,6 +26,7 @@ import { updateCovers } from '/@/renderer/components/item-image/cover-playback';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
     expectAlbum,
+    expectNothing,
     onPageChange,
     onPageShown,
     onStackUnmount,
@@ -174,6 +175,7 @@ function DesktopPages() {
                 expectAlbum(event.currentTarget, event.target, true);
                 prepareFlight(event.currentTarget, event.target);
             }}
+            onPointerLeave={expectNothing}
             onPointerOverCapture={(event) => expectAlbum(event.currentTarget, event.target)}
             ref={root}
         >

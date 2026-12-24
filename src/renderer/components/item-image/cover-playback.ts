@@ -261,8 +261,9 @@ function startNext() {
         queue.find((cover) => cover.eager) ??
         (playingInGrid().length < GRID_LIMIT ? queue[0] : undefined);
     if (!next) return;
-    // A video is several megabytes, too much for a tile that may be about to leave
-    if (!next.eager && imageQueue.isScrolling()) {
+    // A video is several megabytes, too much for a tile that may be about to leave, or while there
+    // are tiles without any cover
+    if (!next.eager && (imageQueue.isScrolling() || imageQueue.isBusy())) {
         scheduleNext(START_GAP_MS);
         return;
     }

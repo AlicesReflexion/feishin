@@ -118,6 +118,20 @@ test('in a scroll, the covers that came on screen last go first', () => {
     assert.equal(shown.at(-1), 0);
 });
 
+test('it is busy until everything has loaded or takes too long', () => {
+    const { add, finish, queue, tick } = setup();
+    assert.equal(queue.isBusy(), false);
+    add(0);
+    add(1);
+    tick(0);
+    finish(0);
+    assert.equal(queue.isBusy(), true);
+    tick(10_000);
+    assert.equal(queue.isBusy(), false);
+    finish(1);
+    assert.equal(queue.isBusy(), false);
+});
+
 test('a scroll ends a moment after its last step', () => {
     const { queue, tick } = setup();
     assert.equal(queue.isScrolling(), false);

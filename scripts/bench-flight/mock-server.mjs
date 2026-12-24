@@ -257,14 +257,15 @@ export async function startMockServer() {
             res.statusCode = 503;
             return res.end();
         }
-        if (method === 'getAlbumInfo2' && state.lookupMs) {
+        if (/^getAlbum(Info2)?$/.test(method) && state.lookupMs) {
             if (!state.lookedUp.has(id)) {
                 lookups = lookups.then(
                     () => new Promise((resolve) => setTimeout(resolve, state.lookupMs)),
                 );
                 state.lookedUp.set(id, lookups);
             }
-            await state.lookedUp.get(id);
+            // An album itself is sent right away
+            if (method === 'getAlbumInfo2') await state.lookedUp.get(id);
         }
         if (state.renderMs) await work(20);
         const body = routes[method]?.(url.searchParams, state) ?? {};

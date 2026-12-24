@@ -547,7 +547,11 @@ export function expectSharpStill(artwork: HTMLElement) {
     const url = getSharpUrl(artwork);
     if (!url) return undefined;
     return imageQueue.request(url, {
-        isActive: () => artwork.isConnected && !artwork.closest('[inert]'),
+        isActive: () =>
+            artwork.isConnected &&
+            !artwork.closest('[inert]') &&
+            // Its video may have started to play in the meantime
+            getSharpUrl(artwork) === url,
         onStart: () => void loadSharpStill(artwork),
     });
 }
@@ -557,7 +561,9 @@ export async function loadSharpStill(artwork: HTMLElement) {
     if (!url) return undefined;
     // Asked for when the pointer comes near, and again when it goes down
     if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };
-    return lastSharp.image;
+    const image = await lastSharp.image;
+    // One that is on screen, in another flight or on a tile, stays where it is
+    return image?.isConnected ? loadImage(url) : image;
 }
 
 // The still the album page is going to load, for a cover that is not hidden by its video anyway

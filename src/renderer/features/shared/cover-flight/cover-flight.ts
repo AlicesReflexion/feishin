@@ -52,7 +52,9 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
     if (!link) return;
     const load = () => {
         // Answers would arrive in the middle of the motion
-        if (!link.isConnected || (flight && !isPressed)) return;
+        if (!link.isConnected || link.closest('[inert]') || (flight && !isPressed)) return;
+        // First in line for a connection, as the tracks take the server no time
+        void prefetchAlbum(getAlbumId(link), isPressed);
         const artwork = findArtwork(link);
         if (artwork) {
             if (isPressed) void loadSharpStill(artwork);
@@ -61,10 +63,15 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
                 rehearse(stack, artwork);
             }
         }
-        void prefetchAlbum(getAlbumId(link), isPressed);
     };
     if (isPressed) load();
     else cancelHover = whenStill(HOVER_MS, load);
+}
+
+// The pointer has left the pages, or they are gone
+export function expectNothing() {
+    hovered = undefined;
+    cancelHover?.();
 }
 
 // Ref for the cover on the album page. PageStack may be rebuilding one in the background.
@@ -79,6 +86,7 @@ export function landingRef(cover: HTMLElement | null) {
 // Once the current page has changed, with both pages still in the document
 export function onPageChange(stack: HTMLElement, isBack: boolean) {
     dropPrepared();
+    expectNothing();
     const left = front;
     front = [...stack.children].find((child): child is HTMLElement =>
         child.matches('[data-page]:not([inert])'),
@@ -100,8 +108,7 @@ export function onPageChange(stack: HTMLElement, isBack: boolean) {
 
 export function onStackUnmount() {
     front = undefined;
-    hovered = undefined;
-    cancelHover?.();
+    expectNothing();
 }
 
 // Once the current page is on screen and the one before it starts to fade
@@ -115,13 +122,10 @@ export const revealDelay = () =>
 
 export function prepareFlight(stack: HTMLElement, target: EventTarget) {
     const artwork = findArtwork(findLink(target));
-    // One that is on its way back to this tile turns around instead, and keeps its sharp still
-    const place = artwork && flight?.tile !== artwork ? getPlace(stack) : undefined;
+    const place = artwork && getPlace(stack);
     dropPrepared();
     prepared =
-        artwork &&
-        place &&
-        createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile: artwork });
+        place && createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile: artwork });
     // The pointer may be let go elsewhere, or drag the link away. A click comes before the timeout.
     window.addEventListener('pointerup', dropUnclicked, { once: true });
     window.addEventListener('pointercancel', dropUnclicked, { once: true });
