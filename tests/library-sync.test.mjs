@@ -80,6 +80,7 @@ const start = async ({ actions, files = [], isUp = true, stored } = {}) => {
             return next;
         },
         write: async (written) => {
+            seen.file = written;
             seen.written.push(written.revision);
         },
         writeActions: async (queued) => {
@@ -120,7 +121,8 @@ test('the stored copy answers at once and gets what it missed', async () => {
     await sockets[0].say({ more: true, revision: 'r2', tables: genres('Jazz'), type: 'changes' });
     assert.deepEqual(changes, []);
     await sockets[0].say({ more: false, revision: 'r2', type: 'changes' });
-    assert.deepEqual(changes, [[['genres'], true]]);
+    // Everything, as what the server has shown until now can have another order
+    assert.deepEqual(changes, [[TABLES, true]]);
     assert.deepEqual(await names(), ['Jazz', 'Rock']);
 
     await sockets[0].say({
@@ -420,9 +422,31 @@ test('actions wait for the server to come back', async () => {
     await socket.say(change);
     await socket.say(change);
     assert.deepEqual(next.seen.changes, [
+        [TABLES, true],
         [['userAlbums'], true],
         [['userAlbums'], false],
     ]);
+});
+
+test('what the server does not know yet is not stored as if it did', async () => {
+    const { seen, sockets, sync } = await start({ isUp: false, stored: withAlbums() });
+    await sockets[0].open();
+    const user = { id: ['al-1', 'al-2'], rating: [3, 0], starred: [null, 5] };
+    await sockets[0].say({
+        more: false,
+        revision: 'r2',
+        tables: { userAlbums: user },
+        type: 'changes',
+    });
+    await sockets[0].drop();
+    await sync.answer('star', { albumId: ['al-1'] });
+    await sync.answer('unstar', { albumId: ['al-2'] });
+    await sync.answer('star', { artistId: ['ar-1'] });
+    mock.timers.tick(10 * 60_000);
+    assert.equal(seen.file.revision, 'r2');
+    assert.deepEqual(seen.file.tables.userAlbums, user);
+    assert.deepEqual(seen.file.tables.userArtists, { id: [] });
+    assert.deepEqual(await starred(sync), ['al-1']);
 });
 
 test('a play counts from the start of the song', async () => {

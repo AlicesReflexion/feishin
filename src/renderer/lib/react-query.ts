@@ -21,14 +21,10 @@ const queryCache = new QueryCache({
 
 const queryConfig: DefaultOptions = {
     mutations: {
-        // Stars, ratings and plays wait in the copy of the library, not in the page
-        networkMode: 'offlineFirst',
         retry: process.env.NODE_ENV === 'production' ? 3 : false,
     },
     queries: {
         gcTime: 1000 * 60 * 30, // 30 minutes
-        // The copy of the library answers without a network
-        networkMode: 'offlineFirst',
         refetchOnWindowFocus: false,
         retry: process.env.NODE_ENV === 'production',
         staleTime: 1000 * 60 * 5, // 5 minutes

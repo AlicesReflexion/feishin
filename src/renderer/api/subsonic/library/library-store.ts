@@ -1,4 +1,4 @@
-import { createStore, delMany, get, set } from 'idb-keyval';
+import { createStore, delMany, get, keys, set } from 'idb-keyval';
 
 import { QueuedAction } from '/@/renderer/api/subsonic/library/library-actions';
 import { LibraryFile } from '/@/renderer/api/subsonic/library/library-data';
@@ -8,14 +8,10 @@ interface Copy {
     username: string;
 }
 
-interface Queue {
-    actions: QueuedAction[];
-    username: string;
-}
-
 const store = createStore('feishin-library', 'copies');
 
-const getQueueKey = (serverId: string) => `${serverId} actions`;
+// What one user did is still sent after another one was here
+const getQueueKey = (serverId: string, username: string) => `${serverId} actions ${username}`;
 
 // Favorites and plays in it belong to one user
 export const readLibrary = async (serverId: string, username: string) => {
@@ -26,13 +22,16 @@ export const readLibrary = async (serverId: string, username: string) => {
 export const writeLibrary = (serverId: string, username: string, file: LibraryFile) =>
     set(serverId, { file, username } satisfies Copy, store);
 
-export const readActions = async (serverId: string, username: string) => {
-    const queue = await get<Queue>(getQueueKey(serverId), store);
-    return queue?.username === username ? queue.actions : undefined;
-};
+export const readActions = (serverId: string, username: string) =>
+    get<QueuedAction[]>(getQueueKey(serverId, username), store);
 
 export const writeActions = (serverId: string, username: string, actions: QueuedAction[]) =>
-    set(getQueueKey(serverId), { actions, username } satisfies Queue, store);
+    set(getQueueKey(serverId, username), actions, store);
 
-export const deleteLibrary = (serverId: string) =>
-    delMany([serverId, getQueueKey(serverId)], store);
+export const deleteLibrary = async (serverId: string) => {
+    const all = await keys<string>(store);
+    await delMany(
+        all.filter((key) => key.startsWith(serverId)),
+        store,
+    );
+};

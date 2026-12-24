@@ -10,7 +10,7 @@ import {
     LibraryAnswer,
     LibraryParams,
 } from '/@/renderer/api/subsonic/library/library-answers';
-import { refreshQueries } from '/@/renderer/api/subsonic/library/library-queries';
+import { allowOffline, refreshQueries } from '/@/renderer/api/subsonic/library/library-queries';
 import { deleteLibrary } from '/@/renderer/api/subsonic/library/library-store';
 import { useAuthStore } from '/@/renderer/store/auth.store';
 import { logger } from '/@/renderer/utils/logger';
@@ -95,8 +95,16 @@ const close = (serverId: string) => {
     libraries.delete(serverId);
 };
 
+const prepare = (servers: Record<string, ServerListItemWithCredential>) => {
+    for (const server of Object.values(servers)) {
+        if (hasFeature(server, ServerFeature.LIBRARY_SYNC)) allowOffline(server.id);
+    }
+};
+
+prepare(useAuthStore.getState().serverList);
 useAuthStore.subscribe(({ serverList }, { serverList: before }) => {
     if (serverList === before) return;
+    prepare(serverList);
     for (const id of Object.keys(before)) {
         const server = serverList[id];
         if (server === before[id]) continue;

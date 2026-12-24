@@ -117,6 +117,8 @@ const USER_TABLES: Record<string, 'userAlbums' | 'userArtists' | undefined> = {
     ar: 'userArtists',
 };
 
+const isUserTable = (name: TableName) => name.startsWith('user');
+
 const toRows = (columns: Columns) => {
     const names = Object.keys(columns);
     return columns.id.map((_, i) => {
@@ -126,8 +128,8 @@ const toRows = (columns: Columns) => {
     });
 };
 
-const toColumns = (rows: Iterable<{ id: string }>): Columns => {
-    const all = [...rows] as Record<string, unknown>[];
+const toColumns = (rows: { id: string }[]): Columns => {
+    const all = rows as Record<string, unknown>[];
     const columns: Columns = { id: [] };
     for (const name of Object.keys(all[0] ?? {})) columns[name] = all.map((row) => row[name]);
     return columns;
@@ -137,6 +139,8 @@ export class LibraryData {
     readonly musicFolders: string[];
     revision: string;
     readonly tables: { [T in TableName]: Map<string, Rows[T]> };
+    // What the server said about the items the user changed since
+    private readonly confirmed = new Map<string, undefined | UserRow>();
     private readonly versions = Object.fromEntries(TABLE_NAMES.map((name) => [name, 0])) as Record<
         TableName,
         number
@@ -162,6 +166,10 @@ export class LibraryData {
             for (const row of rows) table.set(row.id, row);
             let gone = 0;
             for (const id of removed?.[name] ?? []) if (table.delete(id)) gone++;
+            if (isUserTable(name)) {
+                for (const { id } of rows) this.confirmed.delete(id);
+                for (const id of removed?.[name] ?? []) this.confirmed.delete(id);
+            }
             return rows.length + gone > 0;
         });
         for (const name of changed) this.versions[name]++;
@@ -175,18 +183,26 @@ export class LibraryData {
         const table = this.tables[name] as Map<string, UserRow>;
         const empty = { id: item, rating: 0, starred: null };
         const plays = { playCount: 0, playDuration: 0, played: null };
+        if (!this.confirmed.has(item)) this.confirmed.set(item, table.get(item));
         const row = table.get(item) ?? (name === 'userSongs' ? { ...empty, ...plays } : empty);
         table.set(item, { ...row, ...change });
         this.versions[name]++;
     }
 
+    // Without what only shows. The revision stands for what the server said, and it doesn't mention a
+    // star that was removed before it had either.
     toFile(): LibraryFile {
+        const getRows = (name: TableName): { id: string }[] => {
+            const rows = [...this.tables[name].values()];
+            if (!this.confirmed.size || !isUserTable(name)) return rows;
+            return rows.flatMap((row) =>
+                this.confirmed.has(row.id) ? (this.confirmed.get(row.id) ?? []) : row,
+            );
+        };
         return {
             musicFolders: this.musicFolders,
             revision: this.revision,
-            tables: Object.fromEntries(
-                TABLE_NAMES.map((name) => [name, toColumns(this.tables[name].values())]),
-            ),
+            tables: Object.fromEntries(TABLE_NAMES.map((name) => [name, toColumns(getRows(name))])),
             version: 1,
         };
     }

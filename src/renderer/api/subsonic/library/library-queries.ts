@@ -48,6 +48,18 @@ const USER_QUERIES: Partial<Record<TableName, (queryKey: QueryKey) => boolean>> 
                 rest.some((part) => BY_PLAYS.has(getSort(part))))),
 };
 
+// Without a network, react-query doesn't even ask for what the copy has. Others still wait for it, as
+// some take a failure for an answer.
+export const allowOffline = (serverId: string) => {
+    for (const resource of RESOURCES) {
+        queryClient.setQueryDefaults([serverId, resource], { networkMode: 'offlineFirst' });
+    }
+    // Stars, ratings and plays wait in the queue, not in the page
+    for (const key of ['set-favorite', 'set-rating', 'scrobble']) {
+        queryClient.setMutationDefaults([key], { networkMode: 'offlineFirst' });
+    }
+};
+
 // After a change of the library, whoever made it
 export const refreshQueries = (serverId: string, tables: TableName[], isLate: boolean) => {
     const isAffected = ({ queryKey }: Query) => {

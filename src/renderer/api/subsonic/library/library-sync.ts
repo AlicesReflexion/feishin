@@ -130,7 +130,7 @@ export class LibrarySync {
             this.writeTimer ??= setTimeout(() => this.writeCopy(), WRITE_DELAY_MS);
         }
         if (changes.more) return;
-        this.isBehind = false;
+        if (this.isBehind) this.takeOver();
         this.reportChange();
     }
 
@@ -140,7 +140,7 @@ export class LibrarySync {
         // A later check or connection knows better
         if (this.isFollowing || this.checks !== check) return;
         if (isUp) this.fallBehind();
-        else this.isBehind = false;
+        else if (this.isBehind) this.takeOver();
     }
 
     private connect() {
@@ -214,17 +214,13 @@ export class LibrarySync {
     }
 
     private async load(signal: AbortSignal) {
-        const isFirst = !this.data;
         const file = await this.host.request(signal);
         // The next connection loads its own, and that can already be here
         if (signal.aborted) return;
         this.data = new LibraryData(file);
-        this.isBehind = false;
+        this.takeOver();
         this.showActions(this.data);
         this.writeCopy(file);
-        // What came from the server before is just as new
-        if (isFirst) return;
-        for (const name of Object.keys(this.data.tables)) this.changed.add(name as TableName);
     }
 
     private async readCopy() {
@@ -235,6 +231,7 @@ export class LibrarySync {
             const file = await this.host.read();
             if (!file) return;
             this.data = new LibraryData(file);
+            this.takeOver();
             this.showActions(this.data);
         } catch {
             // Loads it from the server then
@@ -256,6 +253,13 @@ export class LibrarySync {
             if (action.type === 'unstar') data.setUser(action.item, { starred: null });
             if (action.type === 'rate') data.setUser(action.item, { rating: action.rating });
         }
+    }
+
+    // The copy answers instead of the server from now on. Its lists can have another order, so pages
+    // of both don't fit together.
+    private takeOver() {
+        this.isBehind = false;
+        for (const name of Object.keys(this.data!.tables)) this.changed.add(name as TableName);
     }
 
     private writeCopy(file = this.data!.toFile()) {
