@@ -20,7 +20,6 @@ export const openUpdatePlaylistModal = async (args: { playlist: Playlist }) => {
                 name: playlist?.name,
                 ownerId: playlist?.ownerId || undefined,
                 public: playlist?.public || false,
-                queryBuilderRules: playlist?.rules || undefined,
                 sync: playlist?.sync || undefined,
             },
             playlistImage: {

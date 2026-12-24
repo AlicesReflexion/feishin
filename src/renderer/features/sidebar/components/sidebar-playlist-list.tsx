@@ -2,7 +2,7 @@ import { openContextModal } from '@mantine/modals';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { motion } from 'motion/react';
-import { createContext, memo, MouseEvent, useCallback, useContext, useMemo, useState } from 'react';
+import { memo, MouseEvent, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link } from 'react-router';
 
@@ -34,7 +34,6 @@ import {
     usePlaylistNavigationState,
 } from '/@/renderer/features/sidebar/components/playlist-folder-tree';
 import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
-import { useDragMonitor } from '/@/renderer/hooks/use-drag-monitor';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useCurrentPlaylistContextId,
@@ -66,7 +65,7 @@ import {
     Song,
     SortOrder,
 } from '/@/shared/types/domain-types';
-import { DragData, DragOperation, DragTarget } from '/@/shared/types/drag-and-drop';
+import { DragOperation, DragTarget } from '/@/shared/types/drag-and-drop';
 import { Play } from '/@/shared/types/types';
 
 const MotionLink = motion.create(Link);
@@ -78,36 +77,6 @@ const playlistRowDimVariants = animationVariants.combine(animationVariants.fadeI
 const getPlaylistOrderKey = (serverId: string | undefined, scope: 'owned' | 'shared') => {
     const sid = serverId || 'local';
     return `playlist_order:${sid}:${scope}`;
-};
-
-export const SidebarPlaylistAddDragContext = createContext(false);
-
-const isAddToPlaylistDragSource = (source: DragData) => {
-    return (
-        source.itemType !== undefined &&
-        source.type !== DragTarget.PLAYLIST &&
-        (source.operation?.includes(DragOperation.ADD) ?? false)
-    );
-};
-
-export const useSidebarPlaylistAddDragMonitor = () => {
-    const [isAddDragActive, setIsAddDragActive] = useState(false);
-
-    const handleAddDragStart = useCallback(() => {
-        setIsAddDragActive(true);
-    }, []);
-
-    const handleAddDragDrop = useCallback(() => {
-        setIsAddDragActive(false);
-    }, []);
-
-    useDragMonitor({
-        canMonitor: isAddToPlaylistDragSource,
-        onDragStart: handleAddDragStart,
-        onDrop: handleAddDragDrop,
-    });
-
-    return isAddDragActive;
 };
 
 export interface PlaylistRowButtonProps extends Omit<ButtonProps, 'onContextMenu' | 'onPlay'> {
@@ -134,8 +103,6 @@ export const PlaylistRowButton = memo(
         const isActive = activePlaylistId === item.id;
 
         const [isHovered, setIsHovered] = useState(false);
-        const isSmartPlaylist = Boolean(item.rules);
-        const isAddDragActive = useContext(SidebarPlaylistAddDragContext);
 
         const { isDraggedOver, isDragging, ref } = useDragDrop<HTMLAnchorElement>({
             drag: {
@@ -153,7 +120,6 @@ export const PlaylistRowButton = memo(
                 canDrop: (args) => {
                     // Allow dropping items into a playlist (ADD)
                     const canAdd =
-                        !isSmartPlaylist &&
                         args.source.itemType !== undefined &&
                         args.source.type !== DragTarget.PLAYLIST &&
                         (args.source.operation?.includes(DragOperation.ADD) ?? false);
@@ -204,10 +170,6 @@ export const PlaylistRowButton = memo(
                         }
 
                         onReorder(sourceIds, to, args.edge);
-                        return;
-                    }
-
-                    if (isSmartPlaylist) {
                         return;
                     }
 
@@ -284,15 +246,13 @@ export const PlaylistRowButton = memo(
             type: 'table',
         });
 
-        const isDimmed = isDragging || (isSmartPlaylist && isAddDragActive);
-
         return (
             <MotionLink
                 {...animationProps.fadeIn}
-                animate={isDimmed ? 'hidden' : 'show'}
+                animate={isDragging ? 'hidden' : 'show'}
                 className={clsx(styles.row, {
                     [styles.rowCompact]: isCompact && !iconOnly,
-                    [styles.rowDraggedOver]: isDraggedOver && !isSmartPlaylist,
+                    [styles.rowDraggedOver]: isDraggedOver,
                     [styles.rowHover]: isHovered && !iconOnly,
                     [styles.rowIconOnly]: iconOnly,
                 })}
@@ -769,73 +729,65 @@ export const SidebarSharedPlaylistList = () => {
 export const CollapsedSidebarPlaylistList = () => {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(true);
-    const isAddDragActive = useSidebarPlaylistAddDragMonitor();
     const owned = useSidebarPlaylistItems('owned');
     const shared = useSidebarPlaylistItems('shared');
 
     return (
-        <SidebarPlaylistAddDragContext.Provider value={isAddDragActive}>
-            <div className={styles.collapsedList}>
-                <Divider mx="md" />
-                <Link className={styles.collapsedHeader} to={AppRoute.PLAYLISTS}>
-                    <Text
-                        className={collapsedSidebarItemStyles.textWrapper}
-                        fw="600"
-                        isMuted
-                        size="xs"
-                    >
-                        {t('page.sidebar.playlists')}
-                    </Text>
-                </Link>
-                <Group gap="xs" justify="center" wrap="nowrap">
-                    <ActionIcon
-                        icon={isOpen ? 'arrowUpS' : 'arrowDownS'}
-                        iconProps={{ size: 'lg' }}
-                        onClick={() => setIsOpen((open) => !open)}
-                        size="xs"
-                        tooltip={{ label: t(isOpen ? 'common.collapse' : 'common.expand') }}
-                        variant="subtle"
-                    />
-                </Group>
-                <Group gap="xs" justify="center" wrap="nowrap">
-                    <SidebarPlaylistRefreshButton />
-                    <ActionIcon
-                        icon="add"
-                        iconProps={{ size: 'lg' }}
-                        onClick={(e) => openCreatePlaylistModal(e)}
-                        size="xs"
-                        tooltip={{ label: t('action.createPlaylist') }}
-                        variant="subtle"
-                    />
-                </Group>
-                {isOpen && (
-                    <>
-                        {owned.items?.map((item) => (
-                            <PlaylistRowButton
-                                iconOnly
-                                item={item}
-                                key={item.id}
-                                name={item.name}
-                                onContextMenu={handlePlaylistContextMenu}
-                                onReorder={owned.handleReorder}
-                                to={item.id}
-                            />
-                        ))}
-                        {shared.items && shared.items.length > 0 && <Divider mx="md" />}
-                        {shared.items?.map((item) => (
-                            <PlaylistRowButton
-                                iconOnly
-                                item={item}
-                                key={item.id}
-                                name={item.name}
-                                onContextMenu={handlePlaylistContextMenu}
-                                onReorder={shared.handleReorder}
-                                to={item.id}
-                            />
-                        ))}
-                    </>
-                )}
-            </div>
-        </SidebarPlaylistAddDragContext.Provider>
+        <div className={styles.collapsedList}>
+            <Divider mx="md" />
+            <Link className={styles.collapsedHeader} to={AppRoute.PLAYLISTS}>
+                <Text className={collapsedSidebarItemStyles.textWrapper} fw="600" isMuted size="xs">
+                    {t('page.sidebar.playlists')}
+                </Text>
+            </Link>
+            <Group gap="xs" justify="center" wrap="nowrap">
+                <ActionIcon
+                    icon={isOpen ? 'arrowUpS' : 'arrowDownS'}
+                    iconProps={{ size: 'lg' }}
+                    onClick={() => setIsOpen((open) => !open)}
+                    size="xs"
+                    tooltip={{ label: t(isOpen ? 'common.collapse' : 'common.expand') }}
+                    variant="subtle"
+                />
+            </Group>
+            <Group gap="xs" justify="center" wrap="nowrap">
+                <SidebarPlaylistRefreshButton />
+                <ActionIcon
+                    icon="add"
+                    iconProps={{ size: 'lg' }}
+                    onClick={(e) => openCreatePlaylistModal(e)}
+                    size="xs"
+                    tooltip={{ label: t('action.createPlaylist') }}
+                    variant="subtle"
+                />
+            </Group>
+            {isOpen && (
+                <>
+                    {owned.items?.map((item) => (
+                        <PlaylistRowButton
+                            iconOnly
+                            item={item}
+                            key={item.id}
+                            name={item.name}
+                            onContextMenu={handlePlaylistContextMenu}
+                            onReorder={owned.handleReorder}
+                            to={item.id}
+                        />
+                    ))}
+                    {shared.items && shared.items.length > 0 && <Divider mx="md" />}
+                    {shared.items?.map((item) => (
+                        <PlaylistRowButton
+                            iconOnly
+                            item={item}
+                            key={item.id}
+                            name={item.name}
+                            onContextMenu={handlePlaylistContextMenu}
+                            onReorder={shared.handleReorder}
+                            to={item.id}
+                        />
+                    ))}
+                </>
+            )}
+        </div>
     );
 };

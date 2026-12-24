@@ -293,11 +293,6 @@ table {
     border-radius: 18px;
 }
 
-/* i really wanted to make this transparent but does not seem to be possible :( */
-.query-editor-container {
-    padding-bottom: 120px;
-}
-
 .fs-full-screen-player-queue-module-queue-container img {
     border-radius: 8px !important;
 }

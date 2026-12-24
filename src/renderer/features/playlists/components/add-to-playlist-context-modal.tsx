@@ -84,7 +84,6 @@ export const AddToPlaylistContextModal = ({
     const playlistList = useQuery(
         playlistsQueries.list({
             query: {
-                excludeSmartPlaylists: true,
                 sortBy: PlaylistListSort.NAME,
                 sortOrder: SortOrder.ASC,
                 startIndex: 0,

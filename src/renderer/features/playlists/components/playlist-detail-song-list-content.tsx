@@ -283,11 +283,7 @@ export const PlaylistDetailSongListEdit = ({ data }: { data: PlaylistSongListRes
 };
 
 const PlaylistDetailTrackView = ({ data }: { data: PlaylistSongListResponse }) => {
-    const { isSmartPlaylist, mode } = useListContext();
-
-    if (isSmartPlaylist) {
-        return <PlaylistDetailTrackViewContent data={data} />;
-    }
+    const { mode } = useListContext();
 
     if (mode === 'edit') {
         return <PlaylistDetailSongListEdit data={data} />;
@@ -302,9 +298,9 @@ const PlaylistDetailTrackViewContent = ({ data }: { data: PlaylistSongListRespon
 };
 
 const PlaylistDetailSongList = ({ data }: { data: PlaylistSongListResponse }) => {
-    const { displayMode, isSmartPlaylist, mode } = useListContext();
+    const { displayMode, mode } = useListContext();
 
-    if ((mode !== 'edit' || isSmartPlaylist) && displayMode === LibraryItem.ALBUM) {
+    if (mode !== 'edit' && displayMode === LibraryItem.ALBUM) {
         return <PlaylistDetailAlbumView data={data} />;
     }
 

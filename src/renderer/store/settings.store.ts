@@ -1357,9 +1357,6 @@ const initialState: SettingsState = {
         type: PlayerType.WEB,
         webAudio: true,
     },
-    queryBuilder: {
-        tag: [],
-    },
     remote: {
         enabled: false,
         password: randomString(8),
@@ -2098,9 +2095,6 @@ export const useRemoteSettings = () => useSettingsStore((state) => state.remote,
 export const useFontSettings = () => useSettingsStore((state) => state.font, shallow);
 
 export const useCssSettings = () => useSettingsStore((state) => state.css, shallow);
-
-export const useQueryBuilderSettings = () =>
-    useSettingsStore((state) => state.queryBuilder, shallow);
 
 const getSettingsStoreVersion = () => useSettingsStore.persist.getOptions().version!;
 

@@ -68,7 +68,6 @@ export const UpdatePlaylistContextModal = ({
             name: body?.name || '',
             ownerId: body.ownerId,
             public: body.public,
-            queryBuilderRules: body.queryBuilderRules,
             sync: body.sync,
         },
     });

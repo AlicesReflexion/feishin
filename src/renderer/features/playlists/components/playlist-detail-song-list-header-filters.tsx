@@ -1,6 +1,6 @@
 import { openContextModal } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
-import { ReactNode, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
@@ -46,11 +46,6 @@ import { useDisclosure } from '/@/shared/hooks/use-disclosure';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
 import { LibraryItem, Song, SongListSort, SortOrder } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
-
-interface PlaylistDetailSongListHeaderFiltersProps {
-    editActions?: ReactNode;
-    isSmartPlaylist?: boolean;
-}
 
 const PlaylistSongListFiltersModal = () => {
     const { t } = useTranslation();
@@ -115,10 +110,7 @@ const PlaylistSongListFiltersModal = () => {
     );
 };
 
-export const PlaylistDetailSongListHeaderFilters = ({
-    editActions,
-    isSmartPlaylist,
-}: PlaylistDetailSongListHeaderFiltersProps) => {
+export const PlaylistDetailSongListHeaderFilters = () => {
     const { t } = useTranslation();
     const { listData, listKey: listKeyFromContext, mode, setMode } = useListContext();
     const { playlistId } = useParams() as { playlistId: string };
@@ -204,12 +196,7 @@ export const PlaylistDetailSongListHeaderFilters = ({
                 <MoreButton onClick={handleMore} />
             </Group>
             <Group gap="sm" wrap="nowrap">
-                {isViewEditMode &&
-                    (isSmartPlaylist ? (
-                        editActions
-                    ) : (
-                        <SaveAndReplaceButton mode={mode} songIds={tracks} />
-                    ))}
+                {isViewEditMode && <SaveAndReplaceButton mode={mode} songIds={tracks} />}
                 {isViewEditMode && (
                     <Button
                         onClick={() => setMode?.(mode === 'edit' ? 'view' : 'edit')}

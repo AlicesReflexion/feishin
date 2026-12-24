@@ -232,20 +232,6 @@ export type PlayQueueAddOptions = {
     query?: Record<string, any>;
 };
 
-export type QueryBuilderGroup = {
-    group: QueryBuilderGroup[];
-    rules: QueryBuilderRule[];
-    type: 'all' | 'any';
-    uniqueId: string;
-};
-
-export type QueryBuilderRule = {
-    field?: null | string;
-    operator?: null | string;
-    uniqueId: string;
-    value?: any | Date | null | number | string | undefined;
-};
-
 export type RendererStartupMarks = {
     firstContentfulPaintMs?: number;
     reactMountedMs?: number;

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ReactNode, useCallback, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useCallback, useMemo } from 'react';
 import { useLocation, useParams } from 'react-router';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
@@ -38,11 +37,6 @@ import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
 import { LibraryItem, Playlist, Song } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 import { Play } from '/@/shared/types/types';
-
-interface PlaylistDetailSongListHeaderProps {
-    editActions?: ReactNode;
-    isSmartPlaylist?: boolean;
-}
 
 function ImageUploadOverlay({
     data,
@@ -99,11 +93,7 @@ function ImageUploadOverlay({
     );
 }
 
-export const PlaylistDetailSongListHeader = ({
-    editActions,
-    isSmartPlaylist,
-}: PlaylistDetailSongListHeaderProps) => {
-    const { t } = useTranslation();
+export const PlaylistDetailSongListHeader = () => {
     const { playlistId } = useParams() as { playlistId: string };
     const { itemCount, listData } = useListContext();
     const server = useCurrentServer();
@@ -174,11 +164,6 @@ export const PlaylistDetailSongListHeader = ({
                             songs={listData as Song[]}
                         />
                         <LibraryHeaderBar.Title>{playlistDisplayName}</LibraryHeaderBar.Title>
-                        {isSmartPlaylist && (
-                            <LibraryHeaderBar.Badge>
-                                {t('entity.smartPlaylist')}
-                            </LibraryHeaderBar.Badge>
-                        )}
                         {!!playlistDuration && (
                             <LibraryHeaderBar.Badge>
                                 {formatDurationString(playlistDuration)}
@@ -245,10 +230,7 @@ export const PlaylistDetailSongListHeader = ({
                 </LibraryHeader>
             )}
             <FilterBar>
-                <PlaylistDetailSongListHeaderFilters
-                    editActions={editActions}
-                    isSmartPlaylist={isSmartPlaylist}
-                />
+                <PlaylistDetailSongListHeaderFilters />
             </FilterBar>
         </Stack>
     );

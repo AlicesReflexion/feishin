@@ -32,7 +32,6 @@ export const useSidebarPlaylistFolderMove = () => {
                         name: newName,
                         ownerId: playlist.ownerId || '',
                         ...(playlist.public !== null ? { public: playlist.public } : {}),
-                        queryBuilderRules: playlist.rules ?? undefined,
                         sync: playlist.sync ?? undefined,
                     },
                     query: { id: playlist.id },

@@ -543,25 +543,6 @@ const WindowSettingsSchema = z.object({
     windowBarTrackinfo: z.boolean(),
 });
 
-const QueryValueInputTypeSchema = z.enum([
-    'boolean',
-    'date',
-    'dateRange',
-    'number',
-    'playlist',
-    'string',
-]);
-
-const QueryBuilderCustomFieldSchema = z.object({
-    label: z.string(),
-    type: QueryValueInputTypeSchema,
-    value: z.string(),
-});
-
-const QueryBuilderSettingsSchema = z.object({
-    tag: z.array(QueryBuilderCustomFieldSchema),
-});
-
 const autoDjStrategyEnum = z.enum(['similar', 'library_random']);
 
 const AutoDJSettingsSchema = z.object({
@@ -588,7 +569,6 @@ export const ValidationSettingsStateSchema = z.object({
     lyrics: LyricsSettingsSchema,
     lyricsDisplay: z.record(z.string(), LyricsDisplaySettingsSchema),
     playback: PlaybackSettingsSchema,
-    queryBuilder: QueryBuilderSettingsSchema,
     remote: RemoteSettingsSchema,
     tab: z.union([
         z.literal('general'),
