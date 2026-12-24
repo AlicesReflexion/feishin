@@ -30,6 +30,7 @@ export const recordYear = (album: Album) => releasedOn(album).slice(0, 4);
 // Whole words only, so "Mono" isn't found in "Monolith"
 const words = (text: string) =>
     ` ${text
+        .normalize('NFC')
         .toLowerCase()
         .replace(/[^\p{L}\p{N}]+/gu, ' ')
         .trim()} `;
@@ -47,10 +48,10 @@ export const editionOf = (album: Album) => {
     };
 };
 
-// MusicBrainz tags self-released records with "[no label]"
+// MusicBrainz tags self-released records with "[no label]". Servers may leave out the name.
 export const labelsOf = (album: Album) =>
     album.recordLabels
-        .map((label) => label.trim())
+        .map((label) => label?.trim())
         .filter((label) => label && label.toLowerCase() !== '[no label]');
 
 export const newestFirst = (albums: Album[]) =>
