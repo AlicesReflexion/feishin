@@ -120,8 +120,8 @@ export const store = new JsonStore({
     logger: log,
 });
 
-// Only Navidrome servers could save their password here, and those are no longer supported
-if (store.get('server')) store.delete('server');
+// Encrypted server passwords from older versions, which nothing reads anymore
+store.delete('server');
 
 ipcMain.handle('settings-get', (_event, data: { property: string }) => {
     return store.get(`${data.property}`);
