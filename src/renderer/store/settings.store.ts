@@ -2035,10 +2035,19 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     state.font.builtIn = initialState.font.builtIn;
                 }
 
+                if (version < 41) {
+                    // Only Navidrome and Jellyfin used these.
+                    const legacy = state as unknown as Record<string, unknown> & {
+                        playback?: { transcode?: Record<string, unknown> };
+                    };
+                    delete legacy.queryBuilder;
+                    delete legacy.playback?.transcode?.maxSampleRate;
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 40,
+            version: 41,
         },
     ),
 );

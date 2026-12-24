@@ -18,6 +18,7 @@ import {
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
 import { ListSearchInput } from '/@/renderer/features/shared/components/list-search-input';
 import { getPlaylistLeafName } from '/@/renderer/features/sidebar/components/playlist-folder-tree';
+import { usePageHistory } from '/@/renderer/router/page-history';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useCurrentServer,
@@ -103,6 +104,7 @@ export const PlaylistDetailSongListHeader = () => {
         ...playlistsQueries.detail({ query: { id: playlistId }, serverId: server?.id }),
         placeholderData: location.state?.item,
     });
+    usePageHistory(detailQuery?.data?.name);
 
     const playlistDuration = detailQuery?.data?.duration;
     const playlistDescription = detailQuery?.data?.description?.trim();

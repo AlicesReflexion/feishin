@@ -1,10 +1,8 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
 import { ListContext, useListContext } from '/@/renderer/context/list-context';
-import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { ClientSideSongFilters } from '/@/renderer/features/playlists/components/client-side-song-filters';
 import { PlaylistDetailSongListContent } from '/@/renderer/features/playlists/components/playlist-detail-song-list-content';
 import { PlaylistDetailSongListHeader } from '/@/renderer/features/playlists/components/playlist-detail-song-list-header';
@@ -12,13 +10,7 @@ import { usePlaylistSongListFilters } from '/@/renderer/features/playlists/hooks
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { ListWithSidebarContainer } from '/@/renderer/features/shared/components/list-with-sidebar-container';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
-import { usePageHistory } from '/@/renderer/router/page-history';
-import {
-    PlaylistTarget,
-    useCurrentServer,
-    usePageSidebar,
-    usePlaylistTarget,
-} from '/@/renderer/store';
+import { PlaylistTarget, usePageSidebar, usePlaylistTarget } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
@@ -63,12 +55,6 @@ const PlaylistSongListFiltersSidebar = () => {
 
 const PlaylistDetailSongListRoute = () => {
     const { playlistId } = useParams() as { playlistId: string };
-    const server = useCurrentServer();
-
-    const detailQuery = useSuspenseQuery({
-        ...playlistsQueries.detail({ query: { id: playlistId }, serverId: server?.id }),
-    });
-    usePageHistory(detailQuery.data.name);
     const [mode, setMode] = useState<'edit' | 'view'>('view');
     const playlistTarget = usePlaylistTarget();
     const displayMode: LibraryItem.ALBUM | LibraryItem.SONG =
