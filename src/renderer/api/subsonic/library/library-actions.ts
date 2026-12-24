@@ -53,11 +53,15 @@ export const toActions = (endpoint: string, params: LibraryParams) => ACTIONS[en
 // are kept until the server has them, even if that takes until the next start.
 export class ActionQueue {
     actions: QueuedAction[] = [];
+    get isConnected() {
+        return this.send !== null;
+    }
     private hasWaited = false;
     private retryTimer?: ReturnType<typeof setTimeout>;
     private send: ((action: QueuedAction) => void) | null = null;
     // The one the server has yet to answer
     private sentId: null | string = null;
+
     private startedAt: { item?: string; time: number } = { time: 0 };
 
     constructor(

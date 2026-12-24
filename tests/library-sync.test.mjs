@@ -547,6 +547,39 @@ test('nothing that waits undoes what went another way since', async () => {
     assert.deepEqual(await starred(sync), ['al-2']);
 });
 
+test('an action stays behind an older one that is on its way', async () => {
+    const { sockets, sync } = await start({ stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    await sockets[0].drop();
+    await sync.answer('star', { albumId: ['al-1'] });
+    mock.timers.tick(1000);
+    // The server is there, but not its socket
+    await sockets[1].drop();
+    mock.timers.tick(2000);
+    await sockets[2].open();
+    const sent = () => sockets[2].sent.filter(({ item }) => item).map(({ type }) => type);
+    assert.deepEqual(sent(), ['star']);
+    // Reads still go to the server, and over HTTP this could get there before the star
+    assert.equal(await sync.answer('getStarred2', {}), null);
+    assert.deepEqual(await sync.answer('unstar', { albumId: ['al-1'] }), { body: {} });
+    await sockets[2].say({ id: sockets[2].sent.find(({ item }) => item).id, type: 'done' });
+    assert.deepEqual(sent(), ['star', 'unstar']);
+});
+
+test('the copy also takes over if the connection is lost before it is complete', async () => {
+    let isUp = true;
+    const { names, seen, sockets } = await start({
+        files: [file('r1', 'Rock')],
+        isUp: () => isUp,
+    });
+    await sockets[0].open();
+    isUp = false;
+    await sockets[0].drop();
+    assert.deepEqual(await names(), ['Rock']);
+    assert.deepEqual(seen.changes, [[['order', ...TABLES], true]]);
+});
+
 test('the start of a song counts even if the server was told in another way', async () => {
     mock.timers.reset();
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });

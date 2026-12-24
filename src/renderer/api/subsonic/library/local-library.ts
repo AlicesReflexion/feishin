@@ -45,7 +45,8 @@ class LocalLibrary {
 
     ask(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
         // The server is faster than the start of the worker
-        if (this.isBroken || (!this.isReady && !isAction(endpoint))) return Promise.resolve(null);
+        const isEarly = !this.isReady && !isAction(endpoint) && navigator.onLine;
+        if (this.isBroken || isEarly) return Promise.resolve(null);
         return new Promise((resolve) => {
             const id = this.nextId++;
             this.asked.set(id, resolve);

@@ -118,13 +118,13 @@ export class LibrarySync {
     // another way.
     private act(actions: LibraryAction[]): boolean {
         const dated = actions.map((action) => this.queue.fromStart(action));
-        if (!this.data || !this.hasFollowed || this.isBehind) {
-            if (this.queue.drop(dated) && this.data) this.showActions(this.data, dated);
-            return false;
-        }
-        this.queue.add(dated);
-        this.showActions(this.data, dated);
-        return true;
+        // An older one can already be on its way over the socket, and must stay before these
+        const isQueued =
+            this.hasFollowed && (this.queue.isConnected || (this.data !== null && !this.isBehind));
+        if (isQueued) this.queue.add(dated);
+        else if (!this.queue.drop(dated)) return false;
+        if (this.data) this.showActions(this.data, dated);
+        return isQueued;
     }
 
     private apply(changes: LibraryChanges) {
@@ -154,10 +154,10 @@ export class LibrarySync {
         // A later check or connection knows better
         if (this.isFollowing || this.checks !== check) return;
         if (isUp) this.fallBehind();
-        else if (this.isBehind) {
-            this.takeOver();
+        else if (this.data) {
+            if (this.isBehind) this.takeOver();
             // There are no changes to wait for
-            this.host.onChange([...this.changed], true);
+            if (this.changed.size) this.host.onChange([...this.changed], true);
             this.changed.clear();
         }
     }

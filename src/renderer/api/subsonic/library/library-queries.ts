@@ -81,6 +81,17 @@ export const refreshQueries = (serverId: string, names: ChangeName[], isLate: bo
     // Lists don't move under the pointer because a song was played or got a star. They are up to
     // date the next time they are opened, and tables once they are scrolled.
     const isOnlyUser = !isLate && names.every((name) => name.startsWith('user'));
+    // A playlist that is just loading can come without the actions. The copy is asked again itself.
+    const loading = queryClient.getQueryCache().findAll({
+        fetchStatus: 'fetching',
+        predicate: (query) => isAffected(query) && isPlaylist(query.queryKey),
+    });
+    for (const { promise, queryKey, state } of loading) {
+        // Those with data are loaded again below
+        if (state.data !== undefined) continue;
+        const refresh = () => queryClient.invalidateQueries({ exact: true, queryKey });
+        void promise?.then(refresh, () => undefined);
+    }
     void queryClient.invalidateQueries({ predicate: isAffected, refetchType: 'none' });
     void queryClient.refetchQueries({
         predicate: (query) =>
