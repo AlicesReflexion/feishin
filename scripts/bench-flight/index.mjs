@@ -2,7 +2,7 @@
 //   node scripts/bench-flight/index.mjs [scenario...]
 import { launch, pacing, sleep } from './app.mjs';
 
-const app = await launch();
+const app = await launch({ state: { librarySync: Boolean(process.env.LIBRARY) } });
 
 const interval = 1000 / 144;
 

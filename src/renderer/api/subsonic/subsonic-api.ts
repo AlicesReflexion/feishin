@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import i18n from '/@/i18n/i18n';
 import { validateResponse } from '/@/renderer/api/response-validation';
+import { askLibrary } from '/@/renderer/api/subsonic/library/local-library';
 import { authenticationFailure } from '/@/renderer/api/utils';
 import { useAuthStore } from '/@/renderer/store';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
@@ -545,6 +546,26 @@ export const ssApiClient = (args: {
             const authParams: Record<string, any> = {};
 
             const { params, path: api } = parsePath(path);
+
+            if (server) {
+                const local = await askLibrary(
+                    server,
+                    api.replace('.view', ''),
+                    params,
+                    async () => (await ssApiClient({ server }).ping()).status === 200,
+                );
+                if (local) {
+                    return {
+                        body: local.body,
+                        headers: new Headers(
+                            local.totalCount === undefined
+                                ? undefined
+                                : { 'x-total-count': String(local.totalCount) },
+                        ),
+                        status: 200,
+                    };
+                }
+            }
 
             if (server) {
                 const serverUrl = getServerUrl(server, forceRemoteUrl);

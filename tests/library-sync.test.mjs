@@ -1,0 +1,226 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import test, { afterEach, beforeEach, mock } from 'node:test';
+import { runnerImport } from 'vite';
+
+const { LibrarySync } = (
+    await runnerImport('./src/renderer/api/subsonic/library/library-sync.ts', {
+        resolve: { alias: { '/@': resolve('src') } },
+    })
+).module;
+
+const TABLES = ['albums', 'artists', 'genres', 'songs', 'userAlbums', 'userArtists', 'userSongs'];
+const genres = (...names) => ({
+    genres: {
+        albumCount: names.map(() => 1),
+        id: names,
+        name: names,
+        songCount: names.map(() => 1),
+    },
+});
+const file = (revision, ...names) => ({
+    musicFolders: ['Music'],
+    revision,
+    tables: {
+        ...Object.fromEntries(TABLES.map((name) => [name, { id: [] }])),
+        ...genres(...names),
+    },
+    version: 1,
+});
+
+// Lets promises that are done go on
+const settle = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+
+class FakeSocket {
+    readyState = 0;
+    sent = [];
+
+    close() {
+        this.readyState = 3;
+    }
+    async drop(code = 1006) {
+        this.readyState = 3;
+        this.onclose({ code });
+        await settle();
+    }
+    async open() {
+        this.readyState = 1;
+        this.onopen();
+        await settle();
+    }
+    async say(message) {
+        this.onmessage({ data: JSON.stringify(message) });
+        await settle();
+    }
+    send(text) {
+        this.sent.push(JSON.parse(text));
+    }
+}
+
+const start = async ({ files = [], isUp = true, stored } = {}) => {
+    const seen = { changes: [], pings: 0, sockets: [], written: [] };
+    const sync = new LibrarySync({
+        connect: () => {
+            seen.sockets.push(new FakeSocket());
+            return seen.sockets.at(-1);
+        },
+        onChange: (tables, isLate) => seen.changes.push([tables, isLate]),
+        ping: async () => {
+            seen.pings++;
+            return isUp;
+        },
+        read: async () => stored,
+        request: async () => {
+            const next = files.shift();
+            if (!next) throw new Error('Not there');
+            return next;
+        },
+        write: async (written) => {
+            seen.written.push(written.revision);
+        },
+    });
+    await settle();
+    return {
+        ...seen,
+        names: async () => {
+            const answer = await sync.answer('getGenres', {});
+            return answer && answer.body.genres.genre.map(({ value }) => value);
+        },
+        seen,
+        sync,
+    };
+};
+
+beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }));
+afterEach(() => mock.timers.reset());
+
+test('the first time, the server answers until the library is there', async () => {
+    const { names, sockets, written } = await start({ files: [file('r1', 'Rock')] });
+    assert.equal(await names(), null);
+    await sockets[0].open();
+    assert.deepEqual(sockets[0].sent, [{ since: 'r1', type: 'subscribe' }]);
+    assert.deepEqual(await names(), ['Rock']);
+    assert.deepEqual(written, ['r1']);
+});
+
+test('the stored copy answers at once and gets what it missed', async () => {
+    const { changes, names, sockets, written } = await start({ stored: file('r1', 'Rock') });
+    assert.deepEqual(await names(), ['Rock']);
+    await sockets[0].open();
+    assert.deepEqual(sockets[0].sent, [{ since: 'r1', type: 'subscribe' }]);
+
+    // Told once, after the last part
+    await sockets[0].say({ more: true, revision: 'r2', tables: genres('Jazz'), type: 'changes' });
+    assert.deepEqual(changes, []);
+    await sockets[0].say({ more: false, revision: 'r2', type: 'changes' });
+    assert.deepEqual(changes, [[['genres'], true]]);
+    assert.deepEqual(await names(), ['Jazz', 'Rock']);
+
+    await sockets[0].say({
+        more: false,
+        removed: { genres: ['Rock'] },
+        revision: 'r3',
+        type: 'changes',
+    });
+    assert.deepEqual(changes.at(-1), [['genres'], false]);
+    assert.deepEqual(await names(), ['Jazz']);
+    await sockets[0].say({ more: false, revision: 'r4', type: 'changes' });
+    assert.equal(changes.length, 2);
+    assert.deepEqual(written, []);
+});
+
+test('the library is loaded again if the server lost track', async () => {
+    const { changes, names, sockets } = await start({
+        files: [file('r9', 'New')],
+        stored: file('r1', 'Old'),
+    });
+    await sockets[0].open();
+    await sockets[0].say({ type: 'reset' });
+    assert.deepEqual(sockets[0].sent.at(-1), { since: 'r9', type: 'subscribe' });
+    await sockets[0].say({ more: false, revision: 'r9', type: 'changes' });
+    assert.deepEqual(await names(), ['New']);
+    assert.deepEqual(changes, [[TABLES, true]]);
+});
+
+test('it connects again and goes on from where it was', async () => {
+    const { names, pings, seen, sockets, sync } = await start({ stored: file('r1', 'Rock') });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r2', type: 'changes' });
+    await sockets[0].drop();
+    assert.deepEqual(await names(), ['Rock']);
+    mock.timers.tick(999);
+    assert.equal(sockets.length, 1);
+    mock.timers.tick(1);
+    assert.equal(sockets.length, 2);
+    await sockets[1].open();
+    assert.deepEqual(sockets[1].sent, [{ since: 'r2', type: 'subscribe' }]);
+    assert.equal(pings, 0);
+
+    // A connection that says nothing is dead, even if nobody closes it
+    await sockets[1].say({ type: 'alive' });
+    mock.timers.tick(59_000);
+    await sockets[1].say({ type: 'alive' });
+    mock.timers.tick(59_000);
+    assert.equal(sockets.length, 2);
+    mock.timers.tick(1000);
+    assert.equal(sockets[1].readyState, 3);
+    sync.retryNow();
+    sync.retryNow();
+    assert.equal(sockets.length, 3);
+    mock.timers.tick(10_000);
+    assert.equal(sockets.length, 3);
+    assert.equal(seen.pings, 0);
+});
+
+test('without a socket the server answers everything', async () => {
+    const { names, seen, sockets } = await start({ stored: file('r1', 'Rock') });
+    await sockets[0].drop();
+    assert.equal(seen.pings, 1);
+    assert.equal(await names(), null);
+    mock.timers.tick(1000);
+    await sockets[1].drop();
+    mock.timers.tick(1999);
+    assert.equal(sockets.length, 2);
+    mock.timers.tick(1);
+    await sockets[2].open();
+    assert.deepEqual(await names(), ['Rock']);
+});
+
+test('without the server the copy still answers', async () => {
+    const { names, sockets } = await start({ isUp: false, stored: file('r1', 'Rock') });
+    await sockets[0].drop();
+    assert.deepEqual(await names(), ['Rock']);
+});
+
+test('a library that cannot be loaded is tried again later', async () => {
+    const files = [];
+    const { names, sockets } = await start({ files });
+    await sockets[0].open();
+    assert.equal(await names(), null);
+    files.push(file('r1', 'Rock'));
+    mock.timers.tick(1000);
+    await sockets[1].open();
+    assert.deepEqual(await names(), ['Rock']);
+});
+
+test('the copy is only stored again after many changes', async () => {
+    const { sockets, written } = await start({ stored: file('r1') });
+    await sockets[0].open();
+    const change = (revision, count) =>
+        sockets[0].say({
+            more: false,
+            revision,
+            tables: genres(...Array.from({ length: count }, (_, i) => `${i}`)),
+            type: 'changes',
+        });
+    await change('r2', 999);
+    mock.timers.tick(30_000);
+    assert.deepEqual(written, []);
+    await change('r3', 1);
+    await change('r4', 1);
+    mock.timers.tick(30_000);
+    assert.deepEqual(written, ['r4']);
+});

@@ -85,14 +85,16 @@ const RECORD_VIDEO = `(async () => {
     return btoa(text);
 })()`;
 
-// `account` signs in to a real server instead of the mock one
+// `account` signs in to a real server instead of the mock one, and `state` is that of the mock one
 export async function launch({
     account: realAccount,
     height = 1300,
+    state = {},
     storage = {},
     width = 2300,
 } = {}) {
     const server = await startMockServer();
+    Object.assign(server.state, state);
     // BENCH_PROFILE keeps the profile, to start with a warm shader cache like a second launch
     const kept = process.env.BENCH_PROFILE;
     if (kept) fs.mkdirSync(kept, { recursive: true });

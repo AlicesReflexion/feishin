@@ -2,6 +2,7 @@
 // nobody's real server or credentials are involved.
 import http from 'node:http';
 import zlib from 'node:zlib';
+import { WebSocketServer } from 'ws';
 
 const ARTISTS = 12;
 const ALBUMS_PER_ARTIST = 14;
@@ -136,6 +137,91 @@ function album(n, withSongs) {
 const TOTAL = ARTISTS * ALBUMS_PER_ARTIST;
 const range = (n, f) => Array.from({ length: Math.max(0, n) }, (_, i) => f(i));
 
+// The same library as the librarySync extension sends it
+const columns = (rows) =>
+    Object.fromEntries(Object.keys(rows[0]).map((name) => [name, rows.map((row) => row[name])]));
+const libraryFile = (state) => {
+    const albums = range(state.albums, (n) => album(n, true)).filter(
+        ({ id }) => !state.missing.has(id),
+    );
+    const time = (iso) => new Date(iso).getTime();
+    const none = { id: [] };
+    return {
+        musicFolders: ['Music'],
+        revision: '1',
+        tables: {
+            albums: columns(
+                albums.map((a) => ({
+                    animatedCoverArt:
+                        a.animatedCoverArt && a.id.slice(3) % state.videoEvery === 0
+                            ? a.animatedCoverArt[0].id
+                            : null,
+                    artists: [a.artistId],
+                    coverArt: state.artless.has(a.id) ? null : a.coverArt,
+                    created: time(a.created),
+                    discTitles: [],
+                    duration: a.duration,
+                    genres: ['Electronic'],
+                    id: a.id,
+                    lastFmGenres: null,
+                    musicFolder: 0,
+                    name: a.name,
+                    nameLatin: null,
+                    path: a.name,
+                    recordLabels: [],
+                    releaseTypes: a.releaseTypes,
+                    songCount: a.songCount,
+                    version: null,
+                    year: a.year,
+                })),
+            ),
+            artists: columns(
+                range(Math.ceil(state.albums / ALBUMS_PER_ARTIST), (a) => ({
+                    ...artist(a),
+                    nameLatin: null,
+                    roles: ['albumartist', 'artist'],
+                    sortName: null,
+                    sortNameLatin: null,
+                })),
+            ),
+            genres: columns([
+                { albumCount: albums.length, id: 'g-1', name: 'Electronic', songCount: 0 },
+            ]),
+            songs: columns(
+                albums.flatMap(({ song }) =>
+                    song.map((s) => ({
+                        albumGain: null,
+                        albumId: s.albumId,
+                        albumPeak: null,
+                        artists: [s.artistId],
+                        bitRate: 900,
+                        contentType: s.contentType,
+                        contributors: [],
+                        created: time(s.created),
+                        discNumber: 1,
+                        duration: s.duration,
+                        filename: `${s.track}.flac`,
+                        genres: [],
+                        id: s.id,
+                        ownCoverArt: false,
+                        size: s.size,
+                        title: s.title,
+                        titleLatin: null,
+                        track: s.track,
+                        trackGain: null,
+                        trackPeak: null,
+                        year: s.year,
+                    })),
+                ),
+            ),
+            userAlbums: none,
+            userArtists: none,
+            userSongs: none,
+        },
+        version: 1,
+    };
+};
+
 const routes = {
     getAlbum: (q, state) => {
         const n = Number(q.get('id').slice(3));
@@ -169,7 +255,9 @@ const routes = {
     },
     getArtistInfo2: () => ({ artistInfo2: { biography: 'An electronic act.' } }),
     getArtists: () => ({ artists: { index: [{ artist: range(ARTISTS, artist), name: 'A' }] } }),
-    getOpenSubsonicExtensions: () => ({ openSubsonicExtensions: [] }),
+    getOpenSubsonicExtensions: (q, state) => ({
+        openSubsonicExtensions: state.librarySync ? [{ name: 'librarySync', versions: [1] }] : [],
+    }),
     getScanStatus: () => ({ scanStatus: { count: TOTAL, scanning: false } }),
     getStarred2: () => ({
         starred2: { album: range(30, (i) => album(i * 3)), artist: [], song: [] },
@@ -180,6 +268,7 @@ const routes = {
 // `state` can be changed between runs: latency in ms, `failing` image ids, `stalled` image ids,
 // `missing` album ids, `artless` albums (no image at all), `down` for a server that only answers
 // with errors, `albums` in the list and how many of them there are per video (`videoEvery`).
+// `librarySync` turns on that extension, and `sockets` are its open connections.
 // For a small server: `renderMs` to resize a cover the first time it is asked for in that size, on
 // one of its `cores` and even if nobody waits for it anymore, and `lookupMs` to get the notes of an
 // album from elsewhere the first time, one after the other.
@@ -191,12 +280,14 @@ export async function startMockServer() {
         down: false,
         failing: new Set(),
         latency: 0,
+        librarySync: false,
         lookedUp: new Map(),
         lookupMs: 0,
         missing: new Set(),
         rendered: new Map(),
         renderMs: 0,
         requests: [],
+        sockets: new Set(),
         stalled: new Set(),
         video: null,
         videoEvery: 2,
@@ -268,6 +359,11 @@ export async function startMockServer() {
             // An album itself is sent right away
             if (method === 'getAlbumInfo2') await state.lookedUp.get(id);
         }
+        if (method === 'getLibrary' && state.librarySync) {
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Content-Encoding', 'gzip');
+            return res.end(zlib.gzipSync(JSON.stringify(libraryFile(state)), { level: 1 }));
+        }
         if (state.renderMs) await work(20);
         const body = routes[method]?.(url.searchParams, state) ?? {};
         if (method === 'getAlbumList2') res.setHeader('X-Total-Count', state.albums);
@@ -293,6 +389,30 @@ export async function startMockServer() {
             ),
         );
     });
+    const socketServer = new WebSocketServer({ noServer: true });
+    server.on('upgrade', (req, socket, head) => {
+        if (!state.librarySync || state.down) return socket.destroy();
+        return socketServer.handleUpgrade(req, socket, head, (client) => {
+            state.sockets.add(client);
+            client.on('close', () => state.sockets.delete(client));
+            client.on('message', async (data) => {
+                const message = JSON.parse(data);
+                state.requests.push([Date.now(), `socket ${message.type}`, message.item, message]);
+                if (state.latency) {
+                    await new Promise((resolve) => setTimeout(resolve, state.latency));
+                }
+                if (message.type === 'subscribe') {
+                    client.send(
+                        JSON.stringify({ more: false, revision: message.since, type: 'changes' }),
+                    );
+                }
+            });
+        });
+    });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    return { close: () => server.close(), state, url: `http://127.0.0.1:${server.address().port}` };
+    const close = () => {
+        for (const client of state.sockets) client.terminate();
+        server.close();
+    };
+    return { close, state, url: `http://127.0.0.1:${server.address().port}` };
 }

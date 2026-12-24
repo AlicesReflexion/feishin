@@ -1626,6 +1626,11 @@ export const SubsonicController: InternalControllerEndpoint = {
         if (subsonicFeatures[SubsonicExtensions.ALBUM_FILES]) {
             features.albumFiles = [1];
         }
+
+        if (subsonicFeatures[SubsonicExtensions.LIBRARY_SYNC]?.includes(1)) {
+            features.librarySync = [1];
+        }
+
         if (jukebox.status === 'rejected') {
             logger.warn('Jukebox is not supported by this server:', jukebox.reason);
         } else if (jukebox.value.status === 200 && !(jukebox.value.body as any)?.error) {

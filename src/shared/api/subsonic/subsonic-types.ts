@@ -541,6 +541,7 @@ export enum SubsonicExtensions {
     ALBUM_FILES = 'albumFiles',
     FORM_POST = 'formPost',
     INDEX_BASED_QUEUE = 'indexBasedQueue',
+    LIBRARY_SYNC = 'librarySync',
     PLAYBACK_REPORT = 'playbackReport',
     SONG_LYRICS = 'songLyrics',
     TOP_SONGS_BY_ARTIST_ID = 'topSongsByArtistId',

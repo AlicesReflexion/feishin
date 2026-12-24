@@ -3,6 +3,7 @@
 export enum ServerFeature {
     ALBUM_FILES = 'albumFiles',
     JUKEBOX = 'jukebox',
+    LIBRARY_SYNC = 'librarySync',
     LYRICS_MULTIPLE_STRUCTURED = 'lyricsMultipleStructured',
     OS_FORM_POST = 'osFormPost',
     OS_TRANSCODE_DECISION = 'osTranscodeDecision',

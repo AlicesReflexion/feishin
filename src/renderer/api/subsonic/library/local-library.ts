@@ -1,0 +1,116 @@
+import type {
+    LibraryServer,
+    ToPage,
+    ToWorker,
+} from '/@/renderer/api/subsonic/library/library-worker';
+
+import {
+    canAnswer,
+    LibraryAnswer,
+    LibraryParams,
+} from '/@/renderer/api/subsonic/library/library-answers';
+import { refreshQueries } from '/@/renderer/api/subsonic/library/library-queries';
+import { deleteLibrary } from '/@/renderer/api/subsonic/library/library-store';
+import { useAuthStore } from '/@/renderer/store/auth.store';
+import { logger } from '/@/renderer/utils/logger';
+import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
+import { hasFeature } from '/@/shared/api/utils';
+import { ServerListItemWithCredential } from '/@/shared/types/domain-types';
+import { ServerFeature } from '/@/shared/types/features-types';
+
+// Everything about the library happens in a worker, as this page has animations to run
+class LocalLibrary {
+    private readonly asked = new Map<number, (answer: LibraryAnswer | null) => void>();
+    private isBroken = false;
+    private nextId = 0;
+    private readonly worker = new Worker(new URL('./library-worker.ts', import.meta.url), {
+        type: 'module',
+    });
+
+    constructor(
+        readonly server: LibraryServer,
+        private readonly ping: () => Promise<boolean>,
+    ) {
+        this.worker.onmessage = ({ data }: MessageEvent<ToPage>) => this.receive(data);
+        this.worker.onerror = ({ message }) => {
+            logger.error('The copy of the library stopped working', { error: message });
+            this.isBroken = true;
+            this.close();
+        };
+        this.send({ server, type: 'open' });
+    }
+
+    ask(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
+        if (this.isBroken) return Promise.resolve(null);
+        return new Promise((resolve) => {
+            const id = this.nextId++;
+            this.asked.set(id, resolve);
+            this.send({ endpoint, id, params, type: 'ask' });
+        });
+    }
+
+    close() {
+        this.worker.terminate();
+        for (const resolve of this.asked.values()) resolve(null);
+        this.asked.clear();
+    }
+
+    private receive(message: ToPage) {
+        switch (message.type) {
+            case 'answer':
+                if (message.error) {
+                    logger.error('The copy of the library has no answer', { error: message.error });
+                }
+                this.asked.get(message.id)?.(message.answer);
+                this.asked.delete(message.id);
+                break;
+            case 'change':
+                refreshQueries(this.server.id, message.tables, message.isLate);
+                break;
+            case 'ping':
+                void this.ping()
+                    .catch(() => false)
+                    .then((isUp) => this.send({ isUp, type: 'pong' }));
+                break;
+        }
+    }
+
+    private send(message: ToWorker) {
+        this.worker.postMessage(message);
+    }
+}
+
+const libraries = new Map<string, LocalLibrary>();
+
+const close = (serverId: string) => {
+    libraries.get(serverId)?.close();
+    libraries.delete(serverId);
+};
+
+useAuthStore.subscribe(({ serverList }, { serverList: before }) => {
+    if (serverList === before) return;
+    for (const id of Object.keys(before)) {
+        if (!serverList[id]?.credential) close(id);
+        if (!serverList[id]) void deleteLibrary(id).catch(() => undefined);
+    }
+});
+
+// Null if the server has to be asked. `ping` asks it whether it is there.
+export const askLibrary = async (
+    server: ServerListItemWithCredential,
+    endpoint: string,
+    params: LibraryParams,
+    ping: () => Promise<boolean>,
+): Promise<LibraryAnswer | null> => {
+    if (!hasFeature(server, ServerFeature.LIBRARY_SYNC) || !canAnswer(endpoint)) return null;
+
+    const url = getServerUrl(server) ?? '';
+    let library = libraries.get(server.id);
+    if (library?.server.credential !== server.credential || library.server.url !== url) {
+        close(server.id);
+        const { credential, id, username } = server;
+        library = new LocalLibrary({ credential, id, url, username }, ping);
+        libraries.set(id, library);
+    }
+    return library.ask(endpoint, params);
+};

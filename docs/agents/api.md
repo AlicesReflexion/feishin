@@ -33,6 +33,14 @@ import { queryKeys } from '/@/renderer/api/query-keys';
 - Parse/validate with shared types; map with `ssNormalize` in `src/shared/api/...`.
 - Keep domain types stable for features; backend quirks stay in normalize/controller.
 
+## Local copy of the library
+
+If the server has the `librarySync` extension (Gonic fork), `src/renderer/api/subsonic/library/` keeps a copy of its library in a web worker and answers requests from there. `ssApiClient` asks it first, with the same endpoint and parameters, and gets the same Subsonic response or `null`. `null` means the server has to answer.
+
+- Controllers and features don't need to know about it. The normal request has to keep working for other servers.
+- `library-answers.ts` lists the endpoints it answers. When you use a new parameter or response field of one of them, add it there too, or return `null` for it.
+- The worker reports what changed, and `library-queries.ts` refreshes the queries. A new resource in `query-keys.ts` that comes from the library belongs in its list.
+
 ## Upstream OpenAPI (last resort)
 
 Do **not** fetch these for ordinary API work. Prefer in-repo controllers, `src/shared/api/*-types.ts`, normalize, and existing call sites.
