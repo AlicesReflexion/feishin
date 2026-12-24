@@ -216,10 +216,20 @@ test('the server answers what has only arrived in part', () => {
         more: false,
         removed: { songs: ['tr-1'] },
         revision: '2',
-        tables: { songs: songs({ albumId: 'al-30', id: 'tr-30' }) },
+        tables: {
+            songs: songs(
+                { albumId: 'al-30', id: 'tr-30', title: 'Lost' },
+                { artists: ['ar-30'], id: 'tr-31', title: 'Stranger' },
+            ),
+        },
     });
     assert.equal(ask(data, 'getAlbum', { id: 'al-10' }), null);
-    assert.equal(ask(data, 'getSong', { id: 'tr-30' }), null);
+    for (const id of ['tr-30', 'tr-31']) assert.equal(ask(data, 'getSong', { id }), null);
+    for (const query of ['', 'lost', 'stranger']) {
+        assert.equal(ask(data, 'search3', { query }), null);
+    }
+    assert.equal(ask(data, 'getRandomSongs', { size: -1 }), null);
+    assert.notEqual(ask(data, 'search3', { query: 'may' }), null);
     assert.equal(ask(data, 'getSong', { id: 'tr-2' }).body.song.album, 'Älg');
 });
 

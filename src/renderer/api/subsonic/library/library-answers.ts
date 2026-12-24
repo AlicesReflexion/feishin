@@ -46,9 +46,18 @@ const toIso = (time: null | number | undefined) =>
 
 const refId = (ref: ArtistRef) => (typeof ref === 'string' ? ref : ref[0]);
 
+// During a scan, a song can be here before its album and artists. The server has the whole answer.
+class IncompleteError extends Error {}
+
+const getComplete = <T>(rows: Map<string, T>, id: string) => {
+    const row = rows.get(id);
+    if (!row) throw new IncompleteError();
+    return row;
+};
+
 const toArtistRef = (data: LibraryData, ref: ArtistRef) =>
     typeof ref === 'string'
-        ? { id: ref, name: data.tables.artists.get(ref)?.name ?? '' }
+        ? { id: ref, name: getComplete(data.tables.artists, ref).name }
         : { id: ref[0], name: ref[1] };
 
 const toUserFields = (row: undefined | UserRow) => ({
@@ -93,16 +102,16 @@ const toAlbum = (data: LibraryData, row: AlbumRow) => {
 };
 
 const toSong = (data: LibraryData, row: SongRow) => {
-    const album = data.tables.albums.get(row.albumId);
+    const album = getComplete(data.tables.albums, row.albumId);
     const user = data.tables.userSongs.get(row.id);
     const artists = row.artists.map((ref) => toArtistRef(data, ref));
-    const albumArtists = album?.artists.map((ref) => toArtistRef(data, ref)) ?? [];
+    const albumArtists = album.artists.map((ref) => toArtistRef(data, ref));
     const artist = artists[0] ?? albumArtists[0];
     return {
-        album: album?.name,
+        album: album.name,
         albumArtists,
         albumId: row.albumId,
-        animatedCoverArt: toAnimatedCoverArt(album?.animatedCoverArt),
+        animatedCoverArt: toAnimatedCoverArt(album.animatedCoverArt),
         artist: artist?.name,
         artistId: artist?.id,
         artists,
@@ -112,7 +121,7 @@ const toSong = (data: LibraryData, row: SongRow) => {
             artist: toArtistRef(data, ref),
             role,
         })),
-        coverArt: row.ownCoverArt ? row.id : (album?.coverArt ?? undefined),
+        coverArt: row.ownCoverArt ? row.id : (album.coverArt ?? undefined),
         created: toIso(row.created),
         discNumber: row.discNumber ?? undefined,
         duration: row.duration,
@@ -120,7 +129,7 @@ const toSong = (data: LibraryData, row: SongRow) => {
         id: row.id,
         isDir: false,
         parent: row.albumId,
-        path: album ? `${album.path}/${row.filename}` : row.filename,
+        path: `${album.path}/${row.filename}`,
         playCount: Math.ceil(user?.playCount ?? 0),
         replayGain:
             row.trackGain === null && row.albumGain === null
@@ -143,6 +152,73 @@ const toSong = (data: LibraryData, row: SongRow) => {
 // Last.fm's genres first, then those of the files that aren't among them
 const mergeGenres = ({ genres, lastFmGenres }: AlbumRow) =>
     lastFmGenres ? uniqBy([...lastFmGenres, ...genres], (name) => name.toLowerCase()) : genres;
+
+// Albums by them, and those they only appear on
+const albumsByArtist = (data: LibraryData) =>
+    data.view('albumsByArtist', ['albums', 'songs'], () => {
+        const albums = new Map<string, Set<string>>();
+        const add = (ref: ArtistRef, albumId: string) => {
+            const id = refId(ref);
+            if (!albums.has(id)) albums.set(id, new Set());
+            albums.get(id)!.add(albumId);
+        };
+        for (const album of data.tables.albums.values()) {
+            for (const ref of album.artists) add(ref, album.id);
+        }
+        for (const song of data.tables.songs.values()) {
+            for (const ref of song.artists) add(ref, song.albumId);
+            for (const [, ref] of song.contributors) add(ref, song.albumId);
+        }
+        return albums;
+    });
+
+const albumPlays = (data: LibraryData) =>
+    data.view('albumPlays', ['songs', 'userSongs'], () => {
+        const plays = new Map<string, { duration: number; played: null | number }>();
+        for (const { id, playDuration, played } of data.tables.userSongs.values()) {
+            const song = data.tables.songs.get(id);
+            if (!song) continue;
+            const album = plays.get(song.albumId);
+            plays.set(song.albumId, {
+                duration: (album?.duration ?? 0) + playDuration,
+                played: Math.max(album?.played ?? 0, played ?? 0) || null,
+            });
+        }
+        return plays;
+    });
+
+const inFolder = (folder: string) => {
+    const index = Number(folder);
+    return (album: AlbumRow | undefined) => folder === '' || album?.musicFolder === index;
+};
+
+// The folder of a song is that of its album
+const songTables = (folder: string): TableName[] => (folder ? ['albums', 'songs'] : ['songs']);
+
+const allSongs = (data: LibraryData, folder = '') =>
+    data.view(`songs ${folder}`, songTables(folder), () => {
+        const { albums, songs } = data.tables;
+        const isIn = inFolder(folder);
+        return sorted(
+            folder
+                ? songs.values().filter((song) => isIn(albums.get(song.albumId)))
+                : songs.values(),
+        );
+    });
+
+const songsByAlbum = (data: LibraryData) =>
+    data.view('songsByAlbum', ['songs'], () => {
+        const albums = Map.groupBy(data.tables.songs.values(), (song) => song.albumId);
+        for (const songs of albums.values()) {
+            songs.sort(
+                (a, b) =>
+                    (a.discNumber ?? 0) - (b.discNumber ?? 0) ||
+                    (a.track ?? 0) - (b.track ?? 0) ||
+                    byId(a, b),
+            );
+        }
+        return albums;
+    });
 
 // Albums by them, and those they only appear on
 const albumsByArtist = (data: LibraryData) =>
@@ -238,12 +314,14 @@ const albumArtists = (data: LibraryData, folder: string) =>
     });
 
 const allAlbums = (data: LibraryData, folder: string) =>
-    data.view(`albums ${folder}`, ['albums'], () =>
-        // Those without an artist are only in searches
-        sorted(data.tables.albums.values(), (a, b) => compare(a.name, b.name)).filter(
-            (album) => album.artists.length > 0 && inFolder(folder)(album),
-        ),
-    );
+    data.view(`albums ${folder}`, ['albums'], () => {
+        const isIn = inFolder(folder);
+        return sorted(
+            // Those without an artist are only in searches
+            data.tables.albums.values().filter((album) => album.artists.length > 0 && isIn(album)),
+            (a, b) => compare(a.name, b.name),
+        );
+    });
 
 const listAlbums = (data: LibraryData, params: LibraryParams): AlbumRow[] | null => {
     const type = params.type?.[0];
@@ -404,7 +482,12 @@ const searchLibrary = (data: LibraryData, params: LibraryParams) => {
 const getStarred = (data: LibraryData, params: LibraryParams) => {
     const folder = params.musicFolderId?.[0] ?? '';
     const isIn = inFolder(folder);
-    const { albums, artists, songs, userAlbums, userArtists, userSongs } = data.tables;
+    const { albums, songs, userAlbums, userArtists, userSongs } = data.tables;
+    const artists = new Map(
+        albumArtists(data, folder)
+            .filter(({ id }) => userArtists.has(id))
+            .map((artist) => [artist.id, artist]),
+    );
     // Newest star first. What is starred can be gone from the library.
     const starred = <T>(users: Map<string, UserRow>, rows: Map<string, T>) =>
         sorted(
@@ -415,9 +498,7 @@ const getStarred = (data: LibraryData, params: LibraryParams) => {
         album: starred(userAlbums, albums)
             .filter(isIn)
             .map((album) => toAlbum(data, album)),
-        artist: starred(userArtists, artists)
-            .flatMap(({ id }) => albumArtists(data, folder).find((row) => row.id === id) ?? [])
-            .map((artist) => toArtist(data, artist)),
+        artist: starred(userArtists, artists).map((artist) => toArtist(data, artist)),
         song: starred(userSongs, songs)
             .filter((song) => isIn(albums.get(song.albumId)))
             .map((song) => toSong(data, song)),
@@ -430,9 +511,10 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
     {
         getAlbum: (data, { id }) => {
             const album = data.tables.albums.get(id?.[0] ?? '');
-            const songs = songsByAlbum(data).get(album?.id ?? '') ?? [];
-            // During a scan, songs and albums don't arrive together
-            if (!album || album.songCount !== songs.length) return null;
+            if (!album) return null;
+            const songs = songsByAlbum(data).get(album.id) ?? [];
+            // Some are not here yet
+            if (album.songCount !== songs.length) return null;
             const song = songs.map((row) => toSong(data, row));
             return {
                 body: {
@@ -517,9 +599,7 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         },
         getSong: (data, { id }) => {
             const song = data.tables.songs.get(id?.[0] ?? '');
-            return song && data.tables.albums.has(song.albumId)
-                ? { body: { song: toSong(data, song) } }
-                : null;
+            return song ? { body: { song: toSong(data, song) } } : null;
         },
         getSongsByGenre: (data, { count, genre, musicFolderId, offset }) => {
             const name = genre?.[0] ?? '';
@@ -551,5 +631,12 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
 export const canAnswer = (endpoint: string) => Object.hasOwn(answers, endpoint);
 
 // Null if the library doesn't have it. The server knows what to say then.
-export const answer = (data: LibraryData, endpoint: string, params: LibraryParams) =>
-    canAnswer(endpoint) ? answers[endpoint](data, params) : null;
+export const answer = (data: LibraryData, endpoint: string, params: LibraryParams) => {
+    if (!canAnswer(endpoint)) return null;
+    try {
+        return answers[endpoint](data, params);
+    } catch (error) {
+        if (error instanceof IncompleteError) return null;
+        throw error;
+    }
+};
