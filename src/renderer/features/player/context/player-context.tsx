@@ -182,7 +182,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
     const queryClient = useQueryClient();
     const storeActions = usePlayerActions();
     const settingsActions = useSettingsStoreActions();
-    const timeoutIds = useRef<null | Record<string, ReturnType<typeof setTimeout>>>({});
+    // One that was asked for before doesn't replace the queue anymore if it arrives later
+    const latestReplaceId = useRef<null | string>(null);
 
     const [doNotShowAgain, setDoNotShowAgain] = useLocalStorage({
         defaultValue: false,
@@ -269,6 +270,45 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
         });
     }, [doNotShowAgain, setDoNotShowAgain, t]);
 
+    // Offers to cancel a request that takes long. Returns what to call once it is over.
+    const showProgress = useCallback(
+        (fetchId: string, itemType: LibraryItem, serverId: string) => {
+            let isOver = false;
+            let toastId: null | string = null;
+
+            const timeoutId = setTimeout(() => {
+                toastId = toast.info({
+                    autoClose: false,
+                    message: t('player.playbackFetchCancel'),
+                    onClose: () => {
+                        // Hiding it does this too
+                        if (isOver) return;
+                        logger.debug('Cancelled fetch', { itemType, serverId });
+
+                        queryClient.cancelQueries({
+                            exact: false,
+                            queryKey: getRootQueryKey(itemType, serverId),
+                        });
+
+                        queryClient.cancelQueries({
+                            exact: false,
+                            queryKey: queryKeys.player.fetch({ fetchId }),
+                        });
+                    },
+                    title: t('player.playbackFetchInProgress'),
+                });
+            }, 2000);
+
+            return () => {
+                isOver = true;
+                clearTimeout(timeoutId);
+                if (toastId) toast.hide(toastId);
+                toastId = null;
+            };
+        },
+        [queryClient, t],
+    );
+
     const addToQueueByData = useCallback(
         (
             data: Song[],
@@ -277,6 +317,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             contextPlaylistId?: null | string,
             skipConfirmation?: boolean,
         ) => {
+            if (isReplaceQueueType(type)) latestReplaceId.current = null;
+
             const filters = useSettingsStore.getState().playback.filters;
             let filteredData = filterSongsByPlayerFilters(data, filters);
             const resolvedContextId =
@@ -333,30 +375,10 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             type: AddToQueueType,
             options?: AddToQueueOptions,
         ) => {
-            let toastId: null | string = null;
             const fetchId = nanoid();
-
-            timeoutIds.current = {
-                ...timeoutIds.current,
-                [fetchId]: setTimeout(() => {
-                    toastId = toast.info({
-                        autoClose: false,
-                        message: t('player.playbackFetchCancel'),
-                        onClose: () => {
-                            queryClient.cancelQueries({
-                                exact: false,
-                                queryKey: getRootQueryKey(itemType, serverId),
-                            });
-
-                            queryClient.cancelQueries({
-                                exact: false,
-                                queryKey: queryKeys.player.fetch(),
-                            });
-                        },
-                        title: t('player.playbackFetchInProgress'),
-                    });
-                }, 2000),
-            };
+            const isReplace = isReplaceQueueType(type);
+            if (isReplace) latestReplaceId.current = fetchId;
+            const hideProgress = showProgress(fetchId, itemType, serverId);
 
             try {
                 logger.debug('Added to queue by fetch', { ids: id, itemType, serverId, type });
@@ -374,11 +396,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     staleTime: 0,
                 });
 
-                clearTimeout(timeoutIds.current[fetchId] as ReturnType<typeof setTimeout>);
-                delete timeoutIds.current[fetchId];
-                if (toastId) {
-                    toast.hide(toastId);
-                }
+                hideProgress();
+                if (isReplace && latestReplaceId.current !== fetchId) return;
 
                 let sortedSongs: Song[] = [];
 
@@ -435,25 +454,23 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     return;
                 }
 
-                clearTimeout(timeoutIds.current[fetchId] as ReturnType<typeof setTimeout>);
-                delete timeoutIds.current[fetchId];
-                if (toastId) {
-                    toast.hide(toastId);
-                }
-
                 toast.error({
                     message: err.message,
                     title: t('error.genericError') as string,
                 });
+            } finally {
+                hideProgress();
             }
         },
-        [confirmQueueChange, queryClient, storeActions, t],
+        [confirmQueueChange, queryClient, showProgress, storeActions, t],
     );
 
     const addToQueueByListQuery = useCallback(
         async (serverId: string, query: any, itemType: LibraryItem, type: AddToQueueType) => {
-            let toastId: null | string = null;
-            let fetchId: null | string = null;
+            const fetchId = nanoid();
+            const isReplace = isReplaceQueueType(type);
+            if (isReplace) latestReplaceId.current = fetchId;
+            let hideProgress: (() => void) | null = null;
 
             logger.debug('Added to queue by list query', { itemType, query, serverId, type });
 
@@ -508,7 +525,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         serverId,
                     }),
                     gcTime: 0,
-                    queryKey: queryKeys.player.fetch({ itemType, query: fetchQuery, serverId }),
+                    queryKey: queryKeys.player.fetch({ fetchId }),
                     staleTime: 0,
                 })) as number;
                 totalCount = countResult || 0;
@@ -522,31 +539,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 }
 
                 // Start timeout only after confirmation (if needed)
-                fetchId = nanoid();
-
-                timeoutIds.current = {
-                    ...timeoutIds.current,
-                    [fetchId]: setTimeout(() => {
-                        toastId = toast.info({
-                            autoClose: false,
-                            message: t('player.playbackFetchCancel'),
-                            onClose: () => {
-                                logger.debug('Cancelled fetch', { itemType, serverId });
-
-                                queryClient.cancelQueries({
-                                    exact: false,
-                                    queryKey: getRootQueryKey(itemType, serverId),
-                                });
-
-                                queryClient.cancelQueries({
-                                    exact: false,
-                                    queryKey: queryKeys.player.fetch(),
-                                });
-                            },
-                            title: t('player.playbackFetchInProgress'),
-                        });
-                    }, 2000),
-                };
+                hideProgress = showProgress(fetchId, itemType, serverId);
                 let startIndex = 0;
 
                 while (startIndex < totalCount) {
@@ -562,7 +555,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                             serverId,
                         }),
                         gcTime: 0,
-                        queryKey: queryKeys.player.fetch({ itemType, query: pageQuery, serverId }),
+                        queryKey: queryKeys.player.fetch({ fetchId, startIndex }),
                         staleTime: 0,
                     })) as { items: any[] };
 
@@ -583,14 +576,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     startIndex += pageSize;
                 }
 
-                if (fetchId && timeoutIds.current) {
-                    clearTimeout(timeoutIds.current[fetchId] as ReturnType<typeof setTimeout>);
-                    delete timeoutIds.current[fetchId];
-                }
-
-                if (toastId) {
-                    toast.hide(toastId);
-                }
+                hideProgress();
+                if (isReplace && latestReplaceId.current !== fetchId) return;
 
                 // Shuffle album IDs client-side if this was a random sort request
                 let finalResults = allResults;
@@ -608,21 +595,15 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     return;
                 }
 
-                if (fetchId && timeoutIds.current) {
-                    clearTimeout(timeoutIds.current[fetchId] as ReturnType<typeof setTimeout>);
-                    delete timeoutIds.current[fetchId];
-                }
-                if (toastId) {
-                    toast.hide(toastId);
-                }
-
                 toast.error({
                     message: err.message,
                     title: t('error.genericError') as string,
                 });
+            } finally {
+                hideProgress?.();
             }
         },
-        [queryClient, confirmLargeFetch, t, addToQueueByData, addToQueueByFetch],
+        [queryClient, confirmLargeFetch, showProgress, t, addToQueueByData, addToQueueByFetch],
     );
 
     const clearQueue = useCallback(

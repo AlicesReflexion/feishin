@@ -72,7 +72,8 @@ export class LibrarySync {
         (actions) => void this.host.writeActions(actions).catch(() => undefined),
         () => {
             const names: ChangeName[] = ['actions', 'userAlbums', 'userArtists', 'userSongs'];
-            if (this.isFollowing) this.host.onChange(names, true);
+            const isCatchingUp = !this.isFollowing || this.changed.size > 0;
+            if (!isCatchingUp) this.host.onChange(names, true);
             // Together with the rest, once the copy has it
             else for (const name of names) this.changed.add(name);
         },

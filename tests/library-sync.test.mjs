@@ -455,13 +455,26 @@ test('actions wait for the server to come back', async () => {
 
 test('actions that arrive while the copy catches up do not cause a refresh of their own', async () => {
     const actions = [{ id: 'one', item: 'al-1', time: 1, type: 'star' }];
-    const { changes, sockets } = await start({ actions, stored: withAlbums() });
-    await sockets[0].open();
-    await sockets[0].say({ id: 'one', type: 'done' });
-    await sockets[0].say({ more: true, revision: 'r2', tables: genres('Jazz'), type: 'changes' });
-    await sockets[0].say({ more: false, revision: 'r3', type: 'changes' });
-    const names = ['order', 'actions', 'userAlbums', 'userArtists', 'userSongs', 'genres'];
-    assert.deepEqual(changes, [[names, true]]);
+    const done = { id: 'one', type: 'done' };
+    const first = { more: true, revision: 'r2', tables: genres('Jazz'), type: 'changes' };
+    const last = { more: false, revision: 'r3', type: 'changes' };
+    for (const messages of [
+        [done, first, last],
+        [first, done, last],
+    ]) {
+        const { changes, sockets } = await start({ actions, stored: withAlbums() });
+        await sockets[0].open();
+        for (const message of messages) await sockets[0].say(message);
+        assert.equal(changes.length, 1);
+        assert.deepEqual(changes[0][0].toSorted(), [
+            'actions',
+            'genres',
+            'order',
+            'userAlbums',
+            'userArtists',
+            'userSongs',
+        ]);
+    }
 });
 
 test('what the server does not know yet is not stored as if it did', async () => {
