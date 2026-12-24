@@ -30,9 +30,7 @@ export const useSidebarPlaylistFolderMove = () => {
                     body: {
                         comment: playlist.description || '',
                         name: newName,
-                        ownerId: playlist.ownerId || '',
                         ...(playlist.public !== null ? { public: playlist.public } : {}),
-                        sync: playlist.sync ?? undefined,
                     },
                     query: { id: playlist.id },
                 });

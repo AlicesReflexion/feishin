@@ -12,7 +12,6 @@ import {
 } from 'react';
 
 import styles from './image.module.css';
-import { useNativeImage } from './use-native-image';
 
 import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
@@ -118,40 +117,17 @@ export function BaseImage({
         (!enableViewport || isInSessionCache || viewport.inViewport || hasLoadedInInstance),
     );
 
-    // Only requests that need custom headers go through fetch() + blob URL.
-    // Everything else binds the URL directly, so Blink's HTTP and decoded image caches serve
-    // repeat views (e.g. scrolling back in a virtualized list) without a blob or a skeleton.
-    const needsNativeFetch = Boolean(
-        effectiveImageRequest &&
-        (effectiveImageRequest.credentials ||
-            Object.keys(effectiveImageRequest.headers ?? {}).length > 0),
-    );
-
-    const nativeImage = useNativeImage({
-        enabled: shouldLoadImage && needsNativeFetch,
-        fetchPriority,
-        onFetchError: src
-            ? () => {
-                  (onError as ((event: undefined) => void) | undefined)?.(undefined);
-              }
-            : undefined,
-        request: needsNativeFetch ? effectiveImageRequest : undefined,
-    });
-
     // Tracked by URL, not cacheKey: the cacheKey omits credentials, so a rotated credential
     // (new URL, same key) must retry instead of staying in the failed state
     const [directErrorUrl, setDirectErrorUrl] = useState<null | string>(null);
     const isDirectError = directErrorUrl !== null && directErrorUrl === effectiveImageRequest?.url;
 
-    const displaySrc = needsNativeFetch
-        ? nativeImage.displaySrc
-        : shouldLoadImage && !isDirectError
-          ? effectiveImageRequest?.url
-          : undefined;
-    const isError = needsNativeFetch ? nativeImage.isError : isDirectError;
+    // Bound directly, so Blink's HTTP and decoded image caches serve repeat views (e.g. scrolling
+    // back in a virtualized list) without a skeleton
+    const displaySrc = shouldLoadImage && !isDirectError ? effectiveImageRequest?.url : undefined;
 
     const handleLoad: ImgHTMLAttributes<HTMLImageElement>['onLoad'] = (event) => {
-        if (!needsNativeFetch && effectiveImageRequest?.cacheKey) {
+        if (effectiveImageRequest?.cacheKey) {
             rememberLoadedImage(effectiveImageRequest.cacheKey);
             setHasLoadedInInstance(true);
             setDirectErrorUrl(null);
@@ -160,20 +136,11 @@ export function BaseImage({
     };
 
     const handleError: ImgHTMLAttributes<HTMLImageElement>['onError'] = (event) => {
-        if (!needsNativeFetch && effectiveImageRequest?.url) {
+        if (effectiveImageRequest?.url) {
             setDirectErrorUrl(effectiveImageRequest.url);
         }
         onError?.(event);
     };
-
-    useEffect(() => {
-        if (!nativeImage.isLoaded || !effectiveImageRequest?.cacheKey) {
-            return;
-        }
-
-        rememberLoadedImage(effectiveImageRequest.cacheKey);
-        setHasLoadedInInstance(true);
-    }, [effectiveImageRequest?.cacheKey, nativeImage.isLoaded]);
 
     return (
         <ImageContainer
@@ -197,7 +164,7 @@ export function BaseImage({
                 />
             ) : !src ? (
                 <ImageUnloader className={className} icon={unloaderIcon} />
-            ) : isError ? (
+            ) : isDirectError ? (
                 includeUnloader ? (
                     <ImageUnloader className={className} icon={unloaderIcon} />
                 ) : null

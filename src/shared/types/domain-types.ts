@@ -53,12 +53,6 @@ export enum SortOrder {
     DESC = 'DESC',
 }
 
-export enum TagListSort {
-    ALBUM_COUNT = 'albumCount',
-    NAME = 'name',
-    SONG_COUNT = 'songCount',
-}
-
 export type Album = {
     _itemType: LibraryItem.ALBUM;
     _serverId: string;
@@ -134,7 +128,6 @@ export type AlbumArtist = {
     sortName?: string;
     starredAt: null | string;
     thumbHash: null | string;
-    uploadedImage?: string;
     userFavorite: boolean;
     userRating: null | number;
 };
@@ -271,9 +264,7 @@ export type Playlist = {
     public: boolean | null;
     size: null | number;
     songCount: null | number;
-    sync?: boolean | null;
     thumbHash: null | string;
-    uploadedImage?: string;
 };
 
 export interface QueueData {
@@ -392,16 +383,6 @@ export type Song = {
     year: null | number;
 };
 
-export type User = {
-    createdAt: null | string;
-    email: null | string;
-    id: string;
-    isAdmin: boolean | null;
-    lastLoginAt: null | string;
-    name: string;
-    updatedAt: null | string;
-};
-
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type ApiContext = {};
 
@@ -502,10 +483,6 @@ export enum SongListSort {
     RELEASE_YEAR = 'releaseYear',
     SORT_NAME = 'sortName',
     YEAR = 'year',
-}
-
-export enum UserListSort {
-    NAME = 'name',
 }
 
 export type AddToPlaylistArgs = BaseEndpointArgs & {
@@ -633,37 +610,15 @@ export type CreatePlaylistArgs = BaseEndpointArgs & { body: CreatePlaylistBody }
 export type CreatePlaylistBody = {
     comment?: string;
     name: string;
-    ownerId?: string;
     public?: boolean;
-    sync?: boolean;
 };
 
 // Create Playlist
 export type CreatePlaylistResponse = undefined | { id: string };
 
-export type DeleteArtistImageArgs = BaseEndpointArgs & {
-    query: DeleteArtistImageQuery;
-};
-
-export type DeleteArtistImageQuery = {
-    id: string;
-};
-
-export type DeleteArtistImageResponse = boolean;
-
 export type DeleteInternetRadioStationArgs = BaseEndpointArgs & {
     query: DeleteInternetRadioStationQuery;
 };
-
-export type DeleteInternetRadioStationImageArgs = BaseEndpointArgs & {
-    query: DeleteInternetRadioStationImageQuery;
-};
-
-export type DeleteInternetRadioStationImageQuery = {
-    id: string;
-};
-
-export type DeleteInternetRadioStationImageResponse = boolean;
 
 export type DeleteInternetRadioStationQuery = {
     id: string;
@@ -674,16 +629,6 @@ export type DeleteInternetRadioStationResponse = null | undefined;
 export type DeletePlaylistArgs = BaseEndpointArgs & {
     query: DeletePlaylistQuery;
 };
-
-export type DeletePlaylistImageArgs = BaseEndpointArgs & {
-    query: DeletePlaylistImageQuery;
-};
-
-export type DeletePlaylistImageQuery = {
-    id: string;
-};
-
-export type DeletePlaylistImageResponse = boolean;
 
 export type DeletePlaylistQuery = { id: string };
 
@@ -751,7 +696,6 @@ export type InternetRadioStation = {
     name: string;
     streamUrl: string;
     thumbHash?: null | string;
-    uploadedImage?: null | string;
 };
 
 export type ListCountQuery<TQuery> = Omit<TQuery, 'startIndex'>;
@@ -763,10 +707,6 @@ export type LyricAgent = {
 };
 
 export type LyricOverride = Omit<InternetProviderLyricResponse, 'lyrics'>;
-
-export type LyricsArgs = BaseEndpointArgs & {
-    query: LyricsQuery;
-};
 
 export type LyricsKind = 'main' | 'pronunciation' | 'translation';
 
@@ -946,19 +886,6 @@ export type SearchSongsQuery = {
 
 export type SetRatingArgs = BaseEndpointArgs & { query: RatingQuery };
 
-export type ShareItemArgs = BaseEndpointArgs & { body: ShareItemBody };
-
-export type ShareItemBody = {
-    description: string;
-    downloadable: boolean;
-    expires?: number;
-    resourceIds: string;
-    resourceType: string;
-};
-
-// Sharing
-export type ShareItemResponse = undefined | { id: string };
-
 export type SongDetailArgs = BaseEndpointArgs & { query: SongDetailQuery };
 
 export type SongDetailQuery = { id: string };
@@ -1061,9 +988,7 @@ export type UpdatePlaylistArgs = BaseEndpointArgs & {
 export type UpdatePlaylistBody = {
     comment?: string;
     name: string;
-    ownerId?: string;
     public?: boolean;
-    sync?: boolean;
 };
 
 export type UpdatePlaylistQuery = {
@@ -1072,63 +997,6 @@ export type UpdatePlaylistQuery = {
 
 // Update Playlist
 export type UpdatePlaylistResponse = null | undefined;
-
-export type UploadArtistImageArgs = BaseEndpointArgs & {
-    body: UploadArtistImageBody;
-    query: UploadArtistImageQuery;
-};
-
-export type UploadArtistImageBody = {
-    image: Uint8Array;
-};
-
-export type UploadArtistImageQuery = {
-    id: string;
-};
-
-export type UploadArtistImageResponse = boolean;
-
-export type UploadInternetRadioStationImageArgs = BaseEndpointArgs & {
-    body: UploadInternetRadioStationImageBody;
-    query: UploadInternetRadioStationImageQuery;
-};
-
-export type UploadInternetRadioStationImageBody = {
-    image: Uint8Array;
-};
-
-export type UploadInternetRadioStationImageQuery = {
-    id: string;
-};
-
-export type UploadInternetRadioStationImageResponse = boolean;
-
-export type UploadPlaylistImageArgs = BaseEndpointArgs & {
-    body: UploadPlaylistImageBody;
-    query: UploadPlaylistImageQuery;
-};
-
-export type UploadPlaylistImageBody = {
-    image: Uint8Array;
-};
-
-export type UploadPlaylistImageQuery = {
-    id: string;
-};
-
-export type UploadPlaylistImageResponse = boolean;
-
-export type UserListArgs = BaseEndpointArgs & { query: UserListQuery };
-
-export interface UserListQuery extends BaseQuery<UserListSort> {
-    limit?: number;
-    searchTerm?: string;
-    startIndex: number;
-}
-
-// User list
-// Playlist List
-export type UserListResponse = BasePaginatedResponse<User[]>;
 
 export const instanceOfCancellationError = (error: any) => {
     return 'revert' in error;
@@ -1191,16 +1059,11 @@ export type ControllerEndpoint = {
         args: CreateInternetRadioStationArgs,
     ) => Promise<CreateInternetRadioStationResponse>;
     createPlaylist: (args: CreatePlaylistArgs) => Promise<CreatePlaylistResponse>;
-    deleteArtistImage?: (args: DeleteArtistImageArgs) => Promise<DeleteArtistImageResponse>;
     deleteFavorite: (args: FavoriteArgs) => Promise<FavoriteResponse>;
     deleteInternetRadioStation: (
         args: DeleteInternetRadioStationArgs,
     ) => Promise<DeleteInternetRadioStationResponse>;
-    deleteInternetRadioStationImage?: (
-        args: DeleteInternetRadioStationImageArgs,
-    ) => Promise<DeleteInternetRadioStationImageResponse>;
     deletePlaylist: (args: DeletePlaylistArgs) => Promise<DeletePlaylistResponse>;
-    deletePlaylistImage?: (args: DeletePlaylistImageArgs) => Promise<DeletePlaylistImageResponse>;
     getAlbumArtistDetail: (args: AlbumArtistDetailArgs) => Promise<AlbumArtistDetailResponse>;
     getAlbumArtistInfo?: (args: AlbumArtistInfoArgs) => Promise<AlbumArtistInfoResponse | null>;
     getAlbumArtistList: (args: AlbumArtistListArgs) => Promise<AlbumArtistListResponse>;
@@ -1224,7 +1087,6 @@ export type ControllerEndpoint = {
     getInternetRadioStations: (
         args: GetInternetRadioStationsArgs,
     ) => Promise<GetInternetRadioStationsResponse>;
-    getLyrics?: (args: LyricsArgs) => Promise<LyricsResponse>;
     getMusicFolderList: (args: MusicFolderListArgs) => Promise<MusicFolderListResponse>;
     getPlaylistDetail: (args: PlaylistDetailArgs) => Promise<PlaylistDetailResponse>;
     getPlaylistList: (args: PlaylistListArgs) => Promise<PlaylistListResponse>;
@@ -1242,12 +1104,9 @@ export type ControllerEndpoint = {
     getSongListCount: (args: SongListCountArgs) => Promise<number>;
     getStreamUrl: (args: StreamArgs) => Promise<string>;
     getStructuredLyrics?: (args: StructuredLyricsArgs) => Promise<StructuredLyric[]>;
-    getTagList?: (args: TagListArgs) => Promise<TagListResponse>;
     getTopSongs: (args: TopSongListArgs) => Promise<TopSongListResponse>;
     getUserInfo: (args: UserInfoArgs) => Promise<UserInfoResponse>;
-    getUserList?: (args: UserListArgs) => Promise<UserListResponse>;
     jukeboxControl?: (args: JukeboxControlArgs) => Promise<JukeboxControlResponse>;
-    movePlaylistItem?: (args: MoveItemArgs) => Promise<void>;
     refreshItems: (args: RefreshItemsArgs) => Promise<RefreshItemsResponse>;
     removeFromPlaylist: (args: RemoveFromPlaylistArgs) => Promise<RemoveFromPlaylistResponse>;
     replacePlaylist: (args: ReplacePlaylistArgs) => Promise<ReplacePlaylistResponse>;
@@ -1256,17 +1115,11 @@ export type ControllerEndpoint = {
     search: (args: SearchArgs) => Promise<SearchResponse>;
     setPlaylistSongs: (args: SetPlaylistSongsArgs) => Promise<SetPlaylistSongsResponse>;
     setRating?: (args: SetRatingArgs) => Promise<RatingResponse>;
-    shareItem?: (args: ShareItemArgs) => Promise<ShareItemResponse>;
     startLibraryScan: (args: StartLibraryScanArgs) => Promise<StartLibraryScanResponse>;
     updateInternetRadioStation: (
         args: UpdateInternetRadioStationArgs,
     ) => Promise<UpdateInternetRadioStationResponse>;
     updatePlaylist: (args: UpdatePlaylistArgs) => Promise<UpdatePlaylistResponse>;
-    uploadArtistImage?: (args: UploadArtistImageArgs) => Promise<UploadArtistImageResponse>;
-    uploadInternetRadioStationImage?: (
-        args: UploadInternetRadioStationImageArgs,
-    ) => Promise<UploadInternetRadioStationImageResponse>;
-    uploadPlaylistImage?: (args: UploadPlaylistImageArgs) => Promise<UploadPlaylistImageResponse>;
 };
 
 export type DownloadArgs = BaseEndpointArgs & {
@@ -1313,8 +1166,6 @@ export type ImageQuery = {
 
 export type ImageRequest = {
     cacheKey: string;
-    credentials?: RequestCredentials;
-    headers?: Record<string, string>;
     url: string;
 };
 
@@ -1330,22 +1181,13 @@ export type InternalControllerEndpoint = {
     createPlaylist: (
         args: ReplaceApiClientProps<CreatePlaylistArgs>,
     ) => Promise<CreatePlaylistResponse>;
-    deleteArtistImage?: (
-        args: ReplaceApiClientProps<DeleteArtistImageArgs>,
-    ) => Promise<DeleteArtistImageResponse>;
     deleteFavorite: (args: ReplaceApiClientProps<FavoriteArgs>) => Promise<FavoriteResponse>;
     deleteInternetRadioStation: (
         args: ReplaceApiClientProps<DeleteInternetRadioStationArgs>,
     ) => Promise<DeleteInternetRadioStationResponse>;
-    deleteInternetRadioStationImage?: (
-        args: ReplaceApiClientProps<DeleteInternetRadioStationImageArgs>,
-    ) => Promise<DeleteInternetRadioStationImageResponse>;
     deletePlaylist: (
         args: ReplaceApiClientProps<DeletePlaylistArgs>,
     ) => Promise<DeletePlaylistResponse>;
-    deletePlaylistImage?: (
-        args: ReplaceApiClientProps<DeletePlaylistImageArgs>,
-    ) => Promise<DeletePlaylistImageResponse>;
     getAlbumArtistDetail: (
         args: ReplaceApiClientProps<AlbumArtistDetailArgs>,
     ) => Promise<AlbumArtistDetailResponse>;
@@ -1380,7 +1222,6 @@ export type InternalControllerEndpoint = {
     getInternetRadioStations: (
         args: ReplaceApiClientProps<GetInternetRadioStationsArgs>,
     ) => Promise<GetInternetRadioStationsResponse>;
-    getLyrics?: (args: ReplaceApiClientProps<LyricsArgs>) => Promise<LyricsResponse>;
     getMusicFolderList: (
         args: ReplaceApiClientProps<MusicFolderListArgs>,
     ) => Promise<MusicFolderListResponse>;
@@ -1416,14 +1257,11 @@ export type InternalControllerEndpoint = {
     getStructuredLyrics?: (
         args: ReplaceApiClientProps<StructuredLyricsArgs>,
     ) => Promise<StructuredLyric[]>;
-    getTagList?: (args: ReplaceApiClientProps<TagListArgs>) => Promise<TagListResponse>;
     getTopSongs: (args: ReplaceApiClientProps<TopSongListArgs>) => Promise<TopSongListResponse>;
     getUserInfo: (args: ReplaceApiClientProps<UserInfoArgs>) => Promise<UserInfoResponse>;
-    getUserList?: (args: ReplaceApiClientProps<UserListArgs>) => Promise<UserListResponse>;
     jukeboxControl?: (
         args: ReplaceApiClientProps<JukeboxControlArgs>,
     ) => Promise<JukeboxControlResponse>;
-    movePlaylistItem?: (args: ReplaceApiClientProps<MoveItemArgs>) => Promise<void>;
     refreshItems: (args: ReplaceApiClientProps<RefreshItemsArgs>) => Promise<RefreshItemsResponse>;
     removeFromPlaylist: (
         args: ReplaceApiClientProps<RemoveFromPlaylistArgs>,
@@ -1438,7 +1276,6 @@ export type InternalControllerEndpoint = {
         args: ReplaceApiClientProps<SetPlaylistSongsArgs>,
     ) => Promise<SetPlaylistSongsResponse>;
     setRating?: (args: ReplaceApiClientProps<SetRatingArgs>) => Promise<RatingResponse>;
-    shareItem?: (args: ReplaceApiClientProps<ShareItemArgs>) => Promise<ShareItemResponse>;
     startLibraryScan: (
         args: ReplaceApiClientProps<StartLibraryScanArgs>,
     ) => Promise<StartLibraryScanResponse>;
@@ -1448,15 +1285,6 @@ export type InternalControllerEndpoint = {
     updatePlaylist: (
         args: ReplaceApiClientProps<UpdatePlaylistArgs>,
     ) => Promise<UpdatePlaylistResponse>;
-    uploadArtistImage?: (
-        args: ReplaceApiClientProps<UploadArtistImageArgs>,
-    ) => Promise<UploadArtistImageResponse>;
-    uploadInternetRadioStationImage?: (
-        args: ReplaceApiClientProps<UploadInternetRadioStationImageArgs>,
-    ) => Promise<UploadInternetRadioStationImageResponse>;
-    uploadPlaylistImage?: (
-        args: ReplaceApiClientProps<UploadPlaylistImageArgs>,
-    ) => Promise<UploadPlaylistImageResponse>;
 };
 
 export type JukeboxControlAction =
@@ -1521,17 +1349,6 @@ export type LyricSearchQuery = {
 };
 
 export type LyricsOverride = Omit<FullLyricsMetadata, 'lyrics'> & { id: string };
-
-export type MoveItemArgs = BaseEndpointArgs & {
-    query: MoveItemQuery;
-};
-
-export type MoveItemQuery = {
-    endingIndex: number;
-    playlistId: string;
-    startingIndex: number;
-    trackId: string;
-};
 
 export type ReplaceApiClientProps<T> = BaseEndpointArgsWithServer & Omit<T, 'apiClientProps'>;
 
@@ -1604,29 +1421,6 @@ export type StructuredSyncedLyric = Omit<FullLyricsMetadata, 'lyrics'> & {
 export type StructuredUnsyncedLyric = Omit<FullLyricsMetadata, 'lyrics'> & {
     lyrics: string;
     synced: false;
-};
-
-export type Tag = {
-    name: string;
-    options: { id: string; name: string }[];
-};
-
-export type TagListArgs = BaseEndpointArgs & {
-    query: TagListQuery;
-};
-
-export type TagListQuery = {
-    folder?: string;
-    tagName?: string;
-    type: LibraryItem.ALBUM | LibraryItem.SONG;
-};
-
-export type TagListResponse = {
-    excluded: {
-        album: string[];
-        song: string[];
-    };
-    tags?: Tag[];
 };
 
 export type TranscodeDecisionArgs = BaseEndpointArgs & {

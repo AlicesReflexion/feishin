@@ -35,8 +35,6 @@ export function useNativeImage({
 
         return JSON.stringify({
             cacheKey: request.cacheKey,
-            credentials: request.credentials,
-            headers: request.headers,
             url: request.url,
         });
     }, [request]);
@@ -96,8 +94,6 @@ export function useNativeImage({
         void (async () => {
             try {
                 const init = {
-                    credentials: request.credentials,
-                    headers: request.headers,
                     signal: abortController.signal,
                 } as RequestInit & { priority?: FetchPriority };
 

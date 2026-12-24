@@ -20,7 +20,6 @@ import type {
     SongDetailQuery,
     SongListQuery,
     TopSongListQuery,
-    UserListQuery,
 } from '/@/shared/types/domain-types';
 
 import { QueryFunctionContext } from '@tanstack/react-query';
@@ -430,15 +429,5 @@ export const queryKeys: Record<
             if (query) return [serverId, 'song', 'similar', query] as const;
             return [serverId, 'song', 'similar'] as const;
         },
-    },
-    tags: {
-        list: (serverId: string, type: string) => [serverId, 'tags', type] as const,
-    },
-    users: {
-        list: (serverId: string, query?: UserListQuery) => {
-            if (query) return [serverId, 'users', 'list', query] as const;
-            return [serverId, 'users', 'list'] as const;
-        },
-        root: (serverId: string) => [serverId, 'users'] as const,
     },
 };

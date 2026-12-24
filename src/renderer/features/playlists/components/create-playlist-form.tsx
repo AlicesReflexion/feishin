@@ -5,17 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { useAddToPlaylist } from '/@/renderer/features/playlists/mutations/add-to-playlist-mutation';
 import { useCreatePlaylist } from '/@/renderer/features/playlists/mutations/create-playlist-mutation';
 import { useCurrentServer } from '/@/renderer/store';
-import { hasFeature } from '/@/shared/api/utils';
 import { Group } from '/@/shared/components/group/group';
 import { closeAllModals, openModal } from '/@/shared/components/modal/modal';
 import { ModalButton } from '/@/shared/components/modal/model-shared';
 import { Stack } from '/@/shared/components/stack/stack';
-import { Switch } from '/@/shared/components/switch/switch';
 import { TextInput } from '/@/shared/components/text-input/text-input';
 import { toast } from '/@/shared/components/toast/toast';
 import { useForm } from '/@/shared/hooks/use-form';
 import { CreatePlaylistBody, Song } from '/@/shared/types/domain-types';
-import { ServerFeature } from '/@/shared/types/features-types';
 
 interface CreatePlaylistFormProps {
     onCancel: () => void;
@@ -32,9 +29,7 @@ export const CreatePlaylistForm = ({ onCancel, songs }: CreatePlaylistFormProps)
 
     const form = useForm<CreatePlaylistBody>({
         initialValues: {
-            comment: '',
             name: '',
-            public: false,
         },
     });
     const handleSubmit = form.onSubmit((values) => {
@@ -89,7 +84,6 @@ export const CreatePlaylistForm = ({ onCancel, songs }: CreatePlaylistFormProps)
         );
     };
 
-    const isPublicDisplayed = hasFeature(server, ServerFeature.PUBLIC_PLAYLIST);
     const isSubmitDisabled = !form.values.name || createPlaylistMutation.isPending;
 
     return (
@@ -103,16 +97,6 @@ export const CreatePlaylistForm = ({ onCancel, songs }: CreatePlaylistFormProps)
                     required
                     {...form.getInputProps('name')}
                 />
-                {isPublicDisplayed && (
-                    <Switch
-                        label={t('form.createPlaylist.input', {
-                            context: 'public',
-                        })}
-                        {...form.getInputProps('public', {
-                            type: 'checkbox',
-                        })}
-                    />
-                )}
                 <Group justify="flex-end">
                     <ModalButton onClick={onCancel} px="2xl" uppercase variant="subtle">
                         {t('common.cancel')}

@@ -82,16 +82,6 @@ export enum HomeFeatureStyle {
     MULTIPLE = 'multiple',
     SINGLE = 'single',
 }
-export enum ShareExpirationUnit {
-    DAY = 'day',
-    HOUR = 'hour',
-    MINUTE = 'minute',
-    MONTH = 'month',
-    SECOND = 'second',
-    WEEK = 'week',
-    YEAR = 'year',
-}
-
 export type ItemGridListRowConfig = z.infer<typeof ItemGridListRowConfigSchema>;
 
 export type ItemTableListColumnConfig = z.infer<typeof ItemTableListColumnConfigSchema>;
@@ -621,11 +611,6 @@ const initialState: SettingsState = {
         qobuz: true,
         rateYourMusic: true,
         resume: true,
-        shareExpiration: {
-            amount: 1,
-            unit: ShareExpirationUnit.YEAR,
-            useServerDefault: false,
-        },
         showFavorites: true,
         showLyricsInSidebar: true,
         showQueueInSidebar: true,
@@ -2038,9 +2023,11 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                 if (version < 41) {
                     // Only Navidrome and Jellyfin used these.
                     const legacy = state as unknown as Record<string, unknown> & {
+                        general?: Record<string, unknown>;
                         playback?: { transcode?: Record<string, unknown> };
                     };
                     delete legacy.queryBuilder;
+                    delete legacy.general?.shareExpiration;
                     delete legacy.playback?.transcode?.maxSampleRate;
                 }
 

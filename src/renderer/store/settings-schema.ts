@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { AppRoute } from '/@/renderer/router/routes';
-import { HomeFeatureStyle, ShareExpirationUnit } from '/@/renderer/store/settings.store';
+import { HomeFeatureStyle } from '/@/renderer/store/settings.store';
 import { FontValueSchema } from '/@/renderer/types/fonts';
 import { sanitizeCss } from '/@/renderer/utils/sanitize';
 import { LibraryItem, LyricSource } from '/@/shared/types/domain-types';
@@ -288,12 +288,6 @@ const PlayerbarSliderSchema = z.object({
     type: PlayerbarSliderTypeSchema,
 });
 
-const ShareExpirationSchema = z.object({
-    amount: z.number().int().min(1),
-    unit: z.nativeEnum(ShareExpirationUnit),
-    useServerDefault: z.boolean(),
-});
-
 const AutoSaveSchema = z.object({
     count: z.number().min(0),
     enabled: z.boolean(),
@@ -363,7 +357,6 @@ export const GeneralSettingsSchema = z.object({
     qobuz: z.boolean(),
     rateYourMusic: z.boolean(),
     resume: z.boolean(),
-    shareExpiration: ShareExpirationSchema,
     showFavorites: z.boolean(),
     showLyricsInSidebar: z.boolean(),
     showQueueInSidebar: z.boolean(),

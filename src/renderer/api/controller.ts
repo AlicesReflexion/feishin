@@ -255,18 +255,6 @@ export const controller = {
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
-    deleteArtistImage(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: deleteArtistImage`);
-        }
-
-        return apiController(
-            'deleteArtistImage',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
     deleteFavorite(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
@@ -291,18 +279,6 @@ export const controller = {
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
-    deleteInternetRadioStationImage(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: deleteInternetRadioStationImage`);
-        }
-
-        return apiController(
-            'deleteInternetRadioStationImage',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
     deletePlaylist(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
@@ -312,18 +288,6 @@ export const controller = {
 
         return apiController(
             'deletePlaylist',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
-    deletePlaylistImage(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: deletePlaylistImage`);
-        }
-
-        return apiController(
-            'deletePlaylistImage',
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
@@ -645,18 +609,6 @@ export const controller = {
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
-    getLyrics(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: getLyrics`);
-        }
-
-        return apiController(
-            'getLyrics',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
     getMusicFolderList(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
@@ -885,18 +837,6 @@ export const controller = {
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
-    getTagList(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: getTags`);
-        }
-
-        return apiController(
-            'getTagList',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
     getTopSongs(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
@@ -921,18 +861,6 @@ export const controller = {
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
-    getUserList(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: getUserList`);
-        }
-
-        return apiController(
-            'getUserList',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
     jukeboxControl(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
@@ -944,18 +872,6 @@ export const controller = {
         return fn
             ? fn(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }))
             : Promise.resolve(null);
-    },
-    movePlaylistItem(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: movePlaylistItem`);
-        }
-
-        return apiController(
-            'movePlaylistItem',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
     refreshItems(args) {
         const server = getServerById(args.apiClientProps.serverId);
@@ -1059,18 +975,6 @@ export const controller = {
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
-    shareItem(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: shareItem`);
-        }
-
-        return apiController(
-            'shareItem',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
     startLibraryScan(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
@@ -1104,42 +1008,6 @@ export const controller = {
 
         return apiController(
             'updatePlaylist',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
-    uploadArtistImage(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: uploadArtistImage`);
-        }
-
-        return apiController(
-            'uploadArtistImage',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
-    uploadInternetRadioStationImage(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: uploadInternetRadioStationImage`);
-        }
-
-        return apiController(
-            'uploadInternetRadioStationImage',
-            server.type,
-        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
-    },
-    uploadPlaylistImage(args) {
-        const server = getServerById(args.apiClientProps.serverId);
-
-        if (!server) {
-            throw new Error(`${i18n.t('error.apiRouteError')}: uploadPlaylistImage`);
-        }
-
-        return apiController(
-            'uploadPlaylistImage',
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },

@@ -86,18 +86,6 @@ const UpdatePlaylistContextModal = (props: any) => (
     </Suspense>
 );
 
-const LazyShareItemContextModal = lazy(() =>
-    import('/@/renderer/features/sharing/components/share-item-context-modal').then((module) => ({
-        default: module.ShareItemContextModal,
-    })),
-);
-
-const ShareItemContextModal = (props: any) => (
-    <Suspense fallback={<Spinner container />}>
-        <LazyShareItemContextModal {...props} />
-    </Suspense>
-);
-
 const LazyFullScreenPlayerSettingsContextModal = lazy(() =>
     import('/@/renderer/features/player/components/full-screen-player-settings-modal').then(
         (module) => ({
@@ -144,7 +132,6 @@ const appRouterModals = {
     lyricsSettings: LyricsSettingsContextModal,
     saveAndReplace: SaveAndReplaceContextModal,
     settings: SettingsContextModal,
-    shareItem: ShareItemContextModal,
     shuffleAll: ShuffleAllContextModal,
     updatePlaylist: UpdatePlaylistContextModal,
 };

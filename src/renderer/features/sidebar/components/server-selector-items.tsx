@@ -12,12 +12,10 @@ import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { startScanWatch, useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStoreActions, useCurrentServer, useServerList } from '/@/renderer/store';
-import { hasFeature } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
 import { ServerListItem, ServerListItemWithCredential } from '/@/shared/types/domain-types';
-import { ServerFeature } from '/@/shared/types/features-types';
 
 export const ServerSelectorItems = () => {
     const { t } = useTranslation();
@@ -47,36 +45,14 @@ export const ServerSelectorItems = () => {
         });
     };
 
-    const supportsMultiSelect = hasFeature(currentServer, ServerFeature.MUSIC_FOLDER_MULTISELECT);
-
     const queryClient = useQueryClient();
 
+    const selectedMusicFolderId = Array.isArray(currentServer?.musicFolderId)
+        ? currentServer.musicFolderId[0]
+        : currentServer?.musicFolderId;
+
     const handleToggleMusicFolder = (musicFolderId: string) => {
-        if (supportsMultiSelect) {
-            const currentIds = currentServer.musicFolderId || [];
-            const isSelected = currentIds.includes(musicFolderId);
-
-            if (isSelected) {
-                // Remove from selection
-                const newIds = currentIds.filter((id) => id !== musicFolderId);
-                setMusicFolderId(newIds.length > 0 ? newIds : undefined);
-            } else {
-                // Add to selection
-                setMusicFolderId([...currentIds, musicFolderId]);
-            }
-        } else {
-            const currentId = Array.isArray(currentServer.musicFolderId)
-                ? currentServer.musicFolderId[0]
-                : currentServer.musicFolderId;
-            const isSelected = currentId === musicFolderId;
-
-            if (isSelected) {
-                setMusicFolderId(undefined);
-            } else {
-                setMusicFolderId([musicFolderId]);
-            }
-        }
-
+        setMusicFolderId(musicFolderId === selectedMusicFolderId ? undefined : [musicFolderId]);
         queryClient.removeQueries();
     };
 
@@ -195,11 +171,7 @@ export const ServerSelectorItems = () => {
                         {t('common.none')}
                     </DropdownMenu.Item>
                     {musicFolders.items.map((folder) => {
-                        const isSelected = supportsMultiSelect
-                            ? currentServer.musicFolderId?.includes(folder.id) || false
-                            : (Array.isArray(currentServer.musicFolderId)
-                                  ? currentServer.musicFolderId[0]
-                                  : currentServer.musicFolderId) === folder.id;
+                        const isSelected = folder.id === selectedMusicFolderId;
                         return (
                             <DropdownMenu.Item
                                 isSelected={isSelected}

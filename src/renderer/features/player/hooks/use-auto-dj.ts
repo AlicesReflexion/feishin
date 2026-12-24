@@ -17,9 +17,7 @@ import {
     useSettingsStore,
 } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
-import { hasFeature } from '/@/shared/api/utils';
 import { LibraryItem } from '/@/shared/types/domain-types';
-import { ServerFeature } from '/@/shared/types/features-types';
 import { Play } from '/@/shared/types/types';
 
 export const useAutoDJ = () => {
@@ -29,8 +27,6 @@ export const useAutoDJ = () => {
     const player = usePlayer();
     const settings = useAutoDJSettings();
     const isFetching = useIsPlayerFetching();
-
-    const hasSimilarSongsMusicFolder = hasFeature(server, ServerFeature.SIMILAR_SONGS_MUSIC_FOLDER);
 
     useEffect(() => {
         const albumStrategy = settings.albumStrategy ?? AUTO_DJ_STRATEGY.SIMILAR;
@@ -76,8 +72,8 @@ export const useAutoDJ = () => {
                     const hasMusicFolder = server?.musicFolderId && server.musicFolderId.length > 0;
                     const musicFolderId =
                         hasMusicFolder && server?.musicFolderId ? server.musicFolderId : undefined;
-                    const trySimilarSongs =
-                        !hasMusicFolder || (hasMusicFolder && hasSimilarSongsMusicFolder);
+                    // Similar songs cannot be limited to a music folder
+                    const trySimilarSongs = !hasMusicFolder;
 
                     const runnerDepsBase = {
                         allowDuplicates: settings.allowDuplicates,
@@ -160,7 +156,6 @@ export const useAutoDJ = () => {
 
         return () => unsubscribe();
     }, [
-        hasSimilarSongsMusicFolder,
         isFetching,
         player,
         queryClient,
