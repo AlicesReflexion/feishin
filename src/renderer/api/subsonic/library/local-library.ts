@@ -70,7 +70,7 @@ class LocalLibrary {
             case 'ping':
                 void this.ping()
                     .catch(() => false)
-                    .then((isUp) => this.send({ isUp, type: 'pong' }));
+                    .then((isUp) => this.send({ id: message.id, isUp, type: 'pong' }));
                 break;
         }
     }

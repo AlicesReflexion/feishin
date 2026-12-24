@@ -212,6 +212,13 @@ export const useItemListInfiniteLoader = ({
                 const nextDataMap = new Map(oldData.dataMap);
                 const nextIdToIndexMap = new Map(oldData.idToIndexMap);
 
+                // There can be fewer now
+                for (let index = startIndex; index < startIndex + itemsPerPage; index++) {
+                    const id = String((nextDataMap.get(index) as undefined | { id?: string })?.id);
+                    if (nextIdToIndexMap.get(id) === index) nextIdToIndexMap.delete(id);
+                    nextDataMap.delete(index);
+                }
+
                 result.items.forEach((item, offset) => {
                     const index = startIndex + offset;
                     nextDataMap.set(index, item);
@@ -390,7 +397,8 @@ export const useItemListInfiniteLoader = ({
             const isCurrentPageLoaded = currentData?.pagesLoaded[pageNumber] ?? false;
 
             // Pages in view, and the ones next to them once the current page is loaded
-            const lastItem = Math.min(range.stopIndex, (totalItemCount ?? 0) - 1);
+            const itemCount = totalItemCount ?? 0;
+            const lastItem = Math.min(range.stopIndex, itemCount - 1);
             const lastPageNumber = Math.max(pageNumber, Math.floor(lastItem / itemsPerPage));
             const pages: number[] = [];
             for (let page = pageNumber; page <= lastPageNumber; page++) pages.push(page);
@@ -398,18 +406,21 @@ export const useItemListInfiniteLoader = ({
                 if (distanceFromStartBoundary <= thresholdDistance && pageNumber > 0) {
                     pages.push(pageNumber - 1);
                 }
-                if (distanceToEndBoundary <= thresholdDistance && lastPageNumber === pageNumber) {
+                if (
+                    distanceToEndBoundary <= thresholdDistance &&
+                    lastPageNumber === pageNumber &&
+                    endPageBoundary < itemCount
+                ) {
                     pages.push(pageNumber + 1);
                 }
             }
 
             // Fetch those that are not loaded, or refetch them if their cached query went stale or
             // was invalidated (e.g. after a favorite, rating or scan) so rows never stay outdated
-            for (const page of pages) {
-                if (!currentData?.pagesLoaded[page] || (!isRandomSort && isPageStale(page))) {
-                    await fetchPage(page);
-                }
-            }
+            const outdated = pages.filter(
+                (page) => !currentData?.pagesLoaded[page] || (!isRandomSort && isPageStale(page)),
+            );
+            await Promise.all(outdated.map(fetchPage));
         },
         [
             itemsPerPage,
@@ -610,18 +621,20 @@ export const useItemListInfiniteLoader = ({
         const map: Map<number, unknown> | undefined = (data as any).dataMap;
         if (!map || map.size === 0) return [];
         return Array.from(map.entries())
+            .filter(([index]) => index < itemCount)
             .sort(([a], [b]) => a - b)
             .map(([, v]) => v);
-    }, [data]);
+    }, [data, itemCount]);
 
     const getLoadedItems = useCallback(() => {
         const cacheData = queryClient.getQueryData<InfiniteLoaderCacheData>(dataQueryKey);
         const map = cacheData?.dataMap;
         if (!map || map.size === 0) return [];
         return Array.from(map.entries())
+            .filter(([index]) => index < itemCount)
             .sort(([a], [b]) => a - b)
             .map(([, v]) => v);
-    }, [dataQueryKey, queryClient]);
+    }, [dataQueryKey, itemCount, queryClient]);
 
     return {
         dataVersion: (data as any).version ?? 0,

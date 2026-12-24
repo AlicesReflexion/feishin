@@ -58,7 +58,7 @@ export const refreshQueries = (serverId: string, tables: TableName[], isLate: bo
     };
 
     // Lists don't move under the pointer because a song was played or got a star. They are up to
-    // date the next time they are opened.
+    // date the next time they are opened, and tables once they are scrolled.
     const isOnlyUser = !isLate && tables.every((name) => name in USER_QUERIES);
     void queryClient.invalidateQueries({ predicate: isAffected, refetchType: 'none' });
     void queryClient.refetchQueries({

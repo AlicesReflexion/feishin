@@ -11,11 +11,11 @@ export interface LibraryServer {
 }
 export type ToPage =
     | { answer: LibraryAnswer | null; error?: unknown; id: number; type: 'answer' }
-    | { isLate: boolean; tables: TableName[]; type: 'change' }
-    | { type: 'ping' };
+    | { id: number; type: 'ping' }
+    | { isLate: boolean; tables: TableName[]; type: 'change' };
 export type ToWorker =
     | { endpoint: string; id: number; params: LibraryParams; type: 'ask' }
-    | { isUp: boolean; type: 'pong' }
+    | { id: number; isUp: boolean; type: 'pong' }
     | { server: LibraryServer; type: 'open' };
 
 const LOAD_TIMEOUT_MS = 5 * 60_000;
@@ -24,7 +24,7 @@ const LOAD_TIMEOUT_MS = 5 * 60_000;
 const post = (message: ToPage) => (postMessage as (message: ToPage) => void)(message);
 
 let sync: LibrarySync;
-let pong: PromiseWithResolvers<boolean> | undefined;
+const pings: ((isUp: boolean) => void)[] = [];
 
 const open = ({ credential, id, url, username }: LibraryServer) => {
     const address = (endpoint: string) =>
@@ -33,16 +33,11 @@ const open = ({ credential, id, url, username }: LibraryServer) => {
     sync = new LibrarySync({
         connect: () => new WebSocket(address('librarySocket').replace(/^http/, 'ws')),
         onChange: (tables, isLate) => post({ isLate, tables, type: 'change' }),
-        ping: () => {
-            if (!pong) {
-                pong = Promise.withResolvers();
-                post({ type: 'ping' });
-            }
-            return pong.promise;
-        },
+        ping: () => new Promise((resolve) => post({ id: pings.push(resolve) - 1, type: 'ping' })),
         read: () => readLibrary(id, username),
         request: async (signal) => {
             const response = await fetch(address('getLibrary'), {
+                cache: 'no-store',
                 signal: AbortSignal.any([signal, AbortSignal.timeout(LOAD_TIMEOUT_MS)]),
             });
             return (await response.json()) as LibraryFile;
@@ -66,8 +61,7 @@ onmessage = async ({ data: message }: MessageEvent<ToWorker>) => {
             open(message.server);
             break;
         case 'pong':
-            pong?.resolve(message.isUp);
-            pong = undefined;
+            pings[message.id](message.isUp);
             break;
     }
 };

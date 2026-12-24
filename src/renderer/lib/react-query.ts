@@ -25,6 +25,8 @@ const queryConfig: DefaultOptions = {
     },
     queries: {
         gcTime: 1000 * 60 * 30, // 30 minutes
+        // The copy of the library answers without a network
+        networkMode: 'offlineFirst',
         refetchOnWindowFocus: false,
         retry: process.env.NODE_ENV === 'production',
         staleTime: 1000 * 60 * 5, // 5 minutes
