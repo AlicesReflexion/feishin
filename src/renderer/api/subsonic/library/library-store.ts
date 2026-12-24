@@ -4,7 +4,7 @@ import { QueuedAction } from '/@/renderer/api/subsonic/library/library-actions';
 import { LibraryFile } from '/@/renderer/api/subsonic/library/library-data';
 
 interface Copy {
-    file: LibraryFile;
+    file?: LibraryFile;
     username: string;
 }
 
@@ -19,7 +19,7 @@ export const readLibrary = async (serverId: string, username: string) => {
     return copy?.username === username ? copy.file : undefined;
 };
 
-export const writeLibrary = (serverId: string, username: string, file: LibraryFile) =>
+export const writeLibrary = (serverId: string, username: string, file?: LibraryFile) =>
     set(serverId, { file, username } satisfies Copy, store);
 
 export const readActions = (serverId: string, username: string) =>

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -14,7 +14,7 @@ const client = {
     name: 'query-client',
     resolveId: (id) => (id.endsWith('/lib/react-query') ? '\0client' : undefined),
 };
-const { refreshQueries, reloadLoadingPlaylists } = (
+const { refreshQueries } = (
     await runnerImport('./src/renderer/api/subsonic/library/library-queries.ts', {
         plugins: [client],
         resolve: { alias: { '/@': resolve('src') } },
@@ -42,49 +42,6 @@ const refresh = (names, isLate = true) => {
         (name) => queryClient.getQueryState(QUERIES[name]).isInvalidated,
     );
 };
-
-test('a playlist that was loading when the actions arrived is loaded again', async () => {
-    const queryClient = globalThis.testQueryClient;
-    const answers = [Promise.withResolvers(), Promise.withResolvers()];
-    let asked = 0;
-    const observer = new QueryObserver(queryClient, {
-        queryFn: () => answers[asked++].promise,
-        queryKey: ['id', 'playlists', 'songList', 'pl-2'],
-        staleTime: Infinity,
-    });
-    const unsubscribe = observer.subscribe(() => undefined);
-    refreshQueries('id', ['actions'], true);
-    answers[0].resolve('without the star');
-    answers[1].resolve('with the star');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(observer.getCurrentResult().data, 'with the star');
-    assert.equal(asked, 2);
-    unsubscribe();
-});
-
-test('a playlist that loads while a star is set is loaded again, even the second time', async () => {
-    const queryClient = globalThis.testQueryClient;
-    let answer = Promise.withResolvers();
-    let asked = 0;
-    const observer = new QueryObserver(queryClient, {
-        queryFn: () => {
-            asked++;
-            return answer.promise;
-        },
-        queryKey: ['id', 'playlists', 'songList', 'pl-3'],
-        staleTime: Infinity,
-    });
-    const unsubscribe = observer.subscribe(() => undefined);
-    for (const count of [2, 4]) {
-        reloadLoadingPlaylists('id');
-        answer.resolve('old');
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        assert.equal(asked, count);
-        answer = Promise.withResolvers();
-        void observer.refetch();
-    }
-    unsubscribe();
-});
 
 test('only what can have changed is loaded again', () => {
     assert.deepEqual(refresh(['songs']), [

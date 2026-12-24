@@ -33,7 +33,8 @@ export interface LibraryHost {
     read: () => Promise<LibraryFile | undefined>;
     readActions: () => Promise<QueuedAction[] | undefined>;
     request: (signal: AbortSignal) => Promise<LibraryFile>;
-    write: (file: LibraryFile) => Promise<void>;
+    // Nothing if there is none anymore
+    write: (file?: LibraryFile) => Promise<void>;
     writeActions: (actions: QueuedAction[]) => Promise<void>;
 }
 
@@ -68,9 +69,7 @@ export class LibrarySync {
     // Without storage they are lost with the app, but still sent
     private readonly queue = new ActionQueue(
         (actions) => void this.host.writeActions(actions).catch(() => undefined),
-        (hasWaited) => {
-            // The copy had them from the start, but the server could answer without them
-            if (!hasWaited) return this.host.onChange(['actions'], false);
+        () => {
             const names: ChangeName[] = ['actions', 'userAlbums', 'userArtists', 'userSongs'];
             const isCatchingUp = !this.isFollowing || this.changed.size > 0;
             if (!isCatchingUp) this.host.onChange(names, true);
@@ -213,8 +212,7 @@ export class LibrarySync {
                 this.fallBehind();
                 // The server can have another library now, so not even without it
                 this.data = null;
-                clearTimeout(this.writeTimer);
-                this.writeTimer = undefined;
+                this.writeCopy();
                 // It doesn't like the new file either. Wait before the next one.
                 if (wasReset) return close();
                 wasReset = true;
@@ -283,7 +281,7 @@ export class LibrarySync {
         this.changed.add('order');
     }
 
-    private writeCopy(file = this.data!.toFile()) {
+    private writeCopy(file = this.data?.toFile()) {
         clearTimeout(this.writeTimer);
         this.writeTimer = undefined;
         this.unwrittenRows = 0;

@@ -81,7 +81,7 @@ const start = async ({ actions, files = [], isUp = true, stored } = {}) => {
         },
         write: async (written) => {
             seen.file = written;
-            seen.written.push(written.revision);
+            seen.written.push(written?.revision);
         },
         writeActions: async (queued) => {
             seen.actions = structuredClone(queued);
@@ -584,13 +584,18 @@ test('the copy also takes over if the connection is lost before it is complete',
 
 test('a copy that the server rejected is never used again', async () => {
     let isUp = true;
-    const { names, sockets, sync } = await start({ isUp: () => isUp, stored: withAlbums() });
+    const { names, seen, sockets, sync } = await start({
+        isUp: () => isUp,
+        stored: withAlbums(),
+    });
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r2', tables: genres('Rock'), type: 'changes' });
     isUp = false;
     // The new one can't be loaded, and the old one was still going to be stored
     await sockets[0].say({ type: 'reset' });
     mock.timers.tick(10 * 60_000);
+    assert.equal(seen.file, undefined);
+    assert.equal(seen.written.length, 1);
     assert.equal(await names(), null);
     assert.equal(await sync.answer('star', { albumId: ['al-1'] }), null);
 });
@@ -607,21 +612,19 @@ test('what went over HTTP is there when the server goes away', async () => {
     assert.deepEqual(await starred(sync), ['al-1']);
 });
 
-test('playlists are loaded again once the server has many stars', async () => {
-    const { seen, sockets, sync } = await start({ stored: withAlbums() });
+test('the answers of the server about songs get what it does not know yet', async () => {
+    const stored = withAlbums();
+    Object.assign(stored.tables, { songs: { id: ['tr-1', 'tr-2'] } });
+    const { sockets, sync } = await start({ stored });
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
-    seen.changes.length = 0;
-    const settleLast = () => sockets[0].say({ id: sockets[0].sent.at(-1).id, type: 'done' });
-    await sync.answer('star', { albumId: ['al-1', 'al-2'] });
-    await settleLast();
-    assert.deepEqual(seen.changes, []);
-    await settleLast();
-    assert.deepEqual(seen.changes, [[['actions'], false]]);
-    // One alone is there before anything else can ask
-    await sync.answer('unstar', { albumId: ['al-1'] });
-    await settleLast();
-    assert.equal(seen.changes.length, 1);
+    await sync.answer('star', { id: ['tr-1', 'tr-3'] });
+    await sync.answer('setRating', { id: ['tr-2'], rating: ['4'] });
+    const { body } = await sync.answer('userSongs', { id: ['tr-1', 'tr-2', 'tr-3'] });
+    assert.ok(body['tr-1'].starred);
+    assert.deepEqual(body['tr-2'], { starred: undefined, userRating: 4 });
+    // The copy doesn't know this song
+    assert.equal(body['tr-3'], undefined);
 });
 
 test('the start of a song counts even if the server was told in another way', async () => {

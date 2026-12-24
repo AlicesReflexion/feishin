@@ -677,6 +677,14 @@ export const ssApiClient = (args: {
                     if (newerResponse) return newerResponse;
                 }
 
+                // Stars that were still on their way, or came after the server had read them
+                const songs = (result.data['subsonic-response'] as any)?.playlist?.entry;
+                if (server && songs?.length) {
+                    const id = songs.map((song: { id: string }) => song.id);
+                    const user = (await askLibrary(server, 'userSongs', { id }))?.body as any;
+                    for (const song of songs) Object.assign(song, user?.[song.id]);
+                }
+
                 return {
                     body: result.data['subsonic-response'],
                     headers: result.headers as any,

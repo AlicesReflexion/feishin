@@ -580,6 +580,14 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
             isSpecialSearch(params.query?.[0] ?? '')
                 ? null
                 : { body: { searchResult3: searchLibrary(data, params) } },
+        // Not one of the server, but for its answers about songs
+        userSongs: ({ tables }, { id = [] }) => ({
+            body: Object.fromEntries(
+                id
+                    .filter((song) => tables.songs.has(song))
+                    .map((song) => [song, toUserFields(tables.userSongs.get(song))]),
+            ),
+        }),
     };
 
 export const canAnswer = (endpoint: string) => Object.hasOwn(answers, endpoint);
