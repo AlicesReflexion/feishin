@@ -1,3 +1,5 @@
+import { nanoid } from 'nanoid';
+
 import { LibraryParams } from '/@/renderer/api/subsonic/library/library-answers';
 
 // What the user does, which the server has to know about
@@ -60,7 +62,9 @@ export class ActionQueue {
     constructor(private readonly write: (actions: QueuedAction[]) => void) {}
 
     add(actions: LibraryAction[]) {
-        this.actions.push(...actions.map((action) => ({ ...action, id: crypto.randomUUID() })));
+        this.actions.push(...actions.map((action) => ({ ...action, id: nanoid() })));
+        // Two plays never have the same time
+        if (actions.some(({ type }) => type === 'play')) this.startedAt = { time: 0 };
         this.write(this.actions);
         this.sendNext();
     }
@@ -92,9 +96,8 @@ export class ActionQueue {
     fromStart(action: LibraryAction): LibraryAction {
         const { startedAt } = this;
         if (action.type === 'nowPlaying') this.startedAt = action;
-        if (action.type !== 'play') return action;
-        this.startedAt = { time: 0 };
-        return startedAt.item === action.item ? { ...action, time: startedAt.time } : action;
+        const isEnd = action.type === 'play' && startedAt.item === action.item;
+        return isEnd ? { ...action, time: startedAt.time } : action;
     }
 
     // It only fails for good if the item is gone, and then the star is gone with it

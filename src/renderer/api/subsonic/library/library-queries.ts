@@ -24,6 +24,10 @@ const BY_PLAYS = new Set<unknown>([AlbumListSort.PLAY_COUNT, AlbumListSort.RECEN
 const getSort = (part: unknown) => (part as undefined | { sortBy?: string })?.sortBy;
 const isOfFavorites = (part: unknown) =>
     Boolean((part as undefined | { favorite?: boolean })?.favorite);
+// They come from the server, which didn't have the stars that had to wait. Not worth a request after
+// every song.
+const isPlaylist = ([, resource, kind]: QueryKey) =>
+    resource === 'playlists' && kind === 'songList';
 const isRandom = (part: unknown) => part === 'random' || getSort(part) === 'random';
 
 // Where stars, ratings and plays show up. What the others change can be anywhere.
@@ -34,7 +38,7 @@ const USER_QUERIES: Partial<Record<TableName, (queryKey: QueryKey) => boolean>> 
     userArtists: ([, resource]) =>
         ['albumArtists', 'artists', 'search'].includes(resource as string),
     userSongs: ([, resource, kind, ...rest]) =>
-        ['home', 'search'].includes(resource as string) ||
+        ['home', 'playlists', 'search'].includes(resource as string) ||
         // How many there are only changes for favorites, and is a lot to count
         (resource === 'songs' && (kind !== 'count' || rest.some(isOfFavorites))) ||
         kind === 'favoriteSongs' ||
@@ -50,7 +54,7 @@ export const refreshQueries = (serverId: string, tables: TableName[], isLate: bo
         const [id, resource, kind, ...rest] = queryKey;
         return (
             id === serverId &&
-            RESOURCES.has(resource as string) &&
+            (RESOURCES.has(resource as string) || (isLate && isPlaylist(queryKey))) &&
             !REMOTE.has(kind as string) &&
             ![kind, ...rest].some(isRandom) &&
             tables.some((name) => USER_QUERIES[name]?.(queryKey) ?? true)

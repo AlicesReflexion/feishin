@@ -234,7 +234,6 @@ test('it connects again and goes on from where it was', async () => {
     mock.timers.tick(1000);
     assert.equal(sockets[1].readyState, 3);
     sync.retryNow();
-    sync.retryNow();
     assert.equal(sockets.length, 3);
     mock.timers.tick(10_000);
     assert.equal(sockets.length, 3);
@@ -411,6 +410,19 @@ test('actions wait for the server to come back', async () => {
             ['unstar', 'al-1'],
         ],
     );
+    // What the server showed until it had them is too old
+    const [socket] = next.sockets;
+    const echo = { tables: { userAlbums: { id: ['al-1'], rating: [0], starred: [null] } } };
+    const change = { ...echo, more: false, revision: 'r2', type: 'changes' };
+    await socket.say({ more: false, revision: 'r1', type: 'changes' });
+    for (const { id } of next.seen.actions) await socket.say({ id, type: 'done' });
+    assert.deepEqual(next.seen.actions, []);
+    await socket.say(change);
+    await socket.say(change);
+    assert.deepEqual(next.seen.changes, [
+        [['userAlbums'], true],
+        [['userAlbums'], false],
+    ]);
 });
 
 test('a play counts from the start of the song', async () => {
@@ -467,11 +479,12 @@ test('the start of a song counts even if the server was told in another way', as
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
     const { sockets, sync } = await start({ stored: withAlbums() });
     assert.equal(await sync.answer('scrobble', { id: ['tr-1'], submission: ['false'] }), null);
+    // This one fails, and is tried again
+    assert.equal(await sync.answer('scrobble', { id: ['tr-1'], submission: ['true'] }), null);
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
     mock.timers.tick(500);
-    void sync.answer('scrobble', { id: ['tr-1'], submission: ['true'] });
-    await settle();
+    await sync.answer('scrobble', { id: ['tr-1'], submission: ['true'] });
     assert.equal(sockets[0].sent.at(-1).time, 1000);
 });
 
@@ -483,4 +496,7 @@ test('it connects again soon after the network was gone', async () => {
     sync.disconnect();
     sync.retryNow();
     assert.equal(sockets.length, 2);
+    // This one doesn't get anywhere
+    sync.retryNow();
+    assert.equal(sockets.length, 3);
 });

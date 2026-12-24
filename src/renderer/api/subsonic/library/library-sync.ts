@@ -21,7 +21,7 @@ import {
 // What it needs from the outside, so tests can run without a server
 export interface LibraryHost {
     connect: () => WebSocket;
-    // `isLate` if it happened while there was no connection
+    // `isLate` if it happened while there was no connection, or had to wait for one
     onChange: (tables: TableName[], isLate: boolean) => void;
     // Whether the server answers normal requests
     ping: () => Promise<boolean>;
@@ -91,8 +91,9 @@ export class LibrarySync {
         this.close?.();
     }
 
-    // Don't wait any longer to connect again
+    // The network is back, or another one, where the old connection may be dead
     retryNow() {
+        this.close?.();
         if (this.retryTimer === undefined) return;
         clearTimeout(this.retryTimer);
         this.retryMs = MIN_RETRY_MS;
@@ -108,7 +109,7 @@ export class LibrarySync {
             return false;
         }
         this.queue.add(dated);
-        this.showActions(this.data);
+        this.showActions(this.data, dated);
         return true;
     }
 
@@ -242,7 +243,7 @@ export class LibrarySync {
 
     private reportChange() {
         const { isLate } = this;
-        this.isLate = false;
+        if (!this.queue.actions.length) this.isLate = false;
         if (!this.changed.size) return;
         this.host.onChange([...this.changed], isLate);
         this.changed.clear();
