@@ -218,7 +218,7 @@ test('the server answers what has only arrived in part', () => {
         revision: '2',
         tables: {
             songs: songs(
-                { albumId: 'al-30', id: 'tr-30', title: 'Lost' },
+                { albumId: 'al-30', artists: ['ar-3'], id: 'tr-30', title: 'Lost' },
                 { artists: ['ar-30'], id: 'tr-31', title: 'Stranger' },
             ),
         },
@@ -229,6 +229,8 @@ test('the server answers what has only arrived in part', () => {
         assert.equal(ask(data, 'search3', { query }), null);
     }
     assert.equal(ask(data, 'getRandomSongs', { size: -1 }), null);
+    assert.equal(ask(data, 'getArtist', { id: 'ar-3' }), null);
+    assert.equal(ask(data, 'getRandomSongs', { musicFolderId: 0, size: 1 }), null);
     assert.notEqual(ask(data, 'search3', { query: 'may' }), null);
     assert.equal(ask(data, 'getSong', { id: 'tr-2' }).body.song.album, 'Älg');
 });
