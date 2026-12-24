@@ -283,7 +283,7 @@ test('the copy takes over once the server is down too', async () => {
     // The first time for what the server showed, and now for what the copy does
     assert.deepEqual(seen.changes, [
         [TABLES, true],
-        [['order'], true],
+        [['order', ...TABLES], true],
     ]);
 });
 
@@ -598,6 +598,23 @@ test('a copy that the server rejected is never used again', async () => {
     assert.equal(seen.written.length, 1);
     assert.equal(await names(), null);
     assert.equal(await sync.answer('star', { albumId: ['al-1'] }), null);
+});
+
+test('the stars of a new copy do not count before it has caught up', async () => {
+    const withSong = () => {
+        const next = withAlbums();
+        Object.assign(next.tables, { songs: { id: ['tr-1'] } });
+        return next;
+    };
+    const { sockets, sync } = await start({ files: [withSong()], stored: withSong() });
+    const userSongs = async () => (await sync.answer('userSongs', { id: ['tr-1'] })).body;
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    assert.ok('tr-1' in (await userSongs()));
+    await sockets[0].say({ type: 'reset' });
+    assert.deepEqual(await userSongs(), {});
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    assert.ok('tr-1' in (await userSongs()));
 });
 
 test('what went over HTTP is there when the server goes away', async () => {

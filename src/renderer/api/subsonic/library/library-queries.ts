@@ -56,8 +56,8 @@ export const allowOffline = (serverId: string) => {
     for (const resource of RESOURCES) {
         queryClient.setQueryDefaults([serverId, resource], { networkMode: 'offlineFirst' });
     }
-    // Stars, ratings and plays wait in the queue, not in the page
-    for (const key of ['set-favorite', 'set-rating', 'scrobble']) {
+    // Stars, ratings and plays wait in the queue, not in the page. The copy can also refresh a list.
+    for (const key of ['item-list-refresh', 'set-favorite', 'set-rating', 'scrobble']) {
         queryClient.setMutationDefaults([key], { networkMode: 'offlineFirst' });
     }
 };

@@ -724,4 +724,9 @@ export const ssApiClient = (args: {
     });
 };
 
-startLibraries(async (server) => (await ssApiClient({ server }).ping()).status === 200);
+const PING_TIMEOUT_MS = 10_000;
+
+startLibraries(async (server) => {
+    const signal = AbortSignal.timeout(PING_TIMEOUT_MS);
+    return (await ssApiClient({ server, signal }).ping()).status === 200;
+});

@@ -165,7 +165,12 @@ export class LibrarySync {
         if (this.isFollowing || this.checks !== check) return;
         if (isUp) this.fallBehind();
         else if (this.data) {
-            if (this.isBehind) this.takeOver();
+            if (this.isBehind) {
+                this.takeOver();
+                // The server can have shown something newer than the copy, like how many there are
+                for (const name of Object.keys(this.data.tables))
+                    this.changed.add(name as TableName);
+            }
             // There are no changes to wait for
             if (this.changed.size) this.host.onChange([...this.changed], true);
             this.changed.clear();
@@ -220,6 +225,7 @@ export class LibrarySync {
             if (message.type === 'done' || message.type === 'failed') this.queue.settle(message);
             if (message.type === 'reset') {
                 this.isFollowing = false;
+                this.isLate = true;
                 this.fallBehind();
                 // The server can have another library now, so not even without it
                 this.data = null;
