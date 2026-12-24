@@ -38,10 +38,11 @@ export const AppOutlet = () => {
 
     useEffect(() => {
         if (hasServerLockMismatch && currentServer && window.SERVER_URL) {
+            // First, so nothing goes to the new address with the old password
+            setCurrentServer(null);
             updateServer(currentServer.id, {
                 url: normalizeServerUrl(window.SERVER_URL),
             });
-            setCurrentServer(null);
         }
     }, [currentServer, hasServerLockMismatch, setCurrentServer, updateServer]);
 
