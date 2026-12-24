@@ -98,7 +98,7 @@ const library = () =>
                     artists: [['ar-2', 'Credited']],
                     coverArt: 'al-10',
                     created: 5,
-                    genres: ['Rock', 'Jazz'],
+                    genres: ['Rock', 'Jazz', 'jazz'],
                     id: 'al-10',
                     lastFmGenres: ['post-rock', 'rock'],
                     name: 'Älg',
@@ -138,7 +138,7 @@ const library = () =>
                 { albumId: 'al-1', id: 'tr-6', title: 'Mayor' },
             ),
             userAlbums: user({ id: 'al-9', starred: 10 }, { id: 'al-1', rating: 4, starred: 20 }),
-            userArtists: user({ id: 'ar-2', rating: 3 }),
+            userArtists: user({ id: 'ar-1', starred: 1 }, { id: 'ar-3', starred: 2 }),
             userSongs: user(
                 { id: 'tr-1', playCount: 0.4, playDuration: 60, played: 7 },
                 { id: 'tr-2', playCount: 2, playDuration: 60, played: 5 },
@@ -168,8 +168,11 @@ test('album lists have the order of the server', () => {
     assert.deepEqual(list(data, 'recent'), ['al-10', 'al-9', 2]);
     assert.deepEqual(list(data, 'frequent'), ['al-10', 'al-9', 2]);
     assert.deepEqual(list(data, 'byYear', { fromYear: 2026, toYear: 1 }), ['al-10', 'al-9', 2]);
+    assert.deepEqual(list(data, 'byYear', { fromYear: 0, toYear: 0 }), ['al-1', 1]);
     assert.deepEqual(list(data, 'byGenre', { genre: 'Jazz' }), ['al-10', 1]);
+    assert.deepEqual(list(data, 'byGenre', { genre: 'Pop' }), [0]);
     assert.deepEqual(list(data, 'newest', { offset: 1, size: 1 }), ['al-1', 3]);
+    assert.deepEqual(list(data, 'newest', { offset: 1, size: -1 }), ['al-1', 'al-9', 3]);
     assert.deepEqual(list(data, 'newest', { musicFolderId: 1 }), ['al-1', 1]);
     assert.deepEqual(list(data, 'newest', { musicFolderId: 2 }), [0]);
     assert.equal(ask(data, 'getAlbumList2', { type: 'highest' }), null);
@@ -210,9 +213,15 @@ test('artists have the albums they only appear on, but are not listed for those'
     assert.deepEqual(albumIds('ar-1'), ['al-1', 'al-9', 'al-10']);
     assert.deepEqual(albumIds('ar-3'), ['al-10']);
     const names = (query) =>
-        ask(data, 'getArtists', query).body.artists.index[0].artist.map(({ name }) => name);
-    assert.deepEqual(names(), ['Zed', 'The Middle']);
-    assert.deepEqual(names({ musicFolderId: 1 }), ['Zed']);
+        ask(data, 'getArtists', query).body.artists.index[0].artist.map((artist) => [
+            artist.name,
+            artist.albumCount,
+        ]);
+    assert.deepEqual(names(), [
+        ['Zed', 2],
+        ['The Middle', 1],
+    ]);
+    assert.deepEqual(names({ musicFolderId: 1 }), [['Zed', 1]]);
 });
 
 test('the best matches of a search come first', () => {
@@ -226,6 +235,9 @@ test('the best matches of a search come first', () => {
     assert.deepEqual(find('may', { songCount: 0 }), []);
     assert.deepEqual(find('may', { musicFolderId: 1 }), ['Mayor']);
     assert.equal(find('').length, 6);
+    for (const query of ['may*', 'c5eecb8c-ba7a-43a8-a455-1b4f296509d9']) {
+        assert.equal(ask(data, 'search3', { query }), null);
+    }
     const { album, artist } = ask(data, 'search3', { query: 'alg' }).body.searchResult3;
     assert.deepEqual(
         [...album, ...artist].map(({ id }) => id),
@@ -234,13 +246,17 @@ test('the best matches of a search come first', () => {
 });
 
 test('favorites come newest first, without those that are gone', () => {
-    const { album, song } = ask(library(), 'getStarred2').body.starred2;
+    const { album, artist, song } = ask(library(), 'getStarred2').body.starred2;
     assert.deepEqual(
         album.map(({ id, userRating }) => [id, userRating]),
         [
             ['al-1', 4],
             ['al-9', undefined],
         ],
+    );
+    assert.deepEqual(
+        artist.map(({ id }) => id),
+        ['ar-1'],
     );
     assert.deepEqual(song, []);
 });

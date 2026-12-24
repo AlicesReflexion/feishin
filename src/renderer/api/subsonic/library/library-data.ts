@@ -112,8 +112,6 @@ const TABLE_NAMES: TableName[] = [
     'userSongs',
 ];
 
-const MAX_VIEWS = 40;
-
 const toRows = (columns: Columns) => {
     const names = Object.keys(columns);
     return columns.id.map((_, i) => {
@@ -138,7 +136,7 @@ export class LibraryData {
         TableName,
         number
     >;
-    private readonly views = new Map<string, { value: unknown; version: number }>();
+    private readonly views = new Map<string, { query: string; value: unknown; version: number }>();
 
     constructor(file: LibraryFile) {
         this.musicFolders = file.musicFolders;
@@ -178,15 +176,14 @@ export class LibraryData {
     }
 
     // Something made from these tables, like an index or a sorted list. Made again only after one
-    // of them changed.
-    view<T>(key: string, tables: TableName[], make: () => T): T {
+    // of them changed, or for another query.
+    view<T>(key: string, tables: TableName[], make: () => T, query = ''): T {
         const version = tables.reduce((sum, name) => sum + this.versions[name], 0);
-        const known = this.views.get(key);
-        // The last used ones are kept
-        this.views.delete(key);
-        const view = known?.version === version ? known : { value: make(), version };
-        this.views.set(key, view);
-        if (this.views.size > MAX_VIEWS) this.views.delete(this.views.keys().next().value!);
+        let view = this.views.get(key);
+        if (view?.version !== version || view.query !== query) {
+            view = { query, value: make(), version };
+            this.views.set(key, view);
+        }
         return view.value as T;
     }
 }

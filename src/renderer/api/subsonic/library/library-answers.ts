@@ -1,9 +1,13 @@
+import shuffle from 'lodash/shuffle';
+import uniqBy from 'lodash/uniqBy';
+
 import {
     AlbumRow,
     ArtistRef,
     ArtistRow,
     LibraryData,
     SongRow,
+    TableName,
     UserRow,
 } from '/@/renderer/api/subsonic/library/library-data';
 
@@ -31,13 +35,10 @@ const sorted = <T extends { id: string }>(rows: Iterable<T>, ...by: Compare<T>[]
         return byId(a, b);
     });
 
-const shuffled = <T>(items: T[], count = items.length) => {
-    const result = [...items];
-    for (let i = 0; i < Math.min(count, result.length); i++) {
-        const other = i + Math.floor(Math.random() * (result.length - i));
-        [result[i], result[other]] = [result[other], result[i]];
-    }
-    return result.slice(0, count);
+// Everything if the count is negative
+const getPage = <T>(items: T[], offset: string[] | undefined, count: number) => {
+    const start = Number(offset?.[0] ?? 0);
+    return items.slice(start, count < 0 ? undefined : start + count);
 };
 
 const toIso = (time: null | number | undefined) =>
@@ -140,23 +141,8 @@ const toSong = (data: LibraryData, row: SongRow) => {
 };
 
 // Last.fm's genres first, then those of the files that aren't among them
-const mergeGenres = ({ genres, lastFmGenres }: AlbumRow) => {
-    if (!lastFmGenres) return genres;
-    const known = new Set(lastFmGenres.map((name) => name.toLowerCase()));
-    return [...lastFmGenres, ...genres.filter((name) => !known.has(name.toLowerCase()))];
-};
-
-const songsByAlbum = (data: LibraryData) =>
-    data.view('songsByAlbum', ['songs'], () =>
-        Map.groupBy(
-            sorted(
-                data.tables.songs.values(),
-                (a, b) => (a.discNumber ?? 0) - (b.discNumber ?? 0),
-                (a, b) => (a.track ?? 0) - (b.track ?? 0),
-            ),
-            (song) => song.albumId,
-        ),
-    );
+const mergeGenres = ({ genres, lastFmGenres }: AlbumRow) =>
+    lastFmGenres ? uniqBy([...lastFmGenres, ...genres], (name) => name.toLowerCase()) : genres;
 
 // Albums by them, and those they only appear on
 const albumsByArtist = (data: LibraryData) =>
@@ -192,8 +178,30 @@ const albumPlays = (data: LibraryData) =>
         return plays;
     });
 
-const inFolder = (folder: string) => (album: AlbumRow | undefined) =>
-    folder === '' || album?.musicFolder === Number(folder);
+const inFolder = (folder: string) => {
+    const index = Number(folder);
+    return (album: AlbumRow | undefined) => folder === '' || album?.musicFolder === index;
+};
+
+const allSongs = (data: LibraryData, folder = '') =>
+    data.view(`songs ${folder}`, folder ? ['albums', 'songs'] : ['songs'], () => {
+        const { albums, songs } = data.tables;
+        const isIn = inFolder(folder);
+        const all = [...songs.values()];
+        return sorted(folder ? all.filter((song) => isIn(albums.get(song.albumId))) : all);
+    });
+
+const songsByAlbum = (data: LibraryData) =>
+    data.view('songsByAlbum', ['songs'], () => {
+        const albums = Map.groupBy(allSongs(data), (song) => song.albumId);
+        for (const songs of albums.values()) {
+            songs.sort(
+                (a, b) =>
+                    (a.discNumber ?? 0) - (b.discNumber ?? 0) || (a.track ?? 0) - (b.track ?? 0),
+            );
+        }
+        return albums;
+    });
 
 const artistOrder = (artist: ArtistRow | undefined) =>
     (
@@ -204,15 +212,20 @@ const artistOrder = (artist: ArtistRow | undefined) =>
         ''
     ).toLowerCase();
 
+// With the number of their albums in the folder
 const albumArtists = (data: LibraryData, folder: string) =>
     data.view(`albumArtists ${folder}`, ['albums', 'artists'], () => {
-        const ids = new Set(
-            [...data.tables.albums.values()]
-                .filter(inFolder(folder))
-                .flatMap((album) => album.artists.map(refId)),
-        );
+        const counts = new Map<string, number>();
+        for (const album of [...data.tables.albums.values()].filter(inFolder(folder))) {
+            for (const id of new Set(album.artists.map(refId))) {
+                counts.set(id, (counts.get(id) ?? 0) + 1);
+            }
+        }
         return sorted(
-            [...data.tables.artists.values()].filter(({ id }) => ids.has(id)),
+            [...data.tables.artists.values()].flatMap((artist) => {
+                const albumCount = counts.get(artist.id);
+                return albumCount ? { ...artist, albumCount } : [];
+            }),
             (a, b) => compare(artistOrder(a), artistOrder(b)),
             (a, b) => compare(a.name.toLowerCase(), b.name.toLowerCase()),
         );
@@ -249,21 +262,26 @@ const listAlbums = (data: LibraryData, params: LibraryParams): AlbumRow[] | null
             return all();
         case 'byGenre': {
             const genre = params.genre?.[0] ?? '';
-            return data.view(`${type} ${folder} ${genre}`, ['albums'], () =>
-                all().filter(({ genres }) => genres.includes(genre)),
+            return data.view(
+                `${type} ${folder}`,
+                ['albums'],
+                () => all().filter(({ genres }) => genres.includes(genre)),
+                genre,
             );
         }
         case 'byYear': {
             const years = [params.fromYear?.[0] ?? 1800, params.toYear?.[0] ?? 2200].map(Number);
-            return data.view(`${type} ${folder} ${years}`, ['albums'], () =>
-                sorted(
-                    all().filter(
-                        ({ year }) =>
-                            (year ?? 0) >= Math.min(...years) && (year ?? 0) <= Math.max(...years),
+            const [from, to] = [Math.min(...years), Math.max(...years)];
+            return data.view(
+                `${type} ${folder}`,
+                ['albums'],
+                () =>
+                    sorted(
+                        all().filter(({ year }) => (year ?? 0) >= from && (year ?? 0) <= to),
+                        (a, b) => (b.year ?? 0) - (a.year ?? 0),
+                        (a, b) => byId(b, a),
                     ),
-                    (a, b) => (b.year ?? 0) - (a.year ?? 0),
-                    (a, b) => byId(b, a),
-                ),
+                `${from} ${to}`,
             );
         }
         case 'frequent':
@@ -282,12 +300,12 @@ const listAlbums = (data: LibraryData, params: LibraryParams): AlbumRow[] | null
                 sorted(all(), (a, b) => b.created - a.created),
             );
         case 'random': {
-            // The pages after the first one are of the same order, so no album comes twice
-            const order = data.view(`${type} ${folder}`, ['albums'], () => ({
-                albums: shuffled(all()),
+            // The pages after the first one go on in the same order, so albums rarely come twice
+            const order = data.view(`${type} ${folder}`, [], () => ({
+                albums: shuffle(all()),
                 used: false,
             }));
-            if (order.used && !Number(params.offset?.[0] ?? 0)) order.albums = shuffled(all());
+            if (order.used && !Number(params.offset?.[0] ?? 0)) order.albums = shuffle(all());
             order.used = true;
             return order.albums;
         }
@@ -296,81 +314,92 @@ const listAlbums = (data: LibraryData, params: LibraryParams): AlbumRow[] | null
     }
 };
 
-// Artists, albums and songs that have all words in this order, best ones first
-const search = <T extends { id: string }>(
+// What a search looks at, in the order of the IDs
+const toSearchable = <T extends { id: string }>(
     rows: Iterable<T>,
-    query: string,
     names: (row: T) => (null | string)[],
-): T[] => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length || query === '""') return sorted(rows);
+) =>
+    sorted(rows).map((row) => ({
+        names: names(row).flatMap((name) => name?.toLowerCase() || []),
+        row,
+    }));
+
+// Those that have all words in this order, best ones first
+const search = <T>(searchable: { names: string[]; row: T }[], query: string): T[] => {
+    const words = query === '""' ? [] : query.toLowerCase().split(/\s+/).filter(Boolean);
     const phrase = words.join(' ');
-    const rank = (name: null | string) => {
-        if (!name) return Infinity;
-        const lower = name.toLowerCase();
+    const rank = (name: string) => {
         let from = 0;
         for (const word of words) {
-            const at = lower.indexOf(word, from);
+            const at = name.indexOf(word, from);
             if (at < 0) return Infinity;
             from = at + word.length;
         }
-        if (lower === phrase) return 0;
-        if (lower.startsWith(phrase)) return 1;
-        return lower.includes(` ${phrase}`) ? 2 : 3;
+        if (name === phrase) return 0;
+        if (name.startsWith(phrase)) return 1;
+        return name.includes(` ${phrase}`) ? 2 : 3;
     };
-    const ranks = new Map<string, number>();
-    const matches: T[] = [];
-    for (const row of rows) {
-        const best = Math.min(...names(row).map(rank));
-        if (best === Infinity) continue;
-        ranks.set(row.id, best);
-        matches.push(row);
+    const ranks: T[][] = [[], [], [], []];
+    for (const { names, row } of searchable) {
+        let best = words.length ? Infinity : 0;
+        for (const name of names) best = Math.min(best, rank(name));
+        ranks[best]?.push(row);
     }
-    return sorted(matches, (a, b) => ranks.get(a.id)! - ranks.get(b.id)!);
+    return ranks.flat();
 };
+
+// Names that start with something, and MusicBrainz IDs. Only the server knows those.
+const isSpecialSearch = (query: string) =>
+    /\*$|^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i.test(query);
 
 const searchLibrary = (data: LibraryData, params: LibraryParams) => {
     const query = params.query?.[0] ?? '';
     const folder = params.musicFolderId?.[0] ?? '';
-    const isIn = inFolder(folder);
-    const page = <T>(kind: string, find: () => T[]) => {
+    const find = <T extends { id: string }>(
+        kind: string,
+        tables: TableName[],
+        rows: () => Iterable<T>,
+        names: (row: T) => (null | string)[],
+    ) => {
         const count = Number(params[`${kind}Count`]?.[0] ?? 20);
-        const offset = Number(params[`${kind}Offset`]?.[0] ?? 0);
-        return count ? find().slice(offset, offset + count) : [];
+        if (!count) return [];
+        const searchable = () =>
+            data.view(`searchable ${kind} ${folder}`, tables, () => toSearchable(rows(), names));
+        const matches = data.view(
+            `search ${kind} ${folder}`,
+            tables,
+            () => search(searchable(), query),
+            query,
+        );
+        return getPage(matches, params[`${kind}Offset`], count);
     };
-    const { albums, songs } = data.tables;
     return {
-        album: page('album', () =>
-            data.view(`search albums ${folder} ${query}`, ['albums'], () =>
-                search([...albums.values()].filter(isIn), query, (album) => [
-                    album.name,
-                    album.nameLatin,
-                ]),
-            ),
+        album: find(
+            'album',
+            ['albums'],
+            () => [...data.tables.albums.values()].filter(inFolder(folder)),
+            (album) => [album.name, album.nameLatin],
         ).map((album) => toAlbum(data, album)),
-        artist: page('artist', () =>
-            data.view(`search artists ${folder} ${query}`, ['albums', 'artists'], () =>
-                search(albumArtists(data, folder), query, (artist) => [
-                    artist.name,
-                    artist.nameLatin,
-                ]),
-            ),
+        artist: find(
+            'artist',
+            ['albums', 'artists'],
+            () => albumArtists(data, folder),
+            (artist) => [artist.name, artist.nameLatin],
         ).map((artist) => toArtist(data, artist)),
-        song: page('song', () =>
-            data.view(`search songs ${folder} ${query}`, ['albums', 'songs'], () =>
-                search(
-                    [...songs.values()].filter((song) => isIn(albums.get(song.albumId))),
-                    query,
-                    (song) => [song.title, song.titleLatin],
-                ),
-            ),
+        song: find(
+            'song',
+            ['albums', 'songs'],
+            () => allSongs(data, folder),
+            (song) => [song.title, song.titleLatin],
         ).map((song) => toSong(data, song)),
     };
 };
 
 const getStarred = (data: LibraryData, params: LibraryParams) => {
-    const isIn = inFolder(params.musicFolderId?.[0] ?? '');
-    const { albums, artists, songs, userAlbums, userArtists, userSongs } = data.tables;
+    const folder = params.musicFolderId?.[0] ?? '';
+    const isIn = inFolder(folder);
+    const { albums, songs, userAlbums, userArtists, userSongs } = data.tables;
+    const artists = new Map(albumArtists(data, folder).map((artist) => [artist.id, artist]));
     // Newest star first. What is starred can be gone from the library.
     const starred = <T>(users: Map<string, UserRow>, rows: Map<string, T>) =>
         sorted(
@@ -405,8 +434,7 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         getAlbumList2: (data, params) => {
             const albums = listAlbums(data, params);
             if (!albums) return null;
-            const offset = Number(params.offset?.[0] ?? 0);
-            const page = albums.slice(offset, offset + Number(params.size?.[0] ?? 10));
+            const page = getPage(albums, params.offset, Number(params.size?.[0] ?? 10));
             return {
                 body: { albumList2: { album: page.map((album) => toAlbum(data, album)) } },
                 totalCount: albums.length,
@@ -459,22 +487,20 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
             },
         }),
         getRandomSongs: (data, { fromYear, genre, musicFolderId, size, toYear }) => {
-            const isIn = inFolder(musicFolderId?.[0] ?? '');
-            const songs = [...data.tables.songs.values()].filter((song) => {
-                const album = data.tables.albums.get(song.albumId);
-                const year = album?.year ?? 0;
+            const [from, to] = [fromYear, toYear].map((year) => year && Number(year[0]));
+            const songs = allSongs(data, musicFolderId?.[0]).filter((song) => {
+                const year = data.tables.albums.get(song.albumId)?.year ?? 0;
                 return (
-                    (!fromYear || year >= Number(fromYear[0])) &&
-                    (!toYear || year <= Number(toYear[0])) &&
-                    (!genre || song.genres.includes(genre[0])) &&
-                    isIn(album)
+                    (from === undefined || year >= from) &&
+                    (to === undefined || year <= to) &&
+                    (!genre || song.genres.includes(genre[0]))
                 );
             });
             return {
                 body: {
                     randomSongs: {
-                        song: shuffled(songs, Number(size?.[0] ?? 10)).map((song) =>
-                            toSong(data, song),
+                        song: getPage(shuffle(songs), undefined, Number(size?.[0] ?? 10)).map(
+                            (song) => toSong(data, song),
                         ),
                     },
                 },
@@ -487,30 +513,28 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         getSongsByGenre: (data, { count, genre, musicFolderId, offset }) => {
             const name = genre?.[0] ?? '';
             const folder = musicFolderId?.[0] ?? '';
-            const isIn = inFolder(folder);
-            const songs = data.view(`songsByGenre ${folder} ${name}`, ['albums', 'songs'], () =>
-                sorted(
-                    [...data.tables.songs.values()].filter(
-                        (song) =>
-                            song.genres.includes(name) &&
-                            isIn(data.tables.albums.get(song.albumId)),
-                    ),
-                ),
+            const songs = data.view(
+                `songsByGenre ${folder}`,
+                ['albums', 'songs'],
+                () => allSongs(data, folder).filter((song) => song.genres.includes(name)),
+                name,
             );
-            const start = Number(offset?.[0] ?? 0);
             return {
                 body: {
                     songsByGenre: {
-                        song: songs
-                            .slice(start, start + Number(count?.[0] ?? 10))
-                            .map((song) => toSong(data, song)),
+                        song: getPage(songs, offset, Number(count?.[0] ?? 10)).map((song) =>
+                            toSong(data, song),
+                        ),
                     },
                 },
             };
         },
         getStarred: (data, params) => ({ body: { starred: getStarred(data, params) } }),
         getStarred2: (data, params) => ({ body: { starred2: getStarred(data, params) } }),
-        search3: (data, params) => ({ body: { searchResult3: searchLibrary(data, params) } }),
+        search3: (data, params) =>
+            isSpecialSearch(params.query?.[0] ?? '')
+                ? null
+                : { body: { searchResult3: searchLibrary(data, params) } },
     };
 
 export const canAnswer = (endpoint: string) => Object.hasOwn(answers, endpoint);
