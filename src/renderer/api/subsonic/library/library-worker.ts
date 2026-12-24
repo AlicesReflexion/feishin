@@ -17,7 +17,8 @@ export interface LibraryServer {
 export type ToPage =
     | { answer: LibraryAnswer | null; error?: unknown; id: number; type: 'answer' }
     | { id: number; type: 'ping' }
-    | { isLate: boolean; tables: TableName[]; type: 'change' };
+    | { isLate: boolean; tables: TableName[]; type: 'change' }
+    | { type: 'ready' };
 export type ToWorker =
     | { endpoint: string; id: number; params: LibraryParams; type: 'ask' }
     | { id: number; isUp: boolean; type: 'pong' }
@@ -57,6 +58,8 @@ const open = ({ credential, id, url, username }: LibraryServer) => {
         write: (file) => writeLibrary(id, username, file),
         writeActions: (actions) => writeActions(id, username, actions),
     });
+    void sync.ready.then(() => post({ type: 'ready' }));
+    addEventListener('offline', () => sync.disconnect());
     addEventListener('online', () => sync.retryNow());
 };
 

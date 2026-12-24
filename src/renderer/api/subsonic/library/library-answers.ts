@@ -333,6 +333,10 @@ const listAlbums = (data: LibraryData, params: LibraryParams): AlbumRow[] | null
             // Some may have changed or be gone since then
             return order.albums.flatMap(({ id }) => data.tables.albums.get(id) ?? []);
         }
+        case 'starred':
+            return data.view(`${type} ${folder}`, ['albums', 'userAlbums'], () =>
+                byName().filter(({ id }) => data.tables.userAlbums.get(id)?.starred),
+            );
         default:
             return null;
     }

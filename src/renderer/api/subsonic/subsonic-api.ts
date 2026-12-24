@@ -6,7 +6,7 @@ import { z } from 'zod';
 import i18n from '/@/i18n/i18n';
 import { validateResponse } from '/@/renderer/api/response-validation';
 import { isAction } from '/@/renderer/api/subsonic/library/library-actions';
-import { askLibrary } from '/@/renderer/api/subsonic/library/local-library';
+import { askLibrary, countLibraryChanges } from '/@/renderer/api/subsonic/library/local-library';
 import { authenticationFailure } from '/@/renderer/api/utils';
 import { useAuthStore } from '/@/renderer/store';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
@@ -566,6 +566,7 @@ export const ssApiClient = (args: {
                 return { body: local.body, headers, status: 200 };
             };
 
+            const changesBefore = countLibraryChanges(server?.id);
             const localResponse = await getLocalResponse();
             if (localResponse) return localResponse;
 
@@ -671,9 +672,11 @@ export const ssApiClient = (args: {
                     validationResponse: result.data,
                 });
 
-                // The library can have changed since the server was asked, and be complete now
-                const newerResponse = isAction(endpoint) ? null : await getLocalResponse();
-                if (newerResponse) return newerResponse;
+                // The library changed since the server was asked, so its answer can be too old
+                if (!isAction(endpoint) && countLibraryChanges(server?.id) !== changesBefore) {
+                    const newerResponse = await getLocalResponse();
+                    if (newerResponse) return newerResponse;
+                }
 
                 return {
                     body: result.data['subsonic-response'],

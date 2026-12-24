@@ -21,8 +21,10 @@ import { ServerFeature } from '/@/shared/types/features-types';
 
 // Everything about the library happens in a worker, as this page has animations to run
 class LocalLibrary {
+    changes = 0;
     private readonly asked = new Map<number, (answer: LibraryAnswer | null) => void>();
     private isBroken = false;
+    private isReady = false;
     private nextId = 0;
     private readonly worker = new Worker(new URL('./library-worker.ts', import.meta.url), {
         type: 'module',
@@ -42,7 +44,8 @@ class LocalLibrary {
     }
 
     ask(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
-        if (this.isBroken) return Promise.resolve(null);
+        // The server is faster than the start of the worker
+        if (this.isBroken || (!this.isReady && !isAction(endpoint))) return Promise.resolve(null);
         return new Promise((resolve) => {
             const id = this.nextId++;
             this.asked.set(id, resolve);
@@ -66,12 +69,16 @@ class LocalLibrary {
                 this.asked.delete(message.id);
                 break;
             case 'change':
+                this.changes++;
                 refreshQueries(this.server.id, message.tables, message.isLate);
                 break;
             case 'ping':
                 void this.ping()
                     .catch(() => false)
                     .then((isUp) => this.send({ id: message.id, isUp, type: 'pong' }));
+                break;
+            case 'ready':
+                this.isReady = true;
                 break;
         }
     }
@@ -99,6 +106,10 @@ useAuthStore.subscribe(({ serverList }, { serverList: before }) => {
         if (isOther) void deleteLibrary(id).catch(() => undefined);
     }
 });
+
+// How many there were so far
+export const countLibraryChanges = (serverId?: string) =>
+    libraries.get(serverId ?? '')?.changes ?? 0;
 
 // Null if the server has to be asked. `ping` asks it whether it is there.
 export const askLibrary = async (

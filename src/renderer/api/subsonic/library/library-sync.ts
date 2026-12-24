@@ -48,8 +48,11 @@ const WRITE_DELAY_AFTER_MANY_MS = 30_000;
 
 // Keeps a copy of the library of one server up to date
 export class LibrarySync {
+    // The stored copy is there, or it is clear that there is none
+    readonly ready: Promise<void>;
     private readonly changed = new Set<TableName>();
     private checks = 0;
+    private close?: () => void;
     private data: LibraryData | null = null;
     // The socket works with this server, so what can't be sent now will be later
     private hasFollowed = false;
@@ -63,7 +66,6 @@ export class LibrarySync {
     private readonly queue = new ActionQueue(
         (actions) => void this.host.writeActions(actions).catch(() => undefined),
     );
-    private readonly ready: Promise<void>;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
     private silenceTimer?: ReturnType<typeof setTimeout>;
@@ -79,9 +81,14 @@ export class LibrarySync {
     async answer(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
         await this.ready;
         if (isAction(endpoint)) {
-            return (await this.act(toActions(endpoint, params))) ? { body: {} } : null;
+            return this.act(toActions(endpoint, params)) ? { body: {} } : null;
         }
         return this.data && !this.isBehind ? answer(this.data, endpoint, params) : null;
+    }
+
+    // The network is gone, which the socket only finds out much later
+    disconnect() {
+        this.close?.();
     }
 
     // Don't wait any longer to connect again
@@ -92,12 +99,17 @@ export class LibrarySync {
         this.connect();
     }
 
-    // False if the server has to be told in another way
-    private async act(actions: LibraryAction[]): Promise<boolean> {
-        if (!this.data || !this.hasFollowed || this.isBehind) return false;
-        const result = this.queue.add(actions);
+    // Nobody has to wait for the server, as the queue doesn't lose any. False if it has to be told in
+    // another way.
+    private act(actions: LibraryAction[]): boolean {
+        const dated = actions.map((action) => this.queue.fromStart(action));
+        if (!this.data || !this.hasFollowed || this.isBehind) {
+            if (this.queue.drop(dated) && this.data) this.showActions(this.data, dated);
+            return false;
+        }
+        this.queue.add(dated);
         this.showActions(this.data);
-        return result;
+        return true;
     }
 
     private apply(changes: LibraryChanges) {
@@ -149,6 +161,7 @@ export class LibrarySync {
             this.retryTimer = setTimeout(() => this.connect(), this.retryMs);
             this.retryMs = Math.min(this.retryMs * 2, MAX_RETRY_MS);
         };
+        this.close = close;
         const listen = () => {
             clearTimeout(this.silenceTimer);
             this.silenceTimer = setTimeout(close, SILENCE_MS);
@@ -236,8 +249,8 @@ export class LibrarySync {
     }
 
     // What the server doesn't know yet. Plays only count once it does.
-    private showActions(data: LibraryData) {
-        for (const action of this.queue.actions) {
+    private showActions(data: LibraryData, actions: LibraryAction[] = this.queue.actions) {
+        for (const action of actions) {
             if (action.type === 'star') data.setUser(action.item, { starred: action.time });
             if (action.type === 'unstar') data.setUser(action.item, { starred: null });
             if (action.type === 'rate') data.setUser(action.item, { rating: action.rating });

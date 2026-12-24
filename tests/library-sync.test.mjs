@@ -348,13 +348,11 @@ test('actions are sent one after the other, and show right away', async () => {
     assert.equal(await sync.answer('star', { albumId: ['al-1'] }), null);
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
-    const results = [];
-    const act = (endpoint, params) =>
-        sync.answer(endpoint, params).then((result) => results.push([endpoint, result]));
-    act('star', { albumId: ['al-1', 'al-2'] });
-    act('unstar', { albumId: ['al-1'] });
-    act('setRating', { id: ['al-2'], rating: ['4'] });
-    await settle();
+    // Nobody waits for the server
+    const accepted = { body: {} };
+    assert.deepEqual(await sync.answer('star', { albumId: ['al-1', 'al-2'] }), accepted);
+    assert.deepEqual(await sync.answer('unstar', { albumId: ['al-1'] }), accepted);
+    assert.deepEqual(await sync.answer('setRating', { id: ['al-2'], rating: ['4'] }), accepted);
     assert.deepEqual(await starred(sync), ['al-2']);
     // The server is still behind
     await sockets[0].say({
@@ -374,18 +372,15 @@ test('actions are sent one after the other, and show right away', async () => {
     await sockets[0].say({ id: 'another', type: 'done' });
     assert.equal(sent().length, 1);
     await sockets[0].say({ id: sent()[0].id, type: 'done' });
-    assert.deepEqual(results, []);
     await sockets[0].say({ id: sent()[1].id, type: 'done' });
-    assert.deepEqual(results, [['star', { body: {} }]]);
 
     // It has a problem right now
     await sockets[0].say({ code: 'error', id: sent()[2].id, retry: true, type: 'failed' });
     assert.equal(sent().length, 3);
     mock.timers.tick(5000);
     assert.deepEqual(sent()[3], sent()[2]);
-    // It never takes this one, so it gets a normal request, which has its own error
+    // The item is gone, and the others don't wait for it
     await sockets[0].say({ code: 'notFound', id: sent()[3].id, retry: false, type: 'failed' });
-    assert.deepEqual(results.at(-1), ['unstar', null]);
     assert.equal(sent()[4].rating, 4);
     await sockets[0].say({ id: sent()[4].id, type: 'done' });
     assert.deepEqual(seen.actions, []);
@@ -396,10 +391,8 @@ test('actions wait for the server to come back', async () => {
     const { seen, sockets, sync } = await start({ isUp: false, stored: withAlbums() });
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
-    const star = sync.answer('star', { albumId: ['al-1'] });
-    await settle();
+    await sync.answer('star', { albumId: ['al-1'] });
     await sockets[0].drop();
-    assert.deepEqual(await star, { body: {} });
     assert.deepEqual(await sync.answer('star', { albumId: ['al-2'] }), { body: {} });
     assert.equal(seen.actions.length, 2);
 
@@ -441,4 +434,53 @@ test('a play counts from the start of the song', async () => {
     await scrobble('tr-1', 'false');
     mock.timers.tick(500);
     assert.deepEqual(await scrobble('tr-2', 'true'), ['play', 2000]);
+});
+
+test('nothing that waits undoes what went another way since', async () => {
+    const { seen, sockets, sync } = await start({ stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    await sockets[0].drop();
+    void sync.answer('star', { albumId: ['al-1', 'al-2'] });
+    void sync.answer('setRating', { id: ['al-1'], rating: ['4'] });
+    await settle();
+    mock.timers.tick(1000);
+    // The server is there, but not its socket
+    await sockets[1].drop();
+    assert.equal(await sync.answer('unstar', { albumId: ['al-1'] }), null);
+    assert.deepEqual(
+        seen.actions.map(({ item, type }) => [type, item]),
+        [
+            ['star', 'al-2'],
+            ['rate', 'al-1'],
+        ],
+    );
+    mock.timers.tick(2000);
+    await sockets[2].open();
+    await sockets[2].say({ more: false, revision: 'r1', type: 'changes' });
+    // The server never had that star, so it has no news about it
+    assert.deepEqual(await starred(sync), ['al-2']);
+});
+
+test('the start of a song counts even if the server was told in another way', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+    const { sockets, sync } = await start({ stored: withAlbums() });
+    assert.equal(await sync.answer('scrobble', { id: ['tr-1'], submission: ['false'] }), null);
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    mock.timers.tick(500);
+    void sync.answer('scrobble', { id: ['tr-1'], submission: ['true'] });
+    await settle();
+    assert.equal(sockets[0].sent.at(-1).time, 1000);
+});
+
+test('it connects again soon after the network was gone', async () => {
+    const { sockets, sync } = await start({ isUp: false, stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    // Without waiting for a minute of silence
+    sync.disconnect();
+    sync.retryNow();
+    assert.equal(sockets.length, 2);
 });

@@ -172,6 +172,7 @@ test('album lists have the order of the server', () => {
     assert.deepEqual(list(data, 'byYear', { fromYear: 0, toYear: 0 }), ['al-1', 1]);
     assert.deepEqual(list(data, 'byGenre', { genre: 'Jazz' }), ['al-10', 1]);
     assert.deepEqual(list(data, 'byGenre', { genre: 'Pop' }), [0]);
+    assert.deepEqual(list(data, 'starred'), ['al-1', 'al-9', 2]);
     assert.deepEqual(list(data, 'newest', { offset: 1, size: 1 }), ['al-1', 3]);
     assert.deepEqual(list(data, 'newest', { offset: 1, size: -1 }), ['al-1', 'al-9', 3]);
     assert.deepEqual(list(data, 'newest', { musicFolderId: 1 }), ['al-1', 1]);
