@@ -345,6 +345,7 @@ export const useRemoteLibrary = () => {
         });
 
         remote.requestPlayTrackRadio(async ({ id, playType, requestId }) => {
+            const clickedAt = performance.now();
             const server = useAuthStore.getState().currentServer;
             if (!server) {
                 ackOperation(requestId, 'No server connected');
@@ -382,7 +383,14 @@ export const useRemoteLibrary = () => {
                 });
 
                 if (similarSongs && similarSongs.length > 0) {
-                    addToQueueByData([song, ...similarSongs], playType, song.id, undefined, true);
+                    addToQueueByData(
+                        [song, ...similarSongs],
+                        playType,
+                        song.id,
+                        undefined,
+                        true,
+                        clickedAt,
+                    );
                 }
                 ackOperation(requestId);
             } catch {

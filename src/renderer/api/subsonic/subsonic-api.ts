@@ -6,7 +6,11 @@ import { z } from 'zod';
 import i18n from '/@/i18n/i18n';
 import { validateResponse } from '/@/renderer/api/response-validation';
 import { isAction } from '/@/renderer/api/subsonic/library/library-actions';
-import { askLibrary, countLibraryChanges } from '/@/renderer/api/subsonic/library/local-library';
+import {
+    askLibrary,
+    countLibraryChanges,
+    startLibraries,
+} from '/@/renderer/api/subsonic/library/local-library';
 import { authenticationFailure } from '/@/renderer/api/utils';
 import { useAuthStore } from '/@/renderer/store';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
@@ -551,12 +555,7 @@ export const ssApiClient = (args: {
 
             const getLocalResponse = async () => {
                 if (!server) return null;
-                const local = await askLibrary(
-                    server,
-                    endpoint,
-                    params,
-                    async () => (await ssApiClient({ server }).ping()).status === 200,
-                );
+                const local = await askLibrary(server, endpoint, params);
                 signal?.throwIfAborted();
                 if (!local) return null;
                 const headers = new Headers();
@@ -716,3 +715,5 @@ export const ssApiClient = (args: {
         baseUrl: '',
     });
 };
+
+startLibraries(async (server) => (await ssApiClient({ server }).ping()).status === 200);

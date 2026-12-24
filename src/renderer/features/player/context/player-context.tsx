@@ -54,6 +54,8 @@ export interface PlayerContext {
         // before calling this, where the confirm modal this would otherwise
         // open has no way to reach whoever actually needs to answer it.
         skipConfirmation?: boolean,
+        // For callers that had to load the songs first
+        clickedAt?: number,
     ) => void;
     addToQueueByFetch: (
         serverId: string,
@@ -182,8 +184,21 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
     const queryClient = useQueryClient();
     const storeActions = usePlayerActions();
     const settingsActions = useSettingsStoreActions();
-    // One that was asked for before doesn't replace the queue anymore if it arrives later
-    const latestReplaceId = useRef<null | string>(null);
+    // When the user asked for what replaced the queue last. Songs that arrive later, but were asked
+    // for before, don't replace it anymore.
+    const replacedAt = useRef(0);
+    const markReplaced = useCallback(
+        (clickedAt: number) => {
+            replacedAt.current = clickedAt;
+            void queryClient.cancelQueries({
+                predicate: ({ queryKey }) =>
+                    ((queryKey[2] as undefined | { replaceAt?: number })?.replaceAt ?? Infinity) <
+                    clickedAt,
+                queryKey: queryKeys.player.fetch(),
+            });
+        },
+        [queryClient],
+    );
 
     const [doNotShowAgain, setDoNotShowAgain] = useLocalStorage({
         defaultValue: false,
@@ -316,8 +331,9 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             playSongId?: string,
             contextPlaylistId?: null | string,
             skipConfirmation?: boolean,
+            clickedAt = performance.now(),
         ) => {
-            if (isReplaceQueueType(type)) latestReplaceId.current = null;
+            if (isReplaceQueueType(type) && clickedAt < replacedAt.current) return;
 
             const filters = useSettingsStore.getState().playback.filters;
             let filteredData = filterSongsByPlayerFilters(data, filters);
@@ -329,6 +345,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             }
 
             const addToQueue = () => {
+                if (isReplaceQueueType(type)) markReplaced(clickedAt);
                 if (typeof type === 'object' && 'edge' in type && type.edge !== null) {
                     const edge = type.edge === 'top' ? 'top' : 'bottom';
 
@@ -364,7 +381,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 addToQueue();
             }
         },
-        [confirmQueueChange, storeActions],
+        [confirmQueueChange, markReplaced, storeActions],
     );
 
     const addToQueueByFetch = useCallback(
@@ -376,8 +393,8 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             options?: AddToQueueOptions,
         ) => {
             const fetchId = nanoid();
-            const isReplace = isReplaceQueueType(type);
-            if (isReplace) latestReplaceId.current = fetchId;
+            const clickedAt = options?.clickedAt ?? performance.now();
+            const replaceAt = isReplaceQueueType(type) ? clickedAt : Infinity;
             const hideProgress = showProgress(fetchId, itemType, serverId);
 
             try {
@@ -392,12 +409,15 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         });
                     },
                     // Not the songs of another click that still waits
-                    queryKey: queryKeys.player.fetch({ fetchId }),
+                    queryKey: queryKeys.player.fetch({ fetchId, replaceAt }),
+                    // The copy of the library has no playlists. Without a network this one is
+                    // paused, so the buttons still work.
+                    ...(itemType === LibraryItem.PLAYLIST && { networkMode: 'online' }),
                     staleTime: 0,
                 });
 
                 hideProgress();
-                if (isReplace && latestReplaceId.current !== fetchId) return;
+                if (replaceAt < replacedAt.current) return;
 
                 let sortedSongs: Song[] = [];
 
@@ -430,6 +450,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 }
 
                 const addToQueue = () => {
+                    if (isReplaceQueueType(type)) markReplaced(clickedAt);
                     if (typeof type === 'object' && 'edge' in type && type.edge !== null) {
                         const edge = type.edge === 'top' ? 'top' : 'bottom';
                         storeActions.addToQueueByUniqueId(
@@ -462,14 +483,14 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 hideProgress();
             }
         },
-        [confirmQueueChange, queryClient, showProgress, storeActions, t],
+        [confirmQueueChange, markReplaced, queryClient, showProgress, storeActions, t],
     );
 
     const addToQueueByListQuery = useCallback(
         async (serverId: string, query: any, itemType: LibraryItem, type: AddToQueueType) => {
             const fetchId = nanoid();
-            const isReplace = isReplaceQueueType(type);
-            if (isReplace) latestReplaceId.current = fetchId;
+            const clickedAt = performance.now();
+            const replaceAt = isReplaceQueueType(type) ? clickedAt : Infinity;
             let hideProgress: (() => void) | null = null;
 
             logger.debug('Added to queue by list query', { itemType, query, serverId, type });
@@ -525,7 +546,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         serverId,
                     }),
                     gcTime: 0,
-                    queryKey: queryKeys.player.fetch({ fetchId }),
+                    queryKey: queryKeys.player.fetch({ fetchId, replaceAt }),
                     staleTime: 0,
                 })) as number;
                 totalCount = countResult || 0;
@@ -533,6 +554,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 const allResults: Song[] | string[] = [];
                 const pageSize = 500;
 
+                if (replaceAt < replacedAt.current) return;
                 const confirmed = await confirmLargeFetch();
                 if (!confirmed) {
                     return;
@@ -543,6 +565,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 let startIndex = 0;
 
                 while (startIndex < totalCount) {
+                    if (replaceAt < replacedAt.current) return;
                     const pageQuery = {
                         ...fetchQuery,
                         limit: pageSize,
@@ -555,7 +578,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                             serverId,
                         }),
                         gcTime: 0,
-                        queryKey: queryKeys.player.fetch({ fetchId, startIndex }),
+                        queryKey: queryKeys.player.fetch({ fetchId, replaceAt, startIndex }),
                         staleTime: 0,
                     })) as { items: any[] };
 
@@ -577,7 +600,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 }
 
                 hideProgress();
-                if (isReplace && latestReplaceId.current !== fetchId) return;
+                if (replaceAt < replacedAt.current) return;
 
                 // Shuffle album IDs client-side if this was a random sort request
                 let finalResults = allResults;
@@ -586,9 +609,18 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 }
 
                 if (itemType === LibraryItem.SONG) {
-                    addToQueueByData(finalResults as Song[], type);
+                    addToQueueByData(
+                        finalResults as Song[],
+                        type,
+                        undefined,
+                        undefined,
+                        undefined,
+                        clickedAt,
+                    );
                 } else {
-                    await addToQueueByFetch(serverId, finalResults as string[], itemType, type);
+                    await addToQueueByFetch(serverId, finalResults as string[], itemType, type, {
+                        clickedAt,
+                    });
                 }
             } catch (err: any) {
                 if (instanceOfCancellationError(err)) {
@@ -741,10 +773,11 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                     position,
                 });
 
+                markReplaced(performance.now());
                 storeActions.setQueue(data, index, position);
             });
         },
-        [confirmQueueChange, storeActions],
+        [confirmQueueChange, markReplaced, storeActions],
     );
 
     const setSpeed = useCallback(

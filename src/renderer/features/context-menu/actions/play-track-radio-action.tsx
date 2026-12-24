@@ -33,6 +33,8 @@ export const PlayTrackRadioAction = ({
         async (playType: Play) => {
             if (!serverId || !song) return;
 
+            const clickedAt = performance.now();
+
             try {
                 const similarSongs = await queryClient.fetchQuery({
                     ...songsQueries.similar({
@@ -50,7 +52,14 @@ export const PlayTrackRadioAction = ({
                     const shouldSkipFirstSong =
                         skipFirstSong && (playType === Play.NEXT || playType === Play.LAST);
                     const queueSongs = shouldSkipFirstSong ? similarSongs : [song, ...similarSongs];
-                    player.addToQueueByData(queueSongs, playType);
+                    player.addToQueueByData(
+                        queueSongs,
+                        playType,
+                        undefined,
+                        undefined,
+                        undefined,
+                        clickedAt,
+                    );
                 }
             } catch (error) {
                 console.error('Failed to load track radio:', error);

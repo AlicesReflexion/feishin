@@ -2091,6 +2091,8 @@ export type AddToQueueByUniqueId = {
 };
 
 export type AddToQueueOptions = {
+    // If something else had to load first
+    clickedAt?: number;
     filter?: (song: Song) => boolean;
     skipConfirmation?: boolean;
 };

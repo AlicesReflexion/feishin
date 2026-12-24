@@ -27,6 +27,8 @@ export const PlayArtistRadioAction = ({ artist, disabled }: PlayArtistRadioActio
         async (playType: Play) => {
             if (!serverId || !artist) return;
 
+            const clickedAt = performance.now();
+
             try {
                 const artistRadioSongs = await queryClient.fetchQuery({
                     ...songsQueries.artistRadio({
@@ -39,7 +41,14 @@ export const PlayArtistRadioAction = ({ artist, disabled }: PlayArtistRadioActio
                     queryKey: queryKeys.player.fetch({ artistId: artist.id }),
                 });
                 if (artistRadioSongs && artistRadioSongs.length > 0) {
-                    player.addToQueueByData(artistRadioSongs, playType);
+                    player.addToQueueByData(
+                        artistRadioSongs,
+                        playType,
+                        undefined,
+                        undefined,
+                        undefined,
+                        clickedAt,
+                    );
                 }
             } catch (error) {
                 console.error('Failed to load track radio:', error);

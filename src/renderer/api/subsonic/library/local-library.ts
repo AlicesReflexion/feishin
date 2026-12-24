@@ -12,7 +12,7 @@ import {
 } from '/@/renderer/api/subsonic/library/library-answers';
 import { allowOffline, refreshQueries } from '/@/renderer/api/subsonic/library/library-queries';
 import { deleteLibrary } from '/@/renderer/api/subsonic/library/library-store';
-import { useAuthStore } from '/@/renderer/store/auth.store';
+import { AuthState, useAuthStore } from '/@/renderer/store/auth.store';
 import { logger } from '/@/renderer/utils/logger';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { hasFeature } from '/@/shared/api/utils';
@@ -95,51 +95,65 @@ const close = (serverId: string) => {
     libraries.delete(serverId);
 };
 
-const prepare = (servers: Record<string, ServerListItemWithCredential>) => {
-    for (const server of Object.values(servers)) {
-        if (hasFeature(server, ServerFeature.LIBRARY_SYNC)) allowOffline(server.id);
+type Ping = (server: ServerListItemWithCredential) => Promise<boolean>;
+
+let ping: Ping;
+
+const open = (server: ServerListItemWithCredential) => {
+    const { credential, id, username } = server;
+    const url = getServerUrl(server) ?? '';
+    const opened = libraries.get(id);
+    if (opened?.server.credential === credential && opened.server.url === url) return opened;
+    close(id);
+    const library = new LocalLibrary({ credential, id, url, username }, () => ping(server));
+    libraries.set(id, library);
+    return library;
+};
+
+// Not only once a page asks for it, as the network can be gone by then
+const openCurrent = ({ currentServer, serverList }: AuthState) => {
+    for (const server of Object.values(serverList)) {
+        if (!hasFeature(server, ServerFeature.LIBRARY_SYNC)) continue;
+        allowOffline(server.id);
+        if (server.id === currentServer?.id && server.credential) open(server);
     }
 };
 
-prepare(useAuthStore.getState().serverList);
-useAuthStore.subscribe(({ serverList }, { serverList: before }) => {
-    if (serverList === before) return;
-    prepare(serverList);
-    for (const id of Object.keys(before)) {
-        const server = serverList[id];
-        if (server === before[id]) continue;
-        // Another address can be another server
-        const isOther = server?.url !== before[id].url;
-        if (!server?.credential || isOther) close(id);
-        if (isOther) void deleteLibrary(id).catch(() => undefined);
-    }
-});
+// `askServer` asks a server whether it is there
+export const startLibraries = (askServer: Ping) => {
+    ping = askServer;
+    openCurrent(useAuthStore.getState());
+    useAuthStore.subscribe((state, { currentServer, serverList: before }) => {
+        const { serverList } = state;
+        if (serverList === before && state.currentServer === currentServer) return;
+        for (const id of Object.keys(before)) {
+            const server = serverList[id];
+            if (server === before[id]) continue;
+            // Another address can be another server
+            const isOther = server?.url !== before[id].url;
+            if (!server?.credential || isOther) close(id);
+            if (isOther) void deleteLibrary(id).catch(() => undefined);
+        }
+        openCurrent(state);
+    });
+};
 
 // How many there were so far
 export const countLibraryChanges = (serverId?: string) =>
     libraries.get(serverId ?? '')?.changes ?? 0;
 
-// Null if the server has to be asked. `ping` asks it whether it is there.
+// Null if the server has to be asked
 export const askLibrary = async (
     server: ServerListItemWithCredential,
     endpoint: string,
     params: LibraryParams,
-    ping: () => Promise<boolean>,
 ): Promise<LibraryAnswer | null> => {
     if (!hasFeature(server, ServerFeature.LIBRARY_SYNC)) return null;
     if (!canAnswer(endpoint) && !isAction(endpoint)) return null;
 
     // A list can still be loading after its server was changed or removed
     const current = useAuthStore.getState().serverList[server.id];
-    const url = getServerUrl(server) ?? '';
-    if (current?.credential !== server.credential || getServerUrl(current) !== url) return null;
-
-    let library = libraries.get(server.id);
-    if (library?.server.credential !== server.credential || library.server.url !== url) {
-        close(server.id);
-        const { credential, id, username } = server;
-        library = new LocalLibrary({ credential, id, url, username }, ping);
-        libraries.set(id, library);
-    }
-    return library.ask(endpoint, params);
+    if (current?.credential !== server.credential) return null;
+    if (getServerUrl(current) !== getServerUrl(server)) return null;
+    return open(server).ask(endpoint, params);
 };

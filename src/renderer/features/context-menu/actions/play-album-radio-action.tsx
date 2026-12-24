@@ -27,6 +27,8 @@ export const PlayAlbumRadioAction = ({ album, disabled }: PlayAlbumRadioActionPr
         async (playType: Play) => {
             if (!serverId || !album) return;
 
+            const clickedAt = performance.now();
+
             try {
                 const albumRadioSongs = await queryClient.fetchQuery({
                     ...songsQueries.albumRadio({
@@ -39,7 +41,14 @@ export const PlayAlbumRadioAction = ({ album, disabled }: PlayAlbumRadioActionPr
                     queryKey: queryKeys.player.fetch({ albumId: album.id }),
                 });
                 if (albumRadioSongs && albumRadioSongs.length > 0) {
-                    player.addToQueueByData(albumRadioSongs, playType);
+                    player.addToQueueByData(
+                        albumRadioSongs,
+                        playType,
+                        undefined,
+                        undefined,
+                        undefined,
+                        clickedAt,
+                    );
                 }
             } catch (error) {
                 console.error('Failed to load album radio:', error);
