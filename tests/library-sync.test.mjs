@@ -366,8 +366,6 @@ const withAlbums = () => {
 
 test('actions are sent one after the other, and show right away', async () => {
     const { seen, sockets, sync } = await start({ stored: withAlbums() });
-    // Not before it is clear that the socket works
-    assert.equal(await sync.answer('star', { albumId: ['al-1'] }), null);
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
     // Nobody waits for the server
@@ -569,7 +567,7 @@ test('an action stays behind an older one that is on its way', async () => {
 
 test('the copy also takes over if the connection is lost before it is complete', async () => {
     let isUp = true;
-    const { names, seen, sockets } = await start({
+    const { names, seen, sockets, sync } = await start({
         files: [file('r1', 'Rock')],
         isUp: () => isUp,
     });
@@ -578,18 +576,42 @@ test('the copy also takes over if the connection is lost before it is complete',
     await sockets[0].drop();
     assert.deepEqual(await names(), ['Rock']);
     assert.deepEqual(seen.changes, [[['order', ...TABLES], true]]);
+    // It keeps actions too
+    assert.deepEqual(await sync.answer('star', { albumId: ['al-1'] }), { body: {} });
+    mock.timers.tick(1000);
+    await sockets[1].open();
+    assert.equal(sockets[1].sent.filter(({ type }) => type === 'star').length, 1);
+});
+
+test('playlists are loaded again once the server has many stars', async () => {
+    const { seen, sockets, sync } = await start({ stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    seen.changes.length = 0;
+    const settleLast = () => sockets[0].say({ id: sockets[0].sent.at(-1).id, type: 'done' });
+    await sync.answer('star', { albumId: ['al-1', 'al-2'] });
+    await settleLast();
+    assert.deepEqual(seen.changes, []);
+    await settleLast();
+    assert.deepEqual(seen.changes, [[['actions'], false]]);
+    // One alone is there before anything else can ask
+    await sync.answer('unstar', { albumId: ['al-1'] });
+    await settleLast();
+    assert.equal(seen.changes.length, 1);
 });
 
 test('the start of a song counts even if the server was told in another way', async () => {
     mock.timers.reset();
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
     const { sockets, sync } = await start({ stored: withAlbums() });
+    // The server is there, but not its socket
+    await sockets[0].drop();
     assert.equal(await sync.answer('scrobble', { id: ['tr-1'], submission: ['false'] }), null);
-    await sockets[0].open();
-    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
-    mock.timers.tick(500);
+    mock.timers.tick(1000);
+    await sockets[1].open();
+    await sockets[1].say({ more: false, revision: 'r1', type: 'changes' });
     await sync.answer('scrobble', { id: ['tr-1'], submission: ['true'] });
-    assert.equal(sockets[0].sent.at(-1).time, 1000);
+    assert.equal(sockets[1].sent.at(-1).time, 1000);
 });
 
 test('it connects again soon after the network was gone', async () => {

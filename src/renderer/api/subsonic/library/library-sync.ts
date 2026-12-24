@@ -59,8 +59,6 @@ export class LibrarySync {
     private checks = 0;
     private close?: () => void;
     private data: LibraryData | null = null;
-    // The socket works with this server, so what can't be sent now will be later
-    private hasFollowed = false;
     // The server is there, but what it says about changes doesn't get here, or the copy is of no use
     // to it anymore. The server answers until that is over.
     private isBehind = false;
@@ -70,7 +68,9 @@ export class LibrarySync {
     // Without storage they are lost with the app, but still sent
     private readonly queue = new ActionQueue(
         (actions) => void this.host.writeActions(actions).catch(() => undefined),
-        () => {
+        (hasWaited) => {
+            // The copy had them from the start, but the server could answer without them
+            if (!hasWaited) return this.host.onChange(['actions'], false);
             const names: ChangeName[] = ['actions', 'userAlbums', 'userArtists', 'userSongs'];
             const isCatchingUp = !this.isFollowing || this.changed.size > 0;
             if (!isCatchingUp) this.host.onChange(names, true);
@@ -119,8 +119,7 @@ export class LibrarySync {
     private act(actions: LibraryAction[]): boolean {
         const dated = actions.map((action) => this.queue.fromStart(action));
         // An older one can already be on its way over the socket, and must stay before these
-        const isQueued =
-            this.hasFollowed && (this.queue.isConnected || (this.data !== null && !this.isBehind));
+        const isQueued = this.queue.isConnected || (this.data !== null && !this.isBehind);
         if (isQueued) this.queue.add(dated);
         else if (!this.queue.drop(dated)) return false;
         if (this.data) this.showActions(this.data, dated);
@@ -202,7 +201,6 @@ export class LibrarySync {
             listen();
             const message = JSON.parse(data) as Message;
             if (message.type === 'changes') {
-                this.hasFollowed = true;
                 this.isFollowing = true;
                 wasReset = false;
                 this.retryMs = MIN_RETRY_MS;
@@ -246,8 +244,6 @@ export class LibrarySync {
 
     private async readCopy() {
         this.queue.actions = (await this.host.readActions().catch(() => undefined)) ?? [];
-        // Nothing may overtake those from the last time
-        this.hasFollowed = this.queue.actions.length > 0;
         try {
             const file = await this.host.read();
             if (!file) return;

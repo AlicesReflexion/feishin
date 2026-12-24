@@ -56,6 +56,8 @@ export class ActionQueue {
     get isConnected() {
         return this.send !== null;
     }
+    // Some were still in line when others were added
+    private hasLine = false;
     private hasWaited = false;
     private retryTimer?: ReturnType<typeof setTimeout>;
     private send: ((action: QueuedAction) => void) | null = null;
@@ -66,12 +68,14 @@ export class ActionQueue {
 
     constructor(
         private readonly write: (actions: QueuedAction[]) => void,
-        // The server has all of them now, after some had to wait
-        private readonly onCaughtUp: () => void,
+        // The server has all of them now, after some had to wait for the others, or even for the
+        // server
+        private readonly onCaughtUp: (hasWaited: boolean) => void,
     ) {}
 
     add(actions: LibraryAction[]) {
         this.actions.push(...actions.map((action) => ({ ...action, id: nanoid() })));
+        if (this.actions.length > 1) this.hasLine = true;
         this.write(this.actions);
         this.sendNext();
     }
@@ -123,9 +127,11 @@ export class ActionQueue {
         this.sentId = null;
         this.actions = this.actions.filter((action) => action.id !== id);
         this.write(this.actions);
-        if (this.hasWaited && !this.actions.length) {
+        const { hasLine, hasWaited } = this;
+        if ((hasLine || hasWaited) && !this.actions.length) {
+            this.hasLine = false;
             this.hasWaited = false;
-            this.onCaughtUp();
+            this.onCaughtUp(hasWaited);
         }
         this.sendNext();
     }

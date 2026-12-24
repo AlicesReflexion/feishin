@@ -99,5 +99,6 @@ export const refreshQueries = (serverId: string, names: ChangeName[], isLate: bo
         type: 'active',
     });
     // Tables put their pages together themselves
-    if (!isOnlyUser) eventEmitter.emit('LIBRARY_CHANGE', { serverId });
+    const isOnlyPlaylists = names.every((name) => name === 'actions');
+    if (!isOnlyUser && !isOnlyPlaylists) eventEmitter.emit('LIBRARY_CHANGE', { serverId });
 };
