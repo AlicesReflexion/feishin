@@ -1,6 +1,7 @@
 import { pacemakerDelay, setPacemaker } from './cover-pacemaker';
 
 import { logger } from '/@/renderer/utils/logger';
+import { imageQueue } from '/@/shared/components/image/image-queue';
 
 // Leave room for music playback on grids with many full-resolution MP4s.
 const GRID_LIMIT = 6;
@@ -61,7 +62,7 @@ export function mountCover(slot: HTMLElement, url: string, eager: boolean) {
 
     const prioritize = () => {
         if (!waiting.has(cover) || isHeld() || !isInFront(cover)) return;
-        const delay = startDelay();
+        const delay = imageQueue.isScrolling() ? START_GAP_MS : startDelay();
         if (delay) {
             hoverTimer = window.setTimeout(prioritize, delay);
             return;
@@ -260,6 +261,11 @@ function startNext() {
         queue.find((cover) => cover.eager) ??
         (playingInGrid().length < GRID_LIMIT ? queue[0] : undefined);
     if (!next) return;
+    // A video is several megabytes, too much for a tile that may be about to leave
+    if (!next.eager && imageQueue.isScrolling()) {
+        scheduleNext(START_GAP_MS);
+        return;
+    }
     const delay = startDelay();
     if (!delay) start(next);
     scheduleNext(delay || START_GAP_MS);

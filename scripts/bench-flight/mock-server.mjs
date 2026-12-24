@@ -178,8 +178,11 @@ const routes = {
 };
 
 // `state` can be changed between runs: latency in ms, `failing` image ids, `stalled` image ids,
-// `missing` album ids, `albums` in the list, `cores` and `renderMs` for a small server that resizes
-// every cover the first time it is asked for that size, even if nobody waits for it anymore, `videoEvery` how many albums there are per video `artless` albums (no image at all), `down` for a server that only answers with errors
+// `missing` album ids, `artless` albums (no image at all), `down` for a server that only answers
+// with errors, `albums` in the list and how many of them there are per video (`videoEvery`).
+// For a small server: `renderMs` to resize a cover the first time it is asked for in that size, on
+// one of its `cores` and even if nobody waits for it anymore, and `lookupMs` to get the notes of an
+// album from elsewhere the first time, one after the other.
 export async function startMockServer() {
     const state = {
         albums: TOTAL,
@@ -188,6 +191,8 @@ export async function startMockServer() {
         down: false,
         failing: new Set(),
         latency: 0,
+        lookedUp: new Map(),
+        lookupMs: 0,
         missing: new Set(),
         rendered: new Map(),
         renderMs: 0,
@@ -197,6 +202,7 @@ export async function startMockServer() {
         videoEvery: 2,
     };
     let busy = 0;
+    let lookups = Promise.resolve();
     const queue = [];
     const work = async (ms) => {
         if (busy >= state.cores) await new Promise((resolve) => queue.push(resolve));
@@ -250,6 +256,15 @@ export async function startMockServer() {
         if (state.down) {
             res.statusCode = 503;
             return res.end();
+        }
+        if (method === 'getAlbumInfo2' && state.lookupMs) {
+            if (!state.lookedUp.has(id)) {
+                lookups = lookups.then(
+                    () => new Promise((resolve) => setTimeout(resolve, state.lookupMs)),
+                );
+                state.lookedUp.set(id, lookups);
+            }
+            await state.lookedUp.get(id);
         }
         if (state.renderMs) await work(20);
         const body = routes[method]?.(url.searchParams, state) ?? {};

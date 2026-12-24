@@ -118,6 +118,16 @@ test('in a scroll, the covers that came on screen last go first', () => {
     assert.equal(shown.at(-1), 0);
 });
 
+test('a scroll ends a moment after its last step', () => {
+    const { queue, tick } = setup();
+    assert.equal(queue.isScrolling(), false);
+    queue.onScroll();
+    tick(99);
+    assert.equal(queue.isScrolling(), true);
+    tick(1);
+    assert.equal(queue.isScrolling(), false);
+});
+
 test('covers of a page in the back wait until it is in front again', () => {
     const { add, queue, shown, tick } = setup();
     let front = 'grid';

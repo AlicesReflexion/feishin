@@ -97,7 +97,7 @@ const setUpPlayback = async (t) => {
         body: { append() {} },
         createElement: () => new FakeVideo(),
     });
-    globalThis.window = globalThis;
+    globalThis.window = Object.assign(globalThis, { addEventListener() {} });
     globalThis.api = { utils: { isWindows: () => true } };
     globalThis.localStorage = { getItem: () => null, setItem: () => {} };
     process.type = 'renderer';

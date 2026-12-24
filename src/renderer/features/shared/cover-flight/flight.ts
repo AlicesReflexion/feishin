@@ -7,6 +7,7 @@ import {
     DETAIL_COVER_WIDTH,
     getDetailCoverSize,
 } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
+import { imageQueue } from '/@/shared/components/image/image-queue';
 
 // One cover on its way between a tile and the album page. It can turn around at any time.
 
@@ -540,8 +541,27 @@ function keepStill(still: HTMLElement, cover: HTMLElement) {
 
 let lastSharp: undefined | { image: Promise<HTMLImageElement | undefined>; url: string };
 
-// The still the album page is going to load, for a cover that is not hidden by its video anyway
+// Gets the sharp still in line behind the covers on screen. Returns a function that calls it off,
+// so that a pointer moving across a page of covers does not ask for one after the other.
+export function expectSharpStill(artwork: HTMLElement) {
+    const url = getSharpUrl(artwork);
+    if (!url) return undefined;
+    return imageQueue.request(url, {
+        isActive: () => artwork.isConnected && !artwork.closest('[inert]'),
+        onStart: () => void loadSharpStill(artwork),
+    });
+}
+
 export async function loadSharpStill(artwork: HTMLElement) {
+    const url = getSharpUrl(artwork);
+    if (!url) return undefined;
+    // Asked for when the pointer comes near, and again when it goes down
+    if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };
+    return lastSharp.image;
+}
+
+// The still the album page is going to load, for a cover that is not hidden by its video anyway
+function getSharpUrl(artwork: HTMLElement) {
     // A cover that waits for its turn has no image yet
     const waiting = artwork.querySelector<HTMLElement>('[data-waiting-for]') ?? artwork;
     const image = artwork.querySelector('img');
@@ -553,10 +573,7 @@ export async function loadSharpStill(artwork: HTMLElement) {
     const size = getCoverTier(getDetailCoverSize(DETAIL_COVER_WIDTH));
     const isSized = !!size && small.includes('/rest/getCoverArt');
     const url = isSized ? `${original}&size=${size}` : original;
-    if (url === small && image) return undefined;
-    // Asked for when the pointer comes near, and again when it goes down
-    if (lastSharp?.url !== url) lastSharp = { image: loadImage(url), url };
-    return lastSharp.image;
+    return url === small && image ? undefined : url;
 }
 
 const loadImage = (url: string) => {

@@ -39,6 +39,7 @@ import {
     formatPartialIsoDateUTC,
     formatRating,
 } from '/@/renderer/utils/format';
+import { whenStill } from '/@/renderer/utils/when-still';
 import { SEPARATOR_STRING } from '/@/shared/api/utils';
 import { ExplicitIndicator } from '/@/shared/components/explicit-indicator/explicit-indicator';
 import { Group } from '/@/shared/components/group/group';
@@ -201,11 +202,11 @@ const ARTIST_PREFETCH_HOVER_DELAY_MS = 150;
 // Warms the detail page query on hover (debounced) or pointer-down so navigation renders
 // from cache. prefetchQuery is a no-op while the cached data is still fresh.
 const usePrefetchDetailOnIntent = (itemType: LibraryItem, data: ItemCardData) => {
-    const timerRef = useRef<null | ReturnType<typeof setTimeout>>(null);
+    const cancelRef = useRef<(() => void) | null>(null);
 
     const cancel = useCallback(() => {
-        if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = null;
+        cancelRef.current?.();
+        cancelRef.current = null;
     }, []);
 
     const prefetchWithOptions = useCallback(
@@ -248,7 +249,7 @@ const usePrefetchDetailOnIntent = (itemType: LibraryItem, data: ItemCardData) =>
             effectiveItemType === LibraryItem.ALBUM_ARTIST
                 ? ARTIST_PREFETCH_HOVER_DELAY_MS
                 : PREFETCH_HOVER_DELAY_MS;
-        timerRef.current = setTimeout(() => prefetchWithOptions(false), delay);
+        cancelRef.current = whenStill(delay, () => prefetchWithOptions(false));
     }, [cancel, data, itemType, prefetchWithOptions]);
 
     useEffect(() => cancel, [cancel]);

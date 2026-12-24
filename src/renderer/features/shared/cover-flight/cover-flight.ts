@@ -2,6 +2,7 @@ import styles from './cover-flight.module.css';
 import {
     createFlight,
     element,
+    expectSharpStill,
     type Flight,
     loadSharpStill,
     measurePlace,
@@ -12,6 +13,7 @@ import { FLIGHT_MS } from './flight-motion';
 import { prefetchAlbum } from '/@/renderer/features/albums/api/prefetch-album';
 import album from '/@/renderer/features/albums/routes/album-detail-route.module.css';
 import page from '/@/renderer/features/shared/components/animated-page.module.css';
+import { whenStill } from '/@/renderer/utils/when-still';
 
 // Carries the cover of a clicked album over to its place on the album page, and back again. The
 // album page itself is opened by the link, one frame after takeoff.
@@ -35,7 +37,7 @@ let isOpening = false;
 let lastPlace: undefined | { key: string; place: Place | undefined };
 let front: HTMLElement | undefined;
 let hovered: HTMLAnchorElement | undefined;
-let hoverTimer: number | undefined;
+let cancelHover: (() => void) | undefined;
 let isRehearsed = false;
 // The tile each cover on an album page came from. Held weakly, or every page along the way would
 // keep the one before it.
@@ -46,20 +48,23 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
     const link = findLink(target);
     if (link === hovered && !isPressed) return;
     hovered = link;
-    window.clearTimeout(hoverTimer);
+    cancelHover?.();
     if (!link) return;
     const load = () => {
         // Answers would arrive in the middle of the motion
-        if (flight && !isPressed) return;
+        if (!link.isConnected || (flight && !isPressed)) return;
         const artwork = findArtwork(link);
         if (artwork) {
-            void loadSharpStill(artwork);
-            if (!isPressed) rehearse(stack, artwork);
+            if (isPressed) void loadSharpStill(artwork);
+            else {
+                cancelHover = expectSharpStill(artwork);
+                rehearse(stack, artwork);
+            }
         }
-        void prefetchAlbum(getAlbumId(link));
+        void prefetchAlbum(getAlbumId(link), isPressed);
     };
     if (isPressed) load();
-    else hoverTimer = window.setTimeout(load, HOVER_MS);
+    else cancelHover = whenStill(HOVER_MS, load);
 }
 
 // Ref for the cover on the album page. PageStack may be rebuilding one in the background.
@@ -96,7 +101,7 @@ export function onPageChange(stack: HTMLElement, isBack: boolean) {
 export function onStackUnmount() {
     front = undefined;
     hovered = undefined;
-    window.clearTimeout(hoverTimer);
+    cancelHover?.();
 }
 
 // Once the current page is on screen and the one before it starts to fade

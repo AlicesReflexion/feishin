@@ -2,18 +2,24 @@
 // times how soon the covers they stop at and the album they open are there.
 //   node scripts/bench-network/index.mjs
 // The mock server stands in for a small computer: it resizes four covers at a time and finishes
-// each one it has started. RENDER_MS sets how long that takes. BENCH_ACCOUNT is the JSON of
-// an account on a real server to use instead.
+// each one it has started, and it gets the notes of an album from elsewhere, one at a time.
+// RENDER_MS and LOOKUP_MS set how long that takes. BENCH_ACCOUNT is the JSON of an account on a
+// real server to use instead.
 
 import { launch, sleep } from '../bench-flight/app.mjs';
 
-const { BENCH_ACCOUNT, BENCH_STORAGE, NOTCHES = 50, RENDER_MS = 250, SHOW } = process.env;
+const { BENCH_ACCOUNT, BENCH_STORAGE, LOOKUP_MS = 1000, NOTCHES = 50, RENDER_MS = 250, SHOW } = process.env;
 
 const app = await launch({
     account: BENCH_ACCOUNT && JSON.parse(BENCH_ACCOUNT),
     storage: BENCH_STORAGE ? JSON.parse(BENCH_STORAGE) : undefined,
 });
-Object.assign(app.server, { albums: 4000, renderMs: Number(RENDER_MS), videoEvery: 12 });
+Object.assign(app.server, {
+    albums: 4000,
+    lookupMs: Number(LOOKUP_MS),
+    renderMs: Number(RENDER_MS),
+    videoEvery: 12,
+});
 
 const requests = new Map();
 await app.page.send('Network.enable');

@@ -86,6 +86,8 @@ export function createImageQueue(load: LoadImage) {
         listeners.forEach(({ onStart }) => onStart());
     };
 
+    const isScrolling = () => Date.now() - scrolledAt < SCROLL_END_MS;
+
     const hasRoom = ({ late, loading }: Server) => loading < LIMIT + (late ? 1 : 0);
 
     // Starts whatever may start now. Call it when pages have moved to the front or the back.
@@ -93,15 +95,15 @@ export function createImageQueue(load: LoadImage) {
         clearTimeout(timer);
         timer = undefined;
         const now = Date.now();
-        const isScrolling = now - scrolledAt < SCROLL_END_MS;
+        const isPassing = isScrolling();
         const queue = [...waiting.values()];
         // In a scroll, the ones that came last stay on screen the longest
-        if (isScrolling) queue.reverse();
+        if (isPassing) queue.reverse();
         let wait = Infinity;
         for (const entry of queue) {
             if (!hasRoom(entry.server)) continue;
             if (![...entry.listeners].some(({ isActive }) => isActive())) continue;
-            const left = isScrolling ? entry.since + DWELL_MS - now : 0;
+            const left = isPassing ? entry.since + DWELL_MS - now : 0;
             if (left > 0) wait = Math.min(wait, left, scrolledAt + SCROLL_END_MS - now);
             else start(entry);
         }
@@ -110,6 +112,7 @@ export function createImageQueue(load: LoadImage) {
 
     return {
         isLoaded: (url: string) => loaded.has(url),
+        isScrolling,
         onScroll: () => {
             scrolledAt = Date.now();
         },

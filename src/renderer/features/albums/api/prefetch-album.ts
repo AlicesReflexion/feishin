@@ -5,14 +5,19 @@ import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useAuthStore } from '/@/renderer/store';
 
-// Everything the album page is going to ask for. Whatever fails here is asked for again there.
-export async function prefetchAlbum(id: string) {
+// What the album page is going to ask for. Whatever fails here is asked for again there. For a
+// pointer that only rests on the album, that is the album itself: the server may ask Last.fm and
+// MusicBrainz for the notes, which can keep a connection busy for half a minute.
+export async function prefetchAlbum(id: string, isPressed: boolean) {
     const serverId = useAuthStore.getState().currentServer?.id;
     if (!serverId) return;
-    const { queryKey: infoKey, ...info } = albumQueries.info({ query: { id }, serverId });
-    void queryClient.prefetchQuery({ ...info, queryKey: infoKey, retry: isWanted(infoKey) });
+    if (isPressed) {
+        const { queryKey: infoKey, ...info } = albumQueries.info({ query: { id }, serverId });
+        void queryClient.prefetchQuery({ ...info, queryKey: infoKey, retry: isWanted(infoKey) });
+    }
     const { queryKey, ...detail } = albumQueries.detail({ query: { id }, serverId });
     await queryClient.prefetchQuery({ ...detail, queryKey, retry: isWanted(queryKey) });
+    if (!isPressed) return;
     const artist = queryClient.getQueryData(queryKey)?.albumArtists[0];
     if (!artist?.id) return;
     const { queryKey: listKey, ...list } = artistsQueries.albumArtistAlbums({
