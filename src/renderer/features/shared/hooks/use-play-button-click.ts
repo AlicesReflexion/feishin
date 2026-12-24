@@ -89,6 +89,15 @@ export const usePlayButtonClick = ({
         [isDisabled, longPressHandlers],
     );
 
+    const handleTouchEnd = useCallback(
+        (e: React.TouchEvent) => {
+            // The browser follows a tap with mouse events, which would start a second press
+            if (e.cancelable) e.preventDefault();
+            longPressHandlers.onTouchEnd?.(e);
+        },
+        [longPressHandlers],
+    );
+
     const handleClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         e.stopPropagation();
         e.preventDefault();
@@ -101,17 +110,17 @@ export const usePlayButtonClick = ({
             onMouseLeave: longPressHandlers.onMouseLeave,
             onMouseUp: longPressHandlers.onMouseUp,
             onTouchCancel: longPressHandlers.onTouchCancel,
-            onTouchEnd: longPressHandlers.onTouchEnd,
+            onTouchEnd: handleTouchEnd,
             onTouchStart: handleTouchStart,
         }),
         [
             handleClick,
             handleMouseDown,
+            handleTouchEnd,
             handleTouchStart,
             longPressHandlers.onMouseLeave,
             longPressHandlers.onMouseUp,
             longPressHandlers.onTouchCancel,
-            longPressHandlers.onTouchEnd,
         ],
     );
 
