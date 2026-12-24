@@ -1,6 +1,4 @@
-import debounce from 'lodash/debounce';
-import union from 'lodash/union';
-import { RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './artist-discography.module.css';
@@ -16,81 +14,32 @@ import { Album } from '/@/shared/types/domain-types';
 
 // As many as browsers request from one server at once
 const EAGER_RECORDS = 6;
-// Start loading track names this far before a record scrolls into view
-const TRACKS_MARGIN = '0px 0px 600px';
-// Once scrolling settles, so what it only passes by is skipped
-const TRACKS_DELAY_MS = 150;
 
 interface ArtistDiscographyProps {
     // Records by others that this artist plays on
     appearsOn: Album[];
     // Newest first
     records: Album[];
-    scrollRef: RefObject<HTMLElement | null>;
 }
 
-interface RecordsProps {
-    records: Album[];
-    scrollRef: RefObject<HTMLElement | null>;
-    single: boolean;
-}
-
-const Records = ({ records, scrollRef, single }: RecordsProps) => {
+const Records = ({ records }: { records: Album[] }) => {
     const currentSong = usePlayerSong();
-    const ref = useRef<HTMLDivElement>(null);
-    const [reached, setReached] = useState<string[]>([]);
-
-    useEffect(() => {
-        const near = new Set<string>();
-        const settle = debounce(() => {
-            setReached((prev) => {
-                const next = union(prev, [...near]);
-                return next.length === prev.length ? prev : next;
-            });
-        }, TRACKS_DELAY_MS);
-        const ids = new Map(Array.from(ref.current!.children, (el, i) => [el, records[i].id]));
-        const observer = new IntersectionObserver(
-            (entries) => {
-                for (const { isIntersecting, target } of entries) {
-                    if (isIntersecting) near.add(ids.get(target)!);
-                    else near.delete(ids.get(target)!);
-                }
-                // Not for those leaving, or steady scrolling would never load ahead
-                if (entries.some(({ isIntersecting }) => isIntersecting)) settle();
-            },
-            // Both, as the element that scrolls sits inside the scroll area
-            {
-                root: scrollRef.current,
-                rootMargin: TRACKS_MARGIN,
-                scrollMargin: TRACKS_MARGIN,
-            } as IntersectionObserverInit,
-        );
-        ids.forEach((_, el) => observer.observe(el));
-        return () => {
-            settle.cancel();
-            observer.disconnect();
-        };
-    }, [records, scrollRef]);
 
     return (
-        <div className={styles.records} data-single={single || undefined} ref={ref}>
-            {records.map((album, index) => {
-                const eager = index < EAGER_RECORDS;
-                return (
-                    <ArtistRecord
-                        album={album}
-                        currentSongId={
-                            currentSong?.albumId === album.id &&
-                            currentSong._serverId === album._serverId
-                                ? currentSong.id
-                                : undefined
-                        }
-                        eager={eager}
-                        key={album.id}
-                        loadTracks={eager || reached.includes(album.id)}
-                    />
-                );
-            })}
+        <div className={styles.records}>
+            {records.map((album, index) => (
+                <ArtistRecord
+                    album={album}
+                    currentSongId={
+                        currentSong?.albumId === album.id &&
+                        currentSong._serverId === album._serverId
+                            ? currentSong.id
+                            : undefined
+                    }
+                    eager={index < EAGER_RECORDS}
+                    key={album.id}
+                />
+            ))}
         </div>
     );
 };
@@ -103,7 +52,7 @@ const RecordLines = ({ records }: { records: Album[] }) => (
     </div>
 );
 
-export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDiscographyProps) => {
+export const ArtistDiscography = ({ appearsOn, records }: ArtistDiscographyProps) => {
     const { t } = useTranslation();
     const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
     const groups = useMemo(() => {
@@ -151,15 +100,10 @@ export const ArtistDiscography = ({ appearsOn, records, scrollRef }: ArtistDisco
                     ))}
                 </nav>
             </div>
-            {/* Records by others don't list their tracks, most aren't this artist's */}
             {main.group === 'appearsOn' ? (
                 <RecordLines records={main.records} />
             ) : (
-                <Records
-                    records={main.records}
-                    scrollRef={scrollRef}
-                    single={main.records.length === 1}
-                />
+                <Records records={main.records} />
             )}
             {others.map(({ group, records }) => (
                 <section

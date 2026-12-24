@@ -68,59 +68,16 @@
     -webkit-text-stroke: 0.45px currentcolor;
 }
 
-.tracks,
-.placeholder {
-    padding: 0;
+.detail {
     margin: 0;
     font-family: var(--theme-font-print);
     font-size: 17px;
     line-height: 1.62;
     color: var(--theme-colors-foreground-muted);
-    list-style: none;
-}
-
-/* An average track name each */
-.placeholder span {
-    display: inline-block;
-    width: 9em;
-    height: 1lh;
-    vertical-align: top;
-}
-
-/* A title moves to the next line whole, and only breaks when it is wider than the column */
-.tracks li {
-    display: inline-block;
-    max-width: 100%;
-}
-
-.tracks li:not(:last-child)::after {
-    margin: 0 0.5em;
-    content: '/' / '';
-    opacity: 0.5;
-}
-
-.tracks button {
-    max-width: 100%;
-    padding: 0;
-    font: inherit;
-    color: inherit;
-    text-align: left;
     overflow-wrap: anywhere;
-    cursor: pointer;
-    background: none;
-    border: 0;
-    border-radius: 4px;
 }
 
-.tracks button:hover {
-    color: var(--theme-colors-foreground);
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 4px;
-}
-
-.title a[data-caps],
-.tracks button[data-caps] {
+.title a[data-caps] {
     font-size: 0.93em;
     letter-spacing: 0.04em;
 }
@@ -128,13 +85,11 @@
 .title a:hover,
 .line:hover .line-title,
 .record[data-current] .title a,
-.record[data-current] .year,
-.tracks button[aria-current] {
+.record[data-current] .year {
     color: var(--theme-colors-primary);
 }
 
 .title a:focus-visible,
-.tracks button:focus-visible,
 .line:focus-visible {
     outline: 2px solid var(--theme-colors-primary);
     outline-offset: 3px;

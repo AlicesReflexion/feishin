@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import partition from 'lodash/partition';
-import { ReactNode, useMemo, useRef } from 'react';
+import { ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 
@@ -97,7 +97,6 @@ const AlbumArtistDetailRoute = () => {
         retry: 2,
         throwOnError: false,
     });
-    const scrollRef = useRef<HTMLDivElement>(null);
     const albumItems = albumsQuery.data?.items;
     const artistRecordId = artist?.id;
     // Records credited to someone else (compilations, features) go under "Appears on"
@@ -140,9 +139,7 @@ const AlbumArtistDetailRoute = () => {
         </>
     );
     if (own && appearsOn) {
-        discography = (
-            <ArtistDiscography appearsOn={appearsOn} records={own} scrollRef={scrollRef} />
-        );
+        discography = <ArtistDiscography appearsOn={appearsOn} records={own} />;
     } else if (albumsQuery.isError) {
         discography = (
             <div className={walnut.more}>
@@ -170,7 +167,7 @@ const AlbumArtistDetailRoute = () => {
                     />
                 </div>
                 <div className={styles.scroll}>
-                    <NativeScrollArea noHeader ref={scrollRef} style={{ height: '100%' }}>
+                    <NativeScrollArea noHeader style={{ height: '100%' }}>
                         <div className={styles.page}>
                             <header className={styles.banner}>
                                 <div className={styles.portrait}>

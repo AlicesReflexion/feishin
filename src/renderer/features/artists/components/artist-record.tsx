@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
-import { memo, MouseEvent, ReactNode, useMemo } from 'react';
+import { memo, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -7,16 +6,18 @@ import styles from './artist-record.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { TrackUnderline } from '/@/renderer/features/albums/components/track-underline';
-import { sortTracks } from '/@/renderer/features/albums/utils/sort-tracks';
-import { isEp, recordYear } from '/@/renderer/features/artists/utils/discography';
+import {
+    editionOf,
+    isEp,
+    labelsOf,
+    recordYear,
+} from '/@/renderer/features/artists/utils/discography';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
-import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { albumPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
-import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
+import { formatDurationStringShort } from '/@/renderer/utils/format';
 import { isAllCaps, typeset } from '/@/renderer/utils/typeset';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
-import { Album, LibraryItem, Song, SongListSort, SortOrder } from '/@/shared/types/domain-types';
-import { Play } from '/@/shared/types/types';
+import { Album, LibraryItem } from '/@/shared/types/domain-types';
 
 const openAlbumMenu = (album: Album) => (event: MouseEvent) => {
     event.preventDefault();
@@ -29,91 +30,28 @@ interface ArtistRecordProps {
     currentSongId?: string;
     // On screen from the start, so the cover needn't wait to be seen
     eager: boolean;
-    loadTracks: boolean;
 }
 
 export const ArtistRecord = memo(function ArtistRecord({
     album,
     currentSongId,
     eager,
-    loadTracks,
 }: ArtistRecordProps) {
     const { t } = useTranslation();
-    const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
-    const tracksQuery = useQuery({
-        ...songsQueries.list({
-            query: {
-                albumIds: [album.id],
-                sortBy: SongListSort.ALBUM,
-                sortOrder: SortOrder.ASC,
-                startIndex: 0,
-            },
-            serverId: album._serverId,
-        }),
-        enabled: loadTracks,
-        // Then offer it, instead of the default of retrying forever
-        retry: 2,
-        // The page is complete without track names
-        throwOnError: false,
-    });
-    const items = tracksQuery.data?.items;
-    const songs = useMemo(() => items && sortTracks(items), [items]);
-
-    const play = (song: Song) => {
-        if (song.id === currentSongId) return mediaTogglePlayPause();
-        addToQueueByData(songs!, Play.NOW, song.id);
-    };
-
-    let tracks: ReactNode = null;
-    if (songs?.length) {
-        tracks = (
-            <ol className={styles.tracks}>
-                {songs.map((song) => (
-                    <li key={song.id}>
-                        <button
-                            aria-current={song.id === currentSongId || undefined}
-                            data-caps={isAllCaps(song.name) || undefined}
-                            onClick={() => play(song)}
-                            onContextMenu={(event) => {
-                                event.preventDefault();
-                                ContextMenuController.call({
-                                    cmd: { items: [song], type: LibraryItem.SONG },
-                                    event,
-                                });
-                            }}
-                            type="button"
-                        >
-                            {typeset(song.name)}
-                        </button>
-                    </li>
-                ))}
-            </ol>
-        );
-    } else if (tracksQuery.isPending) {
-        // Holds about the space the names will take
-        tracks = (
-            <div className={styles.placeholder}>
-                {Array.from({ length: album.songCount ?? 0 }, (_, i) => (
-                    <span key={i} />
-                ))}
-            </div>
-        );
-    } else if (album.songCount !== 0) {
-        // Subsonic answers with no tracks when it fails
-        tracks = (
-            <p className={styles.tracks}>
-                {album.songCount
-                    ? t('entity.trackWithCount', { count: album.songCount })
-                    : t('error.genericError')}
-                {' · '}
-                <button onClick={() => tracksQuery.refetch()} type="button">
-                    {t('common.retry')}
-                </button>
-            </p>
-        );
-    }
-
     const year = recordYear(album);
+    const { name: edition, year: editionYear } = editionOf(album);
+    const details = [
+        [
+            album.songCount && t('entity.trackWithCount', { count: album.songCount }),
+            album.duration && formatDurationStringShort(album.duration),
+        ],
+        edition
+            ? [typeset(edition), editionYear]
+            : [editionYear && t('page.albumArtistDetail.editionYear', { year: editionYear })],
+        labelsOf(album).map(typeset),
+    ]
+        .map((parts) => parts.filter(Boolean).join(', '))
+        .filter(Boolean);
 
     return (
         <article
@@ -164,7 +102,11 @@ export const ArtistRecord = memo(function ArtistRecord({
                             .join(', ')}
                     </span>
                 </header>
-                {tracks}
+                {details.map((detail, index) => (
+                    <p className={styles.detail} key={index}>
+                        {detail}
+                    </p>
+                ))}
             </div>
         </article>
     );

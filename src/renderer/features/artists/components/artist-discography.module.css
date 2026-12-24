@@ -58,15 +58,11 @@
     -webkit-text-stroke: 0.45px currentcolor;
 }
 
-/* Two columns at most, read across. A lone record takes the whole width. */
+/* Read across */
 .records {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(560px, 40%)), 1fr));
-    gap: 32px 76px;
-}
-
-.records[data-single] {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+    gap: 32px 56px;
 }
 
 .section {
