@@ -14,12 +14,18 @@ import {
     SongListQuery,
 } from '/@/shared/types/domain-types';
 
+// The play buttons are off until the server has picked the songs
+const REMOTE_TIMEOUT_MS = 60_000;
+
+const withTimeout = (signal: AbortSignal, timeoutMs = REMOTE_TIMEOUT_MS) =>
+    AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+
 export const songsQueries = {
     albumRadio: (args: QueryHookArgs<AlbumRadioQuery>) => {
         return queryOptions({
             queryFn: ({ signal }) => {
                 return api.controller.getAlbumRadio({
-                    apiClientProps: { serverId: args.serverId, signal },
+                    apiClientProps: { serverId: args.serverId, signal: withTimeout(signal) },
                     query: {
                         albumId: args.query.albumId,
                         count: args.query.count ?? 20,
@@ -34,7 +40,7 @@ export const songsQueries = {
         return queryOptions({
             queryFn: ({ signal }) => {
                 return api.controller.getArtistRadio({
-                    apiClientProps: { serverId: args.serverId, signal },
+                    apiClientProps: { serverId: args.serverId, signal: withTimeout(signal) },
                     query: {
                         artistId: args.query.artistId,
                         count: args.query.count ?? 20,
@@ -49,7 +55,7 @@ export const songsQueries = {
         return queryOptions({
             queryFn: ({ signal }) => {
                 return api.controller.getPlayQueue({
-                    apiClientProps: { serverId: args.serverId, signal },
+                    apiClientProps: { serverId: args.serverId, signal: withTimeout(signal) },
                 });
             },
             queryKey: queryKeys.player.fetch({ type: 'queue' }),
@@ -96,11 +102,14 @@ export const songsQueries = {
             ...args.options,
         });
     },
-    similar: (args: QueryHookArgs<SimilarSongsQuery>) => {
+    similar: (args: QueryHookArgs<SimilarSongsQuery>, timeoutMs?: number) => {
         return queryOptions({
             queryFn: ({ signal }) => {
                 return api.controller.getSimilarSongs({
-                    apiClientProps: { serverId: args.serverId, signal },
+                    apiClientProps: {
+                        serverId: args.serverId,
+                        signal: withTimeout(signal, timeoutMs),
+                    },
                     query: {
                         count: args.query.count ?? 50,
                         songId: args.query.songId,

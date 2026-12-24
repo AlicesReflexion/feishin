@@ -39,19 +39,16 @@ export const runAutoDjSongs = async (args: AutoDjSongCollectArgs): Promise<Song[
     }
 };
 
-const SIMILAR_TIMEOUT_MS = 10_000;
+// There are other ways to find some, and the music goes on meanwhile
+export const SIMILAR_TIMEOUT_MS = 10_000;
 
-// Only the server knows similar songs. Without it, there are other ways to find some, and it can
-// take a while until it is clear that it is gone.
+// Only the server knows similar songs, and it can be gone
 export const orNone = (similarSongs: Promise<Song[]>) =>
-    Promise.race([
-        similarSongs.catch((error): Song[] => {
-            // The queue is gone
-            if (error instanceof CancelledError) throw error;
-            return [];
-        }),
-        new Promise<Song[]>((resolve) => setTimeout(() => resolve([]), SIMILAR_TIMEOUT_MS)),
-    ]);
+    similarSongs.catch((error): Song[] => {
+        // The queue is gone
+        if (error instanceof CancelledError) throw error;
+        return [];
+    });
 
 const isSongAvailable = (
     song: Song,
@@ -95,13 +92,16 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
     if (args.trySimilarSongs) {
         const similarSongs = await orNone(
             args.queryClient.fetchQuery({
-                ...songsQueries.similar({
-                    query: {
-                        count: args.itemCount,
-                        songId: args.currentSong?.id,
+                ...songsQueries.similar(
+                    {
+                        query: {
+                            count: args.itemCount,
+                            songId: args.currentSong?.id,
+                        },
+                        serverId: args.serverId,
                     },
-                    serverId: args.serverId,
-                }),
+                    SIMILAR_TIMEOUT_MS,
+                ),
                 queryKey: queryKeys.player.fetch({
                     ...args.run,
                     similarSongs: args.currentSong?.id,

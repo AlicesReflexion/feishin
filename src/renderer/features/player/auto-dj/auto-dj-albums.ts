@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
-import { orNone } from '/@/renderer/features/player/auto-dj/auto-dj-songs';
+import { orNone, SIMILAR_TIMEOUT_MS } from '/@/renderer/features/player/auto-dj/auto-dj-songs';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { AUTO_DJ_STRATEGY, type AutoDJStrategy } from '/@/renderer/store/settings.store';
 import { shuffle } from '/@/renderer/utils/shuffle';
@@ -87,13 +87,16 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
     if (args.trySimilarSongs && args.currentSong?.id) {
         const similarSongsFromSimilarApi = await orNone(
             args.queryClient.fetchQuery({
-                ...songsQueries.similar({
-                    query: {
-                        count: args.itemCount * 4,
-                        songId: args.currentSong.id,
+                ...songsQueries.similar(
+                    {
+                        query: {
+                            count: args.itemCount * 4,
+                            songId: args.currentSong.id,
+                        },
+                        serverId: args.serverId,
                     },
-                    serverId: args.serverId,
-                }),
+                    SIMILAR_TIMEOUT_MS,
+                ),
                 queryKey: queryKeys.player.fetch({
                     ...args.run,
                     similarSongAlbumDj: args.currentSong.id,

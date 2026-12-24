@@ -325,7 +325,7 @@ export const useRemoteLibrary = () => {
                                 apiClientProps: { serverId: server.id },
                                 query: { id },
                             }),
-                        queryKey: ['remote-song-detail', server.id, id],
+                        queryKey: queryKeys.songs.detail(server.id, { id }),
                     });
                 } catch {
                     ackOperation(requestId, 'Failed to load track');
@@ -362,7 +362,7 @@ export const useRemoteLibrary = () => {
                                 apiClientProps: { serverId: server.id },
                                 query: { id },
                             }),
-                        queryKey: ['remote-song-detail', server.id, id],
+                        queryKey: queryKeys.songs.detail(server.id, { id }),
                     });
                 } catch {
                     ackOperation(requestId, 'Failed to load track');
