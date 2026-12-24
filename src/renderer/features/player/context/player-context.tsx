@@ -169,9 +169,11 @@ const isReplaceQueueType = (type: AddToQueueType): boolean => {
     return type === Play.NOW || type === Play.SHUFFLE;
 };
 
-// For songs that only the server can pick, like those of a radio
+// For songs that only the server can pick, like those of a radio. It can take long to find out that
+// it is gone, and the play buttons are off until then, so only once.
 export const getRemoteOptions = (clickedAt: number, type?: string) => ({
     queryKey: queryKeys.player.fetch({ clickedAt, type }),
+    retry: false,
     staleTime: 0,
 });
 

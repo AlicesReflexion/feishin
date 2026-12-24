@@ -15,7 +15,7 @@ import {
 } from '/@/shared/types/domain-types';
 
 // The play buttons are off until the server has picked the songs
-const REMOTE_TIMEOUT_MS = 60_000;
+const REMOTE_TIMEOUT_MS = 30_000;
 
 const withTimeout = (signal: AbortSignal, timeoutMs = REMOTE_TIMEOUT_MS) =>
     AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
