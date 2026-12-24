@@ -19,6 +19,8 @@ const MAX_LOADED = 2000;
 export interface ImageListener {
     // Whether the image is on the page in front
     isActive: () => boolean;
+    // It is not on screen yet, but may be soon. It goes after everything that is.
+    isAhead?: boolean;
     // It may be shown now
     onStart: () => void;
 }
@@ -93,21 +95,26 @@ export function createImageQueue(load: LoadImage) {
 
     const isWanted = ({ listeners }: Waiting) => [...listeners].some(({ isActive }) => isActive());
 
+    const isAhead = ({ listeners }: Waiting) => [...listeners].every(({ isAhead }) => isAhead);
+
     // Starts whatever may start now. Call it when pages have moved to the front or the back.
     const update = () => {
         clearTimeout(timer);
         timer = undefined;
         const now = Date.now();
         const isPassing = isScrolling();
+        const scrollEnd = scrolledAt + SCROLL_END_MS;
         const queue = [...waiting.values()];
         // In a scroll, the ones that came last stay on screen the longest
         if (isPassing) queue.reverse();
+        queue.sort((a, b) => Number(isAhead(a)) - Number(isAhead(b)));
         let wait = Infinity;
         for (const entry of queue) {
             if (!hasRoom(entry.server)) continue;
             if (!isWanted(entry)) continue;
-            const left = isPassing ? entry.since + DWELL_MS - now : 0;
-            if (left > 0) wait = Math.min(wait, left, scrolledAt + SCROLL_END_MS - now);
+            const startsAt = isAhead(entry) ? scrollEnd : entry.since + DWELL_MS;
+            const left = isPassing ? startsAt - now : 0;
+            if (left > 0) wait = Math.min(wait, left, scrollEnd - now);
             else start(entry);
         }
         if (wait < Infinity) timer = setTimeout(update, wait);

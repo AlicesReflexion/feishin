@@ -3,7 +3,7 @@ import { queryClient } from '/@/renderer/lib/react-query';
 import { useAuthStore } from '/@/renderer/store';
 
 // Only the album itself. The album page asks for the rest behind it, and calls that off when it is
-// left: the server may ask Last.fm and MusicBrainz for the notes, which can keep a connection busy
+// closed: the server may ask Last.fm and MusicBrainz for the notes, which can keep a connection busy
 // for half a minute.
 export function prefetchAlbum(id: string) {
     const serverId = useAuthStore.getState().currentServer?.id;

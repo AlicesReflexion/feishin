@@ -11,8 +11,8 @@ const setup = () => {
     const queue = createImageQueue((url, done) => loads.set(url, done));
     const url = (n, host = 'pi') => `http://${host}/cover?id=${n}`;
     return {
-        add: (n, host, isActive = () => true) =>
-            queue.request(url(n, host), { isActive, onStart: () => shown.push(n) }),
+        add: (n, host, isActive = () => true, isAhead = false) =>
+            queue.request(url(n, host), { isActive, isAhead, onStart: () => shown.push(n) }),
         finish: (n, isLoaded = true, host = 'pi') => loads.get(url(n, host))(isLoaded),
         loads,
         queue,
@@ -116,6 +116,34 @@ test('in a scroll, the covers that came on screen last go first', () => {
     tick(150);
     finish(5);
     assert.equal(shown.at(-1), 0);
+});
+
+test('a cover asked for ahead of time goes after the ones on screen', () => {
+    const { add, finish, shown, tick } = setup();
+    for (let n = 0; n < 4; n++) add(n);
+    add('ahead', 'pi', undefined, true);
+    add(4);
+    tick(0);
+    finish(0);
+    assert.deepEqual(shown, [0, 1, 2, 3, 4]);
+    finish(1);
+    assert.equal(shown.at(-1), 'ahead');
+});
+
+test('a cover asked for ahead of time waits for the end of a scroll', () => {
+    const { add, finish, queue, shown, tick } = setup();
+    for (let n = 0; n < 4; n++) add(n);
+    tick(0);
+    add('ahead', 'pi', undefined, true);
+    tick(400);
+    queue.onScroll();
+    for (let n = 0; n < 4; n++) finish(n);
+    tick(149);
+    assert.deepEqual(shown, [0, 1, 2, 3]);
+    tick(1);
+    assert.deepEqual(shown, [0, 1, 2, 3, 'ahead']);
+    finish('ahead');
+    assert.equal(queue.isBusy(), false);
 });
 
 test('it is busy until everything has loaded or takes too long', () => {
