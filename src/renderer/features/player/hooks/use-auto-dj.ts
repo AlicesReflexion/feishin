@@ -1,6 +1,7 @@
 import { CancelledError, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 
+import { queryKeys } from '/@/renderer/api/query-keys';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { runAutoDjAlbumIds } from '/@/renderer/features/player/auto-dj/auto-dj-albums';
 import { runAutoDjSongs } from '/@/renderer/features/player/auto-dj/auto-dj-songs';
@@ -27,6 +28,7 @@ export const useAutoDJ = () => {
     const player = usePlayer();
     const settings = useAutoDJSettings();
     const isFetching = useIsPlayerFetching();
+    const lastRun = useRef(0);
 
     useEffect(() => {
         const albumStrategy = settings.albumStrategy ?? AUTO_DJ_STRATEGY.SIMILAR;
@@ -60,7 +62,18 @@ export const useAutoDJ = () => {
                     return;
                 }
 
+                // Without a network they would wait, and then all add their songs at once
+                void queryClient.cancelQueries({
+                    queryKey: queryKeys.player.fetch({ clickedAt: lastRun.current }),
+                });
                 const clickedAt = performance.now();
+                lastRun.current = clickedAt;
+                // What replaced the queue can be from an earlier click, but loaded for longer
+                const isGone = () =>
+                    !usePlayerStore
+                        .getState()
+                        .getQueue()
+                        .items.some(({ _uniqueId }) => _uniqueId === properties.song._uniqueId);
                 logger.info('Auto DJ triggered', {
                     remaining: properties.remaining,
                     songId: properties.song?.id,
@@ -73,8 +86,8 @@ export const useAutoDJ = () => {
                     const hasMusicFolder = server?.musicFolderId && server.musicFolderId.length > 0;
                     const musicFolderId =
                         hasMusicFolder && server?.musicFolderId ? server.musicFolderId : undefined;
-                    // Similar songs cannot be limited to a music folder
-                    const trySimilarSongs = !hasMusicFolder;
+                    // Similar songs cannot be limited to a music folder, and only the server knows them
+                    const trySimilarSongs = !hasMusicFolder && navigator.onLine;
 
                     const runnerDepsBase = {
                         allowDuplicates: settings.allowDuplicates,
@@ -106,7 +119,7 @@ export const useAutoDJ = () => {
                             queueAlbumIdSet,
                         });
 
-                        if (albumsToAdd.length > 0) {
+                        if (albumsToAdd.length > 0 && !isGone()) {
                             await player.addToQueueByFetch(
                                 serverId,
                                 albumsToAdd,
@@ -136,7 +149,7 @@ export const useAutoDJ = () => {
                         songStrategy,
                     });
 
-                    if (songsToAdd.length > 0) {
+                    if (songsToAdd.length > 0 && !isGone()) {
                         player.addToQueueByData(
                             songsToAdd,
                             Play.LAST,

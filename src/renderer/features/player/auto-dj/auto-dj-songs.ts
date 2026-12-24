@@ -87,7 +87,6 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                 },
                 serverId: args.serverId,
             }),
-            networkMode: 'online',
             queryKey: queryKeys.player.fetch({
                 clickedAt: args.clickedAt,
                 similarSongs: args.currentSong?.id,
@@ -138,6 +137,10 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                     ...songsQueries.random({
                         query: { limit: randomSongCount },
                         serverId: args.serverId,
+                    }),
+                    queryKey: queryKeys.player.fetch({
+                        clickedAt: args.clickedAt,
+                        limit: randomSongCount,
                     }),
                 });
 
@@ -233,6 +236,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                 query: { limit: 50 },
                 serverId: args.serverId,
             }),
+            queryKey: queryKeys.player.fetch({ clickedAt: args.clickedAt, limit: 50 }),
         });
 
         const randomSlotsToFill = remainingCount();

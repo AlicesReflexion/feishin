@@ -92,7 +92,6 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
                 },
                 serverId: args.serverId,
             }),
-            networkMode: 'online',
             queryKey: queryKeys.player.fetch({
                 clickedAt: args.clickedAt,
                 similarSongAlbumDj: args.currentSong.id,

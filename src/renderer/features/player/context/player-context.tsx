@@ -178,7 +178,6 @@ const isReplaceQueueType = (type: AddToQueueType): boolean => {
 
 // For songs that only the server can pick, like those of a radio
 export const getRemoteOptions = (clickedAt: number, type?: string) => ({
-    gcTime: 0,
     networkMode: 'online' as const,
     queryKey: queryKeys.player.fetch({ clickedAt, type }),
     staleTime: 0,

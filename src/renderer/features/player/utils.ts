@@ -18,6 +18,9 @@ import {
     SortOrder,
 } from '/@/shared/types/domain-types';
 
+// The play buttons wait for these, so they don't go on until the server is back
+const RETRY = 1;
+
 export const getPlaylistSongsById = async (args: {
     id: string;
     query?: Partial<PlaylistSongListQueryClientSide>;
@@ -30,7 +33,10 @@ export const getPlaylistSongsById = async (args: {
         id,
     };
 
-    const queryKey = queryKeys.playlists.songList(serverId, id);
+    const pageKey = queryKeys.playlists.songList(serverId, id);
+    // The page of the playlist goes on until the server is back
+    const isFailing = Boolean(queryClient.getQueryState(pageKey)?.fetchFailureCount);
+    const queryKey = isFailing ? queryKeys.player.fetch({ playlist: id, serverId }) : pageKey;
 
     const res = await queryClient.fetchQuery({
         gcTime: 1000 * 60,
@@ -43,8 +49,7 @@ export const getPlaylistSongsById = async (args: {
                 query: queryFilter,
             }),
         queryKey,
-        // Never in the copy of the library, so this doesn't wait until the server is back
-        retry: 1,
+        retry: RETRY,
         staleTime: 1000 * 60,
     });
 
@@ -89,6 +94,7 @@ export const getAlbumSongsById = async (args: {
                 query: queryFilter,
             }),
         queryKey,
+        retry: RETRY,
         staleTime: 1000 * 60,
     });
 
@@ -133,6 +139,7 @@ export const getGenreSongsById = async (args: {
                     query: queryFilter,
                 }),
             queryKey,
+            retry: RETRY,
             staleTime: 1000 * 60,
         });
 
@@ -175,6 +182,7 @@ export const getAlbumArtistSongsById = async (args: {
                 query: queryFilter,
             }),
         queryKey,
+        retry: RETRY,
         staleTime: 1000 * 60,
     });
 
@@ -273,7 +281,7 @@ export const getSongsByFolder = async (args: {
                 serverId,
             }),
             gcTime: 0,
-            retry: 1,
+            retry: RETRY,
             staleTime: 0,
         });
 
