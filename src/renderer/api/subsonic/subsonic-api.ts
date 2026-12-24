@@ -547,7 +547,8 @@ export const ssApiClient = (args: {
 
             const { params, path: api } = parsePath(path);
 
-            if (server) {
+            const getLocalResponse = async () => {
+                if (!server) return null;
                 const local = await askLibrary(
                     server,
                     api.replace('.view', ''),
@@ -555,18 +556,16 @@ export const ssApiClient = (args: {
                     async () => (await ssApiClient({ server }).ping()).status === 200,
                 );
                 signal?.throwIfAborted();
-                if (local) {
-                    return {
-                        body: local.body,
-                        headers: new Headers(
-                            local.totalCount === undefined
-                                ? undefined
-                                : { 'x-total-count': String(local.totalCount) },
-                        ),
-                        status: 200,
-                    };
+                if (!local) return null;
+                const headers = new Headers();
+                if (local.totalCount !== undefined) {
+                    headers.set('x-total-count', String(local.totalCount));
                 }
-            }
+                return { body: local.body, headers, status: 200 };
+            };
+
+            const localResponse = await getLocalResponse();
+            if (localResponse) return localResponse;
 
             if (server) {
                 const serverUrl = getServerUrl(server, forceRemoteUrl);
@@ -669,6 +668,10 @@ export const ssApiClient = (args: {
                     status: result.status,
                     validationResponse: result.data,
                 });
+
+                // The library can have changed since the server was asked, and be complete now
+                const newerResponse = await getLocalResponse();
+                if (newerResponse) return newerResponse;
 
                 return {
                     body: result.data['subsonic-response'],

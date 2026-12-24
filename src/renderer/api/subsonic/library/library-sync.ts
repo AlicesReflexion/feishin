@@ -28,13 +28,17 @@ type Message = (LibraryChanges & { type: 'changes' }) | { type: 'alive' } | { ty
 const SILENCE_MS = 60_000;
 const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 60_000;
-// The stored copy is written as a whole. Until then the server sends the changes since it again.
-const WRITE_AFTER_ROWS = 1000;
-const WRITE_DELAY_MS = 30_000;
+// The stored copy is written as a whole, many megabytes, so not after every song. Until then the
+// server sends the changes since it again.
+const WRITE_DELAY_MS = 10 * 60_000;
+// Or once a scan is over
+const MANY_ROWS = 1000;
+const WRITE_DELAY_AFTER_MANY_MS = 30_000;
 
 // Keeps a copy of the library of one server up to date
 export class LibrarySync {
     private readonly changed = new Set<TableName>();
+    private checks = 0;
     private data: LibraryData | null = null;
     // The server is there, but what it says about changes doesn't get here, or the copy is of no use
     // to it anymore. The server answers until that is over.
@@ -42,7 +46,6 @@ export class LibrarySync {
     // Changes come in over this connection
     private isFollowing = false;
     private isLate = true;
-    private openings = 0;
     private readonly ready: Promise<void>;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
@@ -78,10 +81,11 @@ export class LibrarySync {
         for (const ids of Object.values(changes.removed ?? {})) {
             this.unwrittenRows += ids?.length ?? 0;
         }
-        if (this.unwrittenRows >= WRITE_AFTER_ROWS) {
-            // Once a scan is over
+        if (this.unwrittenRows >= MANY_ROWS) {
             clearTimeout(this.writeTimer);
-            this.writeTimer = setTimeout(() => this.writeCopy(), WRITE_DELAY_MS);
+            this.writeTimer = setTimeout(() => this.writeCopy(), WRITE_DELAY_AFTER_MANY_MS);
+        } else if (this.unwrittenRows) {
+            this.writeTimer ??= setTimeout(() => this.writeCopy(), WRITE_DELAY_MS);
         }
         if (changes.more) return;
         this.isBehind = false;
@@ -89,10 +93,10 @@ export class LibrarySync {
     }
 
     private async checkServer() {
-        const { openings } = this;
+        const check = ++this.checks;
         const isUp = await this.host.ping();
-        // The next connection may know better by now
-        if (this.isFollowing || this.openings !== openings) return;
+        // A later check or connection knows better
+        if (this.isFollowing || this.checks !== check) return;
         if (isUp) this.fallBehind();
         else this.isBehind = false;
     }
@@ -126,7 +130,7 @@ export class LibrarySync {
         };
         listen();
         socket.onopen = () => {
-            this.openings++;
+            this.checks++;
             void subscribe().catch(close);
         };
         socket.onmessage = ({ data }) => {
@@ -194,6 +198,7 @@ export class LibrarySync {
 
     private writeCopy(file = this.data!.toFile()) {
         clearTimeout(this.writeTimer);
+        this.writeTimer = undefined;
         this.unwrittenRows = 0;
         // Without a stored copy it is only loaded again the next time
         void this.host.write(file).catch(() => undefined);

@@ -24,7 +24,8 @@ const LOAD_TIMEOUT_MS = 5 * 60_000;
 const post = (message: ToPage) => (postMessage as (message: ToPage) => void)(message);
 
 let sync: LibrarySync;
-const pings: ((isUp: boolean) => void)[] = [];
+let nextPing = 0;
+const pings = new Map<number, (isUp: boolean) => void>();
 
 const open = ({ credential, id, url, username }: LibraryServer) => {
     const address = (endpoint: string) =>
@@ -33,7 +34,12 @@ const open = ({ credential, id, url, username }: LibraryServer) => {
     sync = new LibrarySync({
         connect: () => new WebSocket(address('librarySocket').replace(/^http/, 'ws')),
         onChange: (tables, isLate) => post({ isLate, tables, type: 'change' }),
-        ping: () => new Promise((resolve) => post({ id: pings.push(resolve) - 1, type: 'ping' })),
+        ping: () =>
+            new Promise((resolve) => {
+                const id = nextPing++;
+                pings.set(id, resolve);
+                post({ id, type: 'ping' });
+            }),
         read: () => readLibrary(id, username),
         request: async (signal) => {
             const response = await fetch(address('getLibrary'), {
@@ -61,7 +67,8 @@ onmessage = async ({ data: message }: MessageEvent<ToWorker>) => {
             open(message.server);
             break;
         case 'pong':
-            pings[message.id](message.isUp);
+            pings.get(message.id)?.(message.isUp);
+            pings.delete(message.id);
             break;
     }
 };

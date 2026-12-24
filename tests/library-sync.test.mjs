@@ -279,7 +279,7 @@ test('a library that cannot be loaded is tried again later', async () => {
     assert.deepEqual(await names(), ['Rock']);
 });
 
-test('the copy is only stored again after many changes', async () => {
+test('the copy is stored again once a scan is over', async () => {
     const { sockets, written } = await start({ stored: file('r1') });
     await sockets[0].open();
     const change = (revision, count) =>
@@ -300,4 +300,17 @@ test('the copy is only stored again after many changes', async () => {
     assert.deepEqual(written, []);
     mock.timers.tick(1000);
     assert.deepEqual(written, ['r4']);
+});
+
+test('the copy is stored again some time after small changes', async () => {
+    const { sockets, written } = await start({ stored: file('r1') });
+    await sockets[0].open();
+    for (let minute = 1; minute <= 25; minute++) {
+        const revision = `r${minute}`;
+        await sockets[0].say({ more: false, revision, tables: genres('Rock'), type: 'changes' });
+        mock.timers.tick(30_000);
+        await sockets[0].say({ type: 'alive' });
+        mock.timers.tick(30_000);
+    }
+    assert.deepEqual(written, ['r10', 'r20']);
 });
