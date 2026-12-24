@@ -116,7 +116,7 @@ export const PlayQueueListControls = ({
 
     const handleCreatePlaylistFromQueue = (e?: MouseEvent<HTMLButtonElement>) => {
         const queueSongs = player.getQueue();
-        openCreatePrefilledPlaylistModal(server, queueSongs, e);
+        openCreatePrefilledPlaylistModal(queueSongs, e);
     };
 
     const isRestoreBusy = isSavingQueue || Boolean(isFetching);

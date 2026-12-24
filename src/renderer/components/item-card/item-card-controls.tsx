@@ -22,7 +22,6 @@ import {
     Genre,
     LibraryItem,
     Playlist,
-    ServerType,
     Song,
 } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
@@ -294,15 +293,12 @@ export const ItemCardControls = ({
             {controls?.onFavorite && showFavorite && (
                 <FavoriteButton isFavorite={isFavorite} onClick={favoriteHandler} />
             )}
-            {controls?.onRating &&
-                showRating &&
-                (item?._serverType === ServerType.NAVIDROME ||
-                    item?._serverType === ServerType.SUBSONIC) && (
-                    <RatingButton
-                        onChange={ratingChangeHandler}
-                        rating={(item as { userRating: number }).userRating}
-                    />
-                )}
+            {controls?.onRating && showRating && item && (
+                <RatingButton
+                    onChange={ratingChangeHandler}
+                    rating={(item as { userRating: number }).userRating}
+                />
+            )}
             {controls?.onMore && (
                 <SecondaryButton
                     className={styles.options}

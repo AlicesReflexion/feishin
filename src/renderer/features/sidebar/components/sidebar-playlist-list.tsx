@@ -570,12 +570,11 @@ const useSidebarPlaylistItems = (scope: 'owned' | 'shared') => {
 
 export const SidebarPlaylistList = () => {
     const { t } = useTranslation();
-    const server = useCurrentServer();
     const playlistItems = useSidebarPlaylistItems('owned');
     const { handleReorder } = playlistItems;
 
     const handleCreatePlaylistModal = (e: MouseEvent<HTMLButtonElement>) => {
-        openCreatePlaylistModal(server, e);
+        openCreatePlaylistModal(e);
     };
 
     const folderViewState = usePlaylistFolderViewState(playlistItems?.items ?? []);
@@ -769,7 +768,6 @@ export const SidebarSharedPlaylistList = () => {
 
 export const CollapsedSidebarPlaylistList = () => {
     const { t } = useTranslation();
-    const server = useCurrentServer();
     const [isOpen, setIsOpen] = useState(true);
     const isAddDragActive = useSidebarPlaylistAddDragMonitor();
     const owned = useSidebarPlaylistItems('owned');
@@ -804,7 +802,7 @@ export const CollapsedSidebarPlaylistList = () => {
                     <ActionIcon
                         icon="add"
                         iconProps={{ size: 'lg' }}
-                        onClick={(e) => openCreatePlaylistModal(server, e)}
+                        onClick={(e) => openCreatePlaylistModal(e)}
                         size="xs"
                         tooltip={{ label: t('action.createPlaylist') }}
                         variant="subtle"

@@ -8,10 +8,10 @@ import { GridPageQuery } from '/@/renderer/components/item-list/helpers/use-infi
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import {
     ARTIST_PAGE_SIZE,
+    ARTIST_SORT_KEYS,
     ARTIST_SORTS,
     artistPageQuery,
     ArtistSortKey,
-    artistSortKeys,
     artistsQueries,
     getArtistSort,
     setArtistSort,
@@ -23,11 +23,11 @@ import { WalnutArtistTile } from '/@/renderer/features/shared/components/walnut/
 import { WalnutGrid } from '/@/renderer/features/shared/components/walnut/walnut-grid';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { FILTER_KEYS, isVariousArtists } from '/@/renderer/features/shared/utils';
-import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
+import { useCurrentServerId } from '/@/renderer/store';
 import { sortAlbumArtistList } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
-import { AlbumArtist, ServerType } from '/@/shared/types/domain-types';
+import { AlbumArtist } from '/@/shared/types/domain-types';
 
 interface ArtistGridProps {
     favorite?: boolean;
@@ -94,29 +94,17 @@ const AlbumArtistListRoute = () => {
     const [searchParams] = useSearchParams();
     const searchTerm = searchParams.get(FILTER_KEYS.SHARED.SEARCH_TERM) || undefined;
     const { favorite, favoriteButton } = useLibraryFavorites();
-    const server = useCurrentServer();
     const serverId = useCurrentServerId() ?? '';
     const scrollRef = useRef<HTMLDivElement>(null);
-    const [storedSort, setSort] = useState(() => getArtistSort(server?.type));
-    const sortKeys = artistSortKeys(server?.type);
-    // A sort persisted on another server may not exist on this one
-    const sort = sortKeys.includes(storedSort) ? storedSort : 'name';
+    const [sort, setSort] = useState(() => getArtistSort());
 
-    // Subsonic already loads every artist for the grid, so count that list instead of asking again
-    const isSubsonic = server?.type === ServerType.SUBSONIC;
+    // The grid already loads every artist, so count that list instead of asking again
     const query = artistPageQuery('name', 0, searchTerm, favorite);
-    const loaded = useQuery({
+    const { data: total } = useQuery({
         ...artistsQueries.albumArtistList({ query: { ...query, limit: undefined }, serverId }),
-        enabled: isSubsonic,
+        enabled: !!serverId,
         select: (data) => data.items.filter((artist) => !hideCompilationArtist(artist)).length,
     });
-    // ponytail: includes Various Artists, which the grid hides; look it up if the 1 ever matters
-    const counted = useQuery({
-        ...artistsQueries.albumArtistListCount({ query, serverId }),
-        enabled: !!server && !isSubsonic,
-        ...(favorite && { staleTime: 0 }),
-    });
-    const total = isSubsonic ? loaded.data : counted.data;
 
     const changeSort = (next: ArtistSortKey) => {
         setSort(next);
@@ -136,36 +124,34 @@ const AlbumArtistListRoute = () => {
                         </h1>
                         <div className={walnut.controls}>
                             {favoriteButton}
-                            {sortKeys.length > 1 && (
-                                <DropdownMenu position="bottom-end">
-                                    <DropdownMenu.Target>
-                                        <button
-                                            aria-label={`${t('common.sort')}: ${t(ARTIST_SORTS[sort].label)}`}
-                                            className={walnut.sort}
-                                            type="button"
+                            <DropdownMenu position="bottom-end">
+                                <DropdownMenu.Target>
+                                    <button
+                                        aria-label={`${t('common.sort')}: ${t(ARTIST_SORTS[sort].label)}`}
+                                        className={walnut.sort}
+                                        type="button"
+                                    >
+                                        {t(ARTIST_SORTS[sort].label)}
+                                        <Icon icon="arrowDownS" size={17} />
+                                    </button>
+                                </DropdownMenu.Target>
+                                <DropdownMenu.Dropdown>
+                                    {ARTIST_SORT_KEYS.map((key) => (
+                                        <DropdownMenu.Item
+                                            isSelected={key === sort}
+                                            key={key}
+                                            onClick={() => changeSort(key)}
                                         >
-                                            {t(ARTIST_SORTS[sort].label)}
-                                            <Icon icon="arrowDownS" size={17} />
-                                        </button>
-                                    </DropdownMenu.Target>
-                                    <DropdownMenu.Dropdown>
-                                        {sortKeys.map((key) => (
-                                            <DropdownMenu.Item
-                                                isSelected={key === sort}
-                                                key={key}
-                                                onClick={() => changeSort(key)}
-                                            >
-                                                {t(ARTIST_SORTS[key].label)}
-                                            </DropdownMenu.Item>
-                                        ))}
-                                    </DropdownMenu.Dropdown>
-                                </DropdownMenu>
-                            )}
+                                            {t(ARTIST_SORTS[key].label)}
+                                        </DropdownMenu.Item>
+                                    ))}
+                                </DropdownMenu.Dropdown>
+                            </DropdownMenu>
                         </div>
                     </div>
                     <ArtistGrid
                         favorite={favorite}
-                        fetchAll={isSubsonic}
+                        fetchAll
                         key={`${serverId}:${sort}:${searchTerm}:${favorite}`}
                         scrollRef={scrollRef}
                         searchTerm={searchTerm}

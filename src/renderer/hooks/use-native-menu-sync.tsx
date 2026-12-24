@@ -69,7 +69,7 @@ export const useNativeMenuSync = () => {
 
         window.api.utils.rendererOpenCreatePlaylist(() => {
             void import('/@/renderer/features/playlists/components/create-playlist-form')
-                .then(({ openCreatePlaylistModal }) => openCreatePlaylistModal(server))
+                .then(({ openCreatePlaylistModal }) => openCreatePlaylistModal())
                 .catch((error) =>
                     logger.error('Failed to load create playlist modal', {
                         error: String(error),

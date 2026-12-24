@@ -1,9 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { api } from '/@/renderer/api';
-import { controller } from '/@/renderer/api/controller';
 import { queryKeys } from '/@/renderer/api/query-keys';
-import { getOptimizedListCount } from '/@/renderer/api/utils-list-count';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { QueryHookArgs } from '/@/renderer/lib/react-query';
 import {
@@ -15,7 +13,6 @@ import {
     ArtistListQuery,
     FavoriteSongListQuery,
     ListCountQuery,
-    ServerType,
     SortOrder,
     TopSongListQuery,
 } from '/@/shared/types/domain-types';
@@ -75,24 +72,7 @@ export const artistsQueries = {
     albumArtistListCount: (args: QueryHookArgs<ListCountQuery<AlbumArtistListQuery>>) => {
         return queryOptions({
             gcTime: 1000 * 60 * 60,
-            queryFn: async ({ client, signal }) => {
-                const optimizedCount = await getOptimizedListCount<
-                    ListCountQuery<AlbumArtistListQuery>,
-                    AlbumArtistListQuery,
-                    { totalRecordCount: null | number }
-                >({
-                    client,
-                    listQueryFn: controller.getAlbumArtistList,
-                    listQueryKeyFn: queryKeys.albumArtists.list,
-                    query: args.query,
-                    serverId: args.serverId,
-                    signal,
-                });
-
-                if (optimizedCount !== null) {
-                    return optimizedCount;
-                }
-
+            queryFn: ({ signal }) => {
                 return api.controller.getAlbumArtistListCount({
                     apiClientProps: { serverId: args.serverId, signal },
                     query: args.query,
@@ -121,24 +101,7 @@ export const artistsQueries = {
     artistListCount: (args: QueryHookArgs<ListCountQuery<ArtistListQuery>>) => {
         return queryOptions({
             gcTime: 1000 * 60 * 60,
-            queryFn: async ({ client, signal }) => {
-                const optimizedCount = await getOptimizedListCount<
-                    ListCountQuery<ArtistListQuery>,
-                    ArtistListQuery,
-                    { totalRecordCount: null | number }
-                >({
-                    client,
-                    listQueryFn: controller.getArtistList,
-                    listQueryKeyFn: queryKeys.artists.list,
-                    query: args.query,
-                    serverId: args.serverId,
-                    signal,
-                });
-
-                if (optimizedCount !== null) {
-                    return optimizedCount;
-                }
-
+            queryFn: ({ signal }) => {
                 return api.controller
                     .getArtistList({
                         apiClientProps: { serverId: args.serverId, signal },
@@ -187,40 +150,22 @@ export const ARTIST_SORTS = {
         sortBy: AlbumArtistListSort.ALBUM_COUNT,
         sortOrder: SortOrder.DESC,
     },
-    mostPlayed: {
-        label: 'filter.mostPlayed',
-        sortBy: AlbumArtistListSort.PLAY_COUNT,
-        sortOrder: SortOrder.DESC,
-    },
     name: { label: 'filter.name', sortBy: AlbumArtistListSort.NAME, sortOrder: SortOrder.ASC },
-    recentlyAdded: {
-        label: 'filter.recentlyAdded',
-        sortBy: AlbumArtistListSort.RECENTLY_ADDED,
-        sortOrder: SortOrder.DESC,
-    },
 } as const;
 
 export type ArtistSortKey = keyof typeof ARTIST_SORTS;
 
-// Only sorts each server really applies (albumArtistListSortMap, and sortAlbumArtistList for
-// Subsonic, which sorts the full getArtists list client-side)
-const ARTIST_SORT_KEYS: Record<ServerType, ArtistSortKey[]> = {
-    [ServerType.JELLYFIN]: ['name', 'recentlyAdded'],
-    [ServerType.NAVIDROME]: ['name', 'albumCount', 'mostPlayed'],
-    [ServerType.SUBSONIC]: ['name', 'albumCount'],
-};
-
-export const artistSortKeys = (serverType?: ServerType): ArtistSortKey[] =>
-    serverType ? ARTIST_SORT_KEYS[serverType] : ['name'];
+// Menu order. sortAlbumArtistList applies these to the full getArtists list client-side
+export const ARTIST_SORT_KEYS: ArtistSortKey[] = ['name', 'albumCount'];
 
 export const ARTIST_PAGE_SIZE = 60;
 
 const ARTIST_SORT_STORAGE_KEY = 'walnut-artist-sort';
 
-export const getArtistSort = (serverType?: ServerType): ArtistSortKey => {
+export const getArtistSort = (): ArtistSortKey => {
     try {
         const stored = localStorage.getItem(ARTIST_SORT_STORAGE_KEY) as ArtistSortKey;
-        if (artistSortKeys(serverType).includes(stored)) return stored;
+        if (ARTIST_SORT_KEYS.includes(stored)) return stored;
     } catch {
         // Storage unavailable, use the default
     }

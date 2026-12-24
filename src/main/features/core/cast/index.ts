@@ -49,8 +49,6 @@ let pollTimer: NodeJS.Timeout | null = null;
 let loading = false;
 let isRadioMode = false;
 let lastCommandedUri = '';
-// Seconds the current stream starts at (a transcode re-sent with a start offset).
-let positionOffset = 0;
 let lastPosition = 0;
 let lastState = '';
 let lastAppCommandAt = 0;
@@ -89,10 +87,6 @@ function toCastUrl(url: string): string {
         return url;
     }
 }
-
-// Mirrors the engine's isChunkedTranscodeUrl: Jellyfin transcode routes that cannot be seeked.
-const isChunkedTranscodeUri = (uri: string) =>
-    /[?&]static=false(?:&|$)/.test(uri) || /\/universal\?/.test(uri);
 
 const mapState = (status: CastMediaStatus | null | undefined) => {
     switch (status?.playerState) {
@@ -196,7 +190,6 @@ function handleStatus(status: CastMediaStatus | null) {
             const gapless = status.currentItemId === nextItemId;
             currentItemId = status.currentItemId;
             nextItemId = null;
-            positionOffset = 0;
             if (gapless && !isRadioMode) send('renderer-dlna-track-ended', { gapless: true });
         } else if (currentItemId === null) {
             currentItemId = status.currentItemId;
@@ -238,7 +231,7 @@ function handleStatus(status: CastMediaStatus | null) {
     }
     if (status.playerState !== 'IDLE' && typeof status.currentTime === 'number') {
         const speed = getActiveProxyState(lastCommandedUri)?.speed ?? 1;
-        lastPosition = status.currentTime * speed + positionOffset;
+        lastPosition = status.currentTime * speed;
     }
     const state = mapState(status);
     if (state === lastState || state === 'TRANSITIONING') return;
@@ -253,7 +246,6 @@ function handleStatus(status: CastMediaStatus | null) {
 function resetPlaybackState() {
     loading = false;
     lastCommandedUri = '';
-    positionOffset = 0;
     lastPosition = 0;
     lastState = '';
     lastVolume = -1;
@@ -442,10 +434,7 @@ ipcMain.on('dlna-set-radio-mode', (_event, enabled: boolean) => {
 
 ipcMain.on(
     'dlna-play-url',
-    async (
-        _event,
-        data: { metadata: TrackMetadata; positionOffset?: number; seekTo?: number; url: string },
-    ) => {
+    async (_event, data: { metadata: TrackMetadata; seekTo?: number; url: string }) => {
         if (!client) return;
         loading = true;
         lastAppCommandAt = Date.now();
@@ -465,8 +454,7 @@ ipcMain.on(
             // castv2-client only records the media session from broadcasts; a new load has a new one.
             if (status) p.media.currentSession = status;
             lastCommandedUri = data.url;
-            positionOffset = data.positionOffset ?? 0;
-            lastPosition = (data.seekTo ?? 0) + positionOffset;
+            lastPosition = data.seekTo ?? 0;
             currentItemId = status?.currentItemId ?? null;
             nextItemId = null;
             endedItemId = null;
@@ -539,8 +527,6 @@ ipcMain.on('dlna-pause', () => (isRadioMode ? stopMedia() : pauseMedia()));
 ipcMain.on('dlna-stop', stopMedia);
 
 ipcMain.on('dlna-seek', async (_event, seconds: number) => {
-    // The engine re-sends chunked transcodes with an offset instead of seeking them.
-    if (isChunkedTranscodeUri(lastCommandedUri)) return;
     lastAppCommandAt = Date.now();
     const p = await withSession().catch(() => null);
     if (!p) return;

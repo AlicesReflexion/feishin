@@ -8,7 +8,6 @@ import { ListDisplayTypeToggleButton } from '/@/renderer/features/shared/compone
 import { ListRefreshButton } from '/@/renderer/features/shared/components/list-refresh-button';
 import { ListSortByDropdown } from '/@/renderer/features/shared/components/list-sort-by-dropdown';
 import { ListSortOrderToggleButton } from '/@/renderer/features/shared/components/list-sort-order-toggle-button';
-import { useCurrentServer } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
 import { Divider } from '/@/shared/components/divider/divider';
 import { Flex } from '/@/shared/components/flex/flex';
@@ -19,10 +18,8 @@ import { ItemListKey } from '/@/shared/types/types';
 export const PlaylistListHeaderFilters = () => {
     const { t } = useTranslation();
 
-    const server = useCurrentServer();
-
     const handleCreatePlaylistModal = (e: MouseEvent<HTMLButtonElement>) => {
-        openCreatePlaylistModal(server, e);
+        openCreatePlaylistModal(e);
     };
 
     return (

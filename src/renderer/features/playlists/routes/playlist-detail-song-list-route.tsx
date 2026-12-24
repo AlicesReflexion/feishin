@@ -37,7 +37,7 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
-import { LibraryItem, ServerType } from '/@/shared/types/domain-types';
+import { LibraryItem } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
 const PlaylistSongListFiltersSidebar = () => {
@@ -199,9 +199,7 @@ const PlaylistDetailSongListRoute = () => {
         });
     };
 
-    const isSmartPlaylist = Boolean(
-        detailQuery?.data?.rules && server?.type === ServerType.NAVIDROME,
-    );
+    const isSmartPlaylist = Boolean(detailQuery?.data?.rules);
 
     const playlistTarget = usePlaylistTarget();
     const displayMode: LibraryItem.ALBUM | LibraryItem.SONG =

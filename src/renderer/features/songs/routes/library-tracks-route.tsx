@@ -19,7 +19,7 @@ import styles from '/@/renderer/features/songs/components/library-track-table.mo
 import { useCurrentServer } from '/@/renderer/store';
 import { sortSongList } from '/@/shared/api/utils';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { ServerType, Song, SongListResponse } from '/@/shared/types/domain-types';
+import { Song, SongListResponse } from '/@/shared/types/domain-types';
 
 const PAGE_SIZE = 200;
 
@@ -53,17 +53,15 @@ interface TracksProps {
     onSort?: (sort: TrackSort) => void;
     serverId: string;
     sort: TrackSort;
-    subsonic: boolean;
 }
 
-const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => {
+const Tracks = ({ favorite, onSort, serverId, sort }: TracksProps) => {
     const { t } = useTranslation();
     const [pages, setPages] = useState(1);
-    // Subsonic returns its entire starred collection on each request.
-    const fetchAll = favorite && subsonic;
-    const querySort = subsonic ? 'title' : sort;
+    // The server returns its entire starred collection on each request.
+    const fetchAll = favorite;
     const queries = useMemo(() => {
-        const { sortBy, sortOrder } = trackSorts[querySort];
+        const { sortBy, sortOrder } = trackSorts.title;
         return Array.from({ length: pages }, (_, page) =>
             songsQueries.list({
                 query: {
@@ -76,7 +74,7 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
                 serverId,
             }),
         );
-    }, [favorite, fetchAll, pages, serverId, querySort]);
+    }, [favorite, fetchAll, pages, serverId]);
     const {
         hasMore,
         loading,
@@ -89,10 +87,10 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
     });
 
     const tracks = useMemo(() => {
-        if (!fetchAll || sort === querySort) return items;
+        if (!fetchAll || sort === 'title') return items;
         const { sortBy, sortOrder } = trackSorts[sort];
         return sortSongList(items, sortBy, sortOrder);
-    }, [items, fetchAll, sort, querySort]);
+    }, [items, fetchAll, sort]);
     const more = useCallback(() => setPages((p) => p + 1), []);
 
     if (loading) return <Spinner container />;
@@ -133,11 +131,8 @@ const Tracks = ({ favorite, onSort, serverId, sort, subsonic }: TracksProps) => 
 const LibraryTracks = () => {
     const { t } = useTranslation();
     const server = useCurrentServer();
-    const subsonic = server?.type === ServerType.SUBSONIC;
     const { favorite, favoriteButton } = useLibraryFavorites();
     const { onSort: setSort, sort } = useTrackSort('title');
-    // search3 streams results in server order, without accepting a sort.
-    const canSort = !subsonic || favorite;
     if (!server) return null;
     return (
         <AnimatedPage>
@@ -146,16 +141,16 @@ const LibraryTracks = () => {
                     <h1 className={walnut.title}>{t('page.sidebar.tracks')}</h1>
                     <div className={walnut.controls}>
                         {favoriteButton}
-                        {canSort && <TrackSortMenu onSort={setSort} sort={sort} />}
+                        {favorite && <TrackSortMenu onSort={setSort} sort={sort} />}
                     </div>
                 </div>
                 <Tracks
                     favorite={favorite}
                     key={JSON.stringify([server.id, favorite, sort])}
-                    onSort={canSort ? setSort : undefined}
+                    // search3 streams results in server order, without accepting a sort.
+                    onSort={favorite ? setSort : undefined}
                     serverId={server.id}
                     sort={sort}
-                    subsonic={subsonic}
                 />
             </div>
         </AnimatedPage>

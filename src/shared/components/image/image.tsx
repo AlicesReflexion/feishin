@@ -118,7 +118,7 @@ export function BaseImage({
         (!enableViewport || isInSessionCache || viewport.inViewport || hasLoadedInInstance),
     );
 
-    // Only requests that need custom headers (e.g. Jellyfin auth) go through fetch() + blob URL.
+    // Only requests that need custom headers go through fetch() + blob URL.
     // Everything else binds the URL directly, so Blink's HTTP and decoded image caches serve
     // repeat views (e.g. scrolling back in a virtualized list) without a blob or a skeleton.
     const needsNativeFetch = Boolean(

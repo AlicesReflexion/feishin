@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSetRating } from '/@/renderer/features/shared/hooks/use-set-rating';
@@ -6,7 +5,6 @@ import { useCurrentServer, useCurrentServerId, useShowRatings } from '/@/rendere
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { Rating } from '/@/shared/components/rating/rating';
 import { LibraryItem } from '/@/shared/types/domain-types';
-import { ServerType } from '/@/shared/types/types';
 
 interface SetRatingActionProps {
     ids: string[];
@@ -21,15 +19,11 @@ export const SetRatingAction = ({ ids, itemType }: SetRatingActionProps) => {
 
     const setRating = useSetRating();
 
-    const isRatingSupported = useMemo(() => {
-        return server?.type === ServerType.NAVIDROME || server?.type === ServerType.SUBSONIC;
-    }, [server?.type]);
-
     const onRating = (rating: number) => {
         setRating(serverId, ids, itemType, rating);
     };
 
-    if (!showRatings || !isRatingSupported) {
+    if (!showRatings || !server) {
         return null;
     }
 

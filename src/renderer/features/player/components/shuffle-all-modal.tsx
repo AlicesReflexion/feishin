@@ -26,9 +26,7 @@ import {
     AlbumListQuery,
     AlbumListSort,
     LibraryItem,
-    Played,
     RandomSongListQuery,
-    ServerType,
     SortOrder,
 } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
@@ -58,7 +56,6 @@ const useShuffleAllStore = createWithEqualityFn<ShuffleAllSlice>()(
             minYear: 2000,
             musicFolder: '',
             playbackKind: 'songs',
-            played: Played.All,
         })),
         {
             merge: (persistedState, currentState) => merge(currentState, persistedState),
@@ -80,12 +77,6 @@ const useShuffleAllStore = createWithEqualityFn<ShuffleAllSlice>()(
     ),
 );
 
-const PLAYED_DATA: { label: string; value: Played }[] = [
-    { label: 'all tracks', value: Played.All },
-    { label: 'only unplayed tracks', value: Played.Never },
-    { label: 'only played tracks', value: Played.Played },
-];
-
 export const useShuffleAllStoreActions = () => useShuffleAllStore((state) => state.actions);
 
 export const ShuffleAllContextModal = () => {
@@ -101,7 +92,6 @@ export const ShuffleAllContextModal = () => {
         minYear,
         musicFolderId,
         playbackKind,
-        played,
     } = useShuffleAllStore();
     const { setStore } = useShuffleAllStoreActions();
 
@@ -115,7 +105,6 @@ export const ShuffleAllContextModal = () => {
                 maxYear: enableMaxYear ? maxYear || undefined : undefined,
                 minYear: enableMinYear ? minYear || undefined : undefined,
                 musicFolderId: musicFolderId || undefined,
-                played,
             },
             serverId: server.id,
         }),
@@ -236,17 +225,6 @@ export const ShuffleAllContextModal = () => {
             <Suspense fallback={<Select data={[]} />}>
                 <GenreSelect />
             </Suspense>
-            {server?.type === ServerType.JELLYFIN && playbackKind === 'songs' && (
-                <Select
-                    clearable
-                    data={PLAYED_DATA}
-                    label={t('form.shuffleAll.input_played')}
-                    onChange={(e) => {
-                        setStore({ played: e as Played });
-                    }}
-                    value={played}
-                />
-            )}
             <Divider />
             <PlayButtonGroup loading={isFetchingSongs || isFetchingAlbums} onPlay={handlePlay} />
         </Stack>

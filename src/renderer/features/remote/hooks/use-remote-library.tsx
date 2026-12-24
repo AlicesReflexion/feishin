@@ -19,10 +19,8 @@ import {
     Album,
     AlbumListSort,
     LibraryItem,
-    Played,
     Playlist,
     PlaylistListSort,
-    ServerType,
     Song,
     SongListSort,
     SortOrder,
@@ -162,14 +160,13 @@ export const useRemoteLibrary = () => {
 
             const pageSize = limit ?? DEFAULT_PAGE_SIZE;
             try {
-                // Plain Subsonic has no generic "list all songs" endpoint —
-                // a filterless getSongList falls through to an empty search3
-                // query, which isn't a reliable browse. Navidrome/Jellyfin
-                // both have real generic listings and work fine filterless.
-                if (server.type === ServerType.SUBSONIC && !searchTerm) {
+                // Subsonic has no generic "list all songs" endpoint - a filterless
+                // getSongList falls through to an empty search3 query, which
+                // isn't a reliable browse.
+                if (!searchTerm) {
                     const { items } = await queryClient.fetchQuery(
                         songsQueries.random({
-                            query: { limit: pageSize, played: Played.All },
+                            query: { limit: pageSize },
                             serverId: server.id,
                         }),
                     );

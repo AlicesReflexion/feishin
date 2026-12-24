@@ -13,12 +13,6 @@ import {
     useSettingsStore,
     useSettingsStoreActions,
 } from '/@/renderer/store';
-import {
-    NDSongQueryBooleanOperators,
-    NDSongQueryDateOperators,
-    NDSongQueryNumberOperators,
-    NDSongQueryStringOperators,
-} from '/@/shared/api/navidrome/navidrome-types';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Button } from '/@/shared/components/button/button';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
@@ -98,6 +92,24 @@ const getFilterFields = (t: (key: string, options?: any) => string): FilterField
     },
 ];
 
+const OPERATORS: Record<FilterFieldConfig['type'], PlayerFilterOperator[]> = {
+    boolean: ['is', 'isNot'],
+    date: [
+        'is',
+        'isNot',
+        'before',
+        'after',
+        'inTheLast',
+        'notInTheLast',
+        'inTheRange',
+        'beforeDate',
+        'afterDate',
+        'inTheRangeDate',
+    ],
+    number: ['is', 'isNot', 'contains', 'notContains', 'gt', 'lt'],
+    string: ['is', 'isNot', 'contains', 'notContains', 'startsWith', 'endsWith', 'regex'],
+};
+
 const getOperatorsForFieldType = (
     t: (key: string, options?: any) => string,
     type: 'boolean' | 'date' | 'number' | 'string',
@@ -126,48 +138,7 @@ const getOperatorsForFieldType = (
         return t(operatorKeyMap[operator] || operator);
     };
 
-    switch (type) {
-        case 'boolean': {
-            return (
-                NDSongQueryBooleanOperators as { label: string; value: PlayerFilterOperator }[]
-            ).map((op) => ({
-                label: translateOperator(op.value),
-                value: op.value,
-            }));
-        }
-        case 'date': {
-            return (
-                NDSongQueryDateOperators as { label: string; value: PlayerFilterOperator }[]
-            ).map((op) => ({
-                label: translateOperator(op.value),
-                value: op.value,
-            }));
-        }
-        case 'number': {
-            const numberOperators = (
-                NDSongQueryNumberOperators as {
-                    label: string;
-                    value: PlayerFilterOperator;
-                }[]
-            ).filter((op) => op.value !== 'inTheRange');
-            return numberOperators.map((op) => ({
-                label: translateOperator(op.value),
-                value: op.value,
-            }));
-        }
-        case 'string': {
-            const stringOperators = [
-                ...(NDSongQueryStringOperators as { label: string; value: PlayerFilterOperator }[]),
-                { label: 'matches regex', value: 'regex' as PlayerFilterOperator },
-            ];
-            return stringOperators.map((op) => ({
-                label: translateOperator(op.value),
-                value: op.value,
-            }));
-        }
-        default:
-            return [];
-    }
+    return OPERATORS[type].map((value) => ({ label: translateOperator(value), value }));
 };
 
 const FilterValueInput = ({

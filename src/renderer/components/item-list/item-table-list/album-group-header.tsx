@@ -223,11 +223,7 @@ export const AlbumGroupHeader = ({
                 ))}
                 {showFavoriteRating && (
                     <div className={styles.controlsRow}>
-                        <AlbumGroupControls
-                            albumId={song?.albumId}
-                            serverId={song?._serverId}
-                            serverType={song?._serverType}
-                        />
+                        <AlbumGroupControls albumId={song?.albumId} serverId={song?._serverId} />
                     </div>
                 )}
             </div>

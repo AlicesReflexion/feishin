@@ -64,7 +64,7 @@ export const useMPRIS = () => {
         return {
             _itemType: LibraryItem.SONG,
             _serverId: '',
-            _serverType: ServerType.NAVIDROME,
+            _serverType: ServerType.SUBSONIC,
             _uniqueId: radioId,
             album: album || null,
             albumArtistName: artist || '',

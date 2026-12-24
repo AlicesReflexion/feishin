@@ -14,7 +14,7 @@ import {
 } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
-const endpoints: Partial<Record<ServerType, InternalControllerEndpoint>> = {
+const endpoints: Record<ServerType, InternalControllerEndpoint> = {
     subsonic: SubsonicController,
 };
 

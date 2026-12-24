@@ -1,5 +1,4 @@
 import Fuse from 'fuse.js';
-import z from 'zod';
 
 import i18n from '/@/i18n/i18n';
 import {
@@ -39,18 +38,12 @@ export const PLAY_TYPES = [
     },
 ];
 
-export const customFiltersSchema = z.record(z.string(), z.any());
-
 enum AlbumFilterKeys {
-    _CUSTOM = '_custom',
     ARTIST_IDS = 'artistIds',
-    COMPILATION = 'compilation',
     FAVORITE = 'favorite',
     GENRE_ID = 'genreIds',
-    HAS_RATING = 'hasRating',
     MAX_YEAR = 'maxYear',
     MIN_YEAR = 'minYear',
-    RECENTLY_PLAYED = 'isRecentlyPlayed',
 }
 
 enum ArtistFilterKeys {
@@ -65,7 +58,6 @@ enum SharedFilterKeys {
 }
 
 enum SongFilterKeys {
-    _CUSTOM = '_custom',
     ALBUM_ARTIST_IDS = 'albumArtistIds',
     ALBUM_ARTIST_IDS_MODE = 'albumArtistIdsMode',
     ARTIST_IDS = 'artistIds',
@@ -83,15 +75,10 @@ const PaginationFilterKeys = {
     SCROLL_OFFSET: 'scrollOffset',
 };
 
-enum PlaylistFilterKeys {
-    CUSTOM = '_custom',
-}
-
 export const FILTER_KEYS = {
     ALBUM: AlbumFilterKeys,
     ARTIST: ArtistFilterKeys,
     PAGINATION: PaginationFilterKeys,
-    PLAYLIST: PlaylistFilterKeys,
     SHARED: SharedFilterKeys,
     SONG: SongFilterKeys,
 };

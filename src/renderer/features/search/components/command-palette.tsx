@@ -23,7 +23,7 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { toast } from '/@/shared/components/toast/toast';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
-import { Album, AlbumArtist, LibraryItem, ServerType, Song } from '/@/shared/types/domain-types';
+import { Album, AlbumArtist, LibraryItem, Song } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 interface CommandPaletteProps {
@@ -89,7 +89,6 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const serverId = useCurrentServerId();
-    const subsonic = useAuthStore((state) => state.currentServer?.type === ServerType.SUBSONIC);
     const { addToQueueByData } = usePlayer();
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
@@ -123,7 +122,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     });
 
     // Share the unfiltered Artists grid query across searches.
-    const searchAliases = Boolean(subsonic && serverId && modalProps.opened && debounced);
+    const searchAliases = Boolean(serverId && modalProps.opened && debounced);
     const { data: library, isLoading: loadingArtists } = useQuery({
         ...artistsQueries.albumArtistList({
             query: { ...artistPageQuery('name', 0), limit: undefined },
@@ -140,7 +139,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         if (!debounced || (!data && !isError)) return [];
         const q = debounced.toLowerCase();
         const artists = data?.albumArtists ?? [];
-        const matches = subsonic && library ? artistMatches(artists, library.items, q) : artists;
+        const matches = library ? artistMatches(artists, library.items, q) : artists;
         const hits = [
             ...matches.map((a) => ({
                 id: a.id,
@@ -177,7 +176,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 nameRank(a.item, q) - nameRank(b.item, q) ||
                 TYPE_ORDER.indexOf(a.itemType) - TYPE_ORDER.indexOf(b.itemType),
         );
-    }, [data, debounced, isError, library, subsonic, t]);
+    }, [data, debounced, isError, library, t]);
 
     const showRecent = !trimmed;
     // Hide the previous query's hits until the new one settles so Enter can't pick them

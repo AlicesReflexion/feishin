@@ -42,7 +42,7 @@ import { Icon } from '/@/shared/components/icon/icon';
 import { albumArtProps } from '/@/shared/components/image/album-art';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Album, LibraryItem, RelatedArtist, ServerType, Song } from '/@/shared/types/domain-types';
+import { Album, LibraryItem, RelatedArtist, Song } from '/@/shared/types/domain-types';
 import { Play, PlayerStatus } from '/@/shared/types/types';
 
 const MORE_FROM_ARTIST_COUNT = 4;
@@ -191,10 +191,10 @@ const AlbumDetailRoute = () => {
     // Shared by Play and the track list so both queue the same order
     const albumSongs = album?.songs;
     const songs = useMemo(() => albumSongs && sortTracks(albumSongs), [albumSongs]);
-    // Last.fm wiki via getAlbumInfo2; Jellyfin has no such endpoint
+    // Last.fm wiki via getAlbumInfo2
     const infoQuery = useQuery({
         ...albumQueries.info({ query: { id: albumId }, serverId }),
-        enabled: !!album && album._serverType !== ServerType.JELLYFIN,
+        enabled: !!album,
     });
     const notes = infoQuery.data?.notes;
     const description = useMemo(() => typeset(plainBiography(notes)), [notes]);

@@ -9,7 +9,6 @@ import { useAppStore } from '/@/renderer/store/app.store';
 import {
     parseArrayParam,
     parseBooleanParam,
-    parseCustomFiltersParam,
     parseIntParam,
     setMultipleSearchParams,
     setSearchParam,
@@ -65,11 +64,6 @@ export const usePlaylistSongListFilters = () => {
 
     const hasRating = useMemo(
         () => parseBooleanParam(searchParams, FILTER_KEYS.SONG.HAS_RATING),
-        [searchParams],
-    );
-
-    const custom = useMemo(
-        () => parseCustomFiltersParam(searchParams, FILTER_KEYS.SONG._CUSTOM),
         [searchParams],
     );
 
@@ -172,54 +166,19 @@ export const usePlaylistSongListFilters = () => {
         [setGenreIdsModeStore],
     );
 
-    const setCustom = useCallback(
-        (value: null | Record<string, any>) => {
-            runInUrlTransition(() => {
-                setSearchParams(
-                    (prev) => {
-                        const previousValue = prev.get(FILTER_KEYS.ALBUM._CUSTOM);
-
-                        const newCustom = {
-                            ...(previousValue ? JSON.parse(previousValue) : {}),
-                            ...value,
-                        };
-
-                        const filteredNewCustom = Object.fromEntries(
-                            Object.entries(newCustom).filter(
-                                ([, value]) => value !== null && value !== undefined,
-                            ),
-                        );
-
-                        prev.set(FILTER_KEYS.ALBUM._CUSTOM, JSON.stringify(filteredNewCustom));
-                        return prev;
-                    },
-                    {
-                        replace: true,
-                    },
-                );
-            });
-        },
-        [setSearchParams],
-    );
-
     const clear = useCallback(() => {
         runInUrlTransition(() => {
             setSearchParams(
                 (prev) =>
-                    setMultipleSearchParams(
-                        prev,
-                        {
-                            [FILTER_KEYS.SONG._CUSTOM]: null,
-                            [FILTER_KEYS.SONG.ALBUM_ARTIST_IDS]: null,
-                            [FILTER_KEYS.SONG.ARTIST_IDS]: null,
-                            [FILTER_KEYS.SONG.FAVORITE]: null,
-                            [FILTER_KEYS.SONG.GENRE_ID]: null,
-                            [FILTER_KEYS.SONG.HAS_RATING]: null,
-                            [FILTER_KEYS.SONG.MAX_YEAR]: null,
-                            [FILTER_KEYS.SONG.MIN_YEAR]: null,
-                        },
-                        new Set([FILTER_KEYS.SONG._CUSTOM]),
-                    ),
+                    setMultipleSearchParams(prev, {
+                        [FILTER_KEYS.SONG.ALBUM_ARTIST_IDS]: null,
+                        [FILTER_KEYS.SONG.ARTIST_IDS]: null,
+                        [FILTER_KEYS.SONG.FAVORITE]: null,
+                        [FILTER_KEYS.SONG.GENRE_ID]: null,
+                        [FILTER_KEYS.SONG.HAS_RATING]: null,
+                        [FILTER_KEYS.SONG.MAX_YEAR]: null,
+                        [FILTER_KEYS.SONG.MIN_YEAR]: null,
+                    }),
                 { replace: true },
             );
         });
@@ -230,7 +189,6 @@ export const usePlaylistSongListFilters = () => {
             [FILTER_KEYS.SHARED.SEARCH_TERM]: searchTerm ?? undefined,
             [FILTER_KEYS.SHARED.SORT_BY]: sortBy ?? undefined,
             [FILTER_KEYS.SHARED.SORT_ORDER]: sortOrder ?? undefined,
-            [FILTER_KEYS.SONG._CUSTOM]: custom ?? undefined,
             [FILTER_KEYS.SONG.ALBUM_ARTIST_IDS]: albumArtistIds ?? undefined,
             [FILTER_KEYS.SONG.ALBUM_ARTIST_IDS_MODE]: albumArtistIdsMode,
             [FILTER_KEYS.SONG.ARTIST_IDS]: artistIds ?? undefined,
@@ -246,7 +204,6 @@ export const usePlaylistSongListFilters = () => {
             searchTerm,
             sortBy,
             sortOrder,
-            custom,
             albumArtistIds,
             albumArtistIdsMode,
             artistIds,
@@ -267,7 +224,6 @@ export const usePlaylistSongListFilters = () => {
         setAlbumArtistIdsMode,
         setArtistIds,
         setArtistIdsMode,
-        setCustom,
         setFavorite,
         setGenreId,
         setGenreIdsMode,

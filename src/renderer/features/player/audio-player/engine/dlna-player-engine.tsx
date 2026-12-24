@@ -107,17 +107,10 @@ async function findQueueMatchForUris(
 async function getDlnaUrl(
     song: QueueSong,
     transcode: TranscodingConfig,
-    startTime?: number,
 ): Promise<string | undefined> {
     const { contentType, suffix } = song as unknown as SongWithAudioMeta;
     if (isOpusByMetadata({ contentType, suffix })) {
-        const mp3Url = await getSongUrl(
-            song,
-            { ...transcode, enabled: true, format: 'mp3' },
-            undefined,
-            true,
-            startTime,
-        );
+        const mp3Url = await getSongUrl(song, { ...transcode, enabled: true, format: 'mp3' });
         return mp3Url;
     }
     // Detection falls back to a probe of the actual stream if there isn't a positive from the initial metadata/suffix test
@@ -125,27 +118,15 @@ async function getDlnaUrl(
     if (probeUrl) {
         const isOpus = await probeIsOpusOgg(probeUrl);
         if (isOpus) {
-            const mp3Url = await getSongUrl(
-                song,
-                { ...transcode, enabled: true, format: 'mp3' },
-                undefined,
-                true,
-                startTime,
-            );
+            const mp3Url = await getSongUrl(song, { ...transcode, enabled: true, format: 'mp3' });
             return mp3Url ?? probeUrl;
         }
         if (isOggByMetadata({ contentType, suffix })) {
-            const mp3Url = await getSongUrl(
-                song,
-                { ...transcode, enabled: true, format: 'mp3' },
-                undefined,
-                true,
-                startTime,
-            );
+            const mp3Url = await getSongUrl(song, { ...transcode, enabled: true, format: 'mp3' });
             return mp3Url ?? probeUrl;
         }
     }
-    const playbackUrl = await getSongUrl(song, transcode, undefined, true, startTime);
+    const playbackUrl = await getSongUrl(song, transcode);
     return playbackUrl;
 }
 
@@ -168,13 +149,6 @@ function getMimeType(url: string, contentType?: null | string, suffix?: null | s
         if (mapped) return mapped;
     }
     return 'audio/mpeg';
-}
-
-// Jellyfin's transcode routes send chunked responses without a length; renderers cannot
-// range into them, and at least HEOS receivers accept a Seek on such a stream and then
-// hang in TRANSITIONING. Seeks on these streams are re-sends with a start offset instead.
-function isChunkedTranscodeUrl(url: string): boolean {
-    return /[?&]static=false(?:&|$)/.test(url) || /\/universal\?/.test(url);
 }
 
 function isOggByMetadata(song: SongWithAudioMeta): boolean {
@@ -296,9 +270,6 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
     const speakerSidePauseRef = useRef(false);
     const mountHandoffInProgressRef = useRef(false);
     const sendCurrentTrackGenRef = useRef(0);
-    // Set by a seek on a chunked transcode: the current track is re-sent starting here.
-    const offsetSeekRef = useRef<number | undefined>(undefined);
-    const lastSentSongIdRef = useRef<string>('');
     const justLoadedTrackRef = useRef(false);
     const suppressDeviceSeekRef = useRef(false);
     useEffect(() => {
@@ -319,30 +290,8 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
         const song = playerData.currentSong;
         if (!song) return;
         const currentSpeed = usePlayerStore.getState().player.speed || 1;
-        const offsetSeek = offsetSeekRef.current;
-        offsetSeekRef.current = undefined;
-        // The offset the track should start at: an explicit seek, or a pending handoff /
-        // resume position (read here, consumed below as before).
-        let requestedSeek = offsetSeek ?? 0;
-        if (requestedSeek <= 0 && playerHandoff.pendingDlnaSeek >= 0) {
-            requestedSeek = playerHandoff.pendingDlnaSeek;
-        } else if (requestedSeek <= 0 && pendingInitialSeek.value >= 0) {
-            requestedSeek = pendingInitialSeek.value;
-        }
-        const wantsOffsetStream = requestedSeek > 0 && currentSpeed === 1;
-        const rawUrl = await getDlnaUrl(
-            song,
-            transcode,
-            wantsOffsetStream ? requestedSeek : undefined,
-        );
+        const rawUrl = await getDlnaUrl(song, transcode);
         if (!rawUrl) return;
-        const streamStartsAtOffset = wantsOffsetStream && rawUrl.includes('startTimeTicks=');
-        if (offsetSeek !== undefined && !streamStartsAtOffset && !isChunkedTranscodeUrl(rawUrl)) {
-            // Seek on a stream the server cannot offset: plain UPnP Seek as before. (A chunked
-            // stream with no offset falls through and is re-sent from its start.)
-            dlnaPlayer.seek(offsetSeek);
-            return;
-        }
         let urlToPlay = rawUrl;
         let isProxy = false;
         if (currentSpeed !== 1) {
@@ -376,7 +325,6 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
             skipNextSendRef.current = false;
             lastSentUrlRef.current = urlToPlay;
             lastSentRawUrlRef.current = rawUrl;
-            lastSentSongIdRef.current = song.id;
             lastSentAtRef.current = Date.now();
             return;
         }
@@ -386,7 +334,6 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
         }
         lastSentUrlRef.current = urlToPlay;
         lastSentRawUrlRef.current = rawUrl;
-        lastSentSongIdRef.current = song.id;
         lastSentAtRef.current = now;
         wasNearEndRef.current = false;
         const durationSeconds = song.duration ? song.duration / 1000 : 0;
@@ -418,18 +365,14 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
         if (!shouldAutoPlay && !hasPlayedRef.current) {
             return;
         }
-        let targetSeek = offsetSeek ?? 0;
+        let targetSeek = 0;
         if (playerHandoff.pendingDlnaSeek >= 0) {
-            if (targetSeek <= 0) targetSeek = playerHandoff.pendingDlnaSeek;
+            targetSeek = playerHandoff.pendingDlnaSeek;
             playerHandoff.pendingDlnaSeek = -1;
         } else if (pendingInitialSeek.value >= 0) {
-            if (targetSeek <= 0) targetSeek = pendingInitialSeek.value;
+            targetSeek = pendingInitialSeek.value;
             pendingInitialSeek.value = -1;
         }
-        // When the stream itself starts at the offset the renderer must not be asked to seek;
-        // the main process adds the offset to the positions it reports instead.
-        const positionOffset = streamStartsAtOffset ? targetSeek : 0;
-        if (streamStartsAtOffset) targetSeek = 0;
         // A forward skip triggers this twice (song-change subscription and MEDIA_NEXT); the
         // 500 ms same-URL check above collapses the pair, so a send must not drop itself just
         // because a newer one started. It only stands down when the song moved on while it
@@ -448,7 +391,7 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
                 mimeType,
                 title: song.name,
             },
-            { isMuted: props.isMuted, positionOffset, seekTo: targetSeek },
+            { isMuted: props.isMuted, seekTo: targetSeek },
         );
         hasPlayedRef.current = true;
         isAutoAdvancingRef.current = false;
@@ -649,7 +592,6 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
             }
             await new Promise<void>((resolve) => setTimeout(resolve, 50));
             lastSentRawUrlRef.current = '';
-            lastSentSongIdRef.current = '';
             lastSentUrlRef.current = '';
             mountHandoffInProgressRef.current = false;
             if (playerStatus === PlayerStatus.PLAYING) {
@@ -862,19 +804,6 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
                 if (usePlayerStore.getState().player.status === PlayerStatus.STOPPED) {
                     return;
                 }
-                const currentId = usePlayerStore.getState().getPlayerData().currentSong?.id;
-                if (
-                    lastSentRawUrlRef.current &&
-                    isChunkedTranscodeUrl(lastSentRawUrlRef.current) &&
-                    (usePlayerStore.getState().player.speed || 1) === 1
-                ) {
-                    // A track change resets the timestamp in the same store update that swaps
-                    // the song; that is not a seek, and the new track's send follows on its own.
-                    if (currentId !== lastSentSongIdRef.current) return;
-                    offsetSeekRef.current = properties.timestamp;
-                    void sendCurrentTrackToDlna();
-                    return;
-                }
                 dlnaPlayer?.seek(properties.timestamp);
             },
             onPlayerStop: () => {
@@ -884,7 +813,6 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
                 hasPlayedRef.current = false;
                 lastSentUrlRef.current = '';
                 lastSentRawUrlRef.current = '';
-                lastSentSongIdRef.current = '';
                 sameUriLoopQueuedRef.current = false;
                 wasNearEndRef.current = false;
             },
@@ -894,7 +822,6 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
                 hasPlayedRef.current = false;
                 lastSentUrlRef.current = '';
                 lastSentRawUrlRef.current = '';
-                lastSentSongIdRef.current = '';
                 sameUriLoopQueuedRef.current = false;
                 wasNearEndRef.current = false;
             },

@@ -13,7 +13,7 @@ import styles from './home-route.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
-import { albumQueries, albumSortKeys } from '/@/renderer/features/albums/api/album-api';
+import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -22,98 +22,17 @@ import {
     WalnutTileSkeleton,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer } from '/@/renderer/store';
 import { HomeItem } from '/@/renderer/store/settings.store';
 import { logger } from '/@/renderer/utils/logger';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
-import {
-    Album,
-    AlbumListSort,
-    LibraryItem,
-    ServerType,
-    SongListSort,
-    SortOrder,
-} from '/@/shared/types/domain-types';
+import { Album, AlbumListSort, LibraryItem, SortOrder } from '/@/shared/types/domain-types';
 import { decodeImageHashDataUrl } from '/@/shared/utils/image-hash';
 
 const RECENT_COUNT = 5;
 const COMPACT_COUNT = 12;
-
-// Jellyfin cannot sort albums by play date, so derive them from recently played songs
-const useRecentlyPlayedAlbums = (serverId: string, serverType?: ServerType) => {
-    const isJellyfin = serverType === ServerType.JELLYFIN;
-
-    const albums = useQuery({
-        ...albumQueries.list({
-            query: {
-                // Navidrome otherwise mixes never played albums into this sort
-                isRecentlyPlayed: serverType === ServerType.NAVIDROME || undefined,
-                limit: RECENT_COUNT,
-                sortBy: AlbumListSort.RECENTLY_PLAYED,
-                sortOrder: SortOrder.DESC,
-                startIndex: 0,
-            },
-            serverId,
-        }),
-        enabled: !isJellyfin,
-        // Matches the key scrobble-mutation.ts invalidates
-        queryKey: [serverId, 'home', 'album', HomeItem.RECENTLY_PLAYED],
-    });
-
-    const songs = useQuery({
-        ...songsQueries.list({
-            query: {
-                _custom: { IsPlayed: true },
-                limit: 50,
-                sortBy: SongListSort.RECENTLY_PLAYED,
-                sortOrder: SortOrder.DESC,
-                startIndex: 0,
-            },
-            serverId,
-        }),
-        enabled: isJellyfin,
-        queryKey: [serverId, 'home', 'song', HomeItem.RECENTLY_PLAYED],
-    });
-
-    const albumIds = [...new Set(songs.data?.items.map((song) => song.albumId))]
-        .filter(Boolean)
-        .slice(0, RECENT_COUNT);
-
-    const jellyfinAlbums = useQuery({
-        ...albumQueries.list({
-            query: {
-                _custom: { Ids: albumIds.join(',') },
-                limit: RECENT_COUNT,
-                sortBy: AlbumListSort.NAME,
-                sortOrder: SortOrder.ASC,
-                startIndex: 0,
-            },
-            serverId,
-        }),
-        enabled: isJellyfin && albumIds.length > 0,
-    });
-
-    if (!isJellyfin) {
-        return {
-            isError: albums.isError,
-            isLoading: albums.isLoading,
-            isSuccess: albums.isSuccess,
-            items: albums.data?.items ?? [],
-        };
-    }
-
-    const byId = new Map(jellyfinAlbums.data?.items.map((album) => [album.id, album]));
-
-    return {
-        isError: songs.isError || jellyfinAlbums.isError,
-        isLoading: songs.isLoading || (albumIds.length > 0 && jellyfinAlbums.isLoading),
-        isSuccess: songs.isSuccess && (albumIds.length === 0 || jellyfinAlbums.isSuccess),
-        items: albumIds.map((id) => byId.get(id)).filter((album): album is Album => !!album),
-    };
-};
 
 const sampler = new FastAverageColor();
 const coverColors = new WeakMap<Album, Promise<string | undefined>>();
@@ -224,7 +143,19 @@ const HomeRoute = () => {
     const server = useCurrentServer();
     const serverId = server?.id ?? '';
 
-    const recentlyPlayed = useRecentlyPlayedAlbums(serverId, server?.type);
+    const recentlyPlayed = useQuery({
+        ...albumQueries.list({
+            query: {
+                limit: RECENT_COUNT,
+                sortBy: AlbumListSort.RECENTLY_PLAYED,
+                sortOrder: SortOrder.DESC,
+                startIndex: 0,
+            },
+            serverId,
+        }),
+        // Matches the key scrobble-mutation.ts invalidates
+        queryKey: [serverId, 'home', 'album', HomeItem.RECENTLY_PLAYED],
+    });
 
     const recentlyAdded = useQuery(
         albumQueries.list({
@@ -253,13 +184,11 @@ const HomeRoute = () => {
         staleTime: Infinity,
     });
 
-    const canSortRecentlyPlayed = albumSortKeys(server?.type).includes('recentlyPlayed');
-
     const isEmpty =
         recentlyAdded.isSuccess &&
         recentlyAdded.data.items.length === 0 &&
         recentlyPlayed.isSuccess &&
-        recentlyPlayed.items.length === 0;
+        recentlyPlayed.data.items.length === 0;
 
     return (
         <AnimatedPage className={walnut.printed}>
@@ -267,21 +196,17 @@ const HomeRoute = () => {
                 <div className={clsx(walnut.page, styles.homePage)}>
                     <div className={walnut.pagehead}>
                         <h1 className={walnut.title}>
-                            {canSortRecentlyPlayed ? (
-                                <Link
-                                    className={styles.sectionLink}
-                                    to={`${AppRoute.LIBRARY_ALBUMS}?sort=recentlyPlayed`}
-                                >
-                                    {t('page.home.recentlyPlayed')}
-                                    <Icon
-                                        className={styles.sectionChevron}
-                                        icon="sectionArrow"
-                                        size={28}
-                                    />
-                                </Link>
-                            ) : (
-                                t('page.home.recentlyPlayed')
-                            )}
+                            <Link
+                                className={styles.sectionLink}
+                                to={`${AppRoute.LIBRARY_ALBUMS}?sort=recentlyPlayed`}
+                            >
+                                {t('page.home.recentlyPlayed')}
+                                <Icon
+                                    className={styles.sectionChevron}
+                                    icon="sectionArrow"
+                                    size={28}
+                                />
+                            </Link>
                         </h1>
                     </div>
                     {isEmpty ? (
@@ -290,7 +215,7 @@ const HomeRoute = () => {
                         <>
                             {recentlyPlayed.isError ? (
                                 <p className={walnut.empty}>{t('error.genericError')}</p>
-                            ) : recentlyPlayed.isSuccess && !recentlyPlayed.items.length ? (
+                            ) : recentlyPlayed.isSuccess && !recentlyPlayed.data.items.length ? (
                                 <p className={walnut.empty}>{t('page.home.emptyRecentlyPlayed')}</p>
                             ) : (
                                 <div className={styles.playedGrid}>
@@ -298,7 +223,7 @@ const HomeRoute = () => {
                                         ? Array.from({ length: RECENT_COUNT }, (_, i) => (
                                               <WalnutTileSkeleton key={i} />
                                           ))
-                                        : recentlyPlayed.items.map((album) => (
+                                        : recentlyPlayed.data?.items.map((album) => (
                                               <HomeAlbum
                                                   album={album}
                                                   key={artworkKey(album)}

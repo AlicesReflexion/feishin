@@ -1,17 +1,13 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { api } from '/@/renderer/api';
-import { controller } from '/@/renderer/api/controller';
 import { queryKeys } from '/@/renderer/api/query-keys';
-import { getOptimizedListCount } from '/@/renderer/api/utils-list-count';
 import { queryClient, QueryHookArgs } from '/@/renderer/lib/react-query';
-import { getServerById } from '/@/renderer/store';
 import {
     AlbumDetailQuery,
     AlbumListQuery,
     AlbumListSort,
     ListCountQuery,
-    ServerType,
     SortOrder,
 } from '/@/shared/types/domain-types';
 
@@ -61,24 +57,7 @@ export const albumQueries = {
     listCount: (args: QueryHookArgs<ListCountQuery<AlbumListQuery>>) => {
         return queryOptions({
             gcTime: 1000 * 60 * 60,
-            queryFn: async ({ client, signal }) => {
-                const optimizedCount = await getOptimizedListCount<
-                    ListCountQuery<AlbumListQuery>,
-                    AlbumListQuery,
-                    { totalRecordCount: null | number }
-                >({
-                    client,
-                    listQueryFn: controller.getAlbumList,
-                    listQueryKeyFn: (serverId, query) => queryKeys.albums.list(serverId, query),
-                    query: args.query,
-                    serverId: args.serverId,
-                    signal,
-                });
-
-                if (optimizedCount !== null) {
-                    return optimizedCount;
-                }
-
+            queryFn: ({ signal }) => {
                 return api.controller.getAlbumListCount({
                     apiClientProps: { serverId: args.serverId, signal },
                     query: args.query,
@@ -144,20 +123,14 @@ export const ALBUM_SORT_KEYS: AlbumSortKey[] = [
     'random',
 ];
 
-// Jellyfin has no recently played album sort
-export const albumSortKeys = (serverType?: ServerType) =>
-    serverType === ServerType.JELLYFIN
-        ? ALBUM_SORT_KEYS.filter((key) => key !== 'recentlyPlayed')
-        : ALBUM_SORT_KEYS;
-
 export const ALBUM_PAGE_SIZE = 60;
 
 const ALBUM_SORT_STORAGE_KEY = 'walnut-album-sort';
 
-export const getAlbumSort = (serverType?: ServerType): AlbumSortKey => {
+export const getAlbumSort = (): AlbumSortKey => {
     try {
         const stored = localStorage.getItem(ALBUM_SORT_STORAGE_KEY) as AlbumSortKey;
-        if (albumSortKeys(serverType).includes(stored)) return stored;
+        if (ALBUM_SORT_KEYS.includes(stored)) return stored;
     } catch {
         // Storage unavailable, use the default
     }
@@ -178,7 +151,6 @@ export const albumPageQuery = (
     filters: Partial<AlbumListQuery> = {},
 ): AlbumListQuery => ({
     ...filters,
-    ...(sort === 'recentlyPlayed' && { isRecentlyPlayed: true }),
     limit: ALBUM_PAGE_SIZE,
     sortBy: ALBUM_SORTS[sort].sortBy,
     sortOrder: ALBUM_SORTS[sort].sortOrder,
@@ -188,7 +160,7 @@ export const albumPageQuery = (
 // Warms the first All Albums page for the persisted sort, so pointer-down on the sidebar link
 // makes the list render from cache. The key matches the list route's first page.
 export const prefetchAlbumList = (serverId: string) => {
-    const sort = getAlbumSort(getServerById(serverId)?.type);
+    const sort = getAlbumSort();
     if (sort === 'random') return;
     queryClient.prefetchQuery({
         ...albumQueries.list({

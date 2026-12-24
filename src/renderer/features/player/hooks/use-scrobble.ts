@@ -17,7 +17,7 @@ import {
 } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
 import { hasFeature } from '/@/shared/api/utils';
-import { LibraryItem, QueueSong, ServerType } from '/@/shared/types/domain-types';
+import { LibraryItem, QueueSong } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 import { PlayerStatus } from '/@/shared/types/types';
 
@@ -40,14 +40,6 @@ export const invokeScrobbleResetListenedState = () => {
     scrobbleManualHandlers?.resetListenedState();
 };
 
-const getPositionValue = (seconds: number, useTicks: boolean) => {
-    if (useTicks) {
-        return Math.round(seconds * 1e7);
-    }
-
-    return seconds * 1000;
-};
-
 /*
  Submission (Last.fm / etc.) eligibility uses accumulated listen time:
   - If listened time meets the required percentage of track duration
@@ -61,20 +53,14 @@ Listen time and submission state reset when the playhead returns to the start
 of the track (position before SCROBBLE_TRACK_BEGIN_SEC), e.g. seek-to-start or
 restart-from-near-zero. Song change and repeat still reset for a new play-through.
 
-Jellyfin progress APIs still use playback position (ticks), not listen time:
-  - Periodic timeupdate while playing resumable media
-  - timeupdate on seek
-  - pause / unpause
-
-Other events:
-  - When the song changes: sends 'stop' for the previous track (not on Jellyfin
-    unless the song is resumable); sends 'start' when the new track is playing;
-    clears submission flag and listen accumulator for the new track.
+Other events (pause, unpause, seek and stop only reach servers with playbackReport):
+  - When the song changes: sends 'stop' for the previous track; sends 'start' when
+    the new track is playing; clears submission flag and listen accumulator.
 
   - When the song is restarted (near 0 after 10s+): clears submission flag
     and listen accumulator.
 
-  - When the song is seeked: Jellyfin sends timeupdate (throttled). Seeking from
+  - When the song is seeked: reports the position (throttled). Seeking from
     at/after the intro into the start of the track clears listen accumulator and
     submission flag; other seeks keep accumulated listen time.
 */
@@ -148,7 +134,6 @@ export const useScrobble = () => {
     const previousTimestampRef = useRef<number>(0);
     const stopPositionRef = useRef<number>(0);
     const stoppedSongIdRef = useRef<string | undefined>(undefined);
-    const lastProgressEventRef = useRef<number>(0);
     const lastSeekEventRef = useRef<number>(0);
     const songChangeTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const notifyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -199,60 +184,12 @@ export const useScrobble = () => {
         });
     }, []);
 
-    const sendProgressAfterSubmission = useCallback(
-        (song: QueueSong) => {
-            const activeSong = usePlayerStore.getState().getCurrentSong();
-            const status = usePlayerStore.getState().player.status;
-
-            // Because Jellyfin uses the stop event for submission, we need to send another
-            // progress update after submission so that the song continues to progress in the dashboard
-            const shouldSendProgress =
-                song._serverType === ServerType.JELLYFIN &&
-                activeSong?._uniqueId === song._uniqueId &&
-                status === PlayerStatus.PLAYING;
-
-            if (!shouldSendProgress) {
-                return;
-            }
-
-            sendScrobble.mutate(
-                {
-                    apiClientProps: { serverId: song._serverId || '' },
-                    query: {
-                        albumId: song.albumId,
-                        event: 'unpause',
-                        id: song.id,
-                        mediaType: song._itemType.includes('song') ? 'song' : 'podcast',
-                        playbackRate,
-                        position: getPositionValue(
-                            useTimestampStoreBase.getState().timestamp,
-                            true,
-                        ),
-                        submission: false,
-                    },
-                },
-                {
-                    onSuccess: () => {
-                        logger.debug('Scrobbled a timeupdate event', {
-                            id: song.id,
-                            reason: 'after submission',
-                        });
-                    },
-                },
-            );
-        },
-        [playbackRate, sendScrobble],
-    );
-
     const handleScrobbleFromProgress = useCallback(
         (properties: { timestamp: number }, prev: { timestamp: number }) => {
             if (!isScrobbleEnabled || isPrivateModeEnabled) return;
 
             const currentSong = usePlayerStore.getState().getCurrentSong();
             const mediaType = currentSong?._itemType.includes('song') ? 'song' : 'podcast';
-            const useTicks = currentSong?._serverType === ServerType.JELLYFIN;
-            const isJellyfinResumable =
-                currentSong?._serverType === ServerType.JELLYFIN && currentSong.isResumable;
             const currentStatus = usePlayerStore.getState().player.status;
             const currentTime = properties.timestamp;
             const previousTime = prev.timestamp;
@@ -273,7 +210,6 @@ export const useScrobble = () => {
                 previousTime >= SCROBBLE_RESTART_PREVIOUS_MIN_SEC
             ) {
                 isCurrentSongScrobbledRef.current = false;
-                lastProgressEventRef.current = 0;
                 previousTimestampRef.current = 0;
                 listenedMsRef.current = 0;
                 lastListenSampleTimeRef.current = null;
@@ -297,42 +233,12 @@ export const useScrobble = () => {
                 if (jumpedBackToTrackStart) {
                     listenedMsRef.current = 0;
                     isCurrentSongScrobbledRef.current = false;
-                    lastProgressEventRef.current = 0;
                     lastListenSampleTimeRef.current = currentTime;
                 } else if (currentTime < lastSample || deltaSec > MAX_LISTEN_DELTA_SEC) {
                     lastListenSampleTimeRef.current = currentTime;
                 } else if (deltaSec > 0) {
                     listenedMsRef.current += deltaSec * 1000;
                     lastListenSampleTimeRef.current = currentTime;
-                }
-            }
-
-            // Send progress events every 10 seconds for resumable media
-            if (isJellyfinResumable) {
-                const timeSinceLastProgress = currentTime - lastProgressEventRef.current;
-                if (timeSinceLastProgress >= 10) {
-                    sendScrobble.mutate(
-                        {
-                            apiClientProps: { serverId: currentSong._serverId || '' },
-                            query: {
-                                albumId: currentSong.albumId,
-                                event: 'timeupdate',
-                                id: currentSong.id,
-                                mediaType: mediaType,
-                                playbackRate,
-                                position: getPositionValue(currentTime, useTicks),
-                                submission: false,
-                            },
-                        },
-                        {
-                            onSuccess: () => {
-                                logger.debug('Scrobbled a timeupdate event', {
-                                    id: currentSong.id,
-                                });
-                            },
-                        },
-                    );
-                    lastProgressEventRef.current = currentTime;
                 }
             }
 
@@ -355,7 +261,7 @@ export const useScrobble = () => {
                                 id: currentSong.id,
                                 mediaType: mediaType,
                                 playbackRate: playbackRate,
-                                position: getPositionValue(currentSong.duration ?? 0, useTicks),
+                                position: (currentSong.duration ?? 0) * 1000,
                                 submission: true,
                             },
                         },
@@ -365,7 +271,6 @@ export const useScrobble = () => {
                                     id: currentSong.id,
                                     reason: 'from listened time',
                                 });
-                                sendProgressAfterSubmission(currentSong);
                             },
                         },
                     );
@@ -374,13 +279,7 @@ export const useScrobble = () => {
                 }
             }
         },
-        [
-            isScrobbleEnabled,
-            isPrivateModeEnabled,
-            sendScrobble,
-            playbackRate,
-            sendProgressAfterSubmission,
-        ],
+        [isScrobbleEnabled, isPrivateModeEnabled, sendScrobble, playbackRate],
     );
 
     const handleScrobbleFromSongChange = useCallback(
@@ -393,7 +292,6 @@ export const useScrobble = () => {
             const previousPositionSec = stopPositionRef.current;
             const mediaType = currentSong?._itemType.includes('song') ? 'song' : 'podcast';
             const previousMediaType = previousSong?._itemType.includes('song') ? 'song' : 'podcast';
-            const useTicksForPrevious = previousSong?._serverType === ServerType.JELLYFIN;
 
             // Handle notifications
             if (scrobbleSettings?.notify && currentSong?.id) {
@@ -434,7 +332,6 @@ export const useScrobble = () => {
             }
 
             isCurrentSongScrobbledRef.current = false;
-            lastProgressEventRef.current = 0;
             listenedMsRef.current = 0;
             lastListenSampleTimeRef.current = null;
 
@@ -443,13 +340,7 @@ export const useScrobble = () => {
             songChangeTimeoutRef.current = setTimeout(() => {
                 const currentStatus = usePlayerStore.getState().player.status;
 
-                // Jellyfin does not need a stop event when advancing to another song,
-                // except for resumable media where the position is stored server-side.
-                const skipStopScrobble =
-                    previousSong?._serverType === ServerType.JELLYFIN && !previousSong.isResumable;
-
-                // Send stop first to avoid Jellyfin clearing the now-playing report for the new song
-                if (previousSong?.id && !skipStopScrobble) {
+                if (previousSong?.id) {
                     sendScrobble.mutate(
                         {
                             apiClientProps: { serverId: previousSong._serverId || '' },
@@ -459,10 +350,7 @@ export const useScrobble = () => {
                                 id: previousSong.id,
                                 mediaType: previousMediaType,
                                 playbackRate: playbackRate,
-                                position: getPositionValue(
-                                    previousPositionSec,
-                                    useTicksForPrevious,
-                                ),
+                                position: previousPositionSec * 1000,
                                 submission: false,
                             },
                         },
@@ -528,7 +416,6 @@ export const useScrobble = () => {
             const serverId = currentSong?._serverId;
             const server = getServerById(serverId);
             const hasPlaybackReport = hasFeature(server, ServerFeature.REPORT_PLAYBACK);
-            const useTicks = currentSong?._serverType === ServerType.JELLYFIN;
 
             if (!currentSong?.id) {
                 return;
@@ -543,10 +430,9 @@ export const useScrobble = () => {
             ) {
                 listenedMsRef.current = 0;
                 isCurrentSongScrobbledRef.current = false;
-                lastProgressEventRef.current = 0;
             }
 
-            // Position scrobbles are only relevant for Jellyfin
+            // Position reports need the playbackReport extension
             if (!hasPlaybackReport) {
                 flushScrobbleDebug();
                 return;
@@ -561,7 +447,6 @@ export const useScrobble = () => {
                 return;
             }
 
-            lastProgressEventRef.current = properties.timestamp;
             lastSeekEventRef.current = now;
 
             const currentStatus = usePlayerStore.getState().player.status;
@@ -581,7 +466,7 @@ export const useScrobble = () => {
                         id: currentSong.id,
                         mediaType: mediaType,
                         playbackRate: playbackRate,
-                        position: getPositionValue(properties.timestamp, useTicks),
+                        position: properties.timestamp * 1000,
                         submission: false,
                     },
                 },
@@ -609,13 +494,12 @@ export const useScrobble = () => {
             const serverId = currentSong?._serverId;
             const server = getServerById(serverId);
             const hasPlaybackReport = hasFeature(server, ServerFeature.REPORT_PLAYBACK);
-            const useTicks = currentSong?._serverType === ServerType.JELLYFIN;
 
             if (!currentSong?.id) {
                 return;
             }
 
-            // Only apply to Jellyfin controller scrobble
+            // Position reports need the playbackReport extension
             if (!hasPlaybackReport) {
                 return;
             }
@@ -633,7 +517,7 @@ export const useScrobble = () => {
                             id: currentSong.id,
                             mediaType: mediaType,
                             playbackRate: playbackRate,
-                            position: getPositionValue(currentTimestamp, useTicks),
+                            position: currentTimestamp * 1000,
                             submission: false,
                         },
                     },
@@ -658,7 +542,7 @@ export const useScrobble = () => {
                             id: currentSong.id,
                             mediaType: mediaType,
                             playbackRate: playbackRate,
-                            position: getPositionValue(currentTimestamp, useTicks),
+                            position: currentTimestamp * 1000,
                             submission: false,
                         },
                     },
@@ -688,7 +572,7 @@ export const useScrobble = () => {
                             id: currentSong.id,
                             mediaType: mediaType,
                             playbackRate: playbackRate,
-                            position: getPositionValue(currentTimestamp, useTicks),
+                            position: currentTimestamp * 1000,
                             submission: false,
                         },
                     },
@@ -717,7 +601,7 @@ export const useScrobble = () => {
                             id: currentSong.id,
                             mediaType: mediaType,
                             playbackRate: playbackRate,
-                            position: getPositionValue(currentTimestamp, useTicks),
+                            position: currentTimestamp * 1000,
                             submission: false,
                         },
                     },
@@ -750,7 +634,6 @@ export const useScrobble = () => {
         }
 
         isCurrentSongScrobbledRef.current = false;
-        lastProgressEventRef.current = 0;
         previousTimestampRef.current = 0;
         stopPositionRef.current = 0;
         listenedMsRef.current = 0;
@@ -811,7 +694,6 @@ export const useScrobble = () => {
 
                 const song = usePlayerStore.getState().getCurrentSong();
                 const mediaType = song?._itemType.includes('song') ? 'song' : 'podcast';
-                const useTicks = song?._serverType === ServerType.JELLYFIN;
 
                 if (!song?.id) {
                     return;
@@ -825,7 +707,7 @@ export const useScrobble = () => {
                             id: song.id,
                             mediaType: mediaType,
                             playbackRate: playbackRate,
-                            position: getPositionValue(song.duration ?? 0, useTicks),
+                            position: (song.duration ?? 0) * 1000,
                             submission: true,
                         },
                     },
@@ -835,7 +717,6 @@ export const useScrobble = () => {
                                 id: song.id,
                                 reason: 'forced from UI',
                             });
-                            sendProgressAfterSubmission(song);
                         },
                     },
                 );
@@ -855,21 +736,13 @@ export const useScrobble = () => {
 
                 listenedMsRef.current = 0;
                 isCurrentSongScrobbledRef.current = false;
-                lastProgressEventRef.current = 0;
                 lastListenSampleTimeRef.current = useTimestampStoreBase.getState().timestamp;
                 flushScrobbleDebug();
             },
         });
 
         return () => registerScrobbleManualHandlers(null);
-    }, [
-        flushScrobbleDebug,
-        isPrivateModeEnabled,
-        isScrobbleEnabled,
-        playbackRate,
-        sendProgressAfterSubmission,
-        sendScrobble,
-    ]);
+    }, [flushScrobbleDebug, isPrivateModeEnabled, isScrobbleEnabled, playbackRate, sendScrobble]);
 
     usePlayerEvents(
         {

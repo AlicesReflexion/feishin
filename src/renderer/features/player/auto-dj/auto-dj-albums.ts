@@ -1,7 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { autoDjGenreIdsForSongGenre } from './auto-dj-utils';
-
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
@@ -126,7 +124,7 @@ const collectAlbumsSimilar = async (args: AutoDjAlbumCollectArgs): Promise<strin
         const genre = args.currentSong.genres?.[0];
 
         if (genre) {
-            const genreIds = autoDjGenreIdsForSongGenre(genre, args.server.type);
+            const genreIds = [genre.name];
             const genreLimit = 50;
 
             const genreAlbums = await args.queryClient.fetchQuery({

@@ -12,10 +12,7 @@ import { useIsMutatingRating } from '/@/renderer/features/shared/mutations/set-r
 import { useShowFavorites, useShowRatings } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Rating } from '/@/shared/components/rating/rating';
-import { LibraryItem, ServerType } from '/@/shared/types/domain-types';
-
-const isRatingSupported = (serverType: ServerType | undefined) =>
-    serverType === ServerType.NAVIDROME || serverType === ServerType.SUBSONIC;
+import { LibraryItem } from '/@/shared/types/domain-types';
 
 const useAlbumGroupAlbum = (albumId: string | undefined, serverId: string | undefined) => {
     const enabled = !!albumId && !!serverId && !albumId.startsWith('dummy/');
@@ -30,11 +27,10 @@ const useAlbumGroupAlbum = (albumId: string | undefined, serverId: string | unde
 interface AlbumGroupControlsProps {
     albumId: string | undefined;
     serverId: string | undefined;
-    serverType: ServerType | undefined;
 }
 
-export const AlbumGroupControls = ({ albumId, serverId, serverType }: AlbumGroupControlsProps) => {
-    const showRatingsSetting = useShowRatings();
+export const AlbumGroupControls = ({ albumId, serverId }: AlbumGroupControlsProps) => {
+    const showRating = useShowRatings();
     const showFavorites = useShowFavorites();
     const detailQuery = useAlbumGroupAlbum(albumId, serverId);
     const setFavorite = useSetFavorite();
@@ -46,7 +42,6 @@ export const AlbumGroupControls = ({ albumId, serverId, serverType }: AlbumGroup
     const isMutatingRating = useIsMutatingRating();
 
     const album = detailQuery.data;
-    const showRating = showRatingsSetting && isRatingSupported(serverType ?? album?._serverType);
 
     const handleFavorite = useCallback(
         (event: React.MouseEvent<HTMLButtonElement>) => {

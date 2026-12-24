@@ -20,13 +20,10 @@ test('Subsonic Name uses sortName and keeps the original labels', () => {
         [ssNormalize.album, sortAlbumList, 'releaseDate'],
         [ssNormalize.song, sortSongList, 'rating'],
     ]) {
-        const item = (name, sortName) =>
-            normalize({ contentType: 'audio/flac', id: name, name, sortName, title: name });
-        const items = [
-            item('Tame Impala', '  '),
-            item('相対性理論', ' Soutaiseiriron '),
-            item('Rush'),
-        ];
+        const items = [['Tame Impala', '  '], ['相対性理論', ' Soutaiseiriron '], ['Rush']].map(
+            ([name, sortName]) =>
+                normalize({ contentType: 'audio/flac', id: name, name, sortName, title: name }),
+        );
         const labels = ['Rush', '相対性理論', 'Tame Impala'];
         assert.deepEqual(
             sort(items, tiedBy, 'ASC').map((v) => v.name),
@@ -40,16 +37,6 @@ test('Subsonic Name uses sortName and keeps the original labels', () => {
             sort(items, 'name', 'DESC').map((v) => v.name),
             labels.toReversed(),
         );
-    }
-});
-
-test('other backends keep Name and Sort Name distinct', () => {
-    for (const _serverType of ['jellyfin', 'navidrome']) {
-        const a = { _serverType, name: 'Alpha', sortName: 'Zulu' };
-        const b = { _serverType, name: 'Beta', sortName: 'Beta' };
-        assert.equal(nameRank(a, 'zulu'), 2);
-        assert.deepEqual(sortAlbumList([b, a], 'name', 'ASC'), [a, b]);
-        assert.deepEqual(sortAlbumList([a, b], 'sortName', 'ASC'), [b, a]);
     }
 });
 

@@ -1,5 +1,3 @@
-import { customFiltersSchema } from '/@/renderer/features/shared/utils';
-
 /**
  * Parse a string array from URLSearchParams
  * Returns undefined if the key doesn't exist or array is empty
@@ -49,25 +47,6 @@ export const parseStringParam = (
 };
 
 /**
- * Parse JSON from URLSearchParams
- * Returns undefined if the key doesn't exist or parsing fails
- */
-export const parseJsonParam = <T = unknown>(
-    searchParams: URLSearchParams,
-    key: string,
-): T | undefined => {
-    const value = searchParams.get(key);
-    if (value === null) return undefined;
-    try {
-        const parsed = JSON.parse(value);
-        // Validate against schema if provided
-        return parsed;
-    } catch {
-        return undefined;
-    }
-};
-
-/**
  * Set or remove a value in URLSearchParams
  * If value is null or undefined, removes the key
  */
@@ -103,33 +82,12 @@ export const setSearchParam = (
     return newParams;
 };
 
-/**
- * Set or remove a JSON value in URLSearchParams
- * If value is null or undefined, removes the key
- */
-export const setJsonSearchParam = (
-    searchParams: URLSearchParams,
-    key: string,
-    value: null | Record<string, any> | undefined,
-): URLSearchParams => {
-    const newParams = new URLSearchParams(searchParams);
-
-    if (value === null || value === undefined) {
-        newParams.delete(key);
-        return newParams;
-    }
-
-    newParams.set(key, JSON.stringify(value));
-    return newParams;
-};
-
 export const setMultipleSearchParams = (
     searchParams: URLSearchParams,
     params: Record<
         string,
         boolean | null | number | Record<string, any> | string | string[] | undefined
     >,
-    jsonKeys?: Set<string>,
 ): URLSearchParams => {
     const newParams = new URLSearchParams(searchParams);
 
@@ -139,44 +97,19 @@ export const setMultipleSearchParams = (
             continue;
         }
 
-        if (jsonKeys?.has(key)) {
-            if (typeof value === 'object' && !Array.isArray(value)) {
-                newParams.set(key, JSON.stringify(value));
-            } else {
-                newParams.delete(key);
-            }
+        if (Array.isArray(value)) {
+            newParams.delete(key);
+            value.forEach((v) => newParams.append(key, String(v)));
+        } else if (typeof value === 'boolean') {
+            newParams.set(key, String(value));
+        } else if (typeof value === 'number') {
+            newParams.set(key, String(value));
         } else {
-            if (Array.isArray(value)) {
-                newParams.delete(key);
-                value.forEach((v) => newParams.append(key, String(v)));
-            } else if (typeof value === 'boolean') {
-                newParams.set(key, String(value));
-            } else if (typeof value === 'number') {
-                newParams.set(key, String(value));
-            } else {
-                newParams.set(key, value as string);
-            }
+            newParams.set(key, value as string);
         }
     }
 
     return newParams;
-};
-
-/**
- * Parse custom filters from URLSearchParams with validation
- */
-export const parseCustomFiltersParam = (
-    searchParams: URLSearchParams,
-    key: string,
-): Record<string, any> | undefined => {
-    const value = parseJsonParam(searchParams, key);
-    if (value === undefined) return undefined;
-
-    try {
-        return customFiltersSchema.parse(value);
-    } catch {
-        return undefined;
-    }
 };
 
 const PAGINATION_KEYS = ['currentPage', 'scrollOffset'];

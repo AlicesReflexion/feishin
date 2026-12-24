@@ -6,11 +6,11 @@ import { generatePath, Link, useParams, useSearchParams } from 'react-router';
 
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import {
+    ALBUM_SORT_KEYS,
     ALBUM_SORTS,
     albumPageQuery,
     albumQueries,
     AlbumSortKey,
-    albumSortKeys,
     getAlbumSort,
     setAlbumSort,
 } from '/@/renderer/features/albums/api/album-api';
@@ -24,10 +24,10 @@ import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { usePageHistory } from '/@/renderer/router/page-history';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
+import { useCurrentServerId } from '/@/renderer/store';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
-import { AlbumListQuery, ServerType } from '/@/shared/types/domain-types';
+import { AlbumListQuery } from '/@/shared/types/domain-types';
 
 interface CrumbProps {
     albumArtistId?: string;
@@ -75,23 +75,20 @@ const AlbumListRoute = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const searchTerm = searchParams.get(FILTER_KEYS.SHARED.SEARCH_TERM) || undefined;
     const sortParam = searchParams.get('sort') as AlbumSortKey | null;
-    const server = useCurrentServer();
     const serverId = useCurrentServerId() ?? '';
     const scrollRef = useRef<HTMLDivElement>(null);
-    const [storedSort, setSort] = useState(() => getAlbumSort(server?.type));
+    const [storedSort, setSort] = useState(() => getAlbumSort());
     const resolvedArtistId = albumArtistId ?? artistId;
     const { favorite, favoriteButton } = useLibraryFavorites(!resolvedArtistId && !genreId);
-    // Subsonic search/genre/artist album endpoints ignore sortBy, so don't disable pagination via random
-    const isSubsonicFiltered =
-        server?.type === ServerType.SUBSONIC &&
-        Boolean((searchTerm && !favorite) || genreId || resolvedArtistId);
-    // Subsonic starred albums don't include a last-played date.
-    const sortKeys = albumSortKeys(server?.type).filter((key) => {
-        if (isSubsonicFiltered && key === 'random') return false;
-        return !(favorite && server?.type === ServerType.SUBSONIC && key === 'recentlyPlayed');
+    // Search/genre/artist album endpoints ignore sortBy, so don't disable pagination via random
+    const isFiltered = Boolean((searchTerm && !favorite) || genreId || resolvedArtistId);
+    // Starred albums don't include a last-played date.
+    const sortKeys = ALBUM_SORT_KEYS.filter((key) => {
+        if (isFiltered && key === 'random') return false;
+        return !(favorite && key === 'recentlyPlayed');
     });
     // A sort from the URL overrides the saved default without clobbering it;
-    // a sort persisted on another server may not exist on this one
+    // the saved one may not be available for this list
     const urlSort = sortParam && sortKeys.includes(sortParam) ? sortParam : null;
     const sort = urlSort ?? (sortKeys.includes(storedSort) ? storedSort : 'recentlyAdded');
 
@@ -164,10 +161,7 @@ const AlbumListRoute = () => {
                         </div>
                     </div>
                     <WalnutAlbumGrid
-                        fetchAll={
-                            server?.type === ServerType.SUBSONIC &&
-                            !!(favorite || (resolvedArtistId && !searchTerm))
-                        }
+                        fetchAll={!!(favorite || (resolvedArtistId && !searchTerm))}
                         filters={filters}
                         key={`${serverId}:${sort}:${resolvedArtistId}:${genreId}:${searchTerm}:${favorite}`}
                         scrollRef={scrollRef}

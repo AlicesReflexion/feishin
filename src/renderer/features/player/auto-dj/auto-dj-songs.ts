@@ -5,7 +5,6 @@ import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { AUTO_DJ_STRATEGY, type AutoDJStrategy } from '/@/renderer/store/settings.store';
 import { shuffleInPlace } from '/@/renderer/utils/shuffle';
 import {
-    Played,
     type QueueSong,
     type ServerListItem,
     Song,
@@ -56,7 +55,6 @@ const collectSongsLibraryRandom = async (args: AutoDjSongCollectArgs): Promise<S
         ...songsQueries.random({
             query: {
                 limit: Math.max(args.itemCount * 3, 50),
-                played: Played.All,
             },
             serverId: args.serverId,
         }),
@@ -114,7 +112,6 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
                     query: {
                         genre: { id: genre.id, name: genre.name },
                         limit: genreLimit,
-                        played: Played.All,
                     },
                     serverId: args.serverId,
                 }),
@@ -129,7 +126,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
 
                 const randomSongs = await args.queryClient.fetchQuery({
                     ...songsQueries.random({
-                        query: { limit: randomSongCount, played: Played.All },
+                        query: { limit: randomSongCount },
                         serverId: args.serverId,
                     }),
                 });
@@ -222,7 +219,7 @@ const collectSongsSimilar = async (args: AutoDjSongCollectArgs): Promise<Song[]>
     if (remainingCount() > 0) {
         const randomSongs = await args.queryClient.fetchQuery({
             ...songsQueries.random({
-                query: { limit: 50, played: Played.All },
+                query: { limit: 50 },
                 serverId: args.serverId,
             }),
         });

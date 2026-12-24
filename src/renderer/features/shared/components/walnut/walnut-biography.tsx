@@ -1,5 +1,4 @@
-// Biographies and album notes arrive as HTML (Last.fm via Navidrome / Subsonic, plain overviews on
-// Jellyfin). DOMParser never runs scripts, and textContent drops every tag, so this renders as plain
+// Biographies and album notes arrive as HTML from Last.fm. DOMParser never runs scripts, and textContent drops every tag, so this renders as plain
 // text. Last.fm appends a "Read more on Last.fm" link and a licence line, which read as noise here.
 // Inline Last.fm links (other artist names) keep their text. Breaks survive via pre-line.
 export const plainBiography = (html?: null | string) => {

@@ -1,6 +1,4 @@
 import { closeModal, ContextModalProps } from '@mantine/modals';
-import { useQuery } from '@tanstack/react-query';
-import { t } from 'i18next';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,8 +6,7 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { useDeletePlaylistImage } from '/@/renderer/features/playlists/mutations/delete-playlist-image-mutation';
 import { useUpdatePlaylist } from '/@/renderer/features/playlists/mutations/update-playlist-mutation';
 import { useUploadPlaylistImage } from '/@/renderer/features/playlists/mutations/upload-playlist-image-mutation';
-import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
-import { useCurrentServer, useCurrentServerId, usePermissions } from '/@/renderer/store';
+import { useCurrentServer } from '/@/renderer/store';
 import { hasFeature } from '/@/shared/api/utils';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Box } from '/@/shared/components/box/box';
@@ -18,21 +15,12 @@ import { FileButton } from '/@/shared/components/file-button/file-button';
 import { Flex } from '/@/shared/components/flex/flex';
 import { Group } from '/@/shared/components/group/group';
 import { ModalButton } from '/@/shared/components/modal/model-shared';
-import { Select } from '/@/shared/components/select/select';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Switch } from '/@/shared/components/switch/switch';
 import { TextInput } from '/@/shared/components/text-input/text-input';
-import { Textarea } from '/@/shared/components/textarea/textarea';
 import { toast } from '/@/shared/components/toast/toast';
 import { useForm } from '/@/shared/hooks/use-form';
-import {
-    LibraryItem,
-    ServerType,
-    SortOrder,
-    UpdatePlaylistBody,
-    UpdatePlaylistQuery,
-    UserListSort,
-} from '/@/shared/types/domain-types';
+import { LibraryItem, UpdatePlaylistBody, UpdatePlaylistQuery } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
 type PlaylistImageProps = {
@@ -125,8 +113,6 @@ export const UpdatePlaylistContextModal = ({
     });
 
     const isPublicDisplayed = hasFeature(server, ServerFeature.PUBLIC_PLAYLIST);
-    const isOwnerDisplayed = server?.type === ServerType.NAVIDROME;
-    const isCommentDisplayed = server?.type === ServerType.NAVIDROME;
     const isCoverImageDisplayed = hasFeature(server, ServerFeature.PLAYLIST_IMAGE_UPLOAD);
     const isSubmitDisabled = !form.values.name || isSaving;
     const hadUploadedCover = !!playlistImage?.uploadedImage;
@@ -143,30 +129,7 @@ export const UpdatePlaylistContextModal = ({
         />,
     ];
 
-    if (isCommentDisplayed) {
-        fieldNodes.push(
-            <Textarea
-                autosize
-                key="comment"
-                label={t('form.createPlaylist.input', {
-                    context: 'description',
-                })}
-                minRows={5}
-                {...form.getInputProps('comment')}
-            />,
-        );
-    }
-
-    if (isOwnerDisplayed) {
-        fieldNodes.push(<OwnerSelect form={form} key="owner" />);
-    }
-
     if (isPublicDisplayed) {
-        if (server?.type === ServerType.JELLYFIN) {
-            fieldNodes.push(
-                <div key="jellyfin-public-note">{t('form.editPlaylist.publicJellyfinNote')}</div>,
-            );
-        }
         fieldNodes.push(
             <Switch
                 key="public"
@@ -347,36 +310,3 @@ function PlaylistCoverField({
         </Box>
     );
 }
-
-const OwnerSelect = ({ form }: { form: ReturnType<typeof useForm<UpdatePlaylistBody>> }) => {
-    const serverId = useCurrentServerId();
-    const permissions = usePermissions();
-
-    const usersQuery = useQuery(
-        sharedQueries.users({
-            options: { enabled: permissions.playlists.editOwner },
-            query: { sortBy: UserListSort.NAME, sortOrder: SortOrder.ASC, startIndex: 0 },
-            serverId,
-        }),
-    );
-
-    const userList = usersQuery.data?.items?.map((user) => ({
-        label: user.name,
-        value: user.id,
-    }));
-
-    if (!permissions.playlists.editOwner) {
-        return null;
-    }
-
-    return (
-        <Select
-            data={usersQuery.isLoading ? [] : userList}
-            disabled={usersQuery.isLoading}
-            {...form.getInputProps('ownerId')}
-            label={t('form.createPlaylist.input', {
-                context: 'owner',
-            })}
-        />
-    );
-};

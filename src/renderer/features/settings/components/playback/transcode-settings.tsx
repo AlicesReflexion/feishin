@@ -82,31 +82,6 @@ export const TranscodeSettings = memo(() => {
             note,
             title: t('setting.transcodeFormat'),
         },
-        {
-            control: (
-                <NumberInput
-                    aria-label="Transcode max sample rate"
-                    defaultValue={transcode.maxSampleRate}
-                    min={0}
-                    onBlur={(e) => {
-                        setTranscodingConfig({
-                            ...transcode,
-                            maxSampleRate: e.currentTarget.value
-                                ? Number(e.currentTarget.value)
-                                : undefined,
-                        });
-                    }}
-                    placeholder="192000"
-                    w={100}
-                />
-            ),
-            description: t('setting.transcodeSampleRate', {
-                context: 'description',
-            }),
-            isHidden: !transcode.enabled,
-            note,
-            title: t('setting.transcodeSampleRate'),
-        },
     ];
 
     return <SettingsSection options={transcodeOptions} title={t('page.setting.transcoding')} />;

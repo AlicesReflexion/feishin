@@ -1,4 +1,4 @@
-import { Album, AlbumArtist, ServerType, Song } from '/@/shared/types/domain-types';
+import { Album, AlbumArtist, Song } from '/@/shared/types/domain-types';
 
 export const ARTIST_LIMIT = 8;
 
@@ -6,8 +6,7 @@ export const ARTIST_LIMIT = 8;
 export const nameRank = (item: Album | AlbumArtist | Song, term: string) => {
     const name = item.name.toLowerCase();
     if (name.startsWith(term)) return 0;
-    const alias =
-        item._serverType === ServerType.SUBSONIC ? item.sortName?.toLowerCase() : undefined;
+    const alias = item.sortName?.toLowerCase();
     if (alias?.startsWith(term)) return 0;
     return name.includes(term) || alias?.includes(term) ? 1 : 2;
 };
