@@ -153,9 +153,11 @@ export const startLibraries = (askServer: Ping) => {
 export const countLibraryChanges = (serverId?: string) =>
     libraries.get(serverId ?? '')?.changes ?? 0;
 
-// For a request to the server that the copy could answer too, once it takes over
+// For a request to the server that the copy could answer too, once it takes over. A play isn't one, as
+// it would count twice if the server has it already.
 export const getTakeOver = (endpoint: string, serverId?: string) => {
-    if (!serverId || !canAnswer(endpoint)) return undefined;
+    const isPossible = canAnswer(endpoint) || (isAction(endpoint) && endpoint !== 'scrobble');
+    if (!serverId || !isPossible) return undefined;
     const controller = takeOvers.get(serverId) ?? new AbortController();
     takeOvers.set(serverId, controller);
     return controller.signal;

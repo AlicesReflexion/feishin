@@ -21,6 +21,8 @@ const REMOTE = new Set(['albumRadio', 'artistRadio', 'info', 'randomSongList', '
 const DETAILS = new Set(['detail', 'favoriteSongs']);
 const BY_PLAYS = new Set<unknown>([AlbumListSort.PLAY_COUNT, AlbumListSort.RECENTLY_PLAYED]);
 
+const MAX_RETRY_MS = 5000;
+
 const getSort = (part: unknown) => (part as undefined | { sortBy?: string })?.sortBy;
 const isOfFavorites = (part: unknown) =>
     Boolean((part as undefined | { favorite?: boolean })?.favorite);
@@ -57,6 +59,8 @@ export const allowOffline = (serverId: string) => {
         queryClient.setQueryDefaults([serverId, resource], {
             networkMode: 'always',
             refetchOnReconnect: true,
+            // The copy can have the answer at any time
+            retryDelay: (count: number) => Math.min(1000 * 2 ** count, MAX_RETRY_MS),
         });
     }
     // Stars, ratings and plays wait in the queue, not in the page. The copy can also refresh a list.
