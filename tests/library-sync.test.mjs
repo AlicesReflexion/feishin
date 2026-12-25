@@ -421,7 +421,13 @@ test('actions wait for the server to come back', async () => {
     // This one has to wait for those
     assert.deepEqual(await next.sync.answer('unstar', { albumId: ['al-1'] }), { body: {} });
     await next.sockets[0].open();
-    assert.deepEqual(next.sockets[0].sent[0], sockets[0].sent[1]);
+    // The server could have another library by now
+    assert.deepEqual(
+        next.sockets[0].sent.map(({ type }) => type),
+        ['subscribe'],
+    );
+    await next.sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    assert.deepEqual(next.sockets[0].sent[1], sockets[0].sent[1]);
     assert.deepEqual(
         next.seen.actions.map(({ item, type }) => [type, item]),
         [
@@ -434,7 +440,6 @@ test('actions wait for the server to come back', async () => {
     const [socket] = next.sockets;
     const echo = { tables: { userAlbums: { id: ['al-1'], rating: [0], starred: [null] } } };
     const change = { ...echo, more: false, revision: 'r2', type: 'changes' };
-    await socket.say({ more: false, revision: 'r1', type: 'changes' });
     for (const { id } of next.seen.actions) await socket.say({ id, type: 'done' });
     assert.deepEqual(next.seen.actions, []);
     await socket.say(change);
@@ -452,26 +457,25 @@ test('actions wait for the server to come back', async () => {
 
 test('actions that arrive while the copy catches up do not cause a refresh of their own', async () => {
     const actions = [{ id: 'one', item: 'al-1', time: 1, type: 'star' }];
-    const done = { id: 'one', type: 'done' };
-    const first = { more: true, revision: 'r2', tables: genres('Jazz'), type: 'changes' };
-    const last = { more: false, revision: 'r3', type: 'changes' };
-    for (const messages of [
-        [done, first, last],
-        [first, done, last],
-    ]) {
-        const { changes, sockets } = await start({ actions, stored: withAlbums() });
-        await sockets[0].open();
-        for (const message of messages) await sockets[0].say(message);
-        assert.equal(changes.length, 1);
-        assert.deepEqual(changes[0][0].toSorted(), [
-            'actions',
-            'genres',
-            'order',
-            'userAlbums',
-            'userArtists',
-            'userSongs',
-        ]);
-    }
+    const { changes, sockets } = await start({ actions, stored: withAlbums() });
+    await sockets[0].open();
+    await sockets[0].say({
+        more: true,
+        revision: 'r2',
+        tables: genres('Jazz'),
+        type: 'changes',
+    });
+    await sockets[0].say({ id: 'one', type: 'done' });
+    await sockets[0].say({ more: false, revision: 'r3', type: 'changes' });
+    assert.equal(changes.length, 1);
+    assert.deepEqual(changes[0][0].toSorted(), [
+        'actions',
+        'genres',
+        'order',
+        'userAlbums',
+        'userArtists',
+        'userSongs',
+    ]);
 });
 
 test('what the server does not know yet is not stored as if it did', async () => {
@@ -555,6 +559,7 @@ test('an action stays behind an older one that is on its way', async () => {
     await sockets[1].drop();
     mock.timers.tick(2000);
     await sockets[2].open();
+    await sockets[2].say({ more: true, revision: 'r2', type: 'changes' });
     const sent = () => sockets[2].sent.filter(({ item }) => item).map(({ type }) => type);
     assert.deepEqual(sent(), ['star']);
     // Reads still go to the server, and over HTTP this could get there before the star
@@ -579,7 +584,23 @@ test('the copy also takes over if the connection is lost before it is complete',
     assert.deepEqual(await sync.answer('star', { albumId: ['al-1'] }), { body: {} });
     mock.timers.tick(1000);
     await sockets[1].open();
+    await sockets[1].say({ more: false, revision: 'r1', type: 'changes' });
     assert.equal(sockets[1].sent.filter(({ type }) => type === 'star').length, 1);
+});
+
+test('what waits is only sent if the IDs still mean the same after a reset', async () => {
+    const actions = ['al-1', 'al-2', 'ar-1'].map((item) => ({ id: item, item, type: 'unstar' }));
+    const replaced = withAlbums();
+    replaced.tables.albums.path = ['al-1', 'Another'];
+    const { seen, sockets } = await start({ actions, files: [replaced], stored: withAlbums() });
+    const sent = () => sockets[0].sent.filter(({ item }) => item).map(({ item }) => item);
+    await sockets[0].open();
+    await sockets[0].say({ type: 'reset' });
+    assert.deepEqual(sent(), []);
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    for (const id of ['al-1', 'ar-1']) await sockets[0].say({ id, type: 'done' });
+    assert.deepEqual(sent(), ['al-1', 'ar-1']);
+    assert.deepEqual(seen.actions, []);
 });
 
 test('a copy that the server rejected is never used again', async () => {

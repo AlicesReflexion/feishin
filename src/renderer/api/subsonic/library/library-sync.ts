@@ -78,6 +78,8 @@ export class LibrarySync {
             else for (const name of names) this.changed.add(name);
         },
     );
+    // The copy before a reset, which the waiting actions are about
+    private replaced: LibraryData | null = null;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
     private silenceTimer?: ReturnType<typeof setTimeout>;
@@ -208,7 +210,6 @@ export class LibrarySync {
         };
         listen();
         socket.onopen = () => {
-            this.queue.connect((action) => socket.send(JSON.stringify(action)));
             this.checks++;
             void subscribe().catch(close);
         };
@@ -221,12 +222,18 @@ export class LibrarySync {
                 wasReset = false;
                 this.retryMs = MIN_RETRY_MS;
                 this.apply(message);
+                // Not earlier, as the server can have another library now, with the same IDs
+                if (!this.queue.isConnected) {
+                    this.queue.connect((action) => socket.send(JSON.stringify(action)));
+                }
             }
             if (message.type === 'done' || message.type === 'failed') this.queue.settle(message);
             if (message.type === 'reset') {
                 this.isFollowing = false;
                 this.isLate = true;
                 this.fallBehind();
+                this.queue.disconnect();
+                this.replaced = this.data ?? this.replaced;
                 // The server can have another library now, so not even without it
                 this.data = null;
                 this.writeCopy();
@@ -254,7 +261,16 @@ export class LibrarySync {
         const file = await this.host.request(signal);
         // The next connection loads its own, and that can already be here
         if (signal.aborted) return;
-        this.data = new LibraryData(file);
+        const { replaced } = this;
+        const data = new LibraryData(file);
+        this.data = data;
+        if (replaced) {
+            this.queue.keep((item) => {
+                const path = replaced.getPath(item);
+                return path === undefined || path === data.getPath(item);
+            });
+        }
+        this.replaced = null;
         this.takeOver();
         // Anything can have changed since the last file, or since the server answered
         for (const name of Object.keys(this.data.tables)) this.changed.add(name as TableName);

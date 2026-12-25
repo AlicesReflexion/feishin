@@ -177,6 +177,14 @@ export class LibraryData {
         return changed;
     }
 
+    // Where an item is on the server, or the name of an artist. Tells whether an ID still means the same.
+    getPath(item: string): string | undefined {
+        const { albums, artists, songs } = this.tables;
+        const song = songs.get(item);
+        if (song) return `${albums.get(song.albumId)?.path}/${song.filename}`;
+        return albums.get(item)?.path ?? artists.get(item)?.name;
+    }
+
     // Stars and ratings show before the server has them. It only sends the row again with both.
     setUser(item: string, change: Partial<UserRow>) {
         const name = USER_TABLES[item.split('-')[0]] ?? 'userSongs';

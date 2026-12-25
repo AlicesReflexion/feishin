@@ -115,6 +115,12 @@ export class ActionQueue {
         return startedAt.item === action.item ? { ...action, time: startedAt.time } : action;
     }
 
+    keep(isValid: (item: string) => boolean) {
+        if (this.actions.every(({ item }) => isValid(item))) return;
+        this.actions = this.actions.filter(({ item }) => isValid(item));
+        this.write(this.actions);
+    }
+
     // It only fails for good if the item is gone, and then the star is gone with it
     settle({ id, retry }: ActionReply) {
         if (this.sentId !== id) return;
