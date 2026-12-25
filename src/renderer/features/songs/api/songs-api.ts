@@ -15,9 +15,9 @@ import {
 } from '/@/shared/types/domain-types';
 
 // The play buttons are off until the server has picked the songs
-const REMOTE_TIMEOUT_MS = 30_000;
+export const REMOTE_TIMEOUT_MS = 30_000;
 
-const withTimeout = (signal: AbortSignal, timeoutMs = REMOTE_TIMEOUT_MS) =>
+const withTimeout = (signal: AbortSignal, timeoutMs: number) =>
     AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
 
 export const songsQueries = {
@@ -25,7 +25,10 @@ export const songsQueries = {
         return queryOptions({
             queryFn: ({ signal }) => {
                 return api.controller.getAlbumRadio({
-                    apiClientProps: { serverId: args.serverId, signal: withTimeout(signal) },
+                    apiClientProps: {
+                        serverId: args.serverId,
+                        signal: withTimeout(signal, REMOTE_TIMEOUT_MS),
+                    },
                     query: {
                         albumId: args.query.albumId,
                         count: args.query.count ?? 20,
@@ -40,7 +43,10 @@ export const songsQueries = {
         return queryOptions({
             queryFn: ({ signal }) => {
                 return api.controller.getArtistRadio({
-                    apiClientProps: { serverId: args.serverId, signal: withTimeout(signal) },
+                    apiClientProps: {
+                        serverId: args.serverId,
+                        signal: withTimeout(signal, REMOTE_TIMEOUT_MS),
+                    },
                     query: {
                         artistId: args.query.artistId,
                         count: args.query.count ?? 20,
@@ -55,7 +61,10 @@ export const songsQueries = {
         return queryOptions({
             queryFn: ({ signal }) => {
                 return api.controller.getPlayQueue({
-                    apiClientProps: { serverId: args.serverId, signal: withTimeout(signal) },
+                    apiClientProps: {
+                        serverId: args.serverId,
+                        signal: withTimeout(signal, REMOTE_TIMEOUT_MS),
+                    },
                 });
             },
             queryKey: queryKeys.player.fetch({ type: 'queue' }),
@@ -108,7 +117,7 @@ export const songsQueries = {
                 return api.controller.getSimilarSongs({
                     apiClientProps: {
                         serverId: args.serverId,
-                        signal: withTimeout(signal, timeoutMs),
+                        signal: timeoutMs ? withTimeout(signal, timeoutMs) : signal,
                     },
                     query: {
                         count: args.query.count ?? 50,

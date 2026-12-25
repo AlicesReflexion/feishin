@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getRemoteOptions, usePlayer } from '/@/renderer/features/player/context/player-context';
-import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
+import { REMOTE_TIMEOUT_MS, songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { useArtistRadioCount, useCurrentServerId, usePlayButtonBehavior } from '/@/renderer/store';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { toast } from '/@/shared/components/toast/toast';
@@ -37,13 +37,16 @@ export const PlayTrackRadioAction = ({
 
             try {
                 const similarSongs = await queryClient.fetchQuery({
-                    ...songsQueries.similar({
-                        query: {
-                            count: radioCount,
-                            songId: song.id,
+                    ...songsQueries.similar(
+                        {
+                            query: {
+                                count: radioCount,
+                                songId: song.id,
+                            },
+                            serverId,
                         },
-                        serverId,
-                    }),
+                        REMOTE_TIMEOUT_MS,
+                    ),
                     ...getRemoteOptions(clickedAt),
                 });
 

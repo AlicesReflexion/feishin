@@ -9,7 +9,7 @@ import { getRemoteOptions, usePlayer } from '/@/renderer/features/player/context
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
 import { radioQueries } from '/@/renderer/features/radio/api/radio-api';
 import { useRadioStore } from '/@/renderer/features/radio/hooks/use-radio-player';
-import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
+import { REMOTE_TIMEOUT_MS, songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useArtistRadioCount } from '/@/renderer/store';
 import { useAuthStore } from '/@/renderer/store/auth.store';
@@ -376,10 +376,13 @@ export const useRemoteLibrary = () => {
 
             try {
                 const similarSongs = await queryClient.fetchQuery({
-                    ...songsQueries.similar({
-                        query: { count: radioCount, songId: song.id },
-                        serverId: server.id,
-                    }),
+                    ...songsQueries.similar(
+                        {
+                            query: { count: radioCount, songId: song.id },
+                            serverId: server.id,
+                        },
+                        REMOTE_TIMEOUT_MS,
+                    ),
                     ...getRemoteOptions(clickedAt),
                 });
 
