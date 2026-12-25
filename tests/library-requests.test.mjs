@@ -108,6 +108,19 @@ test('a song the server refuses does not keep the others from their rating', asy
     assert.deepEqual(rated, ['tr-1', 'tr-2']);
 });
 
+test('songs are not rated one after the other by a server that does not answer', async () => {
+    const limit = new AbortController();
+    const timeout = mock.method(AbortSignal, 'timeout', () => limit.signal);
+    const done = assert.rejects(
+        ask('setRating', { id: ['tr-1', 'tr-2'], rating: 4, type: 'song' }),
+    );
+    await settle();
+    limit.abort();
+    await done;
+    assert.equal(timeout.mock.callCount(), 1);
+    timeout.mock.restore();
+});
+
 test('the copy gets what the server has not answered once it takes over', async () => {
     const taken = [];
     const names = getNames(ask('getGenreList', { startIndex: 0 }));

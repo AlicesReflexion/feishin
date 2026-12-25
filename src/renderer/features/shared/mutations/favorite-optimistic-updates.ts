@@ -848,8 +848,9 @@ export const restoreQueryData = (
         // Nothing in it was changed, and a random list would come back with other items
         if (queryClient.getQueryData(queryKey) === data) return;
         queryClient.setQueryData(queryKey, data);
-        // The server can still have stored it, or some of several items
-        void queryClient.invalidateQueries({ exact: true, queryKey });
+        // The server can still have stored it, or some of several items. Not loaded again before it is
+        // opened the next time, as the server is probably gone.
+        void queryClient.invalidateQueries({ exact: true, queryKey, refetchType: 'none' });
     });
 };
 

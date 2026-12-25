@@ -147,18 +147,27 @@ test('all who wait for the same thing get it once the copy takes over', async ()
 test('after a failed star or rating, only the lists that showed it are loaded again', () => {
     const queryClient = new QueryClient();
     const lists = { al1: ['id', 'albums', 'list', { a: 1 }], al2: ['id', 'albums', 'list', {}] };
+    let requests = 0;
+    const queryFn = async () => ++requests;
+    const observers = Object.values(lists).map(
+        (queryKey) => new QueryObserver(queryClient, { queryFn, queryKey, staleTime: Infinity }),
+    );
     const query = { id: ['al-1'], type: 'album' };
     const args = { apiClientProps: { serverId: 'id' }, query };
+    let unsubscribe;
     for (const update of [
         () => applyFavoriteOptimisticUpdates(queryClient, args, true),
         () => applyRatingOptimisticUpdates(queryClient, args, 4),
     ]) {
         const before = { al1: { items: [{ id: 'al-1' }] }, al2: { items: [{ id: 'al-2' }] } };
         for (const name in lists) queryClient.setQueryData(lists[name], before[name]);
+        unsubscribe ??= observers.map((observer) => observer.subscribe(() => {}));
         const context = update();
         assert.notDeepEqual(queryClient.getQueryData(lists.al1), before.al1);
         restoreQueryData(queryClient, context);
         const states = Object.values(lists).map((key) => queryClient.getQueryState(key));
+        // The page that is open keeps its data, as the server is probably gone
+        assert.equal(requests, 0);
         assert.deepEqual(
             states.map(({ data }) => data),
             Object.values(before),
@@ -168,4 +177,8 @@ test('after a failed star or rating, only the lists that showed it are loaded ag
             [true, false],
         );
     }
+    unsubscribe.forEach((stop) => stop());
+    observers.forEach((observer) => observer.subscribe(() => {}));
+    assert.equal(requests, 1);
+    queryClient.clear();
 });

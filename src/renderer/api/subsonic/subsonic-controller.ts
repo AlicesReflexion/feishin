@@ -2485,7 +2485,9 @@ export const SubsonicController: InternalControllerEndpoint = {
                 },
             });
 
-            // The others still get theirs
+            // Without an answer, the others would only wait as long for theirs
+            if (!res.status) throw new Error('Failed to set rating');
+            // But they still get it if this one was refused
             if (res.status !== 200) isFailed = true;
         }
 
