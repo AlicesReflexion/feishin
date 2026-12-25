@@ -79,9 +79,9 @@ export class LibrarySync {
             else for (const name of names) this.changed.add(name);
         },
     );
-    // The copy before a reset, which the waiting actions are about. Kept until the new one has caught
+    // Where the items of the waiting actions were before a reset. Kept until the new copy has caught
     // up, as something can be missing from it before that.
-    private replaced: LibraryData | null = null;
+    private replaced: Map<string, string | undefined> | null = null;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
     private silenceTimer?: ReturnType<typeof setTimeout>;
@@ -237,7 +237,12 @@ export class LibrarySync {
                 this.isLate = true;
                 this.fallBehind();
                 this.queue.disconnect();
-                this.replaced ??= this.data;
+                const old = this.data;
+                if (old) {
+                    this.replaced ??= new Map(
+                        this.queue.actions.map(({ item }) => [item, old.getPath(item)]),
+                    );
+                }
                 // The server can have another library now, so not even without it
                 this.data = null;
                 this.writeCopy();
@@ -312,7 +317,7 @@ export class LibrarySync {
         if (!data || !replaced) return;
         this.replaced = null;
         const isSame = (item: string) => {
-            const path = replaced.getPath(item);
+            const path = replaced.get(item);
             return path !== undefined && path === data.getPath(item);
         };
         // Playlists can show the ones that are dropped
