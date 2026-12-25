@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
+import { countLibraryChanges } from '/@/renderer/api/subsonic/library/local-library';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import {
@@ -582,9 +583,16 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 // Start timeout only after confirmation (if needed)
                 hideProgress = showProgress(fetchId, itemType, serverId);
                 let startIndex = 0;
+                let changes = countLibraryChanges(serverId);
 
                 while (startIndex < totalCount) {
                     if (clickedAt < replacedAt.current) return;
+                    // The pages before can be in another order
+                    if (changes !== countLibraryChanges(serverId)) {
+                        changes = countLibraryChanges(serverId);
+                        allResults.length = 0;
+                        startIndex = 0;
+                    }
                     const pageQuery = {
                         ...fetchQuery,
                         limit: pageSize,
