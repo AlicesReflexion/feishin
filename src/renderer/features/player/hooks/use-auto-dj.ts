@@ -1,5 +1,5 @@
 import { CancelledError, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
@@ -29,6 +29,15 @@ export const useAutoDJ = () => {
     const settings = useAutoDJSettings();
     const isFetching = useIsPlayerFetching();
     const lastRun = useRef(0);
+
+    const cancelLastRun = useCallback(() => {
+        void queryClient.cancelQueries({
+            queryKey: queryKeys.player.fetch({ clickedAt: lastRun.current }),
+        });
+    }, [queryClient]);
+
+    // It was turned off, so it doesn't add what is still loading
+    useEffect(() => cancelLastRun, [cancelLastRun]);
 
     useEffect(() => {
         const albumStrategy = settings.albumStrategy ?? AUTO_DJ_STRATEGY.SIMILAR;
@@ -63,9 +72,7 @@ export const useAutoDJ = () => {
                 }
 
                 // The one before this would add songs too
-                void queryClient.cancelQueries({
-                    queryKey: queryKeys.player.fetch({ clickedAt: lastRun.current }),
-                });
+                cancelLastRun();
                 const clickedAt = performance.now();
                 lastRun.current = clickedAt;
                 // What replaced the queue can be from an earlier click, but loaded for longer
@@ -183,6 +190,7 @@ export const useAutoDJ = () => {
 
         return () => unsubscribe();
     }, [
+        cancelLastRun,
         isFetching,
         player,
         queryClient,
