@@ -600,7 +600,12 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                             serverId,
                         }),
                         gcTime: 0,
-                        queryKey: queryKeys.player.fetch({ clickedAt, fetchId, startIndex }),
+                        queryKey: queryKeys.player.fetch({
+                            changes,
+                            clickedAt,
+                            fetchId,
+                            startIndex,
+                        }),
                         staleTime: 0,
                     })) as { items: any[] };
 
