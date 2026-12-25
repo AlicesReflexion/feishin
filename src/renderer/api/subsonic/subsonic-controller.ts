@@ -2475,6 +2475,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         inFlightReads.clear();
 
         const itemIds = query.id;
+        let isFailed = false;
 
         for (const id of itemIds) {
             const res = await ssApiClient(apiClientProps).setRating({
@@ -2484,9 +2485,12 @@ export const SubsonicController: InternalControllerEndpoint = {
                 },
             });
 
-            if (res.status !== 200) {
-                throw new Error('Failed to set rating');
-            }
+            // The others still get theirs
+            if (res.status !== 200) isFailed = true;
+        }
+
+        if (isFailed) {
+            throw new Error('Failed to set rating');
         }
 
         return null;

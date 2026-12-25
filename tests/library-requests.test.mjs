@@ -90,6 +90,18 @@ test('stars and ratings fail if the server does not answer, so they are tried ag
     timeout.mock.restore();
 });
 
+test('a song the server refuses does not keep the others from their rating', async () => {
+    const rated = [];
+    fake.server = async ({ params }) => {
+        rated.push(String(params.id));
+        return String(params.id) === 'tr-1'
+            ? { 'subsonic-response': { error: { code: 70, message: '' }, status: 'failed' } }
+            : reply({});
+    };
+    await assert.rejects(ask('setRating', { id: ['tr-1', 'tr-2'], rating: 4, type: 'song' }));
+    assert.deepEqual(rated, ['tr-1', 'tr-2']);
+});
+
 test('the copy gets what the server has not answered once it takes over', async () => {
     const taken = [];
     const names = getNames(ask('getGenreList', { startIndex: 0 }));
