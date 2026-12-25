@@ -611,11 +611,23 @@ test('what waits is only sent if the IDs still mean the same after a reset', asy
     assert.deepEqual(await shown(), items);
     await sockets[0].say({ type: 'reset' });
     assert.deepEqual(await shown(), []);
-    loading.resolve(replaced);
+    loading.resolve(library(['al-4'], ['d'], [0]));
     await settle();
-    assert.deepEqual(await shown(), ['al-1', 'ar-1']);
+    // The new file can be old, and what is missing from it still on its way
+    await sockets[0].say({
+        more: true,
+        revision: 'r0',
+        tables: { genres: genres('Rock').genres },
+        type: 'changes',
+    });
+    assert.deepEqual(await shown(), []);
     assert.deepEqual(sent(), []);
-    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    await sockets[0].say({
+        more: false,
+        revision: 'r1',
+        tables: { albums: replaced.tables.albums },
+        type: 'changes',
+    });
     assert.ok(seen.changes.at(-1)[0].includes('actions'));
     for (const id of ['al-1', 'ar-1']) await sockets[0].say({ id, type: 'done' });
     assert.deepEqual(sent(), ['al-1', 'ar-1']);

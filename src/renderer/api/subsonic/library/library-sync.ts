@@ -79,7 +79,8 @@ export class LibrarySync {
             else for (const name of names) this.changed.add(name);
         },
     );
-    // The copy before a reset, which the waiting actions are about
+    // The copy before a reset, which the waiting actions are about. Kept until the new one has caught
+    // up, as something can be missing from it before that.
     private replaced: LibraryData | null = null;
     private retryMs = MIN_RETRY_MS;
     private retryTimer?: ReturnType<typeof setTimeout>;
@@ -144,7 +145,7 @@ export class LibrarySync {
     private apply(changes: LibraryChanges) {
         if (!this.data) return;
         for (const name of this.data.apply(changes)) this.changed.add(name);
-        this.showActions(this.data);
+        if (!this.replaced) this.showActions(this.data);
         for (const columns of Object.values(changes.tables ?? {})) {
             this.unwrittenRows += columns?.id.length ?? 0;
         }
@@ -226,7 +227,7 @@ export class LibrarySync {
                 this.retryMs = MIN_RETRY_MS;
                 this.apply(message);
                 // Not earlier, as the server can have another library now, with the same IDs
-                if (!this.queue.isConnected) {
+                if (!this.replaced && !this.queue.isConnected) {
                     this.queue.connect((action) => socket.send(JSON.stringify(action)));
                 }
             }
@@ -236,7 +237,7 @@ export class LibrarySync {
                 this.isLate = true;
                 this.fallBehind();
                 this.queue.disconnect();
-                this.replaced = this.data ?? this.replaced;
+                this.replaced ??= this.data;
                 // The server can have another library now, so not even without it
                 this.data = null;
                 this.writeCopy();
@@ -264,23 +265,12 @@ export class LibrarySync {
         const file = await this.host.request(signal);
         // The next connection loads its own, and that can already be here
         if (signal.aborted) return;
-        const { replaced } = this;
-        const data = new LibraryData(file);
-        this.data = data;
-        if (replaced) {
-            const isSame = (item: string) => {
-                const path = replaced.getPath(item);
-                return path !== undefined && path === data.getPath(item);
-            };
-            // Playlists can show the ones that are dropped
-            if (this.queue.keep(isSame)) this.changed.add('actions');
-        }
-        this.replaced = null;
+        this.data = new LibraryData(file);
         // It answers once it has caught up, or the server is gone
         this.isBehind = true;
         // Anything can have changed since the last file, or since the server answered
         for (const name of Object.keys(this.data.tables)) this.changed.add(name as TableName);
-        this.showActions(this.data);
+        if (!this.replaced) this.showActions(this.data);
         this.writeCopy(file);
     }
 
@@ -318,6 +308,16 @@ export class LibrarySync {
     private takeOver() {
         this.isBehind = false;
         this.changed.add('order');
+        const { data, replaced } = this;
+        if (!data || !replaced) return;
+        this.replaced = null;
+        const isSame = (item: string) => {
+            const path = replaced.getPath(item);
+            return path !== undefined && path === data.getPath(item);
+        };
+        // Playlists can show the ones that are dropped
+        if (this.queue.keep(isSame)) this.changed.add('actions');
+        this.showActions(data);
     }
 
     private writeCopy(file = this.data?.toFile()) {
