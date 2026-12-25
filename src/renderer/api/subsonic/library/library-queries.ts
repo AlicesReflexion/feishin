@@ -50,15 +50,22 @@ const AFFECTED: Partial<Record<ChangeName, (queryKey: QueryKey) => boolean>> = {
                 rest.some((part) => BY_PLAYS.has(getSort(part))))),
 };
 
-// Without a network, react-query doesn't even ask for what the copy has. Others still wait for it, as
-// some take a failure for an answer.
+// Without a network, react-query wouldn't ask for what the copy has, or not again after the server
+// failed. Others still wait for it, as some take a failure for an answer.
 export const allowOffline = (serverId: string) => {
     for (const resource of RESOURCES) {
-        queryClient.setQueryDefaults([serverId, resource], { networkMode: 'offlineFirst' });
+        queryClient.setQueryDefaults([serverId, resource], {
+            networkMode: 'always',
+            refetchOnReconnect: true,
+        });
     }
     // Stars, ratings and plays wait in the queue, not in the page. The copy can also refresh a list.
-    for (const key of ['item-list-refresh', 'set-favorite', 'set-rating', 'scrobble']) {
+    for (const key of ['item-list-refresh', 'scrobble']) {
         queryClient.setMutationDefaults([key], { networkMode: 'offlineFirst' });
+    }
+    // One after the other, as the retry of an older one must not come after a newer one
+    for (const id of ['set-favorite', 'set-rating']) {
+        queryClient.setMutationDefaults([id], { networkMode: 'offlineFirst', scope: { id } });
     }
 };
 
@@ -74,23 +81,6 @@ export const refreshQueries = (serverId: string, names: ChangeName[], isLate: bo
             names.some((name) => AFFECTED[name]?.(queryKey) ?? !isPlaylist(queryKey))
         );
     };
-
-    // What still waits for the server can have it from the copy now. Without data, react-query would
-    // go on with the old request, which can be paused until the network is back.
-    if (names.includes('order')) {
-        const waiting = queryClient.getQueryCache().findAll({
-            predicate: ({ queryKey: [, resource, kind], state }) =>
-                state.data === undefined &&
-                state.fetchStatus !== 'idle' &&
-                RESOURCES.has(resource as string) &&
-                !REMOTE.has(kind as string),
-            queryKey: [serverId],
-        });
-        for (const query of waiting) {
-            void query.cancel({ silent: true });
-            void query.fetch().catch(() => undefined);
-        }
-    }
 
     // Lists don't move under the pointer because a song was played or got a star. They are up to
     // date the next time they are opened, and tables once they are scrolled.

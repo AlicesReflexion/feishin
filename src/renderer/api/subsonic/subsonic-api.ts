@@ -9,6 +9,7 @@ import { isAction } from '/@/renderer/api/subsonic/library/library-actions';
 import {
     askLibrary,
     countLibraryChanges,
+    getTakeOver,
     startLibraries,
 } from '/@/renderer/api/subsonic/library/local-library';
 import { authenticationFailure } from '/@/renderer/api/utils';
@@ -586,9 +587,12 @@ export const ssApiClient = (args: {
                 baseUrl = url;
             }
 
+            // The copy answers what the server hasn't by then
+            const takeOver = getTakeOver(endpoint, server?.id);
+            const signals = [signal, takeOver].filter((item) => item !== undefined);
             const request: AxiosRequestConfig = {
                 headers,
-                signal,
+                signal: AbortSignal.any(signals),
                 // In cases where we have a fallback, don't notify the error
                 transformResponse: silent
                     ? silentlyTransformResponse
@@ -691,6 +695,10 @@ export const ssApiClient = (args: {
                     status: result.status,
                 };
             } catch (e: any | AxiosError | Error) {
+                if (takeOver?.aborted && !signal?.aborted) {
+                    const newerResponse = await getLocalResponse();
+                    if (newerResponse) return newerResponse;
+                }
                 if (isAxiosError(e)) {
                     if (e.code === 'ERR_NETWORK') {
                         throw new Error(i18n.t('error.networkError') as string);

@@ -6,7 +6,6 @@ import orderBy from 'lodash/orderBy';
 import md5 from 'md5';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
-import { countLibraryChanges } from '/@/renderer/api/subsonic/library/local-library';
 import { isExpectedSubsonicError, ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
 import { getSubsonicImageRequest } from '/@/renderer/api/subsonic/subsonic-image-request';
 import { mapStructuredLyric } from '/@/renderer/api/subsonic/subsonic-structured-lyrics';
@@ -73,8 +72,7 @@ type SsClientArgs = Parameters<typeof ssApiClient>[0];
 // Coalesces identical concurrent artist / album reads, e.g. the artist page firing artist
 // detail, its album list and top songs at once. Shared requests are not bound to a single
 // caller's abort signal, so they are keyed by server, credential and URL, and dropped on any
-// favorite / rating mutation so a refetch never joins a pre-mutation request. The same goes for
-// a change of the local library, which can also have the answer by now.
+// favorite / rating mutation so a refetch never joins a pre-mutation request.
 const inFlightReads = new Map<string, Promise<unknown>>();
 
 const sharedRead = <T>(
@@ -83,8 +81,7 @@ const sharedRead = <T>(
     fetcher: (props: SsClientArgs) => Promise<T>,
 ): Promise<T> => {
     const { forceRemoteUrl, server, url } = apiClientProps;
-    const changes = countLibraryChanges(server?.id);
-    const fullKey = [server?.id, server?.credential, url, forceRemoteUrl, changes, key].join(':');
+    const fullKey = [server?.id, server?.credential, url, forceRemoteUrl, key].join(':');
     const existing = inFlightReads.get(fullKey) as Promise<T> | undefined;
 
     if (existing) {
@@ -1574,7 +1571,11 @@ export const SubsonicController: InternalControllerEndpoint = {
         const features: ServerFeatures = {};
 
         if (!ping.body.openSubsonic || !ping.body.serverVersion) {
-            return { features, version: ping.body.version };
+            return {
+                features,
+                id: apiClientProps.server?.id,
+                version: ping.body.version,
+            };
         }
 
         // Jukebox probe is silent: servers with jukebox disabled reply with an error payload

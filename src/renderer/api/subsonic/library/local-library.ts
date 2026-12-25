@@ -22,6 +22,8 @@ import { ServerFeature } from '/@/shared/types/features-types';
 // Everything about the library happens in a worker, as this page has animations to run
 class LocalLibrary {
     changes = 0;
+    // Aborted once the copy answers instead of the server
+    takeOver = new AbortController();
     private readonly asked = new Map<number, (answer: LibraryAnswer | null) => void>();
     private isBroken = false;
     private isReady = false;
@@ -71,6 +73,10 @@ class LocalLibrary {
                 break;
             case 'change':
                 this.changes++;
+                if (message.names.includes('order')) {
+                    this.takeOver.abort();
+                    this.takeOver = new AbortController();
+                }
                 refreshQueries(this.server.id, message.names, message.isLate);
                 break;
             case 'ping':
@@ -144,18 +150,22 @@ export const startLibraries = (askServer: Ping) => {
 export const countLibraryChanges = (serverId?: string) =>
     libraries.get(serverId ?? '')?.changes ?? 0;
 
+// For a request to the server that the copy could answer too, once it takes over
+export const getTakeOver = (endpoint: string, serverId?: string) =>
+    canAnswer(endpoint) ? libraries.get(serverId ?? '')?.takeOver.signal : undefined;
+
 // Null if the server has to be asked
 export const askLibrary = async (
     server: ServerListItemWithCredential,
     endpoint: string,
     params: LibraryParams,
 ): Promise<LibraryAnswer | null> => {
-    if (!hasFeature(server, ServerFeature.LIBRARY_SYNC)) return null;
     if (!canAnswer(endpoint) && !isAction(endpoint)) return null;
 
     // A list can still be loading after its server was changed or removed
     const current = useAuthStore.getState().serverList[server.id];
-    if (current?.credential !== server.credential) return null;
+    if (!hasFeature(current, ServerFeature.LIBRARY_SYNC)) return null;
+    if (current.credential !== server.credential) return null;
     if (getServerUrl(current) !== getServerUrl(server)) return null;
     return open(server).ask(endpoint, params);
 };

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { onlineManager, QueryClient } from '@tanstack/react-query';
+import { MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -14,7 +14,7 @@ const client = {
     name: 'query-client',
     resolveId: (id) => (id.endsWith('/lib/react-query') ? '\0client' : undefined),
 };
-const { refreshQueries } = (
+const { allowOffline, refreshQueries } = (
     await runnerImport('./src/renderer/api/subsonic/library/library-queries.ts', {
         plugins: [client],
         resolve: { alias: { '/@': resolve('src') } },
@@ -58,32 +58,46 @@ test('only what can have changed is loaded again', () => {
     assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'songs']);
 });
 
-test('what waits for the server gets its answer from the copy once that takes over', async () => {
+test('without a network, what failed is asked for again, and stars keep their order', async () => {
     const queryClient = globalThis.testQueryClient;
     queryClient.clear();
-    let hasCopy = false;
-    const ask = (queryKey) =>
-        queryClient.fetchQuery({
-            networkMode: 'offlineFirst',
-            queryFn: async () => {
-                if (hasCopy) return 'copy';
-                throw new Error('No network');
-            },
-            queryKey,
-            retry: true,
-            retryDelay: 0,
-        });
+    allowOffline('id');
     onlineManager.setOnline(false);
-    const album = ask(QUERIES.album);
-    void ask(QUERIES.albumInfo);
-    const isPaused = (queryKey) => queryClient.getQueryState(queryKey).fetchStatus === 'paused';
-    while (!isPaused(QUERIES.album) || !isPaused(QUERIES.albumInfo)) {
-        await new Promise((resolve) => setTimeout(resolve, 1));
-    }
-    hasCopy = true;
-    refreshQueries('id', ['order'], true);
-    assert.equal(await album, 'copy');
-    // The copy doesn't have this one
-    assert.ok(isPaused(QUERIES.albumInfo));
+    let attempts = 0;
+    const answer = await queryClient.fetchQuery({
+        queryFn: async () => {
+            // The copy has taken over by the second time
+            if (++attempts === 1) throw new Error('No network');
+            return 'copy';
+        },
+        queryKey: QUERIES.album,
+        retry: true,
+        retryDelay: 0,
+    });
+    assert.equal(answer, 'copy');
+
+    const told = [];
+    let hasFailed = false;
+    const star = (starred) =>
+        new MutationObserver(queryClient, {
+            mutationFn: async () => {
+                // Over HTTP. The copy takes the next one.
+                if (!hasFailed) {
+                    hasFailed = true;
+                    throw new Error('No network');
+                }
+                told.push(starred);
+            },
+            mutationKey: ['set-favorite', starred],
+            retry: 3,
+            retryDelay: 0,
+        }).mutate();
+    const done = [star(true)];
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    done.push(star(false));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     onlineManager.setOnline(true);
+    await queryClient.resumePausedMutations();
+    await Promise.all(done);
+    assert.deepEqual(told, [true, false]);
 });
