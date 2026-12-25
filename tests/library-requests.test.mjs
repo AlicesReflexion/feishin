@@ -90,6 +90,12 @@ test('stars and ratings fail if the server does not answer, so they are tried ag
     timeout.mock.restore();
 });
 
+test('Gonic has no error code for what it could not store', async () => {
+    const error = { code: 0, message: 'database is locked' };
+    fake.server = async () => ({ 'subsonic-response': { error, status: 'failed' } });
+    for (const [name, query] of Object.entries(ACTIONS)) await assert.rejects(ask(name, query));
+});
+
 test('a song the server refuses does not keep the others from their rating', async () => {
     const rated = [];
     fake.server = async ({ params }) => {

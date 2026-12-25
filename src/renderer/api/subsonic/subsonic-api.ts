@@ -707,10 +707,12 @@ export const ssApiClient = (args: {
                     for (const song of songs) Object.assign(song, user?.[song.id]);
                 }
 
+                // Gonic has no error code for a star or rating it couldn't store
+                const isRefused = isLimited && result.data['subsonic-response'].status !== 'ok';
                 return {
                     body: result.data['subsonic-response'],
                     headers: result.headers as any,
-                    status: result.status,
+                    status: isRefused && result.status === 200 ? 500 : result.status,
                 };
             } catch (e: any | AxiosError | Error) {
                 if (isAxiosError(e)) {
