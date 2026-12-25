@@ -75,6 +75,23 @@ export const refreshQueries = (serverId: string, names: ChangeName[], isLate: bo
         );
     };
 
+    // What still waits for the server can have it from the copy now. Without data, react-query would
+    // go on with the old request, which can be paused until the network is back.
+    if (names.includes('order')) {
+        const waiting = queryClient.getQueryCache().findAll({
+            predicate: ({ queryKey: [, resource, kind], state }) =>
+                state.data === undefined &&
+                state.fetchStatus !== 'idle' &&
+                RESOURCES.has(resource as string) &&
+                !REMOTE.has(kind as string),
+            queryKey: [serverId],
+        });
+        for (const query of waiting) {
+            void query.cancel({ silent: true });
+            void query.fetch().catch(() => undefined);
+        }
+    }
+
     // Lists don't move under the pointer because a song was played or got a star. They are up to
     // date the next time they are opened, and tables once they are scrolled.
     const isOnlyUser = !isLate && names.every((name) => name.startsWith('user'));

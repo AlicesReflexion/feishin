@@ -132,7 +132,8 @@ export const startLibraries = (askServer: Ping) => {
             if (server === before[id]) continue;
             // Another address can be another server
             const isOther = server?.url !== before[id].url;
-            if (!server?.credential || isOther) close(id);
+            const hasLibrary = server?.credential && hasFeature(server, ServerFeature.LIBRARY_SYNC);
+            if (!hasLibrary || isOther) close(id);
             if (isOther) void deleteLibrary(id).catch(() => undefined);
         }
         openCurrent(state);

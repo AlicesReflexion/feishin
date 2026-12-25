@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -56,4 +56,34 @@ test('only what can have changed is loaded again', () => {
     assert.deepEqual(refresh(['actions']), ['playlist']);
     assert.deepEqual(refresh(['userAlbums'], false), ['album', 'albums']);
     assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'songs']);
+});
+
+test('what waits for the server gets its answer from the copy once that takes over', async () => {
+    const queryClient = globalThis.testQueryClient;
+    queryClient.clear();
+    let hasCopy = false;
+    const ask = (queryKey) =>
+        queryClient.fetchQuery({
+            networkMode: 'offlineFirst',
+            queryFn: async () => {
+                if (hasCopy) return 'copy';
+                throw new Error('No network');
+            },
+            queryKey,
+            retry: true,
+            retryDelay: 0,
+        });
+    onlineManager.setOnline(false);
+    const album = ask(QUERIES.album);
+    void ask(QUERIES.albumInfo);
+    const isPaused = (queryKey) => queryClient.getQueryState(queryKey).fetchStatus === 'paused';
+    while (!isPaused(QUERIES.album) || !isPaused(QUERIES.albumInfo)) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    hasCopy = true;
+    refreshQueries('id', ['order'], true);
+    assert.equal(await album, 'copy');
+    // The copy doesn't have this one
+    assert.ok(isPaused(QUERIES.albumInfo));
+    onlineManager.setOnline(true);
 });
