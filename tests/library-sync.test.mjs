@@ -107,10 +107,12 @@ test('the first time, the server answers until the library is there', async () =
     assert.equal(await names(), null);
     await sockets[0].open();
     assert.deepEqual(sockets[0].sent, [{ since: 'r1', type: 'subscribe' }]);
-    assert.deepEqual(await names(), ['Rock']);
     assert.deepEqual(written, ['r1']);
+    // Not before the pages are told
+    assert.equal(await names(), null);
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
-    assert.deepEqual(changes, [[['order', ...TABLES], true]]);
+    assert.deepEqual(await names(), ['Rock']);
+    assert.deepEqual(changes, [[[...TABLES, 'order'], true]]);
 });
 
 test('the stored copy answers at once and gets what it missed', async () => {
@@ -301,6 +303,7 @@ test('a library that cannot be loaded is tried again later', async () => {
     files.push(file('r1', 'Rock'));
     mock.timers.tick(1000);
     await sockets[1].open();
+    await sockets[1].say({ more: false, revision: 'r1', type: 'changes' });
     assert.deepEqual(await names(), ['Rock']);
 });
 
@@ -579,7 +582,7 @@ test('the copy also takes over if the connection is lost before it is complete',
     isUp = false;
     await sockets[0].drop();
     assert.deepEqual(await names(), ['Rock']);
-    assert.deepEqual(seen.changes, [[['order', ...TABLES], true]]);
+    assert.deepEqual(seen.changes, [[[...TABLES, 'order'], true]]);
     // It keeps actions too
     assert.deepEqual(await sync.answer('star', { albumId: ['al-1'] }), { body: {} });
     mock.timers.tick(1000);
@@ -600,12 +603,20 @@ test('what waits is only sent if the IDs still mean the same after a reset', asy
     // Another folder, another music folder, and one the copy didn't know
     const stored = library(['al-1', 'al-2', 'al-3'], ['a', 'b', 'c'], [0, 0, 0]);
     const replaced = library(['al-1', 'al-2', 'al-3', 'al-4'], ['a', 'x', 'c', 'd'], [0, 0, 1, 0]);
-    const { seen, sockets } = await start({ actions, files: [replaced], stored });
+    const loading = Promise.withResolvers();
+    const { seen, sockets, sync } = await start({ actions, files: [loading.promise], stored });
+    const shown = async () => Object.keys((await sync.answer('userSongs', { id: items })).body);
     const sent = () => sockets[0].sent.filter(({ item }) => item).map(({ item }) => item);
     await sockets[0].open();
+    assert.deepEqual(await shown(), items);
     await sockets[0].say({ type: 'reset' });
+    assert.deepEqual(await shown(), []);
+    loading.resolve(replaced);
+    await settle();
+    assert.deepEqual(await shown(), ['al-1', 'ar-1']);
     assert.deepEqual(sent(), []);
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    assert.ok(seen.changes.at(-1)[0].includes('actions'));
     for (const id of ['al-1', 'ar-1']) await sockets[0].say({ id, type: 'done' });
     assert.deepEqual(sent(), ['al-1', 'ar-1']);
     assert.deepEqual(seen.actions, []);

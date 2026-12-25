@@ -87,6 +87,8 @@ class LocalLibrary {
                 break;
             case 'ready':
                 this.isReady = true;
+                // The answers come from somewhere else now
+                this.changes++;
                 break;
         }
     }

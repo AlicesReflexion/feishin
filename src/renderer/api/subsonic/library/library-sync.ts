@@ -100,7 +100,8 @@ export class LibrarySync {
         // Until the copy has caught up, the server knows better about everything but these
         if (endpoint === 'userSongs' && this.isLate) {
             const body: LibraryAnswer['body'] = {};
-            for (const action of this.queue.actions) {
+            // After a reset, the IDs could mean something else
+            for (const action of this.replaced ? [] : this.queue.actions) {
                 body[action.item] = Object.assign(body[action.item] ?? {}, toSongFields(action));
             }
             return { body };
@@ -265,13 +266,16 @@ export class LibrarySync {
         const data = new LibraryData(file);
         this.data = data;
         if (replaced) {
-            this.queue.keep((item) => {
+            const isSame = (item: string) => {
                 const path = replaced.getPath(item);
                 return path !== undefined && path === data.getPath(item);
-            });
+            };
+            // Playlists can show the ones that are dropped
+            if (this.queue.keep(isSame)) this.changed.add('actions');
         }
         this.replaced = null;
-        this.takeOver();
+        // It answers once it has caught up, or the server is gone
+        this.isBehind = true;
         // Anything can have changed since the last file, or since the server answered
         for (const name of Object.keys(this.data.tables)) this.changed.add(name as TableName);
         this.showActions(this.data);

@@ -115,10 +115,12 @@ export class ActionQueue {
         return startedAt.item === action.item ? { ...action, time: startedAt.time } : action;
     }
 
-    keep(isValid: (item: string) => boolean) {
-        if (this.actions.every(({ item }) => isValid(item))) return;
+    // Returns whether there were others
+    keep(isValid: (item: string) => boolean): boolean {
+        if (this.actions.every(({ item }) => isValid(item))) return false;
         this.actions = this.actions.filter(({ item }) => isValid(item));
         this.write(this.actions);
+        return true;
     }
 
     // It only fails for good if the item is gone, and then the star is gone with it

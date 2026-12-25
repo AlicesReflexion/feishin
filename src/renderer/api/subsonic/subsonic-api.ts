@@ -22,6 +22,7 @@ import { ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
 const SUBSONIC_AUTH_ERROR_CODE = 40;
+const ACTION_TIMEOUT_MS = 30_000;
 
 const c = initContract();
 
@@ -643,7 +644,10 @@ export const ssApiClient = (args: {
 
             // The copy answers what the server hasn't by then
             const takeOver = getTakeOver(endpoint, server?.id);
-            const signals = [signal, takeOver].filter((item) => item !== undefined);
+            // The stars and ratings after it wait for this one. A play could count twice.
+            const isLimited = isAction(endpoint) && endpoint !== 'scrobble';
+            const limit = isLimited ? AbortSignal.timeout(ACTION_TIMEOUT_MS) : undefined;
+            const signals = [signal, takeOver, limit].filter((item) => item !== undefined);
             const askServer = (options: AxiosRequestConfig) =>
                 axiosClient.request<z.infer<typeof ssType._response.baseResponse>>(options);
 
