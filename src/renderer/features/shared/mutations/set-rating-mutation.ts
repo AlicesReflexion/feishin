@@ -32,6 +32,10 @@ export const useSetRatingMutation = (args: MutationHookArgs) => {
         onError: (_error, _variables, context) => {
             if (context) {
                 restoreRatingQueryData(queryClient, context);
+                // The server can still have rated some of them
+                for (const { queryKey } of context) {
+                    void queryClient.invalidateQueries({ exact: true, queryKey });
+                }
             }
 
             toast.show({
