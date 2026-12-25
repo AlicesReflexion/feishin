@@ -240,7 +240,7 @@ test('it connects again and goes on from where it was', async () => {
     assert.equal(sockets[1].readyState, 3);
     sync.retryNow();
     assert.equal(sockets.length, 3);
-    mock.timers.tick(10_000);
+    mock.timers.tick(9000);
     assert.equal(sockets.length, 3);
     assert.equal(seen.pings, 0);
 });
@@ -726,6 +726,19 @@ test('the start of a song counts even if the server was told in another way', as
     await sockets[1].say({ more: false, revision: 'r1', type: 'changes' });
     await sync.answer('scrobble', { id: ['tr-1'], submission: ['true'] });
     assert.equal(sockets[1].sent.at(-1).time, 1000);
+});
+
+test('the copy does not wait long for a server that never answers', async () => {
+    let isUp = true;
+    const { names, sockets } = await start({ isUp: () => isUp, stored: file('r1', 'Rock') });
+    await sockets[0].drop();
+    assert.equal(await names(), null);
+    isUp = false;
+    mock.timers.tick(1000);
+    mock.timers.tick(10_000);
+    await settle();
+    assert.equal(sockets[1].readyState, 3);
+    assert.deepEqual(await names(), ['Rock']);
 });
 
 test('it connects again soon after the network was gone', async () => {

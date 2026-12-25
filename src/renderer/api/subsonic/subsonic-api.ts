@@ -532,6 +532,9 @@ export const isExpectedSubsonicError = (body: unknown): boolean => {
     return Boolean((body as undefined | { error?: { expected?: boolean } })?.error?.expected);
 };
 
+const joinSignals = (...signals: (AbortSignal | undefined)[]) =>
+    AbortSignal.any(signals.filter((signal) => signal !== undefined));
+
 export const ssApiClient = (args: {
     // Error codes treated as a normal outcome: no toast, status stays 200
     expectedErrorCodes?: readonly number[];
@@ -588,9 +591,12 @@ export const ssApiClient = (args: {
                 baseUrl = url;
             }
 
+            // The stars and ratings after it wait for this one. A play could count twice.
+            const isLimited = isAction(endpoint) && endpoint !== 'scrobble';
+            const limit = isLimited ? AbortSignal.timeout(ACTION_TIMEOUT_MS) : undefined;
             const request: AxiosRequestConfig = {
                 headers,
-                signal,
+                signal: joinSignals(signal, limit),
                 // In cases where we have a fallback, don't notify the error
                 transformResponse: silent
                     ? silentlyTransformResponse
@@ -644,17 +650,16 @@ export const ssApiClient = (args: {
 
             // The copy answers what the server hasn't by then
             const takeOver = getTakeOver(endpoint, server?.id);
-            // The stars and ratings after it wait for this one. A play could count twice.
-            const isLimited = isAction(endpoint) && endpoint !== 'scrobble';
-            const limit = isLimited ? AbortSignal.timeout(ACTION_TIMEOUT_MS) : undefined;
-            const signals = [signal, takeOver, limit].filter((item) => item !== undefined);
             const askServer = (options: AxiosRequestConfig) =>
                 axiosClient.request<z.infer<typeof ssType._response.baseResponse>>(options);
 
             try {
                 let result: Awaited<ReturnType<typeof askServer>>;
                 try {
-                    result = await askServer({ ...request, signal: AbortSignal.any(signals) });
+                    result = await askServer({
+                        ...request,
+                        signal: joinSignals(signal, limit, takeOver),
+                    });
                 } catch (error) {
                     if (!takeOver?.aborted || signal?.aborted) throw error;
                     const newerResponse = await getLocalResponse();

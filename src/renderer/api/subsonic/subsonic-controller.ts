@@ -2477,12 +2477,16 @@ export const SubsonicController: InternalControllerEndpoint = {
         const itemIds = query.id;
 
         for (const id of itemIds) {
-            await ssApiClient(apiClientProps).setRating({
+            const res = await ssApiClient(apiClientProps).setRating({
                 query: {
                     id,
                     rating: query.rating,
                 },
             });
+
+            if (res.status !== 200) {
+                throw new Error('Failed to set rating');
+            }
         }
 
         return null;

@@ -42,6 +42,7 @@ export interface LibraryHost {
 type Message =
     ActionReply | (LibraryChanges & { type: 'changes' }) | { type: 'alive' } | { type: 'reset' };
 
+const CONNECT_MS = 10_000;
 // The server says something every 25 seconds
 const SILENCE_MS = 60_000;
 const MIN_RETRY_MS = 1000;
@@ -209,8 +210,9 @@ export class LibrarySync {
             if (signal.aborted) return;
             socket.send(JSON.stringify({ since: this.data!.revision, type: 'subscribe' }));
         };
-        listen();
+        this.silenceTimer = setTimeout(close, CONNECT_MS);
         socket.onopen = () => {
+            listen();
             this.checks++;
             void subscribe().catch(close);
         };
