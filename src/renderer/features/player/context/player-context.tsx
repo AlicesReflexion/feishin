@@ -583,16 +583,11 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                 // Start timeout only after confirmation (if needed)
                 hideProgress = showProgress(fetchId, itemType, serverId);
                 let startIndex = 0;
-                let changes = countLibraryChanges(serverId);
+                let changes = 0;
 
                 while (startIndex < totalCount) {
                     if (clickedAt < replacedAt.current) return;
-                    // The pages before can be in another order
-                    if (changes !== countLibraryChanges(serverId)) {
-                        changes = countLibraryChanges(serverId);
-                        allResults.length = 0;
-                        startIndex = 0;
-                    }
+                    if (!startIndex) changes = countLibraryChanges(serverId);
                     const pageQuery = {
                         ...fetchQuery,
                         limit: pageSize,
@@ -608,6 +603,13 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
                         queryKey: queryKeys.player.fetch({ clickedAt, fetchId, startIndex }),
                         staleTime: 0,
                     })) as { items: any[] };
+
+                    // The pages before can be in another order
+                    if (changes !== countLibraryChanges(serverId)) {
+                        allResults.length = 0;
+                        startIndex = 0;
+                        continue;
+                    }
 
                     if (pageResult?.items) {
                         if (itemType === LibraryItem.SONG) {
