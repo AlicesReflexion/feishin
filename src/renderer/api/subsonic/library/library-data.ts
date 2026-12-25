@@ -179,10 +179,11 @@ export class LibraryData {
 
     // Where an item is on the server, or the name of an artist. Tells whether an ID still means the same.
     getPath(item: string): string | undefined {
-        const { albums, artists, songs } = this.tables;
-        const song = songs.get(item);
-        if (song) return `${albums.get(song.albumId)?.path}/${song.filename}`;
-        return albums.get(item)?.path ?? artists.get(item)?.name;
+        const song = this.tables.songs.get(item);
+        const album = this.tables.albums.get(song?.albumId ?? item);
+        if (!album) return this.tables.artists.get(item)?.name;
+        const folder = this.musicFolders[album.musicFolder];
+        return [folder, album.path, song?.filename].join('/');
     }
 
     // Stars and ratings show before the server has them. It only sends the row again with both.

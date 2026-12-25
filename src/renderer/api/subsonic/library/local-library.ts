@@ -19,11 +19,12 @@ import { hasFeature } from '/@/shared/api/utils';
 import { ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
+// By server, aborted once its copy answers instead of it. There can be requests before there is a copy.
+const takeOvers = new Map<string, AbortController>();
+
 // Everything about the library happens in a worker, as this page has animations to run
 class LocalLibrary {
     changes = 0;
-    // Aborted once the copy answers instead of the server
-    takeOver = new AbortController();
     private readonly asked = new Map<number, (answer: LibraryAnswer | null) => void>();
     private isBroken = false;
     private isReady = false;
@@ -74,8 +75,8 @@ class LocalLibrary {
             case 'change':
                 this.changes++;
                 if (message.names.includes('order')) {
-                    this.takeOver.abort();
-                    this.takeOver = new AbortController();
+                    takeOvers.get(this.server.id)?.abort();
+                    takeOvers.delete(this.server.id);
                 }
                 refreshQueries(this.server.id, message.names, message.isLate);
                 break;
@@ -151,8 +152,12 @@ export const countLibraryChanges = (serverId?: string) =>
     libraries.get(serverId ?? '')?.changes ?? 0;
 
 // For a request to the server that the copy could answer too, once it takes over
-export const getTakeOver = (endpoint: string, serverId?: string) =>
-    canAnswer(endpoint) ? libraries.get(serverId ?? '')?.takeOver.signal : undefined;
+export const getTakeOver = (endpoint: string, serverId?: string) => {
+    if (!serverId || !canAnswer(endpoint)) return undefined;
+    const controller = takeOvers.get(serverId) ?? new AbortController();
+    takeOvers.set(serverId, controller);
+    return controller.signal;
+};
 
 // Null if the server has to be asked
 export const askLibrary = async (

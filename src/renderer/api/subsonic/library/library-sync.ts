@@ -267,7 +267,7 @@ export class LibrarySync {
         if (replaced) {
             this.queue.keep((item) => {
                 const path = replaced.getPath(item);
-                return path === undefined || path === data.getPath(item);
+                return path !== undefined && path === data.getPath(item);
             });
         }
         this.replaced = null;

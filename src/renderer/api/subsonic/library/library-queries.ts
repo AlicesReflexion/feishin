@@ -63,9 +63,10 @@ export const allowOffline = (serverId: string) => {
     for (const key of ['item-list-refresh', 'scrobble']) {
         queryClient.setMutationDefaults([key], { networkMode: 'offlineFirst' });
     }
-    // One after the other, as the retry of an older one must not come after a newer one
+    // One after the other, as the retry of an older one must not come after a newer one. Those that
+    // wait for another one would also wait for the network if they weren't always allowed.
     for (const id of ['set-favorite', 'set-rating']) {
-        queryClient.setMutationDefaults([id], { networkMode: 'offlineFirst', scope: { id } });
+        queryClient.setMutationDefaults([id], { networkMode: 'always', scope: { id } });
     }
 };
 
@@ -86,11 +87,15 @@ export const refreshQueries = (serverId: string, names: ChangeName[], isLate: bo
     // date the next time they are opened, and tables once they are scrolled.
     const isOnlyUser = !isLate && names.every((name) => name.startsWith('user'));
     void queryClient.invalidateQueries({ predicate: isAffected, refetchType: 'none' });
-    void queryClient.refetchQueries({
-        predicate: (query) =>
-            isAffected(query) && (!isOnlyUser || DETAILS.has(query.queryKey[2] as string)),
-        type: 'active',
-    });
+    void queryClient.refetchQueries(
+        {
+            predicate: (query) =>
+                isAffected(query) && (!isOnlyUser || DETAILS.has(query.queryKey[2] as string)),
+            type: 'active',
+        },
+        // What is still loading gets its answer from the copy too
+        { cancelRefetch: !names.includes('order') },
+    );
     // Tables put their pages together themselves
     if (!isOnlyUser) eventEmitter.emit('LIBRARY_CHANGE', { serverId });
 };

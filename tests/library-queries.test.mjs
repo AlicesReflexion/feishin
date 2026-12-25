@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
-import { MutationObserver, onlineManager, QueryClient } from '@tanstack/react-query';
+import { MutationObserver, onlineManager, QueryClient, QueryObserver } from '@tanstack/react-query';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -100,4 +100,24 @@ test('without a network, what failed is asked for again, and stars keep their or
     await queryClient.resumePausedMutations();
     await Promise.all(done);
     assert.deepEqual(told, [true, false]);
+
+    // Two at the same time, which the copy both takes
+    onlineManager.setOnline(false);
+    await Promise.all([star(true), star(false)]);
+    assert.deepEqual(told, [true, false, true, false]);
+    onlineManager.setOnline(true);
+});
+
+test('all who wait for the same thing get it once the copy takes over', async () => {
+    const queryClient = globalThis.testQueryClient;
+    queryClient.clear();
+    queryClient.setQueryData(QUERIES.albums, 'old');
+    const { promise, resolve: answer } = Promise.withResolvers();
+    const options = { queryFn: () => promise, queryKey: QUERIES.albums, staleTime: 0 };
+    const stop = new QueryObserver(queryClient, options).subscribe(() => undefined);
+    const waiting = [queryClient.fetchQuery(options), queryClient.fetchQuery(options)];
+    refreshQueries('id', ['order'], true);
+    answer('copy');
+    assert.deepEqual(await Promise.all(waiting), ['copy', 'copy']);
+    stop();
 });

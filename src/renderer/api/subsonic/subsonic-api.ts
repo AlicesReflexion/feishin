@@ -587,12 +587,9 @@ export const ssApiClient = (args: {
                 baseUrl = url;
             }
 
-            // The copy answers what the server hasn't by then
-            const takeOver = getTakeOver(endpoint, server?.id);
-            const signals = [signal, takeOver].filter((item) => item !== undefined);
             const request: AxiosRequestConfig = {
                 headers,
-                signal: AbortSignal.any(signals),
+                signal,
                 // In cases where we have a fallback, don't notify the error
                 transformResponse: silent
                     ? silentlyTransformResponse
@@ -644,11 +641,23 @@ export const ssApiClient = (args: {
                 request.params = data;
             }
 
+            // The copy answers what the server hasn't by then
+            const takeOver = getTakeOver(endpoint, server?.id);
+            const signals = [signal, takeOver].filter((item) => item !== undefined);
+            const askServer = (options: AxiosRequestConfig) =>
+                axiosClient.request<z.infer<typeof ssType._response.baseResponse>>(options);
+
             try {
-                const result =
-                    await axiosClient.request<z.infer<typeof ssType._response.baseResponse>>(
-                        request,
-                    );
+                let result: Awaited<ReturnType<typeof askServer>>;
+                try {
+                    result = await askServer({ ...request, signal: AbortSignal.any(signals) });
+                } catch (error) {
+                    if (!takeOver?.aborted || signal?.aborted) throw error;
+                    const newerResponse = await getLocalResponse();
+                    if (newerResponse) return newerResponse;
+                    // It doesn't have everything
+                    result = await askServer(request);
+                }
 
                 if (server && Number(result.status) === SUBSONIC_AUTH_ERROR_CODE) {
                     // Only log out when the error belongs to the current server and credential,
@@ -695,10 +704,6 @@ export const ssApiClient = (args: {
                     status: result.status,
                 };
             } catch (e: any | AxiosError | Error) {
-                if (takeOver?.aborted && !signal?.aborted) {
-                    const newerResponse = await getLocalResponse();
-                    if (newerResponse) return newerResponse;
-                }
                 if (isAxiosError(e)) {
                     if (e.code === 'ERR_NETWORK') {
                         throw new Error(i18n.t('error.networkError') as string);

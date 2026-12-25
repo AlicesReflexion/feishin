@@ -589,10 +589,18 @@ test('the copy also takes over if the connection is lost before it is complete',
 });
 
 test('what waits is only sent if the IDs still mean the same after a reset', async () => {
-    const actions = ['al-1', 'al-2', 'ar-1'].map((item) => ({ id: item, item, type: 'unstar' }));
-    const replaced = withAlbums();
-    replaced.tables.albums.path = ['al-1', 'Another'];
-    const { seen, sockets } = await start({ actions, files: [replaced], stored: withAlbums() });
+    const items = ['al-1', 'al-2', 'al-3', 'al-4', 'ar-1'];
+    const actions = items.map((item) => ({ id: item, item, type: 'unstar' }));
+    const library = (ids, path, musicFolder) => {
+        const next = withAlbums();
+        Object.assign(next.tables, albums(...ids));
+        Object.assign(next.tables.albums, { musicFolder, path });
+        return { ...next, musicFolders: ['Music', 'Other'] };
+    };
+    // Another folder, another music folder, and one the copy didn't know
+    const stored = library(['al-1', 'al-2', 'al-3'], ['a', 'b', 'c'], [0, 0, 0]);
+    const replaced = library(['al-1', 'al-2', 'al-3', 'al-4'], ['a', 'x', 'c', 'd'], [0, 0, 1, 0]);
+    const { seen, sockets } = await start({ actions, files: [replaced], stored });
     const sent = () => sockets[0].sent.filter(({ item }) => item).map(({ item }) => item);
     await sockets[0].open();
     await sockets[0].say({ type: 'reset' });
