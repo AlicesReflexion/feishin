@@ -21,6 +21,12 @@ import {
     TopSongListResponse,
 } from '/@/shared/types/domain-types';
 
+export interface PendingUpdate {
+    previousData: unknown;
+    queryKey: readonly unknown[];
+    updater: (prev: any) => any;
+}
+
 export interface PreviousQueryData {
     data: unknown;
     queryKey: readonly unknown[];
@@ -29,13 +35,7 @@ export interface PreviousQueryData {
 // Infinite list queries cache `{ pages }`, while Home's list queries cache a flat `{ items }` response
 type PagedOrFlat<P> = P | { pageParams: unknown[]; pages: (P | undefined)[] };
 
-interface PendingUpdate {
-    previousData: unknown;
-    queryKey: readonly unknown[];
-    updater: (prev: any) => any;
-}
-
-function collectAndApplyUpdates(
+export function collectAndApplyUpdates(
     queryClient: QueryClient,
     pendingUpdates: PendingUpdate[],
 ): PreviousQueryData[] {
@@ -43,11 +43,18 @@ function collectAndApplyUpdates(
 
     pendingUpdates.forEach(({ previousData, queryKey, updater }) => {
         previousQueries.push({ data: previousData, queryKey });
+        const isInvalidated = queryClient.getQueryState(queryKey)?.isInvalidated;
         queryClient.setQueryData(queryKey, updater);
+        // The rest of it is still out of date
+        if (isInvalidated) markOutOfDate(queryClient, queryKey);
     });
 
     return previousQueries;
 }
+
+// Loaded again when it is opened the next time
+const markOutOfDate = (queryClient: QueryClient, queryKey: readonly unknown[]) =>
+    void queryClient.invalidateQueries({ exact: true, queryKey, refetchType: 'none' });
 
 function updateItemInArray<T extends { id: string }>(
     items: T[],
@@ -848,9 +855,9 @@ export const restoreQueryData = (
         // Nothing in it was changed, and a random list would come back with other items
         if (queryClient.getQueryData(queryKey) === data) return;
         queryClient.setQueryData(queryKey, data);
-        // The server can still have stored it, or some of several items. Not loaded again before it is
-        // opened the next time, as the server is probably gone.
-        void queryClient.invalidateQueries({ exact: true, queryKey, refetchType: 'none' });
+        // The server can still have stored it, or some of several items. It isn't loaded again right
+        // away, as the server is probably gone.
+        markOutOfDate(queryClient, queryKey);
     });
 };
 

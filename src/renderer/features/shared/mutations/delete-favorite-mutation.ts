@@ -34,10 +34,6 @@ export const useDeleteFavorite = (args: MutationHookArgs) => {
         },
         mutationKey: deleteFavoriteMutationKey,
         onError: (_error, _variables, context) => {
-            if (context) {
-                restoreQueryData(queryClient, context);
-            }
-
             toast.show({
                 message: _error.message,
                 title: t('error.genericError') as string,
@@ -50,8 +46,13 @@ export const useDeleteFavorite = (args: MutationHookArgs) => {
                 itemType: _variables.query.type,
                 serverId: _variables.apiClientProps.serverId,
             });
+            // After the pages that are open, as they write into their lists too
+            if (context) restoreQueryData(queryClient, context);
+            invalidateFavoriteLists(queryClient, _variables);
         },
         onMutate: (variables) => {
+            // Before the pages that are open change their lists, or it couldn't be taken back
+            const context = applyFavoriteOptimisticUpdates(queryClient, variables, false);
             eventEmitter.emit('USER_FAVORITE', {
                 favorite: false,
                 id: variables.query.id,
@@ -59,7 +60,7 @@ export const useDeleteFavorite = (args: MutationHookArgs) => {
                 serverId: variables.apiClientProps.serverId,
             });
 
-            return applyFavoriteOptimisticUpdates(queryClient, variables, false);
+            return context;
         },
         onSuccess: (_data, variables) => {
             invalidateFavoriteLists(queryClient, variables);

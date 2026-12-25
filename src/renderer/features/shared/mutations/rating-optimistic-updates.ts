@@ -1,6 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
 
-import { PreviousQueryData } from './favorite-optimistic-updates';
+import {
+    collectAndApplyUpdates,
+    PendingUpdate,
+    PreviousQueryData,
+} from './favorite-optimistic-updates';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import {
@@ -22,27 +26,6 @@ import {
 
 // Infinite list queries cache `{ pages }`, while Home's list queries cache a flat `{ items }` response
 type PagedOrFlat<P> = P | { pageParams: unknown[]; pages: (P | undefined)[] };
-
-interface PendingUpdate {
-    previousData: unknown;
-    queryKey: readonly unknown[];
-    updater: (prev: any) => any;
-}
-
-function collectAndApplyUpdates(
-    queryClient: QueryClient,
-    pendingUpdates: PendingUpdate[],
-): PreviousQueryData[] {
-    const previousQueries: PreviousQueryData[] = [];
-
-    // Batch all updates together - React Query will batch these internally
-    pendingUpdates.forEach(({ previousData, queryKey, updater }) => {
-        previousQueries.push({ data: previousData, queryKey });
-        queryClient.setQueryData(queryKey, updater);
-    });
-
-    return previousQueries;
-}
 
 function updateItemInArray<T extends { id: string }>(
     items: T[],
