@@ -10,7 +10,7 @@ import {
     applyFavoriteOptimisticUpdates,
     invalidateFavoriteLists,
     PreviousQueryData,
-    restoreFavoriteQueryData,
+    restoreQueryData,
 } from '/@/renderer/features/shared/mutations/favorite-optimistic-updates';
 import { MutationHookArgs } from '/@/renderer/lib/react-query';
 import { toast } from '/@/shared/components/toast/toast';
@@ -35,7 +35,7 @@ export const useCreateFavorite = (args: MutationHookArgs) => {
         mutationKey: createFavoriteMutationKey,
         onError: (_error, variables, context) => {
             if (context) {
-                restoreFavoriteQueryData(queryClient, context);
+                restoreQueryData(queryClient, context);
             }
 
             toast.show({

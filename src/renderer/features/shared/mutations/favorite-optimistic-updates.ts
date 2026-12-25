@@ -840,12 +840,16 @@ export const applyFavoriteOptimisticUpdatesDeferred = (
     return previousQueries;
 };
 
-export const restoreFavoriteQueryData = (
+export const restoreQueryData = (
     queryClient: QueryClient,
     previousQueries: PreviousQueryData[],
 ): void => {
     previousQueries.forEach(({ data, queryKey }) => {
+        // Nothing in it was changed, and a random list would come back with other items
+        if (queryClient.getQueryData(queryKey) === data) return;
         queryClient.setQueryData(queryKey, data);
+        // The server can still have stored it, or some of several items
+        void queryClient.invalidateQueries({ exact: true, queryKey });
     });
 };
 

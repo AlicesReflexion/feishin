@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { eventEmitter } from '/@/renderer/events/event-emitter';
-import { PreviousQueryData } from '/@/renderer/features/shared/mutations/favorite-optimistic-updates';
 import {
-    applyRatingOptimisticUpdates,
-    restoreRatingQueryData,
-} from '/@/renderer/features/shared/mutations/rating-optimistic-updates';
+    PreviousQueryData,
+    restoreQueryData,
+} from '/@/renderer/features/shared/mutations/favorite-optimistic-updates';
+import { applyRatingOptimisticUpdates } from '/@/renderer/features/shared/mutations/rating-optimistic-updates';
 import { MutationHookArgs } from '/@/renderer/lib/react-query';
 import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem, RatingResponse, SetRatingArgs } from '/@/shared/types/domain-types';
@@ -31,11 +31,7 @@ export const useSetRatingMutation = (args: MutationHookArgs) => {
         mutationKey: setRatingMutationKey,
         onError: (_error, _variables, context) => {
             if (context) {
-                restoreRatingQueryData(queryClient, context);
-                // The server can still have rated some of them
-                for (const { queryKey } of context) {
-                    void queryClient.invalidateQueries({ exact: true, queryKey });
-                }
+                restoreQueryData(queryClient, context);
             }
 
             toast.show({

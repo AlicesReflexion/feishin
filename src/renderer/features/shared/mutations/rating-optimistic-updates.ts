@@ -791,12 +791,3 @@ export const applyRatingOptimisticUpdatesDeferred = (
 
     return previousQueries;
 };
-
-export const restoreRatingQueryData = (
-    queryClient: QueryClient,
-    previousQueries: PreviousQueryData[],
-): void => {
-    previousQueries.forEach(({ data, queryKey }) => {
-        queryClient.setQueryData(queryKey, data);
-    });
-};
