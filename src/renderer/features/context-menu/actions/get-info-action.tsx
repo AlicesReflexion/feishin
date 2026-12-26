@@ -41,7 +41,7 @@ export const GetInfoAction = ({ disabled, items }: GetInfoActionProps) => {
     }, [items, server, t]);
 
     return (
-        <ContextMenu.Item disabled={disabled} leftIcon="info" onSelect={onSelect}>
+        <ContextMenu.Item disabled={disabled} onSelect={onSelect}>
             {t('page.contextMenu.showDetails')}
         </ContextMenu.Item>
     );

@@ -379,11 +379,7 @@ export const AddToPlaylistAction = ({ items, itemType }: AddToPlaylistActionProp
     return (
         <ContextMenu.Submenu isCloseDisabled>
             <ContextMenu.SubmenuTarget>
-                <ContextMenu.Item
-                    leftIcon="playlist"
-                    onSelect={handleOpenModal}
-                    rightIcon="arrowRightS"
-                >
+                <ContextMenu.Item onSelect={handleOpenModal} rightIcon="arrowRightS">
                     {t('page.contextMenu.addToPlaylist')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuTarget>

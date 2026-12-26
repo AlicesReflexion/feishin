@@ -8,10 +8,11 @@ import { LibraryItem } from '/@/shared/types/domain-types';
 
 interface SetRatingActionProps {
     ids: string[];
+    items: { userRating: null | number }[];
     itemType: LibraryItem;
 }
 
-export const SetRatingAction = ({ ids, itemType }: SetRatingActionProps) => {
+export const SetRatingAction = ({ ids, items, itemType }: SetRatingActionProps) => {
     const { t } = useTranslation();
     const server = useCurrentServer();
     const serverId = useCurrentServerId();
@@ -27,13 +28,16 @@ export const SetRatingAction = ({ ids, itemType }: SetRatingActionProps) => {
         return null;
     }
 
+    const rating = items[0]?.userRating;
+    const isShared = items.every((item) => item.userRating === rating);
+
     return (
         <ContextMenu.Submenu>
             <ContextMenu.SubmenuTarget>
                 <ContextMenu.Item
-                    leftIcon="star"
                     onSelect={(e) => e.preventDefault()}
                     rightIcon="arrowRightS"
+                    value={isShared && rating}
                 >
                     {t('action.setRating')}
                 </ContextMenu.Item>

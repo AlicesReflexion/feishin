@@ -1,11 +1,19 @@
 /* The look shared by context menus, dropdown menus, popovers, hover cards and tooltips */
 
 .sheet {
+    --menu-accent: var(--theme-colors-primary);
+    --menu-band: color-mix(in srgb, var(--theme-colors-primary) 16%, var(--theme-colors-surface));
+    --menu-band-text: var(--theme-colors-foreground);
+
     color: var(--theme-colors-foreground);
     background: var(--theme-colors-surface);
     border: 1px solid var(--theme-colors-border);
     border-radius: 8px;
     box-shadow: 0 16px 44px rgb(0 0 0 / 36%);
+
+    @mixin light {
+        box-shadow: 0 16px 44px rgb(0 0 0 / 18%);
+    }
 }
 
 .row {
@@ -42,4 +50,116 @@
 .gap:last-child,
 .gap + .gap {
     display: none;
+}
+
+/* Runs from a row's label to its value */
+.leader {
+    flex: 1;
+    min-width: 12px;
+    height: 0;
+    border-bottom: 1.5px dotted color-mix(in srgb, currentcolor 28%, transparent);
+    transform: translateY(4px);
+}
+
+.hand {
+    flex: none;
+    font-family: var(--theme-font-heading);
+    font-size: 18px;
+    line-height: 1;
+    color: var(--menu-accent);
+    fill: currentcolor;
+    -webkit-text-stroke: 0.45px currentcolor;
+}
+
+/* The band: a flat strip in the cover's color, like the obi on a Japanese pressing. Covers can be
+any color, so lightness and chroma are held to a range where the text stays readable. */
+
+@supports (color: oklch(from red l c h)) {
+    .sheet[data-cover] {
+        --menu-band: oklch(from var(--menu-cover) clamp(0.7, l, 0.86) min(c, 0.11) h);
+        --menu-band-text: rgb(31 28 28);
+        --menu-accent: var(--menu-band);
+
+        @mixin light {
+            --menu-accent: oklch(from var(--menu-cover) clamp(0.38, l, 0.5) min(c, 0.12) h);
+        }
+    }
+}
+
+.sheet[data-band='full'] {
+    padding-left: 44px;
+}
+
+.sheet[data-band='slim'] {
+    padding-left: 11px;
+}
+
+/* Out of the flow, so that a long title is cut off instead of making the menu taller */
+.sheet[data-band='full'] > .band {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: flex;
+    gap: 11px;
+    align-items: center;
+    width: 44px;
+    padding: 14px 0;
+    color: var(--menu-band-text);
+    writing-mode: vertical-rl;
+}
+
+.sheet[data-band='full'] > .band,
+.sheet[data-band='slim'] > .band::before {
+    background: var(--menu-band);
+    border-radius: inherit;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    transition: background-color 0.2s;
+}
+
+.sheet[data-band='slim'] > .band {
+    padding: 14px 14px 0 18px;
+    border-radius: inherit;
+}
+
+.sheet[data-band='slim'] > .band::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 11px;
+    content: '';
+}
+
+.band-title,
+.band-subtitle {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.band-title {
+    font-family: var(--theme-font-print);
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.band-subtitle {
+    font-size: var(--theme-font-size-sm);
+    line-height: 1.3;
+    opacity: 0.76;
+}
+
+.sheet[data-band='full'] .band-subtitle {
+    flex: none;
+    max-height: 45%;
+}
+
+.sheet[data-band='slim'] .band-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }

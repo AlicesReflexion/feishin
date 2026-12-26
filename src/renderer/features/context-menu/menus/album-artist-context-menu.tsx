@@ -7,7 +7,7 @@ import { PlayAction } from '/@/renderer/features/context-menu/actions/play-actio
 import { PlayArtistRadioAction } from '/@/renderer/features/context-menu/actions/play-artist-radio-action';
 import { SetFavoriteAction } from '/@/renderer/features/context-menu/actions/set-favorite-action';
 import { SetRatingAction } from '/@/renderer/features/context-menu/actions/set-rating-action';
-import { ContextMenuPreview } from '/@/renderer/features/context-menu/components/context-menu-preview';
+import { useItemBand } from '/@/renderer/features/context-menu/hooks/use-item-band';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
 
@@ -22,20 +22,18 @@ export const AlbumArtistContextMenu = ({ items, type }: AlbumArtistContextMenuPr
         return { ids };
     }, [items]);
 
+    const band = useItemBand(items, type);
+
     return (
-        <ContextMenu.Content
-            bottomStickyContent={<ContextMenuPreview items={items} itemType={type} />}
-        >
+        <ContextMenu.Content band={band}>
             <PlayAction ids={ids} itemType={LibraryItem.ALBUM_ARTIST} />
             <PlayArtistRadioAction artist={items[0]} disabled={items.length > 1} />
             <ContextMenu.Divider />
             <AddToPlaylistAction items={ids} itemType={LibraryItem.ALBUM_ARTIST} />
-            <ContextMenu.Divider />
-            <SetFavoriteAction ids={ids} itemType={LibraryItem.ALBUM_ARTIST} />
-            <SetRatingAction ids={ids} itemType={LibraryItem.ALBUM_ARTIST} />
+            <SetFavoriteAction ids={ids} items={items} itemType={LibraryItem.ALBUM_ARTIST} />
+            <SetRatingAction ids={ids} items={items} itemType={LibraryItem.ALBUM_ARTIST} />
             <ContextMenu.Divider />
             <DownloadAction ids={ids} />
-            <ContextMenu.Divider />
             <GetInfoAction disabled={items.length === 0} items={items} />
         </ContextMenu.Content>
     );

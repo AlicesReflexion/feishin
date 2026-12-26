@@ -26,7 +26,7 @@ export const EditPlaylistAction = ({ disabled, items }: EditPlaylistActionProps)
     if (items.length === 0 || items.length > 1) return null;
 
     return (
-        <ContextMenu.Item disabled={disabled} leftIcon="edit" onSelect={handleEditPlaylist}>
+        <ContextMenu.Item disabled={disabled} onSelect={handleEditPlaylist}>
             {t('action.editPlaylist')}
         </ContextMenu.Item>
     );

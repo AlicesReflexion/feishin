@@ -83,7 +83,6 @@ export const PlayAlbumRadioAction = ({ album, disabled }: PlayAlbumRadioActionPr
             <ContextMenu.SubmenuTarget>
                 <ContextMenu.Item
                     disabled={disabled}
-                    leftIcon="radio"
                     onSelect={defaultPlayAlbumRadioAction}
                     rightIcon="arrowRightS"
                 >
@@ -91,13 +90,13 @@ export const PlayAlbumRadioAction = ({ album, disabled }: PlayAlbumRadioActionPr
                 </ContextMenu.Item>
             </ContextMenu.SubmenuTarget>
             <ContextMenu.SubmenuContent>
-                <ContextMenu.Item leftIcon="mediaPlay" onSelect={handlePlayAlbumRadioNow}>
+                <ContextMenu.Item onSelect={handlePlayAlbumRadioNow}>
                     {t('player.play')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayNext" onSelect={handlePlayAlbumRadioNext}>
+                <ContextMenu.Item onSelect={handlePlayAlbumRadioNext}>
                     {t('player.addNext')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayLast" onSelect={handlePlayAlbumRadioLast}>
+                <ContextMenu.Item onSelect={handlePlayAlbumRadioLast}>
                     {t('player.addLast')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuContent>

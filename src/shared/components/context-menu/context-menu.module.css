@@ -1,77 +1,54 @@
 .content {
+    position: relative;
     z-index: 1000;
+    width: 18rem;
+}
+
+.submenu {
     width: 16rem;
-    min-width: 16rem;
-    max-width: 16rem;
-    padding: var(--theme-spacing-xs);
-    color: var(--theme-colors-foreground);
-    background: var(--theme-colors-background);
-    border: 1px solid var(--theme-colors-border);
-    border-radius: var(--theme-radius-md);
-    filter: drop-shadow(0 0 5px rgb(0 0 0 / 50%));
+    padding: 8px 8px 0;
 }
 
 .inner-content {
     display: flex;
     flex-direction: column;
-    gap: var(--base-gap-xs);
     overflow: hidden;
+}
+
+.list {
+    max-height: 36rem;
+    padding: 8px;
+}
+
+.submenu .list {
+    padding: 0 0 8px;
 }
 
 .item {
     position: relative;
     display: flex;
+    gap: 7px;
     align-items: center;
-    min-width: 8rem;
-    max-width: 100%;
-    padding: var(--theme-spacing-sm) var(--theme-spacing-md);
-    font-size: var(--theme-font-size-sm);
-    overflow-wrap: break-word;
-    white-space: normal;
-    cursor: default;
     user-select: none;
-
-    &.has-left-icon {
-        padding-left: calc(var(--theme-spacing-md) + 1.5rem);
-    }
-
-    &.has-right-icon {
-        padding-right: calc(var(--theme-spacing-md) + 1.5rem);
-    }
-
-    & > *:not(.left-icon, .right-icon) {
-        flex: 1;
-        min-width: 0;
-        overflow-wrap: break-word;
-    }
-
-    &:hover {
-        background: var(--theme-colors-surface);
-    }
 }
 
-.item[data-highlighted] {
-    background: var(--theme-colors-surface);
+.label {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.left-icon {
-    position: absolute;
-    top: 50%;
-    left: var(--theme-spacing-md);
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    transform: translateY(-50%);
+.label:only-child {
+    flex: 1;
 }
 
 .right-icon {
-    position: absolute;
-    top: 50%;
-    right: var(--theme-spacing-md);
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    transform: translateY(-50%);
+    flex: none;
+    color: var(--theme-colors-foreground-muted);
+}
+
+/* The row whose side menu is open */
+[data-state='open'] > .item {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6.5%, transparent);
 }
 
 .disabled {
@@ -91,17 +68,4 @@
         border-radius: var(--theme-radius-xl);
         transform: translateY(-50%);
     }
-}
-
-.divider {
-    height: 1px;
-    padding: 0;
-    margin: var(--theme-spacing-xs) 0;
-    background: none;
-    border: none;
-    border-top: 1px solid var(--theme-colors-border);
-}
-
-.max-height {
-    max-height: 36rem;
 }

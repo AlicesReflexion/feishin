@@ -97,7 +97,6 @@ export const PlayTrackRadioAction = ({
             <ContextMenu.SubmenuTarget>
                 <ContextMenu.Item
                     disabled={disabled}
-                    leftIcon="radio"
                     onSelect={defaultPlayTrackRadioAction}
                     rightIcon="arrowRightS"
                 >
@@ -105,13 +104,13 @@ export const PlayTrackRadioAction = ({
                 </ContextMenu.Item>
             </ContextMenu.SubmenuTarget>
             <ContextMenu.SubmenuContent>
-                <ContextMenu.Item leftIcon="mediaPlay" onSelect={handlePlayTrackRadioNow}>
+                <ContextMenu.Item onSelect={handlePlayTrackRadioNow}>
                     {t('player.play')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayNext" onSelect={handlePlayTrackRadioNext}>
+                <ContextMenu.Item onSelect={handlePlayTrackRadioNext}>
                     {t('player.addNext')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayLast" onSelect={handlePlayTrackRadioLast}>
+                <ContextMenu.Item onSelect={handlePlayTrackRadioLast}>
                     {t('player.addLast')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuContent>

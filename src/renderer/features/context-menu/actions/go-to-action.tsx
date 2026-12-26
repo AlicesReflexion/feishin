@@ -55,26 +55,18 @@ export const GoToAction = ({ items }: GoToActionProps) => {
     return (
         <ContextMenu.Submenu disabled={items.length !== 1}>
             <ContextMenu.SubmenuTarget>
-                <ContextMenu.Item
-                    leftIcon="externalLink"
-                    onSelect={(e) => e.preventDefault()}
-                    rightIcon="arrowRightS"
-                >
+                <ContextMenu.Item onSelect={(e) => e.preventDefault()} rightIcon="arrowRightS">
                     {t('page.contextMenu.goTo')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuTarget>
             <ContextMenu.SubmenuContent>
                 {hasAlbum && (
-                    <ContextMenu.Item leftIcon="album" onSelect={handleGoToAlbum}>
+                    <ContextMenu.Item onSelect={handleGoToAlbum}>
                         {t('page.contextMenu.goToAlbum')}
                     </ContextMenu.Item>
                 )}
                 {artists.map((artist) => (
-                    <ContextMenu.Item
-                        key={artist.id}
-                        leftIcon="artist"
-                        onSelect={() => handleGoToArtist(artist.id)}
-                    >
+                    <ContextMenu.Item key={artist.id} onSelect={() => handleGoToArtist(artist.id)}>
                         {`${t('page.contextMenu.goTo')} ${artist.name}`}
                     </ContextMenu.Item>
                 ))}

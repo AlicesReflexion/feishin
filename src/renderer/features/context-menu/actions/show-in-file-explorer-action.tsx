@@ -18,11 +18,7 @@ export const ShowInFileExplorerAction = ({ items }: ShowInFileExplorerActionProp
     if (!showInFolder || (isAlbum && (!song || items.length !== 1))) return null;
 
     return (
-        <ContextMenu.Item
-            disabled={items.length !== 1 || !resolvedPath}
-            leftIcon="folder"
-            onSelect={showInFolder}
-        >
+        <ContextMenu.Item disabled={items.length !== 1 || !resolvedPath} onSelect={showInFolder}>
             {t(isAlbum ? 'page.itemDetail.openAlbumFolder' : 'page.itemDetail.openFile')}
         </ContextMenu.Item>
     );

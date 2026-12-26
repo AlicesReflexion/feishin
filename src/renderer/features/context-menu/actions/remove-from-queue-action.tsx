@@ -17,9 +17,5 @@ export const RemoveFromQueueAction = ({ items }: RemoveFromQueueActionProps) => 
         player.clearSelected(items);
     }, [items, player]);
 
-    return (
-        <ContextMenu.Item leftIcon="remove" onSelect={onSelect}>
-            {t('action.removeFromQueue')}
-        </ContextMenu.Item>
-    );
+    return <ContextMenu.Item onSelect={onSelect}>{t('action.removeFromQueue')}</ContextMenu.Item>;
 };

@@ -67,7 +67,7 @@ export const RemoveFromPlaylistAction = ({ items }: RemoveFromPlaylistActionProp
     if (ids.length === 0 || !playlistId) return null;
 
     return (
-        <ContextMenu.Item leftIcon="remove" onSelect={openRemoveFromPlaylistModal}>
+        <ContextMenu.Item onSelect={openRemoveFromPlaylistModal}>
             {t('action.removeFromPlaylist')}
         </ContextMenu.Item>
     );

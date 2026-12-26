@@ -18,6 +18,8 @@ import styles from './context-menu.module.css';
 
 import { animationVariants } from '/@/shared/components/animations/animation-variants';
 import { AppIcon, Icon } from '/@/shared/components/icon/icon';
+import { MenuBand, menuBandProps } from '/@/shared/components/menu-sheet/menu-band';
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
 import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 
 interface ContextMenuContext {
@@ -28,13 +30,12 @@ interface ContextMenuContext {
 export const ContextMenuContext = createContext<ContextMenuContext | null>(null);
 
 interface ContentProps {
-    bottomStickyContent?: ReactNode;
+    band?: MenuBand;
     children: ReactNode;
     onCloseAutoFocus?: (event: FocusEvent) => void;
     onEscapeKeyDown?: (event: KeyboardEvent) => void;
     onFocusOutside?: (event: FocusEvent) => void;
     onPointerDownOutside?: (event: PointerEvent) => void;
-    stickyContent?: ReactNode;
 }
 
 interface ContextMenuProps {
@@ -44,13 +45,15 @@ interface ContextMenuProps {
 interface DividerProps {}
 
 interface ItemProps {
+    'aria-label'?: string;
     children: ReactNode;
     className?: string;
     disabled?: boolean;
     isSelected?: boolean;
-    leftIcon?: keyof typeof AppIcon;
     onSelect?: (event: Event) => void;
     rightIcon?: keyof typeof AppIcon;
+    /** What is set now, handwritten in place of the right icon */
+    value?: ReactNode;
 }
 
 interface LabelProps extends React.ComponentPropsWithoutRef<'div'> {
@@ -84,23 +87,23 @@ export function ContextMenu(props: ContextMenuProps) {
 }
 
 function Content(props: ContentProps) {
-    const { bottomStickyContent, children, stickyContent } = props;
+    const { band, children } = props;
     const { open } = useContext(ContextMenuContext) as ContextMenuContext;
 
     return (
         <AnimatePresence>
             {open && (
                 <RadixContextMenu.Portal forceMount>
-                    <RadixContextMenu.Content asChild className={styles.content}>
+                    <RadixContextMenu.Content asChild>
                         <motion.div
                             animate="show"
-                            className={styles.content}
+                            className={clsx(sheet.sheet, styles.content)}
                             exit="hidden"
                             initial="hidden"
+                            {...menuBandProps(band)}
                         >
-                            {stickyContent}
-                            <ScrollArea className={styles.maxHeight}>{children}</ScrollArea>
-                            {bottomStickyContent}
+                            {band && <MenuBand {...band} />}
+                            <ScrollArea className={styles.list}>{children}</ScrollArea>
                         </motion.div>
                     </RadixContextMenu.Content>
                 </RadixContextMenu.Portal>
@@ -110,26 +113,29 @@ function Content(props: ContentProps) {
 }
 
 function Divider(props: DividerProps) {
-    return <RadixContextMenu.Separator {...props} className={styles.divider} />;
+    return <RadixContextMenu.Separator {...props} className={sheet.gap} />;
 }
 
 function Item(props: ItemProps) {
-    const { children, className, disabled, isSelected, leftIcon, onSelect, rightIcon } = props;
+    const { children, className, disabled, isSelected, onSelect, rightIcon, value } = props;
 
     return (
         <RadixContextMenu.Item
-            className={clsx(styles.item, className, {
+            aria-label={props['aria-label']}
+            className={clsx(sheet.row, styles.item, className, {
                 [styles.disabled]: disabled,
                 [styles.selected]: isSelected,
-                [styles['has-left-icon']]: !!leftIcon,
-                [styles['has-right-icon']]: !!rightIcon,
             })}
             disabled={disabled}
             onSelect={onSelect}
         >
-            {leftIcon && <Icon className={styles.leftIcon} icon={leftIcon} />}
-            {children}
-            {rightIcon && <Icon className={styles.rightIcon} icon={rightIcon} />}
+            <span className={styles.label}>{children}</span>
+            {(value || rightIcon) && <span className={sheet.leader} />}
+            {value ? (
+                <span className={sheet.hand}>{value}</span>
+            ) : (
+                rightIcon && <Icon className={styles.rightIcon} icon={rightIcon} />
+            )}
         </RadixContextMenu.Item>
     );
 }
@@ -138,7 +144,7 @@ function Label(props: LabelProps) {
     const { children, className, ...htmlProps } = props;
 
     return (
-        <RadixContextMenu.Label className={clsx(styles.label, className)} {...htmlProps}>
+        <RadixContextMenu.Label className={className} {...htmlProps}>
             {children}
         </RadixContextMenu.Label>
     );
@@ -242,7 +248,7 @@ function SubmenuContent(props: SubmenuContentProps) {
             {open && (
                 <RadixContextMenu.Portal forceMount>
                     <RadixContextMenu.SubContent
-                        className={styles.content}
+                        className={clsx(sheet.sheet, styles.content, styles.submenu)}
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
                     >
@@ -253,7 +259,7 @@ function SubmenuContent(props: SubmenuContentProps) {
                             variants={animationVariants.fadeIn}
                         >
                             {stickyContent}
-                            <ScrollArea className={styles.maxHeight}>{children}</ScrollArea>
+                            <ScrollArea className={styles.list}>{children}</ScrollArea>
                         </motion.div>
                     </RadixContextMenu.SubContent>
                 </RadixContextMenu.Portal>

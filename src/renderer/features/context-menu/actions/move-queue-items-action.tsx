@@ -28,22 +28,18 @@ export const MoveQueueItemsAction = ({ items }: MoveQueueItemsActionProps) => {
     return (
         <ContextMenu.Submenu>
             <ContextMenu.SubmenuTarget>
-                <ContextMenu.Item
-                    leftIcon="dragVertical"
-                    onSelect={(e) => e.preventDefault()}
-                    rightIcon="arrowRightS"
-                >
+                <ContextMenu.Item onSelect={(e) => e.preventDefault()} rightIcon="arrowRightS">
                     {t('page.contextMenu.moveItems')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuTarget>
             <ContextMenu.SubmenuContent>
-                <ContextMenu.Item leftIcon="arrowUpToLine" onSelect={handleMoveToTop}>
+                <ContextMenu.Item onSelect={handleMoveToTop}>
                     {t('page.contextMenu.moveToTop')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayNext" onSelect={handleMoveToNext}>
+                <ContextMenu.Item onSelect={handleMoveToNext}>
                     {t('page.contextMenu.moveToNext')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="arrowDownToLine" onSelect={handleMoveToBottom}>
+                <ContextMenu.Item onSelect={handleMoveToBottom}>
                     {t('page.contextMenu.moveToBottom')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuContent>

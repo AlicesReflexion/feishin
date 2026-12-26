@@ -9,7 +9,7 @@ import { PlayAlbumRadioAction } from '/@/renderer/features/context-menu/actions/
 import { SetFavoriteAction } from '/@/renderer/features/context-menu/actions/set-favorite-action';
 import { SetRatingAction } from '/@/renderer/features/context-menu/actions/set-rating-action';
 import { ShowInFileExplorerAction } from '/@/renderer/features/context-menu/actions/show-in-file-explorer-action';
-import { ContextMenuPreview } from '/@/renderer/features/context-menu/components/context-menu-preview';
+import { useItemBand } from '/@/renderer/features/context-menu/hooks/use-item-band';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { Album, LibraryItem } from '/@/shared/types/domain-types';
 
@@ -24,23 +24,20 @@ export const AlbumContextMenu = ({ items, type }: AlbumContextMenuProps) => {
         return { ids };
     }, [items]);
 
+    const band = useItemBand(items, type);
+
     return (
-        <ContextMenu.Content
-            bottomStickyContent={<ContextMenuPreview items={items} itemType={type} />}
-        >
+        <ContextMenu.Content band={band}>
             <PlayAction ids={ids} itemType={LibraryItem.ALBUM} />
             <PlayAlbumRadioAction album={items[0]} disabled={items.length > 1} />
             <ContextMenu.Divider />
             <AddToPlaylistAction items={ids} itemType={LibraryItem.ALBUM} />
-            <ContextMenu.Divider />
-            <SetFavoriteAction ids={ids} itemType={LibraryItem.ALBUM} />
-            <SetRatingAction ids={ids} itemType={LibraryItem.ALBUM} />
-            <ContextMenu.Divider />
-            <DownloadAction ids={ids} />
+            <SetFavoriteAction ids={ids} items={items} itemType={LibraryItem.ALBUM} />
+            <SetRatingAction ids={ids} items={items} itemType={LibraryItem.ALBUM} />
             <ContextMenu.Divider />
             <GoToAction items={items} />
             <ShowInFileExplorerAction items={items} />
-            <ContextMenu.Divider />
+            <DownloadAction ids={ids} />
             <GetInfoAction disabled={items.length === 0} items={items} />
         </ContextMenu.Content>
     );

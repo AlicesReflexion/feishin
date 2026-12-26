@@ -70,32 +70,22 @@ export const PlayAction = ({ ids, itemType, songs }: PlayActionProps) => {
     return (
         <ContextMenu.Submenu>
             <ContextMenu.SubmenuTarget>
-                <ContextMenu.Item
-                    leftIcon="mediaPlay"
-                    onSelect={defaultPlayAction}
-                    rightIcon="arrowRightS"
-                >
+                <ContextMenu.Item onSelect={defaultPlayAction} rightIcon="arrowRightS">
                     {t('player.play')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuTarget>
             <ContextMenu.SubmenuContent>
-                <ContextMenu.Item leftIcon="mediaPlay" onSelect={handlePlayNow}>
-                    {t('player.play')}
-                </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayNext" onSelect={handlePlayNext}>
-                    {t('player.addNext')}
-                </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayLast" onSelect={handlePlayLast}>
-                    {t('player.addLast')}
-                </ContextMenu.Item>
+                <ContextMenu.Item onSelect={handlePlayNow}>{t('player.play')}</ContextMenu.Item>
+                <ContextMenu.Item onSelect={handlePlayNext}>{t('player.addNext')}</ContextMenu.Item>
+                <ContextMenu.Item onSelect={handlePlayLast}>{t('player.addLast')}</ContextMenu.Item>
                 <ContextMenu.Divider />
-                <ContextMenu.Item leftIcon="mediaShuffle" onSelect={handlePlayShuffled}>
+                <ContextMenu.Item onSelect={handlePlayShuffled}>
                     {t('player.shuffle')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayNext" onSelect={handlePlayNextShuffled}>
+                <ContextMenu.Item onSelect={handlePlayNextShuffled}>
                     {t('player.addNextShuffled')}
                 </ContextMenu.Item>
-                <ContextMenu.Item leftIcon="mediaPlayLast" onSelect={handlePlayLastShuffled}>
+                <ContextMenu.Item onSelect={handlePlayLastShuffled}>
                     {t('player.addLastShuffled')}
                 </ContextMenu.Item>
             </ContextMenu.SubmenuContent>

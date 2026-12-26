@@ -66,7 +66,7 @@ export const DeletePlaylistAction = ({ disabled, items }: DeletePlaylistActionPr
     if (items.length === 0) return null;
 
     return (
-        <ContextMenu.Item disabled={disabled} leftIcon="remove" onSelect={openDeletePlaylistModal}>
+        <ContextMenu.Item disabled={disabled} onSelect={openDeletePlaylistModal}>
             {t('action.deletePlaylist')}
         </ContextMenu.Item>
     );

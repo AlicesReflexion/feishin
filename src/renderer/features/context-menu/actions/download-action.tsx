@@ -31,7 +31,7 @@ export const DownloadAction = ({ ids }: DownloadActionProps) => {
     }, [ids, server]);
 
     return (
-        <ContextMenu.Item disabled={ids.length > 1} leftIcon="download" onSelect={onSelect}>
+        <ContextMenu.Item disabled={ids.length > 1} onSelect={onSelect}>
             {t('page.contextMenu.download')}
         </ContextMenu.Item>
     );
