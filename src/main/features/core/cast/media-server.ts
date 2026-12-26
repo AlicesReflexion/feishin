@@ -86,7 +86,7 @@ export function createMediaServer({
 
     function startOpus(item: Item, seconds: number) {
         if (item.opus) return item.opus;
-        const name = `${OPUS_FILE_PREFIX}${randomBytes(8).toString('hex')}.ogg`;
+        const name = `${OPUS_FILE_PREFIX}${randomBytes(8).toString('hex')}.webm`;
         const opus = transcode(originalUrl(item), seconds, join(tmpdir(), name));
         item.opus = opus;
         opus.done.catch((error) => {
@@ -172,12 +172,11 @@ export function createMediaServer({
         close: () => server.close(),
         isFfmpegMissing: () => ffmpegMissing,
         // Removes the transcoded files of all other sources.
-        async keepOnly(sources: string[]) {
+        keepOnly(sources: string[]) {
             for (const item of bySource.values()) {
                 if (!item.opus || sources.includes(item.source)) continue;
-                const { opus } = item;
+                void item.opus.remove();
                 item.opus = undefined;
-                await opus.remove();
             }
         },
         listen: () =>
@@ -191,14 +190,11 @@ export function createMediaServer({
                     resolve(port);
                 });
             })),
-        // Gets a track ready for the speaker, and tells the type it will have.
+        // Looks at a track and tells the type the speaker will get. Transcoding only starts when
+        // the speaker asks for the track.
         async prepare(source: string) {
-            const item = add(source);
-            const probed = await probeItem(item);
-            const seconds = opusSeconds(probed);
-            if (!seconds) return probed?.contentType;
-            startOpus(item, seconds);
-            return OPUS_TYPE;
+            const probed = await probeItem(add(source));
+            return opusSeconds(probed) ? OPUS_TYPE : probed?.contentType;
         },
         // The source behind one of this server's own URLs.
         sourceOf: (url: string) => find(url)?.source,
@@ -209,7 +205,7 @@ export function createMediaServer({
     };
 }
 
-const OPUS_TYPE = 'audio/ogg; codecs=opus';
+const OPUS_TYPE = 'audio/webm; codecs=opus';
 
 // Without a length there is no telling how large the transcoded file gets.
 const opusSeconds = (probed: Probe | undefined) =>

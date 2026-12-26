@@ -175,13 +175,13 @@ test('transcodes what the speaker cannot play, once', async (t) => {
     const { files, options, opus } = fakeTranscoder();
     const { server, source, url } = await start(t, serveRanges, options);
 
-    assert.equal(await server.prepare(source), 'audio/ogg; codecs=opus');
-    assert.equal(await server.prepare(source), 'audio/ogg; codecs=opus');
+    assert.equal(await server.prepare(source), 'audio/webm; codecs=opus');
+    assert.equal(await server.prepare(source), 'audio/webm; codecs=opus');
     assert.equal(server.wasRequested(source), false, 'FFmpeg is not the speaker');
 
     const res = await fetch(url, { headers: { Range: 'bytes=10-' } });
     assert.equal(res.status, 206);
-    assert.equal(res.headers.get('content-type'), 'audio/ogg; codecs=opus');
+    assert.equal(res.headers.get('content-type'), 'audio/webm; codecs=opus');
     assert.equal(res.headers.get('content-range'), 'bytes 10-499/500');
     assert.deepEqual(Buffer.from(await res.arrayBuffer()), opus.subarray(10));
     assert.equal(files.length, 1);
@@ -221,8 +221,11 @@ test('removes old transcodes and tries a failed one again', async (t) => {
     const next = `${source}&next`;
     await server.prepare(source);
     await server.prepare(next);
+    assert.equal(files.length, 0, 'waits for the speaker');
+    await fetch(url);
+    await fetch(server.urlFor(next, '127.0.0.1'));
 
-    await server.keepOnly([next, '']);
+    server.keepOnly([next, '']);
     assert.deepEqual(
         files.map(({ removed }) => removed),
         [true, false],

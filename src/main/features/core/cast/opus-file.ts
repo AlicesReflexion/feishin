@@ -42,28 +42,23 @@ export async function probe(url: string): Promise<Probe> {
     return { contentType: playable, seconds: Number(format.duration) || 0 };
 }
 
-// At a constant bitrate every 20 ms packet has the same size, and Ogg adds the same to every
-// page of 50. So the size is known before the first byte is: speakers can only seek in a file
-// whose size they are told up front, and this way they don't have to wait for the whole track.
+// Speakers only seek in a file whose size they are told up front. At a constant bitrate that can be
+// estimated, and what is left at the end is filled with an element that players skip. WebM has the
+// length of the track in its header, whereas in Ogg players look for it at the end, and so wait
+// for the whole track.
 const RATE = 48000;
-const PACKET_SAMPLES = 960;
-const PACKET_BYTES = 800 + 4; // 320 kbps, and its four lacing values
-const PAGE_PACKETS = 50;
-const PAGE_HEADER = 27;
-const FILE_HEADER = 121;
-const PRE_SKIP = 312;
+const PACKET_BYTES = 800 + 7; // 20 ms at 320 kbps, and its header
+const PACKETS_PER_SECOND = 50;
+const SECOND_BYTES = PACKET_BYTES * PACKETS_PER_SECOND + 64; // with a cluster and its cue
+const HEADER_BYTES = 4096;
+// How much shorter than announced a track can be before it counts as cut off.
+const MISSING_SECONDS = 2;
 
 export type OpusFile = ReturnType<typeof transcodeToOpus>;
 
-export function opusSize(samples: number) {
-    const packets = Math.ceil((samples + PRE_SKIP) / PACKET_SAMPLES);
-    return FILE_HEADER + Math.ceil(packets / PAGE_PACKETS) * PAGE_HEADER + packets * PACKET_BYTES;
-}
-
 // Writes the track to a file, from which it can be read while FFmpeg is still at it.
 export function transcodeToOpus(url: string, seconds: number, path: string) {
-    const samples = Math.max(1, Math.round(seconds * RATE));
-    const size = opusSize(samples);
+    const size = HEADER_BYTES + Math.ceil(seconds + 1) * SECOND_BYTES;
     const opened = open(path, 'w+');
     let written = 0;
     let failure: Error | undefined;
@@ -76,12 +71,15 @@ export function transcodeToOpus(url: string, seconds: number, path: string) {
     const ffmpeg = spawn(
         'ffmpeg',
         [
-            ...['-v', 'error', '-nostdin', '-i', url, '-map', '0:a:0', '-map_metadata', '-1'],
-            // Exactly the announced length, even if the file turns out a little longer or shorter.
-            ...['-af', `aresample=${RATE},apad,atrim=end_sample=${samples}`, '-ac', '2'],
+            ...['-v', 'error', '-nostdin'],
+            // Picks up where it was if the connection to the music server breaks.
+            ...(url.startsWith('http') ? ['-reconnect', '1', '-reconnect_delay_max', '5'] : []),
+            ...['-i', url, '-map', '0:a:0', '-map_metadata', '-1'],
+            ...['-af', `aresample=${RATE},atrim=end=${seconds}`, '-ac', '2'],
             ...['-c:a', 'libopus', '-b:a', '320k', '-vbr', 'off', '-frame_duration', '20'],
-            ...['-page_duration', '1000000', '-fflags', '+bitexact', '-flags:a', '+bitexact'],
-            ...['-f', 'ogg', 'pipe:1'],
+            // The same bytes each time, in case a speaker goes on in a second transcode.
+            ...['-fflags', '+bitexact', '-flags:a', '+bitexact'],
+            ...['-metadata:s:a:0', `DURATION=${toTimestamp(seconds)}`, '-f', 'webm', 'pipe:1'],
         ],
         { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
     );
@@ -92,19 +90,27 @@ export function transcodeToOpus(url: string, seconds: number, path: string) {
     const done = (async () => {
         try {
             const file = await opened;
+            // Always with a position: on Windows, reads move the one that is used without.
             for await (const chunk of ffmpeg.stdout) {
-                await file.write(chunk);
+                await file.write(chunk, 0, chunk.length, written);
                 written += chunk.length;
                 wake();
             }
-            if (written !== size) {
-                failure ??= new Error(`FFmpeg wrote ${written} of ${size} bytes. ${stderr}`);
+            const left = size - written;
+            const expected = HEADER_BYTES + (1 + MISSING_SECONDS) * SECOND_BYTES;
+            if (left < 9 || left > expected + seconds * 64) {
+                throw new Error(`FFmpeg wrote ${written} of ${size} bytes. ${stderr}`);
             }
+            if (failure) throw failure;
+            await file.write(voidHeader(left), 0, 9, written);
+            await file.truncate(size);
+            written = size;
         } catch (error) {
             failure ??= error as Error;
+            throw failure;
+        } finally {
+            wake();
         }
-        wake();
-        if (failure) throw failure;
     })();
     done.catch(() => {});
 
@@ -120,6 +126,7 @@ export function transcodeToOpus(url: string, seconds: number, path: string) {
             }
             const buffer = Buffer.allocUnsafe(Math.min(length, 1 << 16));
             const { bytesRead } = await file.read(buffer, 0, buffer.length, position);
+            if (!bytesRead) throw new Error('The transcoded file is shorter than it should be');
             position += bytesRead;
             yield buffer.subarray(0, bytesRead);
         }
@@ -137,4 +144,19 @@ export function transcodeToOpus(url: string, seconds: number, path: string) {
         },
         size,
     };
+}
+
+function toTimestamp(seconds: number) {
+    const two = (value: number) => String(Math.floor(value)).padStart(2, '0');
+    const fraction = (seconds % 1).toFixed(6).slice(2);
+    return `${two(seconds / 3600)}:${two((seconds / 60) % 60)}:${two(seconds % 60)}.${fraction}`;
+}
+
+// An EBML Void element that takes up `length` bytes in all. Its size field is 8 bytes long.
+function voidHeader(length: number) {
+    const header = Buffer.alloc(9);
+    header[0] = 0xec;
+    header[1] = 0x01;
+    header.writeUIntBE(length - 9, 3, 6);
+    return header;
 }
