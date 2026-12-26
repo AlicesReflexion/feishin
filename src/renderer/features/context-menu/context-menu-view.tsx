@@ -18,9 +18,10 @@ interface ContextMenuViewProps {
     clientX: number;
     clientY: number;
     cmd: ContextMenuCommand;
+    onClose: () => void;
 }
 
-export const ContextMenuView = ({ clientX, clientY, cmd }: ContextMenuViewProps) => {
+export const ContextMenuView = ({ clientX, clientY, cmd, onClose }: ContextMenuViewProps) => {
     const triggerRef = useRef<HTMLDivElement>(null);
     const isExecuted = useRef<boolean>(false);
 
@@ -40,7 +41,7 @@ export const ContextMenuView = ({ clientX, clientY, cmd }: ContextMenuViewProps)
     }, [clientX, clientY]);
 
     return (
-        <ContextMenu>
+        <ContextMenu onClose={onClose}>
             <ContextMenu.Target>
                 <div
                     ref={triggerRef}

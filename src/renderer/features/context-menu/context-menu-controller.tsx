@@ -18,6 +18,7 @@ type ContextMenuViewProps = {
     clientX: number;
     clientY: number;
     cmd: ContextMenuCommand;
+    onClose: () => void;
 };
 
 const contextMenuViewLoader = createLazyLoader<ComponentType<ContextMenuViewProps>>(() =>
@@ -35,7 +36,7 @@ interface ContextMenuControllerProps {
 }
 
 export const ContextMenuController = createCallable<ContextMenuControllerProps, void>(
-    ({ cmd, event }) => {
+    ({ call, cmd, event }) => {
         const clientX = event.clientX;
         const clientY = event.clientY;
         const View = useLazyValue(contextMenuViewLoader, {
@@ -47,7 +48,7 @@ export const ContextMenuController = createCallable<ContextMenuControllerProps, 
             return null;
         }
 
-        return createElement(View, { clientX, clientY, cmd });
+        return createElement(View, { clientX, clientY, cmd, onClose: () => call.end() });
     },
 );
 

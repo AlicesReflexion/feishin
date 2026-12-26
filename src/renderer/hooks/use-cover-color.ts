@@ -17,8 +17,6 @@ const readCoverColor = async (src: string) => {
         });
         // Transparent when every pixel was ignored
         return value[3] ? hex : null;
-    } catch {
-        return null;
     } finally {
         sampler.destroy();
     }
@@ -32,6 +30,8 @@ export const useCoverColor = (src: null | string | undefined) => {
         networkMode: 'always',
         queryFn: () => readCoverColor(src!),
         queryKey: ['cover-color', src],
+        // Tried again when it is needed the next time
+        retry: false,
         staleTime: Infinity,
     });
 
