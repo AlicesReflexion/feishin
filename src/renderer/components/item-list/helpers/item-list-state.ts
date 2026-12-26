@@ -508,7 +508,15 @@ export const useItemListState = (
         const state = getCurrentState();
         const selectedItems = itemListSelectors.getSelected(state);
         const data = getDataFn ? getDataFn() : [];
-        return sortByDataOrder(selectedItems, data, extractRowIdFn, false);
+        // Favorites and ratings can have changed since the items were selected
+        const current = new Map<string, ItemListStateItemWithRequiredProperties>();
+        for (const item of data) {
+            const rowId = item && typeof item === 'object' ? extractRowIdFn(item) : undefined;
+            if (rowId) current.set(rowId, item as ItemListStateItemWithRequiredProperties);
+        }
+        return sortByDataOrder(selectedItems, data, extractRowIdFn, false).map(
+            (item) => current.get(extractRowIdFn(item) ?? '') ?? item,
+        );
     }, [getCurrentState, getDataFn, extractRowIdFn]);
 
     const getDraggingIds = useCallback(() => {

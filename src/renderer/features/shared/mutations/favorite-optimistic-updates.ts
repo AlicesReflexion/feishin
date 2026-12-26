@@ -15,6 +15,8 @@ import {
     FolderResponse,
     LibraryItem,
     PlaylistSongListResponse,
+    SearchResponse,
+    SetRatingArgs,
     Song,
     SongDetailResponse,
     SongListResponse,
@@ -50,6 +52,39 @@ export function collectAndApplyUpdates(
     });
 
     return previousQueries;
+}
+
+const SEARCH_RESULTS: Partial<Record<LibraryItem, keyof SearchResponse>> = {
+    [LibraryItem.ALBUM]: 'albums',
+    [LibraryItem.ALBUM_ARTIST]: 'albumArtists',
+    [LibraryItem.PLAYLIST_SONG]: 'songs',
+    [LibraryItem.QUEUE_SONG]: 'songs',
+    [LibraryItem.SONG]: 'songs',
+};
+
+/** Results in the command palette, where the same search can be opened again */
+export function collectSearchUpdates(
+    queryClient: QueryClient,
+    { apiClientProps, query }: FavoriteArgs | SetRatingArgs,
+    itemIdSet: Set<string>,
+    updater: <T extends Album | AlbumArtist | Song>(item: T) => T,
+): PendingUpdate[] {
+    const kind = SEARCH_RESULTS[query.type];
+    if (!kind) return [];
+
+    return queryClient
+        .getQueriesData<SearchResponse>({
+            queryKey: queryKeys.search.list(apiClientProps.serverId),
+        })
+        .filter(([, data]) => data?.[kind]?.some(({ id }) => itemIdSet.has(id)))
+        .map(([queryKey, data]) => ({
+            previousData: data,
+            queryKey,
+            updater: (prev: SearchResponse) => ({
+                ...prev,
+                [kind]: prev[kind].map((item) => (itemIdSet.has(item.id) ? updater(item) : item)),
+            }),
+        }));
 }
 
 // Loaded again when it is opened the next time
@@ -655,6 +690,10 @@ export const applyFavoriteOptimisticUpdates = (
             break;
         }
     }
+
+    pendingUpdates.push(
+        ...collectSearchUpdates(queryClient, variables, itemIdSet, createFavoriteUpdater),
+    );
 
     return collectAndApplyUpdates(queryClient, pendingUpdates);
 };

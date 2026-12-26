@@ -34,8 +34,8 @@ export const PlaylistSongContextMenu = ({ items, type }: PlaylistSongContextMenu
             <ContextMenu.Divider />
             <RemoveFromPlaylistAction items={items} />
             <AddToPlaylistAction items={ids} itemType={type} />
-            <SetFavoriteAction ids={ids} items={items} itemType={type} />
-            <SetRatingAction ids={ids} items={items} itemType={type} />
+            <SetFavoriteAction ids={ids} items={items} itemType={LibraryItem.SONG} />
+            <SetRatingAction ids={ids} items={items} itemType={LibraryItem.SONG} />
             <ContextMenu.Divider />
             <GoToAction items={items} />
             <ShowInFileExplorerAction items={items} />

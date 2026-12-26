@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 import {
     collectAndApplyUpdates,
+    collectSearchUpdates,
     PendingUpdate,
     PreviousQueryData,
 } from './favorite-optimistic-updates';
@@ -587,6 +588,10 @@ export const applyRatingOptimisticUpdates = (
             break;
         }
     }
+
+    pendingUpdates.push(
+        ...collectSearchUpdates(queryClient, variables, itemIdSet, createRatingUpdater),
+    );
 
     return collectAndApplyUpdates(queryClient, pendingUpdates);
 };
