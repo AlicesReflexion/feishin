@@ -1,0 +1,52 @@
+import { AppRoute } from '/@/renderer/router/routes';
+
+// The main views, from top to bottom in the sidebar
+export const SECTIONS = [
+    {
+        icon: 'sidebarHome',
+        label: 'page.sidebar.home',
+        match: [AppRoute.HOME],
+        to: AppRoute.HOME,
+    },
+    {
+        icon: 'sidebarArtists',
+        label: 'page.sidebar.artists',
+        match: [AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS],
+        to: AppRoute.LIBRARY_ALBUM_ARTISTS,
+    },
+    {
+        icon: 'sidebarAlbums',
+        label: 'page.sidebar.albums',
+        match: [AppRoute.LIBRARY_ALBUMS],
+        to: AppRoute.LIBRARY_ALBUMS,
+    },
+    {
+        icon: 'sidebarCompilations',
+        label: 'page.sidebar.compilations',
+        match: [AppRoute.LIBRARY_COMPILATIONS],
+        to: AppRoute.LIBRARY_COMPILATIONS,
+    },
+    {
+        icon: 'sidebarTracks',
+        label: 'page.sidebar.tracks',
+        match: [AppRoute.LIBRARY_TRACKS, AppRoute.LIBRARY_SONGS],
+        to: AppRoute.LIBRARY_TRACKS,
+    },
+    {
+        icon: 'sidebarGenres',
+        label: 'page.sidebar.genres',
+        match: [AppRoute.LIBRARY_GENRES],
+        to: AppRoute.LIBRARY_GENRES,
+    },
+] as const;
+
+// Position in the sidebar of the section a page belongs to, or -1 if it has none
+export const getSection = (pathname: string) =>
+    SECTIONS.findIndex(({ match }) =>
+        match.some(
+            (route) =>
+                pathname === route ||
+                // Everything starts with the path of the home page
+                (route !== AppRoute.HOME && pathname.startsWith(`${route}/`)),
+        ),
+    );

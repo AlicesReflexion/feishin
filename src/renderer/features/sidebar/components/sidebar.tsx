@@ -1,4 +1,4 @@
-import clsx from 'clsx';
+import { type CSSProperties, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 
@@ -8,6 +8,7 @@ import { prefetchAlbumList } from '/@/renderer/features/albums/api/album-api';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { AppMenu } from '/@/renderer/features/titlebar/components/app-menu';
 import { AppRoute } from '/@/renderer/router/routes';
+import { getSection, SECTIONS } from '/@/renderer/router/sections';
 import {
     useCommandPalette,
     useCurrentServer,
@@ -15,44 +16,61 @@ import {
     useHotkeyBindings,
 } from '/@/renderer/store';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
-import { AppIconSelection, Icon } from '/@/shared/components/icon/icon';
+import { Icon } from '/@/shared/components/icon/icon';
 
-interface NavItemProps {
-    icon: AppIconSelection;
-    label: string;
-    // Route prefixes that mark this item active; HOME matches exactly
-    match: string[];
-    to: string;
-}
-
-const isPathActive = (pathname: string, match: string[]) =>
-    match.some((route) =>
-        route === AppRoute.HOME
-            ? pathname === route
-            : pathname === route || pathname.startsWith(`${route}/`),
-    );
-
-const NavItem = ({ icon, label, match, to }: NavItemProps) => {
+const Nav = () => {
+    const { t } = useTranslation();
     const { pathname } = useLocation();
-    const isActive = isPathActive(pathname, match);
     const serverId = useCurrentServerId();
+    const section = getSection(pathname);
 
-    // Only All Albums is prefetched, on pointer-down intent
-    const prefetch = () => {
-        if (to === AppRoute.LIBRARY_ALBUMS && !isActive && serverId) prefetchAlbumList(serverId);
-    };
+    // Without a section the pill fades out where it is, and a new one fades in at the next
+    const [pill, setPill] = useState({ id: 0, place: section, section });
+    if (pill.section !== section) {
+        setPill({
+            id: pill.section < 0 ? pill.id + 1 : pill.id,
+            place: section < 0 ? pill.place : section,
+            section,
+        });
+    }
 
     return (
-        <Link
-            aria-current={isActive ? 'page' : undefined}
-            className={clsx(styles.navItem, { [styles.active]: isActive })}
-            draggable={false}
-            onPointerDown={prefetch}
-            to={to}
-        >
-            <Icon fill={isActive ? 'inherit' : undefined} icon={icon} size={20} />
-            <span className={styles.label}>{label}</span>
-        </Link>
+        <nav className={styles.nav}>
+            {SECTIONS.map(({ icon, label, to }, index) => (
+                <Link
+                    aria-current={index === section ? 'page' : undefined}
+                    className={styles.navItem}
+                    draggable={false}
+                    key={to}
+                    // Only All Albums is prefetched, on pointer-down intent
+                    onPointerDown={() => {
+                        if (to === AppRoute.LIBRARY_ALBUMS && index !== section && serverId)
+                            prefetchAlbumList(serverId);
+                    }}
+                    to={to}
+                >
+                    <Icon icon={icon} size={20} />
+                    <span className={styles.label}>{t(label)}</span>
+                </Link>
+            ))}
+            {/* A window onto a second list in the active style, which stays in place behind it */}
+            <div
+                aria-hidden
+                className={styles.pill}
+                data-shown={section >= 0 || undefined}
+                key={pill.id}
+                style={{ '--place': pill.place } as CSSProperties}
+            >
+                <div className={styles.activeItems}>
+                    {SECTIONS.map(({ icon, label, to }) => (
+                        <div className={styles.navItem} key={to}>
+                            <Icon fill="inherit" icon={icon} size={20} />
+                            <span className={styles.label}>{t(label)}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </nav>
     );
 };
 
@@ -74,44 +92,7 @@ export const Sidebar = () => {
                     </kbd>
                 )}
             </button>
-            <nav className={styles.nav}>
-                <NavItem
-                    icon="sidebarHome"
-                    label={t('page.sidebar.home')}
-                    match={[AppRoute.HOME]}
-                    to={AppRoute.HOME}
-                />
-                <NavItem
-                    icon="sidebarArtists"
-                    label={t('page.sidebar.artists')}
-                    match={[AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS]}
-                    to={AppRoute.LIBRARY_ALBUM_ARTISTS}
-                />
-                <NavItem
-                    icon="sidebarAlbums"
-                    label={t('page.sidebar.albums')}
-                    match={[AppRoute.LIBRARY_ALBUMS]}
-                    to={AppRoute.LIBRARY_ALBUMS}
-                />
-                <NavItem
-                    icon="sidebarCompilations"
-                    label={t('page.sidebar.compilations')}
-                    match={[AppRoute.LIBRARY_COMPILATIONS]}
-                    to={AppRoute.LIBRARY_COMPILATIONS}
-                />
-                <NavItem
-                    icon="sidebarTracks"
-                    label={t('page.sidebar.tracks')}
-                    match={[AppRoute.LIBRARY_TRACKS, AppRoute.LIBRARY_SONGS]}
-                    to={AppRoute.LIBRARY_TRACKS}
-                />
-                <NavItem
-                    icon="sidebarGenres"
-                    label={t('page.sidebar.genres')}
-                    match={[AppRoute.LIBRARY_GENRES]}
-                    to={AppRoute.LIBRARY_GENRES}
-                />
-            </nav>
+            <Nav />
             <DropdownMenu position="top-start">
                 <DropdownMenu.Target>
                     <button className={styles.footer} type="button">

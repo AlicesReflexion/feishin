@@ -61,17 +61,21 @@
 }
 
 .nav {
+    --item-gap: 7px;
+    --item-height: 47px;
+
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 7px;
+    gap: var(--item-gap);
     min-height: 0;
     overflow-y: auto;
 }
 
 .nav-item {
     flex-shrink: 0;
-    height: 47px;
+    height: var(--item-height);
     padding: 0 18px;
     font-weight: 500;
     border-radius: 9px;
@@ -82,12 +86,66 @@
     }
 }
 
-.nav-item.active {
+/* Moves one way while what is in it moves the other, with the same timing. Only transforms go on
+   without a hitch while a page is rendered, clip-path does not. */
+.pill {
+    --offset: calc(var(--place) * (var(--item-height) + var(--item-gap)));
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: var(--item-height);
+    overflow: clip;
+    pointer-events: none;
+
+    /* Opaque, to hide the item below */
+    background: color-mix(
+        in srgb,
+        var(--theme-colors-primary) 12%,
+        var(--theme-colors-background-alternate)
+    );
+    border-radius: 9px;
+    opacity: 0;
+    translate: 0 var(--offset);
+    will-change: translate, opacity;
+}
+
+.pill[data-shown] {
+    opacity: 1;
+
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+.active-items {
     --sleeve-ink: var(--theme-colors-background);
 
+    display: flex;
+    flex-direction: column;
+    gap: var(--item-gap);
     color: var(--theme-colors-primary);
-    background: color-mix(in srgb, var(--theme-colors-primary) 12%, transparent);
     fill: currentcolor;
+    translate: 0 calc(-1 * var(--offset));
+    will-change: translate;
+}
+
+.pill,
+.active-items {
+    transition:
+        translate 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 150ms linear;
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+
+/* The pill covers the outline of the link itself */
+.nav:has(.nav-item[aria-current]:focus-visible) .pill {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: -2px;
 }
 
 .footer {
