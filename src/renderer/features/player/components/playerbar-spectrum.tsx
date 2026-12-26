@@ -34,7 +34,7 @@ export function PlayerbarSpectrum() {
         !isElectron() ||
         !window.api?.utils?.isWindows() ||
         !window.api.visualizer ||
-        playback !== PlayerType.LOCAL ||
+        (playback !== PlayerType.LOCAL && playback !== PlayerType.DLNA) ||
         reducedMotion ||
         radio
     ) {

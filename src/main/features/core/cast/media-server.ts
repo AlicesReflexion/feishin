@@ -190,6 +190,8 @@ export function createMediaServer({
                     resolve(port);
                 });
             })),
+        // For FFmpeg on this computer.
+        originalUrl: (source: string) => originalUrl(add(source)),
         // Looks at a track and tells the type the speaker will get. Transcoding only starts when
         // the speaker asks for the track.
         async prepare(source: string) {

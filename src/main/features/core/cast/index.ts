@@ -10,13 +10,14 @@ import type {
 
 import { ChildProcess, execSync, spawn } from 'child_process';
 import { createHash } from 'crypto';
-import { ipcMain, net } from 'electron';
+import { app, ipcMain, net } from 'electron';
 import { existsSync, readdirSync, unlinkSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
 import { getMainWindow } from '../../../index';
+import { createCastSpectrum } from './cast-spectrum';
 import { createMediaServer, OPUS_FILE_PREFIX } from './media-server';
 import { probe, transcodeToOpus } from './opus-file';
 
@@ -92,6 +93,47 @@ const mediaServer = createMediaServer({
     probe,
     transcode: transcodeToOpus,
 });
+
+const spectrum = createCastSpectrum({
+    onError: castLog,
+    send: (db) => send('player-spectrum', db),
+});
+let spectrumVisible = false;
+// Where the speaker was in the file at performance.now() = 0, while it is playing.
+let speakerOrigin: number | undefined;
+
+function followSpeaker(status?: CastMediaStatus) {
+    speakerOrigin =
+        status?.playerState === 'PLAYING' && typeof status.currentTime === 'number'
+            ? status.currentTime - performance.now() / 1000
+            : undefined;
+    updateSpectrum();
+}
+
+function updateSpectrum() {
+    const show =
+        spectrumVisible &&
+        speakerOrigin !== undefined &&
+        lastCommandedUri &&
+        !isRadioMode &&
+        getMainWindow()?.isFocused();
+    spectrum.follow(
+        show
+            ? {
+                  seconds: Math.max(0, speakerOrigin! + performance.now() / 1000),
+                  url: mediaServer.originalUrl(lastCommandedUri),
+              }
+            : undefined,
+    );
+}
+
+ipcMain.on('player-spectrum-visible', (event, visible: boolean) => {
+    if (event.sender !== getMainWindow()?.webContents) return;
+    spectrumVisible = visible === true;
+    updateSpectrum();
+});
+app.on('browser-window-focus', updateSpectrum);
+app.on('browser-window-blur', updateSpectrum);
 
 const mapState = (status: CastMediaStatus | null | undefined) => {
     switch (status?.playerState) {
@@ -227,6 +269,7 @@ function handleStatus(status: CastMediaStatus | null) {
         const speed = getActiveProxyState(lastCommandedUri)?.speed ?? 1;
         lastPosition = status.currentTime * speed;
     }
+    if (!loads.size) followSpeaker(status);
     const state = mapState(status);
     if (state === lastState || state === 'TRANSITIONING') return;
     lastState = state;
@@ -298,6 +341,7 @@ function resetPlaybackState() {
     nextUri = '';
     endedItemId = null;
     playErrorUri = '';
+    followSpeaker();
 }
 
 function startPolling() {
@@ -495,6 +539,7 @@ ipcMain.on(
         nextUri = '';
         nextRequest++;
         dropLoads();
+        followSpeaker();
         const request = (preparingLoad = loadRequest);
         loads.add(request);
         try {
@@ -598,6 +643,7 @@ const mediaCommand = (name: 'pause' | 'play' | 'stop', run?: () => void) => asyn
 
 const stopMedia = mediaCommand('stop', () => {
     dropLoads();
+    followSpeaker();
     nextRequest++;
     lastCommandedUri = '';
     loadedUri = '';

@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import test, { beforeEach } from 'node:test';
 import { createServer } from 'vite';
 
 // The cast module with a fake speaker behind it. Answers to LOAD come when the test says so.
+// It clears old files out of the temp folder when it starts, and Feishin may be casting right now.
+const temp = mkdtempSync(join(tmpdir(), 'feishin-speaker-'));
+for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = temp;
+
 const ipc = new EventEmitter();
 const handlers = {};
 const sent = [];
 const commands = [];
 let loads = [];
 let probes = {};
+let focused = false;
+let followed;
 
 class FakePlayer extends EventEmitter {
     static APP_ID = 'media';
@@ -53,20 +61,24 @@ class FakeClient extends EventEmitter {
     stop = (_app, cb) => cb(null);
 }
 
+const mainWindow = {
+    isFocused: () => focused,
+    webContents: { send: (channel, payload) => sent.push([channel, payload]) },
+};
 globalThis.castFakes = {
     app: new EventEmitter(),
     Client: FakeClient,
     DefaultMediaReceiver: FakePlayer,
-    getMainWindow: () => ({
-        isFocused: () => false,
-        webContents: { send: (channel, payload) => sent.push([channel, payload]) },
-    }),
+    follow: (position) => (followed = position),
+    getMainWindow: () => mainWindow,
     ipcMain: Object.assign(ipc, { handle: (name, handler) => (handlers[name] = handler) }),
     net: {},
     probe: (url) => probes[Object.keys(probes).find((key) => url.includes(key))] ?? { seconds: 0 },
 };
 const fakes = {
     '../../../index': 'export const { getMainWindow } = globalThis.castFakes;',
+    './cast-spectrum':
+        'export const createCastSpectrum = () => ({ follow: globalThis.castFakes.follow });',
     './opus-file':
         'export const probe = async (url) => globalThis.castFakes.probe(url); export const transcodeToOpus = () => {};',
     '/@/main/logger': 'export default { info() {} };',
@@ -124,6 +136,7 @@ test.after(async () => {
     await handlers['dlna-disconnect']();
     await vite.close();
     // The media server of the module has no reason to close.
+    rmSync(temp, { force: true, recursive: true });
     setTimeout(() => process.exit(), 50);
 });
 
@@ -203,6 +216,43 @@ test('an error after a gapless advance is about the new track', async () => {
     player.emit('status', failed);
     assert.equal(toasts().length, 1);
     assert.match(toasts()[0][1].message, /could not reach Feishin/);
+});
+
+test('the visualizer follows the speaker while the window can show it', async () => {
+    const { app } = globalThis.castFakes;
+    const playing = { currentItemId: 1, currentTime: 60, playerState: 'PLAYING' };
+    const near = (seconds) =>
+        assert.ok(Math.abs(followed.seconds - seconds) < 0.5, `${followed.seconds} s`);
+    ipc.emit('player-spectrum-visible', { sender: mainWindow.webContents }, true, true);
+    await play('one');
+    loads[0].answer();
+    await settle();
+
+    player.emit('status', playing);
+    assert.equal(followed, undefined, 'not without focus');
+    focused = true;
+    app.emit('browser-window-focus');
+    near(60);
+    const { url } = followed;
+    assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/cast\/\w+\?original$/);
+    player.emit('status', { ...playing, currentTime: 100 });
+    near(100);
+    assert.equal(followed.url, url);
+
+    player.emit('status', { ...playing, playerState: 'PAUSED' });
+    assert.equal(followed, undefined);
+    player.emit('status', playing);
+    near(60);
+    await play('two');
+    assert.equal(followed, undefined, 'not while a track is loading');
+    loads[1].answer();
+    await settle();
+    player.emit('status', playing);
+    assert.notEqual(followed.url, url);
+
+    ipc.emit('player-spectrum-visible', { sender: mainWindow.webContents }, false, false);
+    assert.equal(followed, undefined);
+    focused = false;
 });
 
 test('a track the speaker refuses is reported', async () => {
