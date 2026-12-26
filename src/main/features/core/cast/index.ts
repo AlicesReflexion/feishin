@@ -45,7 +45,8 @@ let client: Client | null = null;
 let localAddress = '';
 let player: DefaultMediaReceiver | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
-let loading = false;
+// The loads the speaker has not answered yet. A newer one makes it cancel the ones before.
+const loads = new Set<number>();
 let isRadioMode = false;
 let lastCommandedUri = '';
 // Still the previous track while the speaker loads the one it was last told to play.
@@ -61,8 +62,6 @@ let nextUri = '';
 // Counted up by whatever makes a load or queued track that is still being prepared obsolete.
 let loadRequest = 0;
 let nextRequest = 0;
-// A load that waits for its track to be prepared, and can still be paused or moved.
-let pendingLoad: null | { autoPlay: boolean; seekTo: number } = null;
 let endedItemId: null | number = null;
 let playErrorUri = '';
 
@@ -189,7 +188,7 @@ function handleReceiverStatus(status: { volume?: CastVolume }) {
 
 function handleStatus(status: CastMediaStatus | null) {
     if (!status) return;
-    if (!loading && status.currentItemId !== undefined) {
+    if (!loads.size && status.currentItemId !== undefined) {
         if (currentItemId !== null && status.currentItemId !== currentItemId) {
             // The receiver moved on to the queued item by itself.
             const gapless = status.currentItemId === nextItemId;
@@ -202,7 +201,7 @@ function handleStatus(status: CastMediaStatus | null) {
         }
     }
     if (
-        !loading &&
+        !loads.size &&
         !isRadioMode &&
         status.playerState === 'IDLE' &&
         status.idleReason === 'FINISHED' &&
@@ -216,7 +215,7 @@ function handleStatus(status: CastMediaStatus | null) {
     // The device accepted the track but could not fetch or decode it. Report it once per track:
     // otherwise playback just stops, and later commands fail because the media session ended.
     if (
-        !loading &&
+        !loads.size &&
         status.playerState === 'IDLE' &&
         status.idleReason === 'ERROR' &&
         lastCommandedUri
@@ -230,7 +229,7 @@ function handleStatus(status: CastMediaStatus | null) {
     const state = mapState(status);
     if (state === lastState || state === 'TRANSITIONING') return;
     lastState = state;
-    const fromDevice = !loading && Date.now() - lastAppCommandAt > 2000;
+    const fromDevice = !loads.size && Date.now() - lastAppCommandAt > 2000;
     const stoppedOnDevice = state === 'STOPPED' && status.idleReason === 'CANCELLED';
     if (fromDevice && (state !== 'STOPPED' || stoppedOnDevice)) {
         send('renderer-dlna-transport-state', state);
@@ -257,11 +256,18 @@ const prepareTrack = async (url: string, metadata: TrackMetadata) =>
         ? metadata
         : { ...metadata, mimeType: (await mediaServer.prepare(url)) ?? metadata.mimeType };
 
+// For commands from the user: a track that is still loading is the one they mean. If yet another
+// one is loaded in the meantime, the command is out of date.
+async function loadedSession() {
+    const request = loadRequest;
+    while (loads.size) await sleep(50);
+    return request === loadRequest ? withSession().catch(() => null) : null;
+}
+
 function resetPlaybackState() {
     loadRequest++;
     nextRequest++;
-    pendingLoad = null;
-    loading = false;
+    loads.clear();
     lastCommandedUri = '';
     loadedUri = '';
     lastPosition = 0;
@@ -278,7 +284,7 @@ function startPolling() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
         const p = player;
-        if (!p || loading) return;
+        if (!p || loads.size) return;
         try {
             handleStatus(await call((cb) => p.getStatus(cb)));
             if (lastState === 'PLAYING' || lastState === 'PAUSED_PLAYBACK') {
@@ -462,7 +468,6 @@ ipcMain.on(
     'dlna-play-url',
     async (_event, data: { metadata: TrackMetadata; seekTo?: number; url: string }) => {
         if (!client) return;
-        loading = true;
         lastAppCommandAt = Date.now();
         // Already set now, so that an error that comes after a failed load is put down to it.
         lastCommandedUri = data.url;
@@ -470,32 +475,30 @@ ipcMain.on(
         nextUri = '';
         nextRequest++;
         const request = ++loadRequest;
-        const pending = { autoPlay: data.metadata.autoPlay !== false, seekTo: data.seekTo ?? 0 };
-        pendingLoad = pending;
+        loads.add(request);
         try {
             const [metadata, p] = await Promise.all([
                 prepareTrack(data.url, data.metadata),
                 ensurePlayer(),
             ]);
             if (request !== loadRequest) return;
-            pendingLoad = null;
             const speed = getActiveProxyState(data.url)?.speed ?? 1;
             const status = await call<CastMediaStatus>((cb) =>
                 p.load(
                     toMedia(data.url, metadata),
                     {
-                        autoplay: pending.autoPlay,
-                        currentTime: pending.seekTo / speed,
+                        autoplay: data.metadata.autoPlay !== false,
+                        currentTime: (data.seekTo ?? 0) / speed,
                     },
                     cb,
                 ),
             );
-            if (request !== loadRequest) return;
             // castv2-client only records the media session from broadcasts; a new load has a new one.
             if (status) p.media.currentSession = status;
+            if (request !== loadRequest) return;
             loadedUri = data.url;
             removeOldTracks();
-            lastPosition = pending.seekTo;
+            lastPosition = data.seekTo ?? 0;
             currentItemId = status?.currentItemId ?? null;
             nextItemId = null;
             endedItemId = null;
@@ -504,25 +507,24 @@ ipcMain.on(
             castLog(`Failed to load ${data.metadata.title}`, err);
             // The device's answer when it can't fetch or decode the track. A newer load cancels
             // this one with another message.
-            if ((err as Error).message === 'Load failed') reportPlayError(data.url);
-        } finally {
-            if (request === loadRequest) {
-                loading = false;
-                pendingLoad = null;
+            if (request === loadRequest && (err as Error).message === 'Load failed') {
+                reportPlayError(data.url);
             }
+        } finally {
+            loads.delete(request);
             lastAppCommandAt = Date.now();
         }
     },
 );
 
 async function clearNext() {
-    while (loading) await sleep(100);
+    while (loads.size) await sleep(100);
     if (nextItemId === null) return;
     const id = nextItemId;
     nextItemId = null;
     const p = await withSession().catch(() => null);
     // A load that started meanwhile replaces the whole queue, so there is nothing to remove.
-    if (!p || loading) return;
+    if (!p || loads.size) return;
     await call((cb) => p.queueRemove([id], {}, cb)).catch((err) =>
         castLog('Failed to clear next track', err),
     );
@@ -567,7 +569,7 @@ ipcMain.on('dlna-clear-next', () => {
 const mediaCommand = (name: 'pause' | 'play' | 'stop', run?: () => void) => async () => {
     lastAppCommandAt = Date.now();
     run?.();
-    const p = await withSession().catch(() => null);
+    const p = await loadedSession();
     if (!p) return;
     await call((cb) => p[name](cb)).catch((err) => castLog(`Failed to ${name}`, err));
 };
@@ -575,21 +577,13 @@ const mediaCommand = (name: 'pause' | 'play' | 'stop', run?: () => void) => asyn
 const stopMedia = mediaCommand('stop', () => {
     loadRequest++;
     nextRequest++;
-    pendingLoad = null;
-    loading = false;
     lastCommandedUri = '';
     loadedUri = '';
     nextItemId = null;
     nextUri = '';
 });
-const setPendingAutoPlay = (autoPlay: boolean) => {
-    if (pendingLoad) pendingLoad.autoPlay = autoPlay;
-};
-const pauseMedia = mediaCommand('pause', () => setPendingAutoPlay(false));
-ipcMain.on(
-    'dlna-play',
-    mediaCommand('play', () => setPendingAutoPlay(true)),
-);
+const pauseMedia = mediaCommand('pause');
+ipcMain.on('dlna-play', mediaCommand('play'));
 ipcMain.on('dlna-pause', () => (isRadioMode ? stopMedia() : pauseMedia()));
 ipcMain.on('dlna-stop', async () => {
     await stopMedia();
@@ -598,11 +592,7 @@ ipcMain.on('dlna-stop', async () => {
 
 ipcMain.on('dlna-seek', async (_event, seconds: number) => {
     lastAppCommandAt = Date.now();
-    if (pendingLoad) {
-        pendingLoad.seekTo = seconds;
-        return;
-    }
-    const p = await withSession().catch(() => null);
+    const p = await loadedSession();
     if (!p) return;
     const speed = getActiveProxyState(lastCommandedUri)?.speed ?? 1;
     await call((cb) => p.seek(seconds / speed, cb)).catch((err) =>
