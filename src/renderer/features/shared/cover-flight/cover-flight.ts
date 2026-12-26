@@ -18,6 +18,7 @@ import album from '/@/renderer/features/albums/routes/album-detail-route.module.
 import { prefetchArtist } from '/@/renderer/features/artists/api/prefetch-artist';
 import artist from '/@/renderer/features/artists/routes/album-artist-detail-route.module.css';
 import page from '/@/renderer/features/shared/components/animated-page.module.css';
+import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
 import { whenStill } from '/@/renderer/utils/when-still';
 
@@ -283,6 +284,17 @@ const getAlbumId = (pathname: string) =>
 
 const getArtistId = (pathname: string) =>
     getId(matchPath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, pathname)?.params.albumArtistId);
+
+// Any one that a page links to
+export function findArtist(page: HTMLElement) {
+    const links = page.querySelectorAll<HTMLAnchorElement>(
+        '[data-shown] a[href*="/library/album-artists/"]',
+    );
+    // That page only leads on to the compilations
+    const link = [...links].find(({ textContent }) => !isVariousArtists(textContent));
+    const id = link && getArtistId(getPath(link));
+    return id ? { id, pathname: getPath(link) } : undefined;
+}
 
 export const isArtistPage = (pathname: string) => !!getArtistId(pathname);
 

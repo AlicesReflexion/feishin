@@ -23,11 +23,13 @@ import {
 import styles from './page-stack.module.css';
 
 import { updateCovers } from '/@/renderer/components/item-image/cover-playback';
+import { prefetchArtist } from '/@/renderer/features/artists/api/prefetch-artist';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
     beforeArtist,
     expectNothing,
     expectPage,
+    findArtist,
     flyThroughHistory,
     isArtistPage,
     isFlying,
@@ -59,6 +61,9 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 const REVEAL_MS = 250;
 // The first frames of a flight are the ones that cost the most
 const TAKEOFF_MS = 50;
+// How long a page has to be open before the rehearsal, and how long that takes to be drawn
+const REHEARSAL_DELAY_MS = 500;
+const REHEARSAL_MS = 500;
 
 function whenIdle(run: () => void) {
     if (typeof window.requestIdleCallback === 'function') {
@@ -78,6 +83,7 @@ const visited = new Map<number, Location>();
 const MAX_VISITED = 50;
 // The link keyboard focus was on, by the key of its page's location, for a page that is rebuilt
 const focusedLinks = new Map<string, { href: string; occurrence: number }>();
+let isRehearsed = false;
 
 // Shows the current page and keeps the one before it mounted, so that going back is instant and
 // the two can fade into each other
@@ -167,6 +173,39 @@ function DesktopPages() {
 
     // If this fails, the route itself reports it
     useEffect(() => whenIdle(() => void loadRoutes().catch(() => undefined)), []);
+
+    // The first page of an artist costs the graphics card about ten frames, for shaders that nothing else
+    // needs. So one is drawn in advance where nobody sees it, once per session.
+    const [rehearsal, setRehearsal] = useState<{ behind: number; page: Page }>();
+    const isSettled = isShown && !leaving;
+    useEffect(() => {
+        if (isRehearsed || !isSettled) return undefined;
+        let cancel = () => {};
+        const rehearse = async () => {
+            const artist = !isFlying() && findArtist(root.current!);
+            if (!artist) return;
+            let isCancelled = false;
+            cancel = () => (isCancelled = true);
+            await prefetchArtist(artist.id);
+            if (isCancelled) return;
+            const { pathname } = artist;
+            const location = { hash: '', key: 'rehearsal', pathname, search: '', state: null };
+            const page = createPage(current.idx + 1, location, NavigationType.Push);
+            startTransition(() => setRehearsal({ behind: current.id, page }));
+        };
+        const timer = window.setTimeout(
+            () => (cancel = whenIdle(() => void rehearse())),
+            REHEARSAL_DELAY_MS,
+        );
+        return () => {
+            window.clearTimeout(timer);
+            cancel();
+        };
+    }, [current.id, current.idx, isSettled]);
+    const endRehearsal = useCallback(() => {
+        isRehearsed = true;
+        window.setTimeout(() => setRehearsal(undefined), REHEARSAL_MS);
+    }, []);
 
     const lastIdx = useRef(current.idx);
     useLayoutEffect(() => {
@@ -271,6 +310,16 @@ function DesktopPages() {
                     shown={page.id === shown}
                 />
             ))}
+            {rehearsal?.behind === current.id && (
+                <div className={styles.rehearsal} key={rehearsal.page.id}>
+                    <PageView
+                        active={false}
+                        onReady={endRehearsal}
+                        page={rehearsal.page}
+                        shown={false}
+                    />
+                </div>
+            )}
         </div>
     );
 }

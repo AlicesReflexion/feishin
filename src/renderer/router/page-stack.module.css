@@ -27,6 +27,11 @@
     }
 }
 
+/* Too faint to change any pixel, but not left out like something at zero */
+.rehearsal > .page {
+    opacity: 0.002;
+}
+
 /* By page-pane.ts, which has the opacity as well */
 .page[data-moving] {
     transition: none;

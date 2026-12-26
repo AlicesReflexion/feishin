@@ -139,7 +139,8 @@ const scenarios = {
             await app.goto(`/library/albums/${id}`);
             await app.until(`(${PAGE_COVER})?.dataset.coverOf === '/library/albums/${id}' &&
                 (${PAGE_COVER}).querySelector('[data-playing] > video')`);
-            await sleep(800);
+            // PageStack draws the page of an artist in advance
+            await sleep(2000);
             await app.evaluate(watch(PAGE_COVER, target));
             const link = `[...document.querySelectorAll('header a[href*="/album-artists/"]')].find((node) => !node.closest('[inert]'))`;
             const { halfRate, late } = await record(() => click(link), 1600);
@@ -162,7 +163,8 @@ const scenarios = {
             const target = `[...document.querySelectorAll('a[href$="/${id}"] [data-portrait]')]
                 .find((node) => !node.closest('[inert]'))`;
             await app.until(`(${target})?.querySelector('img')`);
-            await sleep(800);
+            // PageStack draws the page of an artist in advance
+            await sleep(2000);
             await app.evaluate(watch(target, PAGE_PORTRAIT, false));
             const forth = await record(() => click(target), 1600);
             result.halfRate += forth.halfRate;
