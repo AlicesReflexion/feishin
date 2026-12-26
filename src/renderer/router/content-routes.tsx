@@ -1,19 +1,40 @@
-import { lazy } from 'react';
+import { type ComponentType, lazy } from 'react';
 import { Route, Routes } from 'react-router';
 
 import { AppRoute } from '/@/renderer/router/routes';
+
+type RouteModule = { default: ComponentType };
+
+const loaders: (() => Promise<RouteModule>)[] = [];
+
+// For pages that are loaded ahead of time. React shows the spinner for at least 300 ms after any
+// promise, even one that is already resolved. Calling back at once keeps it from waiting.
+function lazyAhead(load: () => Promise<RouteModule>) {
+    let loaded: RouteModule | undefined;
+    const loader = async () => (loaded ??= await load());
+    loaders.push(loader);
+    return lazy(() =>
+        loaded
+            ? ({
+                  then: (resolve: (module: RouteModule) => void) => resolve(loaded!),
+              } as Promise<RouteModule>)
+            : loader(),
+    );
+}
 
 const NowPlayingRoute = lazy(
     () => import('/@/renderer/features/now-playing/routes/now-playing-route'),
 );
 
-const AlbumListRoute = lazy(() => import('/@/renderer/features/albums/routes/album-list-route'));
-const CompilationsRoute = lazy(
+const AlbumListRoute = lazyAhead(
+    () => import('/@/renderer/features/albums/routes/album-list-route'),
+);
+const CompilationsRoute = lazyAhead(
     () => import('/@/renderer/features/albums/routes/compilations-route'),
 );
 
 const SongListRoute = lazy(() => import('/@/renderer/features/songs/routes/song-list-route'));
-const LibraryTracksRoute = lazy(
+const LibraryTracksRoute = lazyAhead(
     () => import('/@/renderer/features/songs/routes/library-tracks-route'),
 );
 
@@ -29,11 +50,11 @@ const InvalidRoute = lazy(
     () => import('/@/renderer/features/action-required/routes/invalid-route'),
 );
 
-const HomeRoute = lazy(() => import('/@/renderer/features/home/routes/home-route'));
+const HomeRoute = lazyAhead(() => import('/@/renderer/features/home/routes/home-route'));
 
 const ArtistListRoute = lazy(() => import('/@/renderer/features/artists/routes/artist-list-route'));
 
-const AlbumArtistListRoute = lazy(
+const AlbumArtistListRoute = lazyAhead(
     () => import('/@/renderer/features/artists/routes/album-artist-list-route'),
 );
 
@@ -50,28 +71,17 @@ const AlbumArtistDetailFavoriteSongsListRoute = lazy(
         import('/@/renderer/features/artists/routes/album-artist-detail-favorite-songs-list-route'),
 );
 
-type AlbumDetailModule = typeof import('/@/renderer/features/albums/routes/album-detail-route');
-let albumDetail: AlbumDetailModule | undefined;
-
-// Called ahead of time, so that the cover of the first album does not fly to an empty page
-export const loadAlbumDetail = async () =>
-    (albumDetail ??= await import('/@/renderer/features/albums/routes/album-detail-route'));
-
-// React shows the spinner for at least 300 ms after any promise, even one that is already
-// resolved. Calling back at once keeps it from waiting.
-const AlbumDetailRoute = lazy(() =>
-    albumDetail
-        ? ({
-              then: (resolve: (module: AlbumDetailModule) => void) => resolve(albumDetail!),
-          } as Promise<AlbumDetailModule>)
-        : loadAlbumDetail(),
+const AlbumDetailRoute = lazyAhead(
+    () => import('/@/renderer/features/albums/routes/album-detail-route'),
 );
 
 const DummyAlbumDetailRoute = lazy(
     () => import('/@/renderer/features/albums/routes/dummy-album-detail-route'),
 );
 
-const GenreListRoute = lazy(() => import('/@/renderer/features/genres/routes/genre-list-route'));
+const GenreListRoute = lazyAhead(
+    () => import('/@/renderer/features/genres/routes/genre-list-route'),
+);
 
 const GenreDetailRoute = lazy(
     () => import('/@/renderer/features/genres/routes/genre-detail-route'),
@@ -84,6 +94,12 @@ const SearchRoute = lazy(() => import('/@/renderer/features/search/routes/search
 const FavoritesRoute = lazy(() => import('/@/renderer/features/favorites/routes/favorites-route'));
 
 const SettingsRoute = lazy(() => import('/@/renderer/features/settings/routes/settings-route'));
+
+// The main views, so that the first visit does not hold up the move between pages, and the album
+// page, so that the cover of the first album does not fly to an empty one
+export async function loadRoutes() {
+    for (const load of loaders) await load();
+}
 
 export const ContentRoutes = () => (
     <Routes>

@@ -36,7 +36,7 @@ import {
     startFlight,
 } from '/@/renderer/features/shared/cover-flight/cover-flight';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
-import { ContentRoutes, loadAlbumDetail } from '/@/renderer/router/content-routes';
+import { ContentRoutes, loadRoutes } from '/@/renderer/router/content-routes';
 import { PageContext } from '/@/renderer/router/page-context';
 import {
     canMovePages,
@@ -142,7 +142,7 @@ function DesktopPages() {
     }, [current]);
 
     // If this fails, the route itself reports it
-    useEffect(() => whenIdle(() => void loadAlbumDetail().catch(() => undefined)), []);
+    useEffect(() => whenIdle(() => void loadRoutes().catch(() => undefined)), []);
 
     const lastIdx = useRef(current.idx);
     useLayoutEffect(() => {
