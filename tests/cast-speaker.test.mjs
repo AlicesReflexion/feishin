@@ -29,7 +29,7 @@ class FakePlayer extends EventEmitter {
         commands.push(`load ${title}`);
         loads.push({
             answer: () =>
-                cb(null, { currentItemId: loads.length, mediaSessionId: title, playerState: 'PLAYING' }),
+                cb(null, { currentItemId: loads.length, currentTime: 0, mediaSessionId: title, playerState: 'PLAYING' }),
             fail: (message = 'Load failed') => cb(new Error(message)),
         });
     }
@@ -228,8 +228,8 @@ test('the visualizer follows the speaker while the window can show it', async ()
     loads[0].answer();
     await settle();
 
-    player.emit('status', playing);
     assert.equal(followed, undefined, 'not without focus');
+    player.emit('status', playing);
     focused = true;
     app.emit('browser-window-focus');
     near(60);
@@ -247,8 +247,10 @@ test('the visualizer follows the speaker while the window can show it', async ()
     assert.equal(followed, undefined, 'not while a track is loading');
     loads[1].answer();
     await settle();
-    player.emit('status', playing);
+    near(0);
     assert.notEqual(followed.url, url);
+    player.emit('close');
+    assert.equal(followed, undefined, 'not after the app on the speaker was closed');
 
     ipc.emit('player-spectrum-visible', { sender: mainWindow.webContents }, false, false);
     assert.equal(followed, undefined);

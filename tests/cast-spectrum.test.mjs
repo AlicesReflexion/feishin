@@ -34,8 +34,9 @@ test('reads the same results from FFmpeg and MPV', () => {
 test('shows what the speaker is playing, also after a seek', { skip }, async (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feishin-spectrum-'));
     const file = path.join(dir, 'a.flac');
-    // 200 Hz for 20 s, then 2 kHz
-    const source = "aevalsrc='0.5*sin(2*PI*t*if(lt(t,20),200,2000))':d=40:s=44100";
+    // 200 Hz for 20 s, then 2 kHz for 6 s, then 6 kHz
+    const pitch = 'if(lt(t,20),200,if(lt(t,26),2000,6000))';
+    const source = `aevalsrc='0.5*sin(2*PI*t*${pitch})':d=40:s=44100`;
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', source, file]);
 
     const shown = [];
@@ -54,10 +55,20 @@ test('shows what the speaker is playing, also after a seek', { skip }, async (t)
     await sleep(1000);
     assert.ok(shown.length > 15 && shown.length < 40, `${shown.length} in a second`);
     assert.ok(shown.at(-1) > 180 && shown.at(-1) < 220, `${shown.at(-1)} Hz`);
-    // Ahead of what FFmpeg has analyzed
-    spectrum.follow({ seconds: 32, url: file });
-    await sleep(600);
-    assert.ok(shown.at(-1) > 1800 && shown.at(-1) < 2200, `${shown.at(-1)} Hz`);
+    const seek = async (seconds, hz) => {
+        shown.length = 0;
+        spectrum.follow({ seconds, url: file });
+        await sleep(600);
+        assert.ok(shown.length > 5, `${shown.length} after a seek to ${seconds}`);
+        assert.ok(Math.abs(shown.at(-1) / hz - 1) < 0.1, `${shown.at(-1)} Hz at ${seconds}`);
+    };
+    // Within what FFmpeg has analyzed, back to what was shown already, and just ahead of it, where
+    // it would always stay behind
+    await seek(21, 2000);
+    await seek(17, 200);
+    await seek(27, 6000);
+    // To the start, at a time that JavaScript writes as 5e-7
+    await seek(0.0000005, 200);
 
     spectrum.follow();
     const { length } = shown;

@@ -152,7 +152,9 @@ function attachPlayer(p: DefaultMediaReceiver) {
     player = p;
     p.on('status', handleStatus);
     p.once('close', () => {
-        if (player === p) player = null;
+        if (player !== p) return;
+        player = null;
+        followSpeaker();
     });
 }
 
@@ -569,6 +571,7 @@ ipcMain.on(
             currentItemId = status?.currentItemId ?? null;
             nextItemId = null;
             endedItemId = null;
+            followSpeaker(status);
             castLog(`Playing: ${data.metadata.title}`);
         } catch (err) {
             castLog(`Failed to load ${data.metadata.title}`, err);

@@ -21,6 +21,10 @@ interface Position {
 // Speakers report their position once a second, and not to the millisecond. Smaller differences
 // are left alone, so that the picture doesn't stutter.
 const TOLERANCE = 0.1;
+// A result that is older than this is not shown anymore.
+const LATE = 0.15;
+// How long FFmpeg gets for its first result.
+const START_SECONDS = 5;
 
 // The speaker only plays the audio, so FFmpeg listens to the same track at the same pace on this
 // computer, and each result is shown when the speaker gets to it.
@@ -31,9 +35,10 @@ export function createCastSpectrum({ onError, send }: CastSpectrumOptions) {
     let url = '';
     // Where in the track the speaker was at performance.now() = 0.
     let origin = 0;
-    // The part of the track FFmpeg has been through.
-    let from = 0;
-    let until = 0;
+    // How far FFmpeg has got, if it has any results yet.
+    let until: number | undefined;
+    let started = 0;
+    let finished = false;
     let failed = '';
 
     const now = () => origin + performance.now() / 1000;
@@ -51,20 +56,22 @@ export function createCastSpectrum({ onError, send }: CastSpectrumOptions) {
         const time = now();
         let due: SpectrumFrame | undefined;
         while (frames.length && frames[0].time <= time) due = frames.shift();
-        if (due && time - due.time < 0.15) send(due.db);
+        if (due && time - due.time < LATE) send(due.db);
     }
 
     function start(position: Position) {
         stop();
         url = position.url;
-        from = until = position.seconds;
+        until = undefined;
+        started = performance.now();
+        finished = false;
         const child = spawn(
             'ffmpeg',
             [
                 ...['-v', 'error', '-nostdin'],
                 // As fast as it plays, after a head start of a few seconds.
                 ...['-readrate', '1', '-readrate_initial_burst', '4'],
-                ...['-ss', String(position.seconds), '-i', position.url],
+                ...['-ss', position.seconds.toFixed(3), '-i', position.url],
                 ...[
                     '-filter_complex',
                     `[0:a:0]${spectrumAnalysis('ametadata=mode=print:file=-')}[out]`,
@@ -83,7 +90,7 @@ export function createCastSpectrum({ onError, send }: CastSpectrumOptions) {
             for (const line of lines) {
                 const frame = parse(line);
                 if (!frame) continue;
-                frame.time += from;
+                frame.time += position.seconds;
                 until = frame.time;
                 frames.push(frame);
             }
@@ -100,8 +107,17 @@ export function createCastSpectrum({ onError, send }: CastSpectrumOptions) {
         child.once('error', fail);
         child.once('close', (code) => {
             if (code) fail(new Error(stderr || `FFmpeg exited with code ${code}`));
+            else if (ffmpeg === child) finished = true;
         });
         timer = setInterval(tick, 500 / spectrumHz);
+    }
+
+    // Whether the results for this moment are there or on their way. FFmpeg goes on at the pace of
+    // the speaker, so it never catches up once it is behind.
+    function isCovered(time: number) {
+        if (until === undefined) return performance.now() - started < START_SECONDS * 1000;
+        const earliest = frames[0]?.time ?? until;
+        return time >= earliest - 0.5 && (finished || time <= until + LATE);
     }
 
     return {
@@ -112,10 +128,10 @@ export function createCastSpectrum({ onError, send }: CastSpectrumOptions) {
                 return;
             }
             if (position.url === failed) return;
+            failed = '';
             const next = position.seconds - performance.now() / 1000;
             if (Math.abs(next - origin) > TOLERANCE) origin = next;
-            const covered = position.seconds >= from - 1 && position.seconds <= until + 5;
-            if (position.url !== url || !covered) start(position);
+            if (position.url !== url || !isCovered(position.seconds)) start(position);
         },
     };
 }
