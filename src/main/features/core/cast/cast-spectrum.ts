@@ -23,7 +23,7 @@ interface Position {
 const TOLERANCE = 0.1;
 // FFmpeg starts again when the speaker is further than this from where it would be had it played on
 // since FFmpeg started: after a seek, or a long hiccup. It has to stay well below the head start.
-const JUMP = 1;
+const JUMP = 0.5;
 
 // The speaker only plays the audio, so FFmpeg listens to the same track at the same pace on this
 // computer, and each result is shown when the speaker gets to it.
@@ -59,13 +59,14 @@ export function createCastSpectrum({ onError, send }: CastSpectrumOptions) {
     function start(position: Position) {
         stop();
         url = position.url;
-        startOrigin = origin;
+        origin = startOrigin = position.seconds - performance.now() / 1000;
         const child = spawn(
             'ffmpeg',
             [
                 ...['-v', 'error', '-nostdin'],
-                // As fast as it plays, after a head start of a few seconds.
-                ...['-readrate', '1', '-readrate_initial_burst', '4'],
+                // A few seconds ahead of the speaker, and faster than it, so that it catches up after
+                // a slow answer from the server.
+                ...['-readrate', '1.5', '-readrate_initial_burst', '4'],
                 ...['-ss', position.seconds.toFixed(3), '-i', position.url],
                 ...[
                     '-filter_complex',

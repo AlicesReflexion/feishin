@@ -65,6 +65,7 @@ test('shows what the speaker is playing, also after a seek', { skip }, async (t)
     // Within what FFmpeg has analyzed, back to what was shown already, and just ahead of it
     await seek(21, 2000);
     await seek(17, 200);
+    await seek(16.8, 200);
     await seek(22, 2000);
     // Again before FFmpeg has any results
     spectrum.follow({ seconds: 5, url: file });
