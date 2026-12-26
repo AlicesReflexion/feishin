@@ -12,14 +12,12 @@ const ROWS_BELOW = 3;
 export const gridRange = (layout: GridLayout, scrollTop: number) => {
     const { columns, height, rowHeight, top } = layout;
     const offset = scrollTop - top;
-    // Negative while a header is above the grid
-    const topRow = Math.floor(offset / rowHeight);
-    const firstRow = Math.max(0, topRow - ROWS_ABOVE);
-    // One row more than fits, as the first and the last one can both be cut off. A row is mounted
-    // even below a tall header, to be measured.
-    const endRow = topRow + Math.ceil(height / rowHeight) + 1 + ROWS_BELOW;
+    const firstRow = Math.max(0, Math.floor(offset / rowHeight) - ROWS_ABOVE);
+    // Fixed row count keeps DOM height constant while scrolling and ensures tiles mount below tall headers.
+    // One more than fits, as the first and the last row can both be cut off.
+    const rows = ROWS_ABOVE + Math.ceil(height / rowHeight) + 1 + ROWS_BELOW;
     return {
-        end: Math.max(firstRow + 1, endRow) * columns,
+        end: (firstRow + rows) * columns,
         start: firstRow * columns,
     };
 };
