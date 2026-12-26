@@ -185,10 +185,12 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         (trimmed !== debounced || (isFetching && !data) || (loadingArtists && !results.length));
     const items = showRecent ? recent : waiting ? NO_HITS : results;
 
+    // Not when only a favorite or rating of a hit changes
+    const itemsKey = items.map((hit) => `${hit.itemType}-${hit.id}`).join();
     useEffect(() => {
         setSelectedIndex(0);
         if (listRef.current) listRef.current.scrollTop = 0;
-    }, [items]);
+    }, [itemsKey]);
 
     useEffect(() => {
         listRef.current
