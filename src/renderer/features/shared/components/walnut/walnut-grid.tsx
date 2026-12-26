@@ -10,6 +10,7 @@ import {
     gridRange,
     gridSlice,
     keepPages,
+    ROWS_ABOVE,
     Skipped,
 } from './grid-window';
 import { WalnutTileSkeleton } from './walnut-components';
@@ -39,7 +40,8 @@ interface GridProps<T> {
     pageQuery?: GridPageQuery<T>;
     pageSize: number;
     random?: boolean;
-    render: (item: T) => ReactNode;
+    // `isNext` unless the tile is above the screen, where a scroll down does not lead
+    render: (item: T, isNext: boolean) => ReactNode;
     round?: boolean;
     scrollRef: RefObject<HTMLDivElement | null>;
     single?: boolean;
@@ -116,6 +118,7 @@ function GridBody<T extends { id: string }>({
         }
     }, [count, retry, layout, loading, more, pages, setPages, wanted]);
 
+    const nextFrom = start && layout ? start + ROWS_ABOVE * layout.columns : 0;
     const slice = gridSlice(start, end, count, layout?.columns);
     const style = layout && {
         paddingBottom:
@@ -136,7 +139,7 @@ function GridBody<T extends { id: string }>({
                     return (
                         <div data-grid-index={index} key={item?.id ?? 'loading-' + index}>
                             {item ? (
-                                render(item)
+                                render(item, index >= nextFrom)
                             ) : retry && !loading ? null : (
                                 <WalnutTileSkeleton round={round} />
                             )}

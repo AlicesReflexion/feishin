@@ -221,11 +221,11 @@ const Compilations = () => {
                 items={visibleAlbums}
                 key={albumSort + String(favorite)}
                 pageSize={ALBUM_PAGE_SIZE}
-                render={(album) => (
+                render={(album, isNext) => (
                     <WalnutAlbumTile
                         album={album}
                         animate
-                        loadAhead
+                        loadAhead={isNext}
                         note={album.releaseYear || undefined}
                         subtitle={
                             album.songCount != null

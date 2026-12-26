@@ -6,7 +6,7 @@ export interface GridLayout {
 }
 
 // A calm scroll goes no further than three rows at a time, so that many are ready below the screen
-const ROWS_ABOVE = 2;
+export const ROWS_ABOVE = 2;
 const ROWS_BELOW = 3;
 
 export const gridRange = (layout: GridLayout, scrollTop: number) => {
