@@ -4,9 +4,10 @@ import { borrowCover, type CoverLoan } from '/@/renderer/components/item-image/c
 // one comes in behind it and is put down. A page can be sent elsewhere at any time, and goes on
 // from where it is.
 
-const LIFT_MS = 55;
-const SLIDE_MS = 140;
-const DROP_MS = 55;
+// Together close to the time of a flight in cover-flight.ts, or one of them looks out of place
+const LIFT_MS = 100;
+const SLIDE_MS = 250;
+const DROP_MS = 100;
 // The same as in page-stack.module.css
 const FADE_MS = 200;
 // In percent of the height, which leaves a gap between the two

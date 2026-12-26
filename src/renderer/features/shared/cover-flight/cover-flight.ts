@@ -8,7 +8,6 @@ import {
     measurePlace,
     type Place,
 } from './flight';
-import { FLIGHT_MS } from './flight-motion';
 
 import { prefetchAlbum } from '/@/renderer/features/albums/api/prefetch-album';
 import album from '/@/renderer/features/albums/routes/album-detail-route.module.css';
@@ -20,7 +19,9 @@ import { whenStill } from '/@/renderer/utils/when-still';
 
 // When the pages may start to fade into each other
 const REVEAL_MS = 150;
-const BACK_MS = 500;
+// The motion is drawn for FLIGHT_MS in flight-motion.ts and played faster
+const FORTH_MS = 520;
+const BACK_MS = 450;
 // Where the notes on the album page fade out at the top
 const TOP_FADE = 18;
 // Before a pointer that only passes by is taken for interest
@@ -130,7 +131,7 @@ export function prepareFlight(stack: HTMLElement, target: EventTarget) {
     const place = artwork && getPlace(stack);
     dropPrepared();
     prepared =
-        place && createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile: artwork });
+        place && createFlight({ duration: FORTH_MS, onEnd: forget, place, stack, tile: artwork });
     // The pointer may be let go elsewhere, or drag the link away. A click comes before the timeout.
     window.addEventListener('pointerup', dropUnclicked, { once: true });
     window.addEventListener('pointercancel', dropUnclicked, { once: true });
@@ -294,5 +295,5 @@ function rehearse(stack: HTMLElement, tile: HTMLElement) {
     const place = !isRehearsed && video && getPlace(stack);
     if (!place) return;
     isRehearsed = true;
-    void createFlight({ duration: FLIGHT_MS, onEnd: forget, place, stack, tile }).rehearse(video);
+    void createFlight({ duration: FORTH_MS, onEnd: forget, place, stack, tile }).rehearse(video);
 }
