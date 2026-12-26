@@ -77,9 +77,11 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
 
 export const WalnutArtistTile = memo(function WalnutArtistTile({
     artist,
+    loadAhead,
     showCount,
 }: {
     artist: AlbumArtist;
+    loadAhead?: boolean;
     showCount?: boolean;
 }) {
     const { t } = useTranslation();
@@ -105,6 +107,7 @@ export const WalnutArtistTile = memo(function WalnutArtistTile({
                 <ItemImage
                     id={artist.imageId}
                     itemType={LibraryItem.ALBUM_ARTIST}
+                    loadAhead={loadAhead}
                     serverId={artist._serverId}
                     src={artist.imageUrl}
                     type="itemCard"

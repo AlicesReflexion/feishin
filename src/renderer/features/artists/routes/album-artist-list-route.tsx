@@ -81,7 +81,9 @@ const ArtistGrid = ({
             identity={serverId + ':' + sort}
             pageQuery={pageQuery}
             pageSize={ARTIST_PAGE_SIZE}
-            render={(artist) => <WalnutArtistTile artist={artist} showCount />}
+            render={(artist, isNext) => (
+                <WalnutArtistTile artist={artist} loadAhead={isNext} showCount />
+            )}
             round
             scrollRef={scrollRef}
             single={fetchAll}
