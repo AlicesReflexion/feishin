@@ -38,7 +38,14 @@ import {
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { ContentRoutes, loadAlbumDetail } from '/@/renderer/router/content-routes';
 import { PageContext } from '/@/renderer/router/page-context';
-import { canMovePages, liftPage, MOVE_MS, movePages } from '/@/renderer/router/page-pane';
+import {
+    canMovePages,
+    liftPage,
+    MOVE_MS,
+    movePages,
+    putDownPage,
+    stopMoves,
+} from '/@/renderer/router/page-pane';
 import { createPage, navigate, type Page, type Stack } from '/@/renderer/router/page-stack-state';
 import { getDirection } from '/@/renderer/router/sections';
 import { imageQueue } from '/@/shared/components/image/image-queue';
@@ -120,6 +127,7 @@ function DesktopPages() {
     useEffect(
         () => () => {
             openWaiting.current = undefined;
+            stopMoves();
         },
         [],
     );
@@ -158,10 +166,16 @@ function DesktopPages() {
         const { pathname } = location;
         const view = root.current!.querySelector<HTMLElement>(':scope > [data-shown]')!;
         const from = onScreen.current;
+        onScreen.current = { idx, pathname, view };
+        if (from?.view === view) {
+            // Back again before the next page was opened
+            if (!openWaiting.current) putDownPage(view);
+            return;
+        }
         const isMoving = !!from && canMovePages() && !isFlying();
         movePages(from?.view, view, isMoving ? getDirection(from.pathname, pathname) : 0);
-        onScreen.current = { idx, pathname, view };
-    }, [current, isShown]);
+        // The stack changes with every navigation, even one that ends where it started
+    }, [current, isShown, stack]);
     useEffect(() => onStackUnmount, []);
 
     const reveal = useCallback((id: number) => {
