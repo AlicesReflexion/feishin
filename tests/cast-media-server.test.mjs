@@ -135,6 +135,9 @@ test('serves local files with ranges', async (t) => {
     fs.writeFileSync(other, 'secret');
     const refused = await fetch(server.urlFor(pathToFileURL(other).href, '127.0.0.1'));
     assert.equal(refused.status, 403);
+    const upperCase = pathToFileURL(other).href.replace('file:', 'FILE:');
+    assert.equal((await fetch(server.urlFor(upperCase, '127.0.0.1'))).status, 403);
+    assert.equal((await fetch(server.urlFor('data:,secret', '127.0.0.1'))).status, 403);
 });
 
 test('reads byte ranges', () => {

@@ -68,6 +68,11 @@ export function createMediaServer({ canServeFile, fetch, onError }: MediaServerO
     }
 
     async function relay(source: string, req: http.IncomingMessage, res: http.ServerResponse) {
+        // Electron's fetch would also open local files.
+        if (!/^https?:$/.test(new URL(source).protocol)) {
+            res.writeHead(403).end();
+            return;
+        }
         const abort = new AbortController();
         res.once('close', () => abort.abort());
         // Compressed bytes would not match the length and ranges the speaker works with.
@@ -100,7 +105,11 @@ export function createMediaServer({ canServeFile, fetch, onError }: MediaServerO
         item.requested = true;
         res.setHeader('Access-Control-Allow-Origin', '*');
         try {
-            await (item.source.startsWith('file:') ? sendFile : relay)(item.source, req, res);
+            await (new URL(item.source).protocol === 'file:' ? sendFile : relay)(
+                item.source,
+                req,
+                res,
+            );
         } catch (error) {
             // Speakers close connections all the time, on a seek or once they have enough.
             const { code, name } = error as NodeJS.ErrnoException;
