@@ -34,6 +34,8 @@ export interface ImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 's
     includeLoader?: boolean;
     includeUnloader?: boolean;
     isExplicit?: boolean;
+    // Load it while it is off screen too, once a scroll is over and after all that is on screen
+    loadAhead?: boolean;
     overlay?: ReactNode;
     src: string | undefined;
     unloaderIcon?: keyof typeof AppIcon;
@@ -70,6 +72,7 @@ export function BaseImage({
     includeLoader = true,
     includeUnloader = true,
     isExplicit = false,
+    loadAhead = false,
     onError,
     onLoad,
     overlay,
@@ -101,7 +104,11 @@ export function BaseImage({
 
     const shouldLoadImage = Boolean(
         effectiveImageRequest &&
-        (!enableViewport || isInSessionCache || viewport.inViewport || hasLoadedInInstance),
+        (!enableViewport ||
+            loadAhead ||
+            isInSessionCache ||
+            viewport.inViewport ||
+            hasLoadedInInstance),
     );
 
     // Whatever a page is about goes straight ahead, everything else gets in line
@@ -112,6 +119,7 @@ export function BaseImage({
         /^https?:/.test(effectiveImageRequest.url);
     const containerRef = useRef<HTMLDivElement>(null);
     const [startedUrl, setStartedUrl] = useState<string>();
+    const isAhead = loadAhead && !viewport.inViewport;
     const isStarted = !isQueued || startedUrl === effectiveImageRequest?.url;
 
     useEffect(() => {
@@ -120,9 +128,10 @@ export function BaseImage({
             // PageStack makes every page inert except the current one
             isActive: () =>
                 !!containerRef.current?.isConnected && !containerRef.current.closest('[inert]'),
+            isAhead,
             onStart: () => setStartedUrl(effectiveImageRequest.url),
         });
-    }, [effectiveImageRequest, isStarted, shouldLoadImage]);
+    }, [effectiveImageRequest, isAhead, isStarted, shouldLoadImage]);
 
     const ref = useMergedRef(containerRef, viewportRef);
 

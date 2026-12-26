@@ -24,6 +24,7 @@ export const artistPath = (albumArtistId: string) =>
 interface WalnutAlbumTileProps {
     album: Album;
     animate?: boolean;
+    loadAhead?: boolean;
     // Handwritten before the subtitle
     note?: null | number;
     showYear?: boolean;
@@ -33,6 +34,7 @@ interface WalnutAlbumTileProps {
 export const WalnutAlbumTile = memo(function WalnutAlbumTile({
     album,
     animate,
+    loadAhead,
     note,
     showYear,
     subtitle,
@@ -56,6 +58,7 @@ export const WalnutAlbumTile = memo(function WalnutAlbumTile({
                     explicitStatus={album.explicitStatus}
                     id={album.imageId}
                     itemType={LibraryItem.ALBUM}
+                    loadAhead={loadAhead}
                     poseId={album.id}
                     serverId={album._serverId}
                     src={album.imageUrl}

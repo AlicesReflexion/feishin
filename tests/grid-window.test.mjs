@@ -14,17 +14,26 @@ test('a deep return includes both sides of a page break without loading the pref
     const layout = { columns: 5, height: 750, rowHeight: 300.5, top: 120 };
     const offset = layout.top + 11999 * layout.rowHeight + 43;
     const { start, end } = gridRange(layout, offset);
-    assert.deepEqual([start, end], [59985, 60025]);
+    assert.deepEqual([start, end], [59985, 60030]);
     assert.equal(offset - layout.top - (start / layout.columns + 2) * layout.rowHeight, 43);
     assert.deepEqual(gridPages(start, end, 60, 1001, {}), { first: 998, last: 1000 });
     assert.equal(gridRange(layout, 0).start, 0);
     // Even when a tall header pushes the grid below the viewport, rows still mount for measurement.
-    assert.deepEqual(gridRange({ ...layout, top: 2000 }, 0), { end: 40, start: 0 });
+    assert.deepEqual(gridRange({ ...layout, top: 2000 }, 0), { end: 45, start: 0 });
 
     // Removing Various Artists on an earlier page shifts the display boundary by one.
     assert.equal(pageStart(1000, 60, { 2: 1 }), 59999);
     assert.equal(gridPages(59980, 59999, 60, 1001, { 2: 1 }).last, 999);
     assert.equal(gridPages(59980, 60020, 60, 1000, {}).last, 999);
+});
+
+test('three whole rows are ready below the last one on screen', () => {
+    const layout = { columns: 5, height: 750, rowHeight: 300, top: 120 };
+    // From row 10 flush with the top to only its last pixel left
+    for (const [offset, lastRow] of [[3000, 12], [3170, 13], [3299, 13]]) {
+        const { end } = gridRange(layout, layout.top + offset);
+        assert.ok(end / layout.columns - 1 - lastRow >= 3);
+    }
 });
 
 test('page boundaries account for hidden, repeated and missing items', () => {

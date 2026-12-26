@@ -5,12 +5,17 @@ export interface GridLayout {
     top: number;
 }
 
+// A calm scroll goes no further than three rows at a time, so that many are ready below the screen
+const ROWS_ABOVE = 2;
+const ROWS_BELOW = 3;
+
 export const gridRange = (layout: GridLayout, scrollTop: number) => {
     const { columns, height, rowHeight, top } = layout;
     const offset = scrollTop - top;
-    const firstRow = Math.max(0, Math.floor(offset / rowHeight) - 2);
+    const firstRow = Math.max(0, Math.floor(offset / rowHeight) - ROWS_ABOVE);
     // Fixed row count keeps DOM height constant while scrolling and ensures tiles mount below tall headers.
-    const rows = Math.ceil(height / rowHeight) + 5;
+    // One more than fits, as the first and the last row can both be cut off.
+    const rows = ROWS_ABOVE + Math.ceil(height / rowHeight) + 1 + ROWS_BELOW;
     return {
         end: (firstRow + rows) * columns,
         start: firstRow * columns,

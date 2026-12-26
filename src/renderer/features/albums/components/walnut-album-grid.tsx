@@ -67,7 +67,7 @@ export const WalnutAlbumGrid = ({
             pageQuery={pageQuery}
             pageSize={ALBUM_PAGE_SIZE}
             random={random}
-            render={(album) => <WalnutAlbumTile album={album} animate />}
+            render={(album) => <WalnutAlbumTile album={album} animate loadAhead />}
             scrollRef={scrollRef}
             single={local || random}
         />
