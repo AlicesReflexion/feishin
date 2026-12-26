@@ -34,13 +34,16 @@ interface Pose extends Keyframe {
 export function liftPage(page: HTMLElement) {
     const start = read(page);
     const { ready } = play(page, [start, { ...start, ...LIFTED }], liftTime(start), 'ease-out');
-    return Promise.race([
+    return whenStarted(ready);
+}
+
+export const whenStarted = (ready: Promise<unknown>) =>
+    Promise.race([
         // Rejects if something else takes the page over before that
         ready.catch(() => undefined),
         // A hidden window has no frames
         new Promise((resolve) => window.setTimeout(resolve, 50)),
     ]);
-}
 
 // Once another page is the one on screen. The new one comes from below if `direction` is 1, and
 // from above if it is -1. If it is 0 they fade, which only takes something here if they moved.

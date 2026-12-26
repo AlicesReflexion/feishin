@@ -112,7 +112,14 @@ const scenarios = {
             const back = await record(() => app.evaluate('history.back()'), 1400);
             result.halfRate += back.halfRate;
             result[`${round} back`] = { late: back.late, ...(await readFlight()) };
-            await sleep(300);
+            // Forward in the history flies just like the click did
+            await app.until(`tile.querySelector('[data-playing] > video')`);
+            await app.evaluate(watch('tile', PAGE_COVER));
+            const forward = await record(() => app.evaluate('history.forward()'), 1600);
+            result.halfRate += forward.halfRate;
+            result[`${round} forward`] = { late: forward.late, ...(await readFlight()) };
+            await app.evaluate('history.back()');
+            await sleep(1400);
         }
         return result;
     },

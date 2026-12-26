@@ -1,3 +1,5 @@
+import { matchPath } from 'react-router';
+
 import styles from './cover-flight.module.css';
 import {
     createFlight,
@@ -12,6 +14,7 @@ import {
 import { prefetchAlbum } from '/@/renderer/features/albums/api/prefetch-album';
 import album from '/@/renderer/features/albums/routes/album-detail-route.module.css';
 import page from '/@/renderer/features/shared/components/animated-page.module.css';
+import { AppRoute } from '/@/renderer/router/routes';
 import { whenStill } from '/@/renderer/utils/when-still';
 
 // Carries the cover of a clicked album over to its place on the album page, and back again. The
@@ -40,9 +43,8 @@ let front: HTMLElement | undefined;
 let hovered: HTMLAnchorElement | undefined;
 let cancelHover: (() => void) | undefined;
 let isRehearsed = false;
-// The tile each cover on an album page came from. Held weakly, or every page along the way would
-// keep the one before it.
-const origins = new WeakMap<HTMLElement, WeakRef<HTMLElement>>();
+// The tile on each page that a cover last left from, as a page can have several for one album
+const origins = new WeakMap<Element, HTMLElement>();
 
 // Loads what the album page needs once the pointer or the focus rests on a link to it
 export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed = false) {
@@ -82,7 +84,8 @@ export function landingRef(cover: HTMLElement | null) {
     if (!cover || cover.closest('[inert]') || !flight || flight.cover()) return;
     if (flight.isHeadingHome() || !isLinkTo(flight.tile.closest('a'), cover.dataset.albumCover))
         return;
-    origins.set(cover, new WeakRef(flight.tile));
+    const from = flight.tile.closest('[data-page]');
+    if (from) origins.set(from, flight.tile);
     flight.arrive(cover);
 }
 
@@ -97,7 +100,11 @@ export function onPageChange(stack: HTMLElement, isBack: boolean) {
     if (flight) {
         const isFirst = !isOpened;
         isOpened = true;
-        if (isFirst) return;
+        if (isFirst) {
+            // A page that was kept has had its cover all along
+            landingRef(front?.querySelector<HTMLElement>('[data-album-cover]') ?? null);
+            return;
+        }
         const cover = flight.cover();
         const isHome = front?.contains(flight.tile);
         if (isHome || (cover && front?.contains(cover))) {
@@ -125,6 +132,30 @@ export const revealDelay = () =>
     flight?.takenOffAt === undefined
         ? 0
         : Math.max(0, flight.takenOffAt + REVEAL_MS - performance.now());
+
+// Before the history goes forward to a page, while the one with the tile is still the current one.
+// Returns what to wait for until the page is opened, if a cover takes off.
+export function flyForward(stack: HTMLElement, pathname: string) {
+    const albumId = matchPath(AppRoute.LIBRARY_ALBUMS_DETAIL, pathname)?.params.albumId;
+    // The page may not have been on screen yet
+    if (!albumId || !front || Number(getComputedStyle(front).opacity) < 0.5) return undefined;
+    const tile = findTile(albumId);
+    if (!tile) return undefined;
+    // Still on its way back. It turns around once the page is open, unless that has to be rebuilt.
+    if (flight?.tile === tile) {
+        if (flight.cover()?.isConnected) return undefined;
+        isOpened = false;
+        flight.leaveAgain();
+        return undefined;
+    }
+    const place = getPlace(stack);
+    if (!place) return undefined;
+    dropPrepared();
+    overtake();
+    isOpened = false;
+    flight = createFlight({ duration: FORTH_MS, onEnd: forget, place, stack, tile });
+    return flight.takeOff();
+}
 
 export function prepareFlight(stack: HTMLElement, target: EventTarget) {
     const artwork = findArtwork(findLink(target));
@@ -234,12 +265,15 @@ function findPlace(stack: HTMLElement): Place | undefined {
     return isShown ? place : undefined;
 }
 
-// The tile to go back to: the one that was clicked, or another one if the page was rebuilt
-function findTile(cover: HTMLElement) {
-    const origin = origins.get(cover)?.deref();
-    if (origin && front?.contains(origin)) return isInView(origin) ? origin : undefined;
+// The tile of an album on the current page: the one that was clicked, or another one if the page was
+// rebuilt
+function findTile(albumId?: string) {
+    const origin = front && origins.get(front);
+    if (origin && front?.contains(origin) && isLinkTo(origin.closest('a'), albumId)) {
+        return canFly(origin) && isInView(origin) ? origin : undefined;
+    }
     return [...(front?.querySelectorAll<HTMLAnchorElement>('a[href*="/library/albums/"]') ?? [])]
-        .filter((link) => isLinkTo(link, cover.dataset.albumCover))
+        .filter((link) => isLinkTo(link, albumId))
         .map(findArtwork)
         .find((artwork) => artwork && isInView(artwork));
 }
@@ -248,7 +282,7 @@ function flyBack(stack: HTMLElement, left: HTMLElement) {
     const cover = left.querySelector<HTMLElement>('[data-album-cover]');
     // It may not have been on screen yet
     if (!cover || Number(getComputedStyle(left).opacity) < 0.5) return;
-    const tile = canFly(cover) && isInView(cover) && findTile(cover);
+    const tile = canFly(cover) && isInView(cover) && findTile(cover.dataset.albumCover);
     if (!tile) return;
     const place = measurePlace(cover, stack);
     isOpened = true;

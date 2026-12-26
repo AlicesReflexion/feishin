@@ -27,6 +27,7 @@ import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-e
 import {
     expectAlbum,
     expectNothing,
+    flyForward,
     isFlying,
     onPageChange,
     onPageShown,
@@ -45,6 +46,7 @@ import {
     movePages,
     putDownPage,
     stopMoves,
+    whenStarted,
 } from '/@/renderer/router/page-pane';
 import { createPage, navigate, type Page, type Stack } from '/@/renderer/router/page-stack-state';
 import { getDirection } from '/@/renderer/router/sections';
@@ -103,7 +105,20 @@ function DesktopPages() {
             if (openWaiting.current === open) openWaiting.current = undefined;
             setStack((latest) => navigate(latest, page));
         };
+        // Before the new page is rendered, which can take a while
+        const openAfter = (start: Promise<unknown>) => {
+            openWaiting.current = open;
+            void start.then(() => {
+                if (openWaiting.current === open) open();
+            });
+        };
         const from = onScreen.current;
+        const isForward = !!from && navigationType === NavigationType.Pop && page.idx > from.idx;
+        const takeoff = isForward && flyForward(root.current!, location.pathname);
+        if (takeoff) {
+            openAfter(whenStarted(takeoff));
+            return;
+        }
         // Going back from an album, its cover may fly. That is only known once the page is open.
         const mayFlyBack =
             !!from && page.idx < from.idx && !!from.view.querySelector('[data-album-cover]');
@@ -118,11 +133,7 @@ function DesktopPages() {
             open();
             return;
         }
-        // Before the new page is rendered, which can take a while
-        openWaiting.current = open;
-        void liftPage(from.view).then(() => {
-            if (openWaiting.current === open) open();
-        });
+        openAfter(liftPage(from.view));
     }, [location, navigationType]);
     useEffect(
         () => () => {
