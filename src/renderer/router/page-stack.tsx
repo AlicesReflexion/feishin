@@ -61,8 +61,8 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 const REVEAL_MS = 250;
 // The first frames of a flight are the ones that cost the most
 const TAKEOFF_MS = 50;
-// How long a page has to be open before the rehearsal, and how long that takes to be drawn
-const REHEARSAL_DELAY_MS = 500;
+// Between the steps to the rehearsal, and how long that takes to be drawn
+const REHEARSAL_STEP_MS = 500;
 const REHEARSAL_MS = 500;
 
 function whenIdle(run: () => void) {
@@ -179,31 +179,32 @@ function DesktopPages() {
     const [rehearsal, setRehearsal] = useState<{ behind: number; page: Page }>();
     const isSettled = isShown && !leaving;
     useEffect(() => {
+        if (isArtistPage(current.location.pathname)) isRehearsed = true;
         if (isRehearsed || !isSettled) return undefined;
-        let cancel = () => {};
-        const rehearse = async () => {
-            const artist = !isFlying() && findArtist(root.current!);
+        let page: Page | undefined;
+        let isLoaded = false;
+        // One step at a time, whenever nothing is moving. The links may only come with the data.
+        const timer = window.setInterval(() => {
+            if (isFlying() || imageQueue.isScrolling()) return;
+            if (page) {
+                if (!isLoaded) return;
+                window.clearInterval(timer);
+                const next = { behind: current.id, page };
+                startTransition(() => setRehearsal(next));
+                return;
+            }
+            const artist = findArtist(root.current!);
             if (!artist) return;
-            let isCancelled = false;
-            cancel = () => (isCancelled = true);
-            await prefetchArtist(artist.id);
-            if (isCancelled) return;
-            const { pathname } = artist;
+            const { id, pathname } = artist;
             const location = { hash: '', key: 'rehearsal', pathname, search: '', state: null };
-            const page = createPage(current.idx + 1, location, NavigationType.Push);
-            startTransition(() => setRehearsal({ behind: current.id, page }));
-        };
-        const timer = window.setTimeout(
-            () => (cancel = whenIdle(() => void rehearse())),
-            REHEARSAL_DELAY_MS,
-        );
-        return () => {
-            window.clearTimeout(timer);
-            cancel();
-        };
-    }, [current.id, current.idx, isSettled]);
+            page = createPage(current.idx + 1, location, NavigationType.Push);
+            void prefetchArtist(id).then(() => (isLoaded = true));
+        }, REHEARSAL_STEP_MS);
+        return () => window.clearInterval(timer);
+    }, [current, isSettled]);
     const endRehearsal = useCallback(() => {
-        isRehearsed = true;
+        // Without the portrait it was an error, or the way to the compilations. The next page tries again.
+        isRehearsed = !!root.current?.querySelector(`.${styles.rehearsal} [data-cover-of]`);
         window.setTimeout(() => setRehearsal(undefined), REHEARSAL_MS);
     }, []);
 
