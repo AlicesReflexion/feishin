@@ -1,0 +1,40 @@
+/* The look shared by context menus, dropdown menus, popovers, hover cards and tooltips */
+
+.sheet {
+    color: var(--theme-colors-foreground);
+    background: var(--theme-colors-surface);
+    border: 1px solid var(--theme-colors-border);
+    border-radius: 8px;
+    box-shadow: 0 16px 44px rgb(0 0 0 / 36%);
+}
+
+.row {
+    min-height: 33px;
+    padding: 5px 10px;
+    font-size: var(--theme-font-size-md);
+    line-height: 1.35;
+    color: var(--theme-colors-foreground);
+    cursor: default;
+    border-radius: 6px;
+}
+
+.row:hover,
+.row:focus,
+.row[data-highlighted],
+.row[data-menu-active] {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6.5%, transparent);
+}
+
+/* Groups are set apart by space instead of a line. Some groups can be empty. */
+.gap {
+    height: 9px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.gap:first-child,
+.gap:last-child,
+.gap + .gap {
+    display: none;
+}

@@ -4,6 +4,8 @@ import { memo, useMemo } from 'react';
 
 import styles from './tooltip.module.css';
 
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
+
 export interface TooltipProps extends MantineTooltipProps {}
 
 const DEFAULT_TRANSITION_PROPS = {
@@ -23,7 +25,7 @@ const TooltipComponent = memo(
         const memoizedClassNames = useMemo(
             () => ({
                 ...classNames,
-                tooltip: clsx(styles.tooltip, classNames?.['tooltip']),
+                tooltip: clsx(sheet.sheet, styles.tooltip, classNames?.['tooltip']),
             }),
             [classNames],
         );
@@ -35,12 +37,11 @@ const TooltipComponent = memo(
 
         return (
             <MantineTooltip
-                arrowSize={10}
                 classNames={memoizedClassNames}
                 multiline
+                offset={8}
                 openDelay={openDelay}
                 transitionProps={memoizedTransitionProps}
-                withArrow
                 withinPortal={withinPortal}
                 {...props}
             >

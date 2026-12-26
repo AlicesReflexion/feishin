@@ -4,8 +4,11 @@ import type {
 } from '@mantine/core';
 
 import { Popover as MantinePopover } from '@mantine/core';
+import clsx from 'clsx';
 
 import styles from './popover.module.css';
+
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
 
 export interface PopoverDropdownProps extends MantinePopoverDropdownProps {}
 export interface PopoverProps extends MantinePopoverProps {}
@@ -34,7 +37,7 @@ export const Popover = ({ children, ...props }: PopoverProps) => {
     return (
         <MantinePopover
             classNames={{
-                dropdown: styles.dropdown,
+                dropdown: clsx(sheet.sheet, styles.dropdown),
             }}
             closeOnClickOutside={true}
             closeOnEscape={true}

@@ -12,6 +12,7 @@ import { ReactNode } from 'react';
 
 import styles from './dropdown-menu.module.css';
 
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
 import { createPolymorphicComponent } from '/@/shared/utils/create-polymorphic-component';
 
 export interface MenuItemProps extends MantineMenuItemProps {
@@ -48,7 +49,7 @@ export const DropdownMenu = ({ children, ...props }: MenuProps) => {
     return (
         <MantineMenu
             classNames={{
-                dropdown: styles['menu-dropdown'],
+                dropdown: clsx(sheet.sheet, styles['menu-dropdown']),
                 itemSection: styles['menu-item-section'],
             }}
             offset={10}
@@ -74,17 +75,12 @@ const MenuLabel = ({ children, ...props }: MenuLabelProps) => {
 const pMenuItem = ({ children, isDanger, isSelected, ...props }: MenuItemProps) => {
     return (
         <MantineMenu.Item
-            className={clsx(styles['menu-item'], {
+            className={clsx(sheet.row, styles['menu-item'], {
                 [styles.selected]: isSelected,
             })}
             {...props}
         >
-            <span
-                className={clsx(styles['menu-item-label'], {
-                    [styles['menu-item-label-danger']]: isDanger,
-                    [styles['menu-item-label-normal']]: !isDanger,
-                })}
-            >
+            <span className={isDanger ? styles['menu-item-label-danger'] : undefined}>
                 {children}
             </span>
         </MantineMenu.Item>
@@ -92,17 +88,13 @@ const pMenuItem = ({ children, isDanger, isSelected, ...props }: MenuItemProps) 
 };
 
 const MenuDropdown = ({ children, ...props }: MenuDropdownProps) => {
-    return (
-        <MantineMenu.Dropdown className={styles['menu-dropdown']} {...props}>
-            {children}
-        </MantineMenu.Dropdown>
-    );
+    return <MantineMenu.Dropdown {...props}>{children}</MantineMenu.Dropdown>;
 };
 
 const MenuItem = createPolymorphicComponent<'button', MenuItemProps>(pMenuItem);
 
 const MenuDivider = ({ ...props }: MenuDividerProps) => {
-    return <MantineMenu.Divider className={styles['menu-divider']} {...props} />;
+    return <MantineMenu.Divider className={sheet.gap} {...props} />;
 };
 
 DropdownMenu.Label = MenuLabel;

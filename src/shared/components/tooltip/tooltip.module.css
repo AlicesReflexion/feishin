@@ -1,8 +1,18 @@
-.tooltip {
-    padding: var(--theme-spacing-sm) var(--theme-spacing-md);
-    font-size: var(--theme-font-size-lg);
-    font-weight: 500;
-    color: var(--theme-colors-surface-foreground);
-    background: var(--theme-colors-surface);
-    box-shadow: 2px 2px 10px 0 rgb(0 0 0 / 60%);
+/* Doubled to win over the sheet style, which loads later */
+.tooltip.tooltip {
+    padding: 7px 12px 7px 20px;
+    overflow: hidden;
+    font-size: var(--theme-font-size-md);
+    line-height: 1.35;
+    border-radius: 5px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+}
+
+/* A narrow obi */
+.tooltip::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 9px;
+    content: '';
+    background: var(--theme-colors-primary);
 }
