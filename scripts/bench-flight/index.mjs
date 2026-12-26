@@ -33,7 +33,6 @@ async function click(target) {
 // Follows the flying cover from frame to frame, together with the video it carries
 const watch = (from, to) => `(() => { window.flightLog = [];
     const clicked = (${from}).querySelector('video');
-    if (!clicked) throw new Error('Nothing to follow');
     let flown = false;
     const slot = (element) => element && (({ x, y, width, height }) =>
         [x + width / 2, y + height / 2, width].map((n) => Math.round(n * 100) / 100))(element.getBoundingClientRect());
@@ -44,12 +43,17 @@ const watch = (from, to) => `(() => { window.flightLog = [];
         if (card) flown = true;
         window.flightLog.push({ card: slot(card), cover: slot(cover), hidden: cover?.style.visibility === 'hidden',
             page: cover && Number(getComputedStyle(cover.closest('[class*="page-stack"]')).opacity),
-            sameVideo: card ? video === clicked : !flown || cover?.querySelector('video') === clicked,
+            sameVideo: !clicked || (card ? video === clicked : !flown || cover?.querySelector('video') === clicked),
             time: video?.currentTime });
         window.flightFrame = requestAnimationFrame(frame);
     })(); })()`;
 
-const PAGE_COVER = `[...document.querySelectorAll('[data-album-cover]')].find((node) => !node.closest('[inert]'))`;
+const pageCover = (path) =>
+    `[...document.querySelectorAll('[data-cover-of^="${path}"]')].find((node) => !node.closest('[inert]'))`;
+
+const PAGE_COVER = pageCover('/library/albums/');
+
+const PAGE_PORTRAIT = pageCover('/library/album-artists/');
 
 async function readFlight() {
     const log = await app.evaluate('cancelAnimationFrame(flightFrame), flightLog');
@@ -131,7 +135,7 @@ const scenarios = {
             const target = `[...document.querySelectorAll('[data-album-record] a[aria-hidden][href$="/${id}"] [style*="--album-pose"]')]
                 .find((node) => !node.closest('[inert]'))`;
             await app.goto(`/library/albums/${id}`);
-            await app.until(`(${PAGE_COVER})?.dataset.albumCover === '${id}' &&
+            await app.until(`(${PAGE_COVER})?.dataset.coverOf === '/library/albums/${id}' &&
                 (${PAGE_COVER}).querySelector('[data-playing] > video')`);
             await sleep(800);
             await app.evaluate(watch(PAGE_COVER, target));
@@ -146,6 +150,26 @@ const scenarios = {
         }
         await app.goto('/library/albums');
         await sleep(1500);
+        return result;
+    },
+    // The portrait of an artist flies from the grid to their page, and back
+    async portrait() {
+        await app.goto('/library/album-artists');
+        const result = { halfRate: 0 };
+        for (const id of ['ar-1', 'ar-6', 'ar-10']) {
+            const target = `[...document.querySelectorAll('a[href$="/${id}"] [data-portrait]')]
+                .find((node) => !node.closest('[inert]'))`;
+            await app.until(`(${target})?.querySelector('img')`);
+            await sleep(800);
+            await app.evaluate(watch(target, PAGE_PORTRAIT));
+            const forth = await record(() => click(target), 1600);
+            result.halfRate += forth.halfRate;
+            result[id] = { late: forth.late, ...(await readFlight()) };
+            await app.evaluate(watch(PAGE_PORTRAIT, target));
+            const back = await record(() => app.evaluate('history.back()'), 1400);
+            result.halfRate += back.halfRate;
+            result[`${id} back`] = { late: back.late, ...(await readFlight()) };
+        }
         return result;
     },
     // Many flights there and back, from the click until 300 ms after landing. The times of late

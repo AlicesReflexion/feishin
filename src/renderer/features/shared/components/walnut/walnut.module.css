@@ -281,6 +281,7 @@
 }
 
 .avatar {
+    position: relative;
     overflow: hidden;
     border-radius: 50%;
     box-shadow: 0 6px 18px rgb(21 13 9 / 24%);

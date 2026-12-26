@@ -23,6 +23,7 @@ import { DetailActions } from '/@/renderer/features/shared/components/walnut/det
 import { DetailBackButton } from '/@/renderer/features/shared/components/walnut/detail-back-button';
 import { plainBiography } from '/@/renderer/features/shared/components/walnut/walnut-biography';
 import {
+    albumPath,
     artistPath,
     WalnutAlbumTile,
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
@@ -260,10 +261,10 @@ const AlbumDetailRoute = () => {
                                 {/* The pose without the class, which would straighten it on hover */}
                                 <div
                                     className={styles.cover}
-                                    data-album-cover={albumId}
                                     data-compilation={
                                         isVariousArtists(album.albumArtistName ?? '') || undefined
                                     }
+                                    data-cover-of={albumPath(albumId)}
                                     ref={landingRef}
                                     style={albumArtProps(album.imageId || album.id).style}
                                 >

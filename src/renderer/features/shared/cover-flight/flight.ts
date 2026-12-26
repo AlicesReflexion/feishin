@@ -6,10 +6,12 @@ import { borrowCover, type CoverLoan } from '/@/renderer/components/item-image/c
 import {
     DETAIL_COVER_WIDTH,
     getDetailCoverSize,
+    PORTRAIT_WIDTH,
 } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
 import { imageQueue } from '/@/shared/components/image/image-queue';
 
-// One cover on its way between a tile and the album page. It can turn around at any time.
+// One cover on its way between a tile and the page of its album, or the portrait of an artist. It can
+// turn around at any time.
 
 // How long the cover waits at its place for a page that is not there yet
 const PAGE_WAIT_MS = 3000;
@@ -113,6 +115,7 @@ export function createFlight(options: FlightOptions): Flight {
         } satisfies Pose,
         scale: css.scale,
         transform: css.transform,
+        translate: css.translate,
     });
     let tileState = readTile();
 
@@ -511,8 +514,13 @@ const hide = (cover: HTMLElement) => (cover.style.visibility = 'hidden');
 // once it is shown.
 const holdStill = (
     tile: HTMLElement,
-    { boxShadow, scale, transform }: Record<'boxShadow' | 'scale' | 'transform', string>,
-) => Object.assign(tile.style, { boxShadow, scale, transform, transition: 'none' });
+    {
+        boxShadow,
+        scale,
+        transform,
+        translate,
+    }: Record<'boxShadow' | 'scale' | 'transform' | 'translate', string>,
+) => Object.assign(tile.style, { boxShadow, scale, transform, transition: 'none', translate });
 
 const show = (cover: HTMLElement) =>
     Object.assign(cover.style, {
@@ -520,6 +528,7 @@ const show = (cover: HTMLElement) =>
         scale: '',
         transform: '',
         transition: '',
+        translate: '',
         visibility: '',
     });
 
@@ -566,7 +575,7 @@ export async function loadSharpStill(artwork: HTMLElement) {
     return lastSharp.image;
 }
 
-// The still the album page is going to load, for a cover that is not hidden by its video anyway
+// The still the page is going to load, for a cover that is not hidden by its video anyway
 function getSharpUrl(artwork: HTMLElement) {
     // A cover that waits for its turn has no image yet
     const waiting = artwork.querySelector<HTMLElement>('[data-waiting-for]') ?? artwork;
@@ -576,7 +585,8 @@ function getSharpUrl(artwork: HTMLElement) {
     // Without a size the server sends the original
     const original = small.replace(/&size=\d+/, '');
     if (image && small === original) return undefined;
-    const size = getCoverTier(getDetailCoverSize(DETAIL_COVER_WIDTH));
+    const width = artwork.matches('[data-portrait]') ? PORTRAIT_WIDTH : DETAIL_COVER_WIDTH;
+    const size = getCoverTier(getDetailCoverSize(width));
     const isSized = !!size && small.includes('/rest/getCoverArt');
     const url = isSized ? `${original}&size=${size}` : original;
     return url === small && image ? undefined : url;

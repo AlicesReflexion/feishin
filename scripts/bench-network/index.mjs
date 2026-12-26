@@ -83,9 +83,9 @@ const MISSING = `[...document.querySelectorAll('[data-page]:not([inert]) [data-g
 const TILE = `[...document.querySelectorAll('[data-page]:not([inert]) [data-grid-index] a')].find(
     (link) => { const { bottom, top } = link.getBoundingClientRect(); return top > 100 && bottom < innerHeight; })`;
 // Its image is ready, even if a flight still hides it, or the news that there is none
-const COVER = `[...document.querySelectorAll('[data-page]:not([inert]) [data-album-cover]')].some(
+const COVER = `[...document.querySelectorAll('[data-page]:not([inert]) [data-cover-of]')].some(
     (cover) => cover.querySelector('img')?.complete ?? !!cover.querySelector('svg'))`;
-const TRACKS = `document.querySelector('[data-page]:not([inert]) [data-album-cover]') &&
+const TRACKS = `document.querySelector('[data-page]:not([inert]) [data-cover-of]') &&
     document.querySelector('[data-page]:not([inert]) [class*="songs"] button')`;
 
 try {

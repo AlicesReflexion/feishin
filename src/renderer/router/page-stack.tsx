@@ -132,9 +132,9 @@ function DesktopPages() {
             openAfter(Promise.race([artist, sleep(REVEAL_MS)]));
             return;
         }
-        // Going back from an album, its cover may fly. That is only known once the page is open.
+        // Going back from an album or an artist, the cover may fly. That is only known once the page is open.
         const mayFlyBack =
-            !!from && page.idx < from.idx && !!from.view.querySelector('[data-album-cover]');
+            !!from && page.idx < from.idx && !!from.view.querySelector('[data-cover-of]');
         if (
             !from ||
             navigationType === NavigationType.Replace ||

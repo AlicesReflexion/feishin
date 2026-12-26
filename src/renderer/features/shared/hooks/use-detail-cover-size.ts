@@ -7,6 +7,9 @@ const DEFAULT_HEADER_IMAGE_RES = 300;
 // Widest the cover on the album page is drawn; matches the grid in its stylesheet
 export const DETAIL_COVER_WIDTH = 440;
 
+// And the portrait on the artist page
+export const PORTRAIT_WIDTH = 178;
+
 // Respect custom header settings (0 = native); bucket the default 300px to 100px DPR steps.
 // `width` is the widest the hero image is drawn, in CSS pixels.
 export const getDetailCoverSize = (

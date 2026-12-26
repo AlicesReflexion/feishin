@@ -103,7 +103,7 @@ export const WalnutArtistTile = memo(function WalnutArtistTile({
                     : artistPath(artist.id)
             }
         >
-            <span className={styles.avatar}>
+            <span className={styles.avatar} data-portrait>
                 <ItemImage
                     id={artist.imageId}
                     itemType={LibraryItem.ALBUM_ARTIST}

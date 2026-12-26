@@ -27,7 +27,11 @@ import { plainBiography } from '/@/renderer/features/shared/components/walnut/wa
 import { artistPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { useDetailCoverSize } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
+import { landingRef } from '/@/renderer/features/shared/cover-flight/cover-flight';
+import {
+    PORTRAIT_WIDTH,
+    useDetailCoverSize,
+} from '/@/renderer/features/shared/hooks/use-detail-cover-size';
 import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServerId } from '/@/renderer/store';
@@ -35,9 +39,6 @@ import { typeset } from '/@/renderer/utils/typeset';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, AlbumArtist, LibraryItem } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
-
-// Widest the portrait is drawn; matches the banner in the stylesheet
-const PORTRAIT_WIDTH = 178;
 
 // "29 albums, 3 EPs, 2012 to 2026"
 const Facts = ({ records }: { records: Album[] }) => {
@@ -170,7 +171,11 @@ const AlbumArtistDetailRoute = () => {
                     <NativeScrollArea noHeader style={{ height: '100%' }}>
                         <div className={styles.page}>
                             <header className={styles.banner}>
-                                <div className={styles.portrait}>
+                                <div
+                                    className={styles.portrait}
+                                    data-cover-of={artistPath(routeId)}
+                                    ref={landingRef}
+                                >
                                     <ItemImage
                                         enableDebounce={false}
                                         enableViewport={false}
