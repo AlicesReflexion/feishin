@@ -46,6 +46,8 @@ export function createImageQueue(load: LoadImage) {
     // By URL, in the order they came on screen
     const waiting = new Map<string, Waiting>();
     const loading = new Set<string>();
+    // Those of them that were on screen when they started, until they take too long
+    const urgent = new Set<string>();
     // By origin, so that a slow server holds up only its own covers
     const servers = new Map<string, Server>();
     let scrolledAt = -Infinity;
@@ -68,14 +70,17 @@ export function createImageQueue(load: LoadImage) {
         return server;
     };
 
-    const start = ({ listeners, server, url }: Waiting) => {
+    const start = (entry: Waiting) => {
+        const { listeners, server, url } = entry;
         waiting.delete(url);
         loading.add(url);
+        if (isOnScreen(entry)) urgent.add(url);
         server.loading++;
         let isLate = false;
         const patience = setTimeout(() => {
             isLate = true;
             server.late++;
+            urgent.delete(url);
             update();
         }, PATIENCE_MS);
         load(url, (isLoaded) => {
@@ -83,6 +88,7 @@ export function createImageQueue(load: LoadImage) {
             if (isLoaded) remember(url);
             if (isLate) server.late--;
             loading.delete(url);
+            urgent.delete(url);
             server.loading--;
             update();
         });
@@ -125,10 +131,14 @@ export function createImageQueue(load: LoadImage) {
 
     return {
         // Whether images are on their way or about to be, not counting the ones that take too long
-        // or wait ahead of time
+        // or are only ahead of time
         isBusy: () =>
-            [...servers.values()].some(({ late, loading }) => loading > late) ||
-            [...waiting.values()].some((entry) => hasRoom(entry.server) && isOnScreen(entry)),
+            urgent.size > 0 ||
+            [...waiting.values()].some(
+                (entry) =>
+                    (hasRoom(entry.server) || entry.server.loading > entry.server.late) &&
+                    isOnScreen(entry),
+            ),
         isLoaded: (url: string) => loaded.has(url),
         isScrolling,
         onScroll: () => {

@@ -158,9 +158,17 @@ test('a cover that only a page in the back shows still counts as ahead of time',
     assert.deepEqual(shown, [0, 'same', 'same']);
 });
 
-test('a cover that waits ahead of time does not make it busy', () => {
-    const { add, queue } = setup();
-    add('ahead', 'pi', undefined, true);
+test('a cover ahead of time does not make it busy, unless one on screen waits for its place', () => {
+    const { add, finish, queue, tick } = setup();
+    for (let n = 0; n < 4; n++) add(n, 'pi', undefined, true);
+    assert.equal(queue.isBusy(), false);
+    tick(0);
+    assert.equal(queue.isBusy(), false);
+    add('screen');
+    assert.equal(queue.isBusy(), true);
+    finish(0);
+    assert.equal(queue.isBusy(), true);
+    finish('screen');
     assert.equal(queue.isBusy(), false);
 });
 
