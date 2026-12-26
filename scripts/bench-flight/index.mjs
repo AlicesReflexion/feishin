@@ -34,14 +34,15 @@ async function click(target) {
 const watch = (from, to, hasVideo = true) => `(() => { window.flightLog = [];
     const clicked = (${from}).querySelector('video');
     if (${hasVideo} && !clicked) throw new Error('Nothing to follow');
-    let flown = false;
+    let flown;
     const slot = (element) => element && (({ x, y, width, height }) =>
         [x + width / 2, y + height / 2, width].map((n) => Math.round(n * 100) / 100))(element.getBoundingClientRect());
     (function frame() {
-        const card = document.querySelector('[data-flying] [class*="card"]');
+        // Those that follow it are behind it, and may still be there when it has landed
+        flown ||= [...document.querySelectorAll('[data-flying] [class*="card"]')].at(-1);
+        const card = flown?.isConnected ? flown : undefined;
         const video = card?.querySelector('video');
         const cover = ${to};
-        if (card) flown = true;
         window.flightLog.push({ card: slot(card), cover: slot(cover), hidden: cover?.style.visibility === 'hidden',
             page: cover && Number(getComputedStyle(cover.closest('[class*="page-stack"]')).opacity),
             sameVideo: !clicked || (card ? video === clicked : !flown || cover?.querySelector('video') === clicked),

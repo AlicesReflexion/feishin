@@ -174,7 +174,7 @@ const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
                     <Icon className={styles.moreChevron} icon="sectionArrow" size={22} />
                 </Link>
             </h2>
-            <div className={styles.moreGrid}>
+            <div className={styles.moreGrid} data-more-from>
                 {moreAlbums.map((item) => (
                     <WalnutAlbumTile album={item} animate key={item.id} showYear />
                 ))}

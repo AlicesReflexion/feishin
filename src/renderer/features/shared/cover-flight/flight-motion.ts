@@ -24,6 +24,8 @@ const STYLES = ['plain', 'leader overshoots', 'follower overshoots', 'follower s
 
 const recent: string[] = [];
 
+export type Motion = ReturnType<typeof createMotion>;
+
 // A different one for every flight, for a cover that has to go this far
 export function createMotion(distanceX: number, distanceY: number, random = Math.random) {
     const between = (min: number, max: number) => min + (max - min) * random();

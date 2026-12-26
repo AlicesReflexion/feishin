@@ -34,10 +34,14 @@ export interface CoverLoan {
 }
 
 // Lends out a playing video so that it can move on screen without starting over. Until every loan
-// has ended, all other videos stand still and no new one starts.
-export function borrowCover(slot: HTMLElement | null, host: HTMLElement): CoverLoan {
+// has ended, all other videos stand still and no new one starts. So does this one if it `isPaused`.
+export function borrowCover(
+    slot: HTMLElement | null,
+    host: HTMLElement,
+    isPaused = false,
+): CoverLoan {
     loans++;
-    const taken = slot && takeVideo(slot, host);
+    const taken = slot && takeVideo(slot, host, isPaused);
     videos.forEach((owner, other) => owner && other.pause());
     let ended = false;
     return {
@@ -128,7 +132,7 @@ function returnVideo(video: HTMLVideoElement, url: string, target?: HTMLElement)
     trimGrid(next);
 }
 
-function takeVideo(slot: HTMLElement, host: HTMLElement) {
+function takeVideo(slot: HTMLElement, host: HTMLElement, isPaused: boolean) {
     const cover = covers.get(slot);
     const video = cover?.video;
     if (!video || !slot.dataset.playing || !('moveBefore' in host)) return undefined;
@@ -139,8 +143,9 @@ function takeVideo(slot: HTMLElement, host: HTMLElement) {
     delete slot.dataset.playing;
     waiting.add(cover);
     videos.set(video, undefined);
+    if (isPaused) video.pause();
     // It stands still if another one was already on loan
-    if (video.paused) void video.play().catch(() => undefined);
+    else if (video.paused) void video.play().catch(() => undefined);
     return { url: cover.url, video };
 }
 

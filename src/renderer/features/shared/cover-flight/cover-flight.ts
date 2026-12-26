@@ -10,6 +10,7 @@ import {
     measurePlace,
     type Place,
 } from './flight';
+import { createMotion } from './flight-motion';
 
 import { prefetchAlbum } from '/@/renderer/features/albums/api/prefetch-album';
 import album from '/@/renderer/features/albums/routes/album-detail-route.module.css';
@@ -21,8 +22,9 @@ import { whenStill } from '/@/renderer/utils/when-still';
 
 // Carries the cover of a clicked album over to its place on the album page, and back again. The
 // album page itself is opened by the link, one frame after takeoff. From there, the cover also flies
-// to its place on the page of the artist, once that is open, and back again. The portrait of an artist
-// flies to their page like a cover. What is said about covers here goes for portraits as well.
+// to its place on the page of the artist, once that is open, and back again. The other albums of the
+// artist below the tracks follow it. The portrait of an artist flies to their page like a cover. What
+// is said about covers here goes for portraits as well.
 
 // When the pages may start to fade into each other
 const REVEAL_MS = 150;
@@ -133,7 +135,7 @@ export function onPageChange(stack: HTMLElement, pathname: string, isBack: boole
         overtake();
     }
     const isToArtist = isArtistPage(pathname) && !!left?.querySelector(ARTIST_COVER);
-    if (left && (isBack || isToArtist)) flyToTile(stack, left);
+    if (left && (isBack || isToArtist)) flyToTile(stack, left, isToArtist);
 }
 
 export function onStackUnmount() {
@@ -177,7 +179,9 @@ export function flyThroughHistory(stack: HTMLElement, pathname: string, isBack: 
     overtake();
     isOpened = false;
     const duration = isBack ? BACK_MS : FORTH_MS;
-    flight = createFlight({ duration, onEnd: forget, place, stack, tile });
+    const albumPage = isBack && cover?.closest<HTMLElement>('[data-page]');
+    const followers = albumPage ? createFollowers(stack, albumPage, duration, false) : [];
+    flight = createFlight({ duration, followers, onEnd: forget, place, stack, tile });
     return flight.takeOff();
 }
 
@@ -311,6 +315,40 @@ function copyArtistPage(parent: HTMLElement) {
     return element(artist.portrait, banner);
 }
 
+// For the other albums of the artist on the album page that can be seen on the page of the artist too
+function createFollowers(
+    stack: HTMLElement,
+    albumPage: HTMLElement,
+    duration: number,
+    isToArtist: boolean,
+) {
+    const links = albumPage.querySelectorAll<HTMLAnchorElement>('[data-more-from] a');
+    const covers = [...links].flatMap((link) => {
+        const cover = findArtwork(link);
+        const tile = cover && isInView(cover) && findTile(getPath(link));
+        if (!tile) return [];
+        const [from, to] = [cover.getBoundingClientRect(), tile.getBoundingClientRect()];
+        const distance = { x: Math.abs(to.x - from.x), y: Math.abs(to.y - from.y) };
+        return [{ cover, distance, place: measurePlace(cover, stack), tile }];
+    });
+    if (!covers.length) return [];
+    // One for all of them, or they would cross each other's way
+    const motion = createMotion(
+        Math.max(...covers.map(({ distance }) => distance.x)),
+        Math.max(...covers.map(({ distance }) => distance.y)),
+    );
+    return covers.map(({ cover, place, tile }) =>
+        createFlight({
+            cover: isToArtist ? cover : undefined,
+            duration,
+            following: { landing: cover, motion },
+            place,
+            stack,
+            tile,
+        }),
+    );
+}
+
 // Where the page is going to put its cover. The empty copy of its layout is the only way to know
 // before the page exists. A long name can still push a portrait down, which the flight corrects.
 function findPlace(stack: HTMLElement, isPortrait: boolean): Place | undefined {
@@ -337,7 +375,7 @@ function findTile(pathname?: string) {
 }
 
 // From the page of an album or an artist to a tile on the page that is the current one now
-function flyToTile(stack: HTMLElement, left: HTMLElement) {
+function flyToTile(stack: HTMLElement, left: HTMLElement, isToArtist: boolean) {
     const cover = left.querySelector<HTMLElement>(PAGE_COVER);
     // It may not have been on screen yet
     if (!cover || Number(getComputedStyle(left).opacity) < 0.5) return;
@@ -345,7 +383,16 @@ function flyToTile(stack: HTMLElement, left: HTMLElement) {
     if (!tile) return;
     const place = measurePlace(cover, stack);
     isOpened = true;
-    flight = createFlight({ cover, duration: BACK_MS, onEnd: forget, place, stack, tile });
+    const followers = isToArtist ? createFollowers(stack, left, BACK_MS, true) : [];
+    flight = createFlight({
+        cover,
+        duration: BACK_MS,
+        followers,
+        onEnd: forget,
+        place,
+        stack,
+        tile,
+    });
     void flight.takeOff();
 }
 

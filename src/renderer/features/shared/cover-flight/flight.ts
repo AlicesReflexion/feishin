@@ -1,5 +1,5 @@
 import styles from './cover-flight.module.css';
-import { createMotion, FLIGHT_MS } from './flight-motion';
+import { createMotion, FLIGHT_MS, type Motion } from './flight-motion';
 
 import { getCoverTier } from '/@/renderer/api/subsonic/subsonic-image-request';
 import { borrowCover, type CoverLoan } from '/@/renderer/components/item-image/cover-playback';
@@ -11,7 +11,7 @@ import {
 import { imageQueue } from '/@/shared/components/image/image-queue';
 
 // One cover on its way between a tile and the page of its album, or the portrait of an artist. It can
-// turn around at any time.
+// turn around at any time. Others can follow it, and then do as it does.
 
 // How long the cover waits at its place for a page that is not there yet
 const PAGE_WAIT_MS = 3000;
@@ -31,8 +31,8 @@ const VIDEO_FADE = [0.5, 0.9];
 const REHEARSAL_MS = 1000;
 
 export interface Flight {
-    // The album page has rendered its cover
-    arrive: (cover: HTMLElement) => void;
+    // The album page has rendered its cover. A follower knows its own from the start.
+    arrive: (cover?: HTMLElement) => void;
     cancel: () => void;
     // The cover on the album page, once there is one
     cover: () => HTMLElement | undefined;
@@ -46,6 +46,8 @@ export interface Flight {
     isHeadingHome: () => boolean;
     // Ends it on the spot with a short fade
     land: () => void;
+    // Once it has ended in any way
+    landed: Promise<void>;
     // On the way home, but the tile was clicked again: heads for a page that is yet to come
     leaveAgain: () => void;
     // Draws the card once where nobody sees it. The first time costs the graphics card two frames.
@@ -71,7 +73,11 @@ interface FlightOptions {
     // Where it starts on the way back, otherwise not known yet
     cover?: HTMLElement;
     duration: number;
-    onEnd: (flight: Flight) => void;
+    // Covers that fly along, already created so that they are behind this one
+    followers?: Flight[];
+    // For a follower: where it lands once its page is there, and the motion that all of them share
+    following?: { landing?: HTMLElement; motion: Motion };
+    onEnd?: (flight: Flight) => void;
     place: Place;
     stack: HTMLElement;
     tile: HTMLElement;
@@ -86,7 +92,7 @@ interface Pose {
 }
 
 export function createFlight(options: FlightOptions): Flight {
-    const { duration, onEnd, place, stack, tile } = options;
+    const { duration, followers = [], following, onEnd, place, stack, tile } = options;
     let { cover } = options;
     const isBack = !!cover;
     const { clientHeight: stackHeight, clientWidth: stackWidth } = stack;
@@ -126,10 +132,9 @@ export function createFlight(options: FlightOptions): Flight {
         y: poseY,
     } = readTransform(tile.style.getPropertyValue('--album-pose'));
     const pagePose: Pose = { angle, scale: 1, x: center.x + poseX, y: center.y + poseY };
-    const { easing, progress } = createMotion(
-        pagePose.x - tileState.pose.x,
-        pagePose.y - tileState.pose.y,
-    );
+    const { easing, progress } =
+        following?.motion ??
+        createMotion(pagePose.x - tileState.pose.x, pagePose.y - tileState.pose.y);
 
     const layer = element(styles.layer);
     const correction = element(styles.mover, layer);
@@ -168,7 +173,12 @@ export function createFlight(options: FlightOptions): Flight {
     // Small tiles keep the still they have until the card is big enough for the sharp one, and get
     // it back on the way home
     const isSmall = tileScale < SHARP_SCALE;
-    const secondStill = isBack ? loadSmallStill(tile, cover!) : loadSharpStill(tile);
+    const loadSecondStill = async () => {
+        if (isBack) return loadSmallStill(tile, cover!);
+        // A follower does not get much bigger
+        return following ? undefined : loadSharpStill(tile);
+    };
+    const secondStill = loadSecondStill();
     if (!isBack && !isSmall) void secondStill.then((image) => image && still.append(own(image)));
 
     let isHome = isBack;
@@ -191,6 +201,9 @@ export function createFlight(options: FlightOptions): Flight {
         if (!self.fits()) self.land();
     });
 
+    let onLanded = () => {};
+    const landed = new Promise<void>((resolve) => (onLanded = resolve));
+
     const finish = (slot?: HTMLElement | null) => {
         isOver = true;
         watching.abort();
@@ -199,7 +212,8 @@ export function createFlight(options: FlightOptions): Flight {
         loan?.end(slot ?? undefined);
         show(tile);
         if (cover) show(cover);
-        onEnd(self);
+        onLanded();
+        onEnd?.(self);
     };
 
     const fadeOut = (ms: number) =>
@@ -285,6 +299,9 @@ export function createFlight(options: FlightOptions): Flight {
                 void decoded?.then((isDecoded) => isDecoded && remove());
             }
         }
+        // Until the last one is there, they can still turn around together
+        await Promise.all(followers.map((follower) => follower.landed));
+        if (isStale()) return;
         finish(getSlot(goal));
         layer.remove();
     };
@@ -301,8 +318,9 @@ export function createFlight(options: FlightOptions): Flight {
     };
 
     const self: Flight = {
-        arrive: (next) => {
-            if (isOver || cover) return;
+        arrive: (next = following?.landing) => {
+            if (isOver || cover || !next) return;
+            followers.forEach((follower) => follower.arrive());
             cover = next;
             hide(cover);
             // By then the page has its layout, and its cover can take the video
@@ -315,6 +333,7 @@ export function createFlight(options: FlightOptions): Flight {
         cancel: () => {
             if (isOver) return;
             isOver = true;
+            followers.forEach((follower) => follower.cancel());
             void fadeOut(SETTLE_MS).then(() => {
                 finish(getSlot(tile));
                 layer.remove();
@@ -323,11 +342,13 @@ export function createFlight(options: FlightOptions): Flight {
         cover: () => cover,
         discard: () => layer.remove(),
         fadeAway: () => {
+            followers.forEach((follower) => follower.fadeAway());
             void fadeOut(FADE_MS).then(self.retire);
         },
         fits: () => stack.clientWidth === stackWidth && stack.clientHeight === stackHeight,
         head: (home) => {
             if (isOver || home === isHome) return;
+            followers.forEach((follower) => follower.head(home));
             isHome = home;
             const rate = isHome === isBack ? 1 : -1;
             // Already there. Playing on would begin again at the far end.
@@ -352,12 +373,16 @@ export function createFlight(options: FlightOptions): Flight {
                 self.cancel();
                 return;
             }
+            followers.forEach((follower) => follower.land());
             // The page shows its cover right away, and the card fades out over it
             if (loan?.video) art.append(copyFrame(loan.video));
             finish(getSlot(goal));
             void fadeOut(SETTLE_MS).then(() => layer.remove());
         },
+        landed,
         leaveAgain: () => {
+            // Only the clicked cover has a place on the page to come
+            followers.forEach((follower) => follower.cancel());
             // Stays hidden: its page is fading out and does not come back
             cover = undefined;
             self.head(false);
@@ -380,6 +405,7 @@ export function createFlight(options: FlightOptions): Flight {
             video.load();
         },
         retire: () => {
+            followers.forEach((follower) => follower.retire());
             if (!isOver) finish(getSlot(target() ?? tile));
             layer.remove();
         },
@@ -436,7 +462,7 @@ export function createFlight(options: FlightOptions): Flight {
                     fade(image, [half, half + SHARP_FADE_MS / duration], [0, 0, 1, 1]);
                 });
             }
-            loan = borrowCover(getSlot(cover ?? tile), art);
+            loan = borrowCover(getSlot(cover ?? tile), art, !!following);
             showStill(!loan.video);
             if (cover) {
                 holdStill(tile, tileState);
@@ -455,6 +481,8 @@ export function createFlight(options: FlightOptions): Flight {
                 { capture: true, signal: watching.signal },
             );
             followLeg();
+            // After this one, whose video goes on playing
+            followers.forEach((follower) => void follower.takeOff());
             return animations[0].ready;
         },
         tile,
