@@ -113,6 +113,7 @@ const VolumeRow = ({
             />
             <CustomPlayerbarSlider
                 flex={1}
+                label={null}
                 max={100}
                 min={0}
                 onChange={change}

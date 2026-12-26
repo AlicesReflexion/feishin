@@ -80,7 +80,7 @@ export const GroupBuilder = ({
             <Group gap="xs" mt="sm">
                 <Button
                     disabled={isLoading}
-                    flex={1}
+                    flex="1 0 auto"
                     leftSection={<AppIcon.refresh size={12} />}
                     onClick={onRefresh}
                     size="xs"
@@ -88,12 +88,12 @@ export const GroupBuilder = ({
                 >
                     {t('dlna.group.refresh')}
                 </Button>
-                <Button color="gray" flex={1} onClick={onCancel} size="xs" variant="outline">
+                <Button color="gray" flex="1 0 auto" onClick={onCancel} size="xs" variant="outline">
                     {t('dlna.group.cancel')}
                 </Button>
                 <Button
                     disabled={!canConfirm}
-                    flex={1}
+                    flex="1 0 auto"
                     onClick={() => coordinator && onConfirm(checked, coordinator)}
                     size="xs"
                     variant="filled"
