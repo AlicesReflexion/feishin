@@ -28,7 +28,8 @@ import {
     beforeArtist,
     expectNothing,
     expectPage,
-    flyForward,
+    flyThroughHistory,
+    isArtistPage,
     isFlying,
     onPageChange,
     onPageShown,
@@ -116,8 +117,11 @@ function DesktopPages() {
             });
         };
         const from = onScreen.current;
-        const isForward = !!from && navigationType === NavigationType.Pop && page.idx > from.idx;
-        const takeoff = isForward && flyForward(root.current!, location.pathname);
+        const mayTakeOff =
+            !!from &&
+            navigationType === NavigationType.Pop &&
+            (page.idx > from.idx || isArtistPage(from.pathname));
+        const takeoff = mayTakeOff && flyThroughHistory(root.current!, location.pathname);
         if (takeoff) {
             openAfter(whenStarted(takeoff));
             return;

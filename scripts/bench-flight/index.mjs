@@ -123,7 +123,7 @@ const scenarios = {
         }
         return result;
     },
-    // The cover on an album page flies to its place on the page of the artist
+    // The cover on an album page flies to its place on the page of the artist, and back
     async artist() {
         await app.goto('/library/albums');
         const result = { halfRate: 0 };
@@ -139,6 +139,10 @@ const scenarios = {
             const { halfRate, late } = await record(() => click(link), 1600);
             result.halfRate += halfRate;
             result[id] = { late, ...(await readFlight()) };
+            await app.evaluate(watch(target, PAGE_COVER));
+            const back = await record(() => app.evaluate('history.back()'), 1400);
+            result.halfRate += back.halfRate;
+            result[`${id} back`] = { late: back.late, ...(await readFlight()) };
         }
         await app.goto('/library/albums');
         await sleep(1500);

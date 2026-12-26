@@ -20,7 +20,7 @@ import { whenStill } from '/@/renderer/utils/when-still';
 
 // Carries the cover of a clicked album over to its place on the album page, and back again. The
 // album page itself is opened by the link, one frame after takeoff. From there, the cover also flies
-// to its place on the page of the artist, once that is open.
+// to its place on the page of the artist, once that is open, and back again.
 
 // When the pages may start to fade into each other
 const REVEAL_MS = 150;
@@ -129,7 +129,7 @@ export function onPageChange(stack: HTMLElement, pathname: string, isBack: boole
         }
         overtake();
     }
-    const isToArtist = !!getArtistId(pathname) && !!left?.querySelector(ARTIST_COVER);
+    const isToArtist = isArtistPage(pathname) && !!left?.querySelector(ARTIST_COVER);
     if (left && (isBack || isToArtist)) flyToTile(stack, left);
 }
 
@@ -150,9 +150,9 @@ export const revealDelay = () =>
         ? 0
         : Math.max(0, flight.takenOffAt + REVEAL_MS - performance.now());
 
-// Before the history goes forward to a page, while the one with the tile is still the current one.
-// Returns what to wait for until the page is opened, if a cover takes off.
-export function flyForward(stack: HTMLElement, pathname: string) {
+// Before the history goes forward to a page, or back to it from that of an artist, while the one with
+// the tile is still the current one. Returns what to wait for until the page is opened, if a cover takes off.
+export function flyThroughHistory(stack: HTMLElement, pathname: string) {
     const albumId = matchPath(AppRoute.LIBRARY_ALBUMS_DETAIL, pathname)?.params.albumId;
     // The page may not have been on screen yet
     if (!albumId || !front || Number(getComputedStyle(front).opacity) < 0.5) return undefined;
@@ -165,7 +165,10 @@ export function flyForward(stack: HTMLElement, pathname: string) {
         flight.leaveAgain();
         return undefined;
     }
-    const place = getPlace(stack);
+    // The page itself, if it was kept. It may be scrolled.
+    const cover = stack.querySelector<HTMLElement>(`[data-album-cover="${CSS.escape(albumId)}"]`);
+    if (cover && !isInView(cover)) return undefined;
+    const place = cover ? measurePlace(cover, stack) : getPlace(stack);
     if (!place) return undefined;
     dropPrepared();
     overtake();
@@ -243,6 +246,8 @@ const findLink = (target: EventTarget) =>
 
 // On the page of an album by a single artist. Compilations lead to a page of their own instead.
 const ARTIST_COVER = '[data-album-cover]:not([data-compilation])';
+
+export const isArtistPage = (pathname: string) => !!getArtistId(pathname);
 
 const getArtistId = (pathname: string) =>
     matchPath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, pathname)?.params.albumArtistId;
