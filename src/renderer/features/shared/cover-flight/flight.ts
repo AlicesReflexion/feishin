@@ -278,30 +278,34 @@ export function createFlight(options: FlightOptions): Flight {
             self.cancel();
             return;
         }
-        const image = goal.querySelector('img');
-        if ((!loan?.video || !getSlot(goal)) && still.querySelector('img')) {
-            const decoded = image?.decode().then(
-                () => true,
-                () => false,
-            );
-            const isReady = await Promise.race([decoded, sleep(STILL_WAIT_MS)]);
-            if (isStale()) return;
-            if (!isReady) {
-                // It was hidden below a video that has no place here
-                showStill(true);
-                // And a flight that turned around has faded its sharp still out again
-                if (!isBack) {
-                    still
-                        .querySelectorAll('img')
-                        .forEach((image) => image.getAnimations().forEach((fade) => fade.cancel()));
-                }
-                const remove = keepStill(still, goal);
-                void decoded?.then((isDecoded) => isDecoded && remove());
-            }
-        }
-        // Until the last one is there, they can still turn around together
-        await Promise.all(followers.map((follower) => follower.landed));
+        const needsImage = (!loan?.video || !getSlot(goal)) && !!still.querySelector('img');
+        const decoded = needsImage
+            ? goal
+                  .querySelector('img')
+                  ?.decode()
+                  .then(
+                      () => true,
+                      () => false,
+                  )
+            : undefined;
+        const [isReady] = await Promise.all([
+            needsImage ? Promise.race([decoded, sleep(STILL_WAIT_MS)]) : true,
+            // Until the last one is there, they can still turn around together
+            ...followers.map((follower) => follower.landed),
+        ]);
         if (isStale()) return;
+        if (!isReady) {
+            // It was hidden below a video that has no place here
+            showStill(true);
+            // And a flight that turned around has faded its sharp still out again
+            if (!isBack) {
+                still
+                    .querySelectorAll('img')
+                    .forEach((image) => image.getAnimations().forEach((fade) => fade.cancel()));
+            }
+            const remove = keepStill(still, goal);
+            void decoded?.then((isDecoded) => isDecoded && remove());
+        }
         finish(getSlot(goal));
         layer.remove();
     };
