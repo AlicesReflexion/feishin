@@ -113,6 +113,9 @@ export function onStackUnmount() {
     expectNothing();
 }
 
+// Whether a cover is on its way between the pages, or about to be
+export const isFlying = () => !!flight;
+
 // Once the current page is on screen and the one before it starts to fade
 export const onPageShown = () => overtaken?.fadeAway();
 

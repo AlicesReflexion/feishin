@@ -2,10 +2,13 @@
     position: relative;
     width: 100%;
     height: 100%;
+
+    /* Pages move out of it */
+    overflow: clip;
 }
 
 /* A page in the background keeps its layer, so that showing it again costs no frame. Any other way
-   to hide it drops its pixels. The fade is FADE_MS in page-stack.tsx and flight.ts. */
+   to hide it drops its pixels. The fade is FADE_MS in flight.ts. */
 .page {
     position: absolute;
     inset: 0;
@@ -22,6 +25,11 @@
     @starting-style {
         opacity: 0;
     }
+}
+
+/* By page-pane.ts, which has the opacity as well */
+.page[data-moving] {
+    transition: none;
 }
 
 /* The fade AnimatedPage has everywhere else */

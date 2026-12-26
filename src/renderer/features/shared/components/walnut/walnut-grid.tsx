@@ -222,7 +222,8 @@ function useGridWindow(scrollRef: RefObject<HTMLDivElement | null>, identity: st
             const viewport = viewportRef.current;
             const tile = grid?.querySelector(':scope > :not(:empty)');
             if (!grid || !viewport || !tile || !grid.clientWidth || !viewport.clientHeight) return;
-            const tileHeight = tile.getBoundingClientRect().height;
+            // Not from its box on screen, which is smaller while the page moves
+            const tileHeight = parseFloat(getComputedStyle(tile).height);
             if (!tileHeight) return;
             if (
                 grid.clientWidth === lastWidth &&

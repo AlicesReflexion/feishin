@@ -183,6 +183,22 @@ const scenarios = {
         });
         return pacing(events, 'A', 'B', interval);
     },
+    // Between the main views from the sidebar, where whole pages move, the first time and again
+    async pane() {
+        const link = (name) =>
+            `[...document.querySelectorAll('#left-sidebar nav a')].find((link) => link.textContent === '${name}')`;
+        await app.until(link('Home'));
+        const result = { halfRate: 0 };
+        for (const round of ['first', 'again']) {
+            result[round] = {};
+            for (const name of ['Albums', 'Artists', 'Compilations', 'Home']) {
+                const { halfRate, late } = await record(() => click(link(name)), 1200);
+                result.halfRate += halfRate;
+                result[round][name] = late;
+            }
+        }
+        return result;
+    },
     // From the grid to an album and back, the first time and again
     async navigate() {
         await app.goto('/library/albums');

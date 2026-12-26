@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { runnerImport } from 'vite';
 
-const { getSection, SECTIONS } = (
+const { getDirection, getSection, SECTIONS } = (
     await runnerImport('./src/renderer/router/sections.ts', {
         resolve: { alias: { '/@': resolve('src') } },
     })
@@ -23,4 +23,12 @@ test('every page finds its section', () => {
 test('pages outside the sidebar have none', () => {
     assert.equal(getSection('/favorites'), -1);
     assert.equal(getSection('/library/albumsx'), -1);
+});
+
+test('pages move the way the selection does', () => {
+    assert.equal(getDirection('/', '/library/albums'), 1);
+    assert.equal(getDirection('/library/compilations', '/library/albums/1'), -1);
+    assert.equal(getDirection('/library/albums', '/library/albums/1'), 0);
+    assert.equal(getDirection('/', '/favorites'), 0);
+    assert.equal(getDirection('/favorites', '/'), 0);
 });

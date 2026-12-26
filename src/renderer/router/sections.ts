@@ -50,3 +50,10 @@ export const getSection = (pathname: string) =>
                 (route !== AppRoute.HOME && pathname.startsWith(`${route}/`)),
         ),
     );
+
+// Which way the pages move from one to the other: 1 if the section is further down in the sidebar,
+// -1 if it is further up, and 0 if it is the same one or there is none
+export const getDirection = (from: string, to: string) => {
+    const [start, end] = [getSection(from), getSection(to)];
+    return start < 0 || end < 0 ? 0 : Math.sign(end - start);
+};

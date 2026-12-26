@@ -103,6 +103,12 @@
     border-bottom: 1px solid var(--theme-colors-border);
 }
 
+/* A page that moves is what they are fixed to, instead of the window */
+:global([data-moving]) .sticky-header,
+:global([data-moving]) .sticky-group-row {
+    visibility: hidden;
+}
+
 /* Play queue group bands paint the full row surface without border lines */
 .sticky-group-row-band {
     background-color: var(--theme-colors-surface);

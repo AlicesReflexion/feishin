@@ -27,6 +27,7 @@ import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-e
 import {
     expectAlbum,
     expectNothing,
+    isFlying,
     onPageChange,
     onPageShown,
     onStackUnmount,
@@ -37,12 +38,12 @@ import {
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { ContentRoutes, loadAlbumDetail } from '/@/renderer/router/content-routes';
 import { PageContext } from '/@/renderer/router/page-context';
+import { canMovePages, liftPage, MOVE_MS, movePages } from '/@/renderer/router/page-pane';
 import { createPage, navigate, type Page, type Stack } from '/@/renderer/router/page-stack-state';
+import { getDirection } from '/@/renderer/router/sections';
 import { imageQueue } from '/@/shared/components/image/image-queue';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 
-// The transition in page-stack.module.css
-const FADE_MS = 200;
 // How long the old page stays up for a new one that has nothing to show yet
 const REVEAL_MS = 250;
 // The first frames of a flight are the ones that cost the most
@@ -82,12 +83,46 @@ function DesktopPages() {
     // Not while rendering, where React loses the update if another one is waiting. The page is
     // created out here because the update itself can run more than once.
     const seen = useRef(location);
+    const root = useRef<HTMLDivElement>(null);
+    const onScreen = useRef<{ idx: number; pathname: string; view: HTMLElement }>(undefined);
+    // Opens the page that waits for the one before it to be picked up
+    const openWaiting = useRef<() => void>(undefined);
     useLayoutEffect(() => {
         if (seen.current === location) return;
         seen.current = location;
+        openWaiting.current?.();
         const page = createPage(historyIndex(), location, navigationType);
-        setStack((latest) => navigate(latest, page));
+        const open = () => {
+            if (openWaiting.current === open) openWaiting.current = undefined;
+            setStack((latest) => navigate(latest, page));
+        };
+        const from = onScreen.current;
+        // Going back from an album, its cover may fly. That is only known once the page is open.
+        const mayFlyBack =
+            !!from && page.idx < from.idx && !!from.view.querySelector('[data-album-cover]');
+        if (
+            !from ||
+            navigationType === NavigationType.Replace ||
+            !getDirection(from.pathname, location.pathname) ||
+            !canMovePages() ||
+            isFlying() ||
+            mayFlyBack
+        ) {
+            open();
+            return;
+        }
+        // Before the new page is rendered, which can take a while
+        openWaiting.current = open;
+        void liftPage(from.view).then(() => {
+            if (openWaiting.current === open) open();
+        });
     }, [location, navigationType]);
+    useEffect(
+        () => () => {
+            openWaiting.current = undefined;
+        },
+        [],
+    );
 
     const { current, leaving, previous, shown } = stack;
     const isShown = shown === current.id;
@@ -101,7 +136,6 @@ function DesktopPages() {
     // If this fails, the route itself reports it
     useEffect(() => whenIdle(() => void loadAlbumDetail().catch(() => undefined)), []);
 
-    const root = useRef<HTMLDivElement>(null);
     const lastIdx = useRef(current.idx);
     useLayoutEffect(() => {
         const isBack = current.idx < lastIdx.current;
@@ -117,6 +151,17 @@ function DesktopPages() {
         return () => window.clearTimeout(timer);
     }, [current.id]);
     useLayoutEffect(onPageShown, [shown]);
+    // After onPageChange, which decides whether a cover flies back
+    useLayoutEffect(() => {
+        if (!isShown) return;
+        const { idx, location } = current;
+        const { pathname } = location;
+        const view = root.current!.querySelector<HTMLElement>(':scope > [data-shown]')!;
+        const from = onScreen.current;
+        const isMoving = !!from && canMovePages() && !isFlying();
+        movePages(from?.view, view, isMoving ? getDirection(from.pathname, pathname) : 0);
+        onScreen.current = { idx, pathname, view };
+    }, [current, isShown]);
     useEffect(() => onStackUnmount, []);
 
     const reveal = useCallback((id: number) => {
@@ -133,7 +178,7 @@ function DesktopPages() {
         if (!isShown || !leaving) return undefined;
         const timer = window.setTimeout(
             () => setStack((latest) => ({ ...latest, leaving: undefined })),
-            FADE_MS + 50,
+            MOVE_MS + 50,
         );
         return () => window.clearTimeout(timer);
     }, [isShown, leaving]);
