@@ -5,20 +5,28 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './album-files.module.css';
 
+import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import {
     getPreviewKind,
     PreviewFile,
 } from '/@/renderer/features/albums/components/album-file-content';
 import { AlbumFilePreview } from '/@/renderer/features/albums/components/album-file-preview';
 import { folderQueries } from '/@/renderer/features/folders/api/folder-api';
+import { useCoverColor } from '/@/renderer/hooks/use-cover-color';
 import { useCurrentServer } from '/@/renderer/store';
 import { formatSizeString } from '/@/renderer/utils';
 import { downloadAlbumFile } from '/@/renderer/utils/download-url';
 import { hasFeature } from '/@/shared/api/utils';
-import { getAlbumFileIcon } from '/@/shared/components/icon/file-type-icons';
 import { Icon } from '/@/shared/components/icon/icon';
+import { MenuBand, menuBandProps } from '/@/shared/components/menu-sheet/menu-band';
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
 import { Popover } from '/@/shared/components/popover/popover';
-import { AlbumFileEntry, AlbumFilesResponse, Song } from '/@/shared/types/domain-types';
+import {
+    AlbumFileEntry,
+    AlbumFilesResponse,
+    LibraryItem,
+    Song,
+} from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
 interface FileListProps {
@@ -42,8 +50,8 @@ const FileListBase = ({ files, onPreview, serverId }: FileListProps) => {
         <div key={directory}>
             {directory && (
                 <div className={styles.directory}>
-                    <Icon icon="folder" size={16} />
-                    <span className={styles.name}>{directory}</span>
+                    <span>{directory}</span>
+                    <span className={sheet.leader} />
                     {entries.length}
                 </div>
             )}
@@ -65,10 +73,10 @@ const FileListBase = ({ files, onPreview, serverId }: FileListProps) => {
                             title={file.name}
                             type="button"
                         >
-                            <Icon icon={getAlbumFileIcon(file.name)} size={18} />
                             <span className={styles.name}>
                                 {file.name.slice(directory ? directory.length + 1 : 0)}
                             </span>
+                            <span className={sheet.leader} />
                             <span className={styles.size}>{size}</span>
                             {!preview && <Icon icon="download" size={16} />}
                         </button>
@@ -113,12 +121,13 @@ const combineFiles = (results: UseQueryResult<AlbumFilesResponse>[]) => {
 };
 
 interface AlbumFilesProps {
+    imageId?: null | string;
     previewTarget: RefObject<HTMLDivElement | null>;
     serverId: string;
     songs: Song[];
 }
 
-export const AlbumFiles = ({ previewTarget, serverId, songs }: AlbumFilesProps) => {
+export const AlbumFiles = ({ imageId, previewTarget, serverId, songs }: AlbumFilesProps) => {
     const { t } = useTranslation();
     const server = useCurrentServer();
     const [opened, setOpened] = useState(false);
@@ -128,6 +137,13 @@ export const AlbumFiles = ({ previewTarget, serverId, songs }: AlbumFilesProps) 
         setOpened(false);
         setSelected(token);
     }, []);
+    const imageUrl = useItemImageUrl({
+        id: imageId || undefined,
+        itemType: LibraryItem.ALBUM,
+        serverId,
+        type: 'table',
+    });
+    const color = useCoverColor(opened ? imageUrl : undefined);
     const supported = server?.id === serverId && hasFeature(server, ServerFeature.ALBUM_FILES);
     // The extension takes a directory ID. Different discs may live in different directories.
     const { folders, queries } = useMemo(() => {
@@ -169,6 +185,7 @@ export const AlbumFiles = ({ previewTarget, serverId, songs }: AlbumFilesProps) 
     }
 
     const title = t('page.albumDetail.files');
+    const band: MenuBand = { color, note: count, title, variant: 'slim' };
     return (
         <>
             <Popover
@@ -191,19 +208,12 @@ export const AlbumFiles = ({ previewTarget, serverId, songs }: AlbumFilesProps) 
                         {count ? t('entity.fileWithCount', { count }) : title}
                     </button>
                 </Popover.Target>
-                <Popover.Dropdown aria-label={title} className={styles.dropdown} p={0}>
-                    <div className={styles.header}>
-                        <strong>{title}</strong>
-                        {count || null}
-                        <button
-                            aria-label={t('common.close')}
-                            className={styles.close}
-                            onClick={() => setOpened(false)}
-                            type="button"
-                        >
-                            <Icon icon="x" size={18} />
-                        </button>
-                    </div>
+                <Popover.Dropdown
+                    aria-label={title}
+                    className={styles.dropdown}
+                    {...menuBandProps(band)}
+                >
+                    <MenuBand {...band} />
                     <div className={styles.list}>
                         {files.map((data, index) =>
                             data?.length ? (

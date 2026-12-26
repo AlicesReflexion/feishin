@@ -303,6 +303,7 @@ const AlbumDetailRoute = () => {
                                 <DetailActions item={album} onPlay={playAlbum}>
                                     {songs?.length ? (
                                         <AlbumFiles
+                                            imageId={album.imageId}
                                             previewTarget={previewTarget}
                                             serverId={album._serverId}
                                             songs={songs}

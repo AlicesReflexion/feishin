@@ -61,7 +61,8 @@
     transform: translateY(4px);
 }
 
-.hand {
+.hand,
+.note {
     flex: none;
     font-family: var(--theme-font-heading);
     font-size: 18px;
@@ -162,4 +163,9 @@ any color, so lightness and chroma are held to a range where the text stays read
     -webkit-box-orient: vertical;
     overflow-wrap: anywhere;
     white-space: normal;
+}
+
+.note {
+    margin-left: 9px;
+    font-size: 21px;
 }

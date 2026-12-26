@@ -5,6 +5,8 @@ import sheet from './menu-sheet.module.css';
 export interface MenuBand {
     /** The cover's color. Without one the band takes a tint of the theme. */
     color?: string;
+    /** Handwritten after the title of a slim band */
+    note?: ReactNode;
     subtitle?: ReactNode;
     title: string;
     /** Full carries the title sideways, for tall menus. Slim is only color, with the title on top. */
@@ -19,10 +21,11 @@ export const menuBandProps = (band?: MenuBand) =>
         style: { '--menu-cover': band.color } as CSSProperties,
     };
 
-export const MenuBand = ({ subtitle, title }: MenuBand) => (
+export const MenuBand = ({ note, subtitle, title }: MenuBand) => (
     <div className={sheet.band}>
         <div className={sheet.bandTitle} title={title}>
             {title}
+            {!!note && <span className={sheet.note}>{note}</span>}
         </div>
         {subtitle && <div className={sheet.bandSubtitle}>{subtitle}</div>}
     </div>
