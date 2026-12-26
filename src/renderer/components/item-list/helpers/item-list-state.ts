@@ -3,12 +3,11 @@ import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { itemListSelectors } from '/@/renderer/components/item-list/helpers/item-list-reducer-utils';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
-const sortByDataOrder = <T>(
-    items: T[],
+const sortIdsByDataOrder = (
+    ids: string[],
     data: unknown[],
     extractRowId: (item: unknown) => string | undefined,
-    isIdArray: boolean,
-): T[] => {
+): string[] => {
     const rowIdToIndex = new Map<string, number>();
 
     // Create a map of rowId to index in the data array
@@ -21,14 +20,10 @@ const sortByDataOrder = <T>(
         }
     });
 
-    // Sort items by their index in the data array (create new array to avoid mutation)
-    return [...items].sort((a, b) => {
-        const rowIdA = isIdArray ? (a as string) : extractRowId(a as unknown);
-        const rowIdB = isIdArray ? (b as string) : extractRowId(b as unknown);
-        const indexA = rowIdA ? (rowIdToIndex.get(rowIdA) ?? Infinity) : Infinity;
-        const indexB = rowIdB ? (rowIdToIndex.get(rowIdB) ?? Infinity) : Infinity;
-        return indexA - indexB;
-    });
+    // Sort by index in the data array (create new array to avoid mutation)
+    return [...ids].sort(
+        (a, b) => (rowIdToIndex.get(a) ?? Infinity) - (rowIdToIndex.get(b) ?? Infinity),
+    );
 };
 
 export type ItemListAction =
@@ -507,16 +502,21 @@ export const useItemListState = (
     const getSelected = useCallback(() => {
         const state = getCurrentState();
         const selectedItems = itemListSelectors.getSelected(state);
-        const data = getDataFn ? getDataFn() : [];
+        if (selectedItems.length === 0) return [];
+
         // Favorites and ratings can have changed since the items were selected
         const current = new Map<string, ItemListStateItemWithRequiredProperties>();
-        for (const item of data) {
+        for (const item of getDataFn ? getDataFn() : []) {
             const rowId = item && typeof item === 'object' ? extractRowIdFn(item) : undefined;
-            if (rowId) current.set(rowId, item as ItemListStateItemWithRequiredProperties);
+            if (rowId && state.selected.has(rowId)) {
+                current.set(rowId, item as ItemListStateItemWithRequiredProperties);
+            }
         }
-        return sortByDataOrder(selectedItems, data, extractRowIdFn, false).map(
-            (item) => current.get(extractRowIdFn(item) ?? '') ?? item,
-        );
+        // In the order of the list, and then those that are not in it any more
+        return [
+            ...current.values(),
+            ...selectedItems.filter((item) => !current.has(extractRowIdFn(item) ?? '')),
+        ];
     }, [getCurrentState, getDataFn, extractRowIdFn]);
 
     const getDraggingIds = useCallback(() => {
@@ -533,7 +533,7 @@ export const useItemListState = (
         const state = getCurrentState();
         const selectedIds = Array.from(state.selected);
         const data = getDataFn ? getDataFn() : [];
-        return sortByDataOrder(selectedIds, data, extractRowIdFn, true);
+        return sortIdsByDataOrder(selectedIds, data, extractRowIdFn);
     }, [getCurrentState, getDataFn, extractRowIdFn]);
 
     const clearExpanded = useCallback(() => {
