@@ -45,8 +45,10 @@ let client: Client | null = null;
 let localAddress = '';
 let player: DefaultMediaReceiver | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
-// The loads the speaker has not answered yet. A newer one makes it cancel the ones before.
+// The loads the speaker has not answered yet, and the one that is still being prepared for it.
 const loads = new Set<number>();
+let preparingLoad = 0;
+let waitingForLoads: (() => void)[] = [];
 let isRadioMode = false;
 let lastCommandedUri = '';
 // Still the previous track while the speaker loads the one it was last told to play.
@@ -68,7 +70,6 @@ let playErrorUri = '';
 const castLog = (action: string, err?: unknown) => log.info(`[Cast] ${action}`, err);
 const send = (channel: string, ...args: unknown[]) =>
     getMainWindow()?.webContents.send(channel, ...args);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Every Cast request is bounded: a device that never answers must not leave the app waiting.
 const CAST_TIMEOUT_MS = 8000;
 const call = <T>(fn: (cb: (err: Error | null, res: T) => void) => void, ms = CAST_TIMEOUT_MS) =>
@@ -256,18 +257,37 @@ const prepareTrack = async (url: string, metadata: TrackMetadata) =>
         ? metadata
         : { ...metadata, mimeType: (await mediaServer.prepare(url)) ?? metadata.mimeType };
 
+// Makes the loads so far out of date. The speaker still has to answer those it has got, but one
+// that is being prepared is not going to reach it.
+function dropLoads() {
+    loadRequest++;
+    endLoad(preparingLoad);
+}
+
+function endLoad(request: number) {
+    loads.delete(request);
+    if (loads.size) return;
+    // In the order they came, so that the last command wins.
+    for (const resume of waitingForLoads) resume();
+    waitingForLoads = [];
+}
+
 // For commands from the user: a track that is still loading is the one they mean. If yet another
 // one is loaded in the meantime, the command is out of date.
 async function loadedSession() {
     const request = loadRequest;
-    while (loads.size) await sleep(50);
+    await loadsDone();
     return request === loadRequest ? withSession().catch(() => null) : null;
 }
 
+async function loadsDone() {
+    while (loads.size) await new Promise<void>((resolve) => waitingForLoads.push(resolve));
+}
+
 function resetPlaybackState() {
-    loadRequest++;
+    dropLoads();
     nextRequest++;
-    loads.clear();
+    for (const request of loads) endLoad(request);
     lastCommandedUri = '';
     loadedUri = '';
     lastPosition = 0;
@@ -474,7 +494,8 @@ ipcMain.on(
         playErrorUri = '';
         nextUri = '';
         nextRequest++;
-        const request = ++loadRequest;
+        dropLoads();
+        const request = (preparingLoad = loadRequest);
         loads.add(request);
         try {
             const [metadata, p] = await Promise.all([
@@ -482,6 +503,7 @@ ipcMain.on(
                 ensurePlayer(),
             ]);
             if (request !== loadRequest) return;
+            preparingLoad = 0;
             const speed = getActiveProxyState(data.url)?.speed ?? 1;
             const status = await call<CastMediaStatus>((cb) =>
                 p.load(
@@ -511,14 +533,14 @@ ipcMain.on(
                 reportPlayError(data.url);
             }
         } finally {
-            loads.delete(request);
+            endLoad(request);
             lastAppCommandAt = Date.now();
         }
     },
 );
 
 async function clearNext() {
-    while (loads.size) await sleep(100);
+    await loadsDone();
     if (nextItemId === null) return;
     const id = nextItemId;
     nextItemId = null;
@@ -575,7 +597,7 @@ const mediaCommand = (name: 'pause' | 'play' | 'stop', run?: () => void) => asyn
 };
 
 const stopMedia = mediaCommand('stop', () => {
-    loadRequest++;
+    dropLoads();
     nextRequest++;
     lastCommandedUri = '';
     loadedUri = '';
