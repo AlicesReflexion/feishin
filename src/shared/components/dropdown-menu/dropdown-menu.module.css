@@ -35,9 +35,10 @@
     padding: 8px;
 }
 
-/* Doubled to win over the sheet style, which loads later */
+/* Doubled to win over the sheet style, which loads later. Mantine sets the width inline. */
 .menu-dropdown.menu-dropdown[data-band='full'] {
-    width: 288px;
+    min-width: 288px;
+    max-width: 288px;
     padding-left: 52px;
 }
 

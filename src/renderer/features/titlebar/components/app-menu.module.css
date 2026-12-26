@@ -5,6 +5,8 @@
 }
 
 .hotkey {
+    flex: none;
     font-size: var(--theme-font-size-sm);
     color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
 }

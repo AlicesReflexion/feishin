@@ -36,12 +36,22 @@
 }
 
 .band {
-    --band-subtitle-size: 75%;
-
     font: inherit;
     text-align: start;
     cursor: pointer;
     border: 0;
+}
+
+/* The server's name comes first, and the folder or scan gets what is left. Tripled to win over the
+sheet style. */
+.band.band.band > :first-child {
+    flex-shrink: 0;
+    max-height: 60%;
+}
+
+.band.band.band > :nth-child(2) {
+    flex-shrink: 1;
+    max-height: none;
 }
 
 .band:hover,

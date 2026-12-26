@@ -64,6 +64,10 @@ export const ServerSelector = ({ isBand }: { isBand?: boolean }) => {
 
     return (
         <DropdownMenu
+            // Over the app menu when there is no room beside it
+            middlewares={
+                isBand ? { flip: false, shift: { crossAxis: true, padding: 8 } } : undefined
+            }
             offset={isBand ? APP_MENU_WIDTH - BAND_WIDTH : 0}
             position="right-start"
             withinPortal={false}
