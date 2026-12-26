@@ -61,6 +61,8 @@ let nextUri = '';
 // Counted up by whatever makes a load or queued track that is still being prepared obsolete.
 let loadRequest = 0;
 let nextRequest = 0;
+// A load that waits for its track to be prepared, and can still be paused or moved.
+let pendingLoad: null | { autoPlay: boolean; seekTo: number } = null;
 let endedItemId: null | number = null;
 let playErrorUri = '';
 
@@ -258,6 +260,7 @@ const prepareTrack = async (url: string, metadata: TrackMetadata) =>
 function resetPlaybackState() {
     loadRequest++;
     nextRequest++;
+    pendingLoad = null;
     loading = false;
     lastCommandedUri = '';
     loadedUri = '';
@@ -299,7 +302,7 @@ async function teardown(stopApp: boolean) {
     stopCurrentTranscode();
     if (!c) return;
     if (stopApp && p) await call((cb) => c.stop(p, cb)).catch(() => {});
-    if (stopApp) void removeOldTracks();
+    if (stopApp) removeOldTracks();
     try {
         c.close();
     } catch {
@@ -467,29 +470,32 @@ ipcMain.on(
         nextUri = '';
         nextRequest++;
         const request = ++loadRequest;
+        const pending = { autoPlay: data.metadata.autoPlay !== false, seekTo: data.seekTo ?? 0 };
+        pendingLoad = pending;
         try {
-            const metadata = await prepareTrack(data.url, data.metadata);
+            const [metadata, p] = await Promise.all([
+                prepareTrack(data.url, data.metadata),
+                ensurePlayer(),
+            ]);
             if (request !== loadRequest) return;
-            void removeOldTracks();
-            const p = await ensurePlayer();
+            pendingLoad = null;
             const speed = getActiveProxyState(data.url)?.speed ?? 1;
             const status = await call<CastMediaStatus>((cb) =>
                 p.load(
                     toMedia(data.url, metadata),
                     {
-                        autoplay: data.metadata.autoPlay !== false,
-                        currentTime: (data.seekTo ?? 0) / speed,
+                        autoplay: pending.autoPlay,
+                        currentTime: pending.seekTo / speed,
                     },
                     cb,
                 ),
             );
+            if (request !== loadRequest) return;
             // castv2-client only records the media session from broadcasts; a new load has a new one.
             if (status) p.media.currentSession = status;
-            if (request === loadRequest) {
-                loadedUri = data.url;
-                void removeOldTracks();
-            }
-            lastPosition = data.seekTo ?? 0;
+            loadedUri = data.url;
+            removeOldTracks();
+            lastPosition = pending.seekTo;
             currentItemId = status?.currentItemId ?? null;
             nextItemId = null;
             endedItemId = null;
@@ -500,7 +506,10 @@ ipcMain.on(
             // this one with another message.
             if ((err as Error).message === 'Load failed') reportPlayError(data.url);
         } finally {
-            if (request === loadRequest) loading = false;
+            if (request === loadRequest) {
+                loading = false;
+                pendingLoad = null;
+            }
             lastAppCommandAt = Date.now();
         }
     },
@@ -527,10 +536,9 @@ ipcMain.on('dlna-set-next-url', async (_event, data: { metadata: TrackMetadata; 
     if (request !== nextRequest) return;
     nextUri = data.url;
     const metadata = await prepareTrack(data.url, data.metadata);
-    if (request !== nextRequest) return;
-    void removeOldTracks();
     const p = await withSession().catch(() => null);
-    if (!p) return;
+    if (!p || request !== nextRequest) return;
+    removeOldTracks();
     try {
         const status = await call<CastMediaStatus>((cb) =>
             p.queueInsert(
@@ -567,18 +575,33 @@ const mediaCommand = (name: 'pause' | 'play' | 'stop', run?: () => void) => asyn
 const stopMedia = mediaCommand('stop', () => {
     loadRequest++;
     nextRequest++;
+    pendingLoad = null;
     loading = false;
     lastCommandedUri = '';
+    loadedUri = '';
     nextItemId = null;
     nextUri = '';
 });
-const pauseMedia = mediaCommand('pause');
-ipcMain.on('dlna-play', mediaCommand('play'));
+const setPendingAutoPlay = (autoPlay: boolean) => {
+    if (pendingLoad) pendingLoad.autoPlay = autoPlay;
+};
+const pauseMedia = mediaCommand('pause', () => setPendingAutoPlay(false));
+ipcMain.on(
+    'dlna-play',
+    mediaCommand('play', () => setPendingAutoPlay(true)),
+);
 ipcMain.on('dlna-pause', () => (isRadioMode ? stopMedia() : pauseMedia()));
-ipcMain.on('dlna-stop', stopMedia);
+ipcMain.on('dlna-stop', async () => {
+    await stopMedia();
+    removeOldTracks();
+});
 
 ipcMain.on('dlna-seek', async (_event, seconds: number) => {
     lastAppCommandAt = Date.now();
+    if (pendingLoad) {
+        pendingLoad.seekTo = seconds;
+        return;
+    }
     const p = await withSession().catch(() => null);
     if (!p) return;
     const speed = getActiveProxyState(lastCommandedUri)?.speed ?? 1;
