@@ -59,14 +59,16 @@ test('shows what the speaker is playing, also after a seek', { skip }, async (t)
         shown.length = 0;
         spectrum.follow({ seconds, url: file });
         await sleep(600);
-        assert.ok(shown.length > 5, `${shown.length} after a seek to ${seconds}`);
+        assert.ok(shown.length > 8, `${shown.length} after a seek to ${seconds}`);
         assert.ok(Math.abs(shown.at(-1) / hz - 1) < 0.1, `${shown.at(-1)} Hz at ${seconds}`);
     };
-    // Within what FFmpeg has analyzed, back to what was shown already, and just ahead of it, where
-    // it would always stay behind
+    // Within what FFmpeg has analyzed, back to what was shown already, and just ahead of it
     await seek(21, 2000);
     await seek(17, 200);
-    await seek(27, 6000);
+    await seek(22, 2000);
+    // Again before FFmpeg has any results
+    spectrum.follow({ seconds: 5, url: file });
+    await seek(30, 6000);
     // To the start, at a time that JavaScript writes as 5e-7
     await seek(0.0000005, 200);
 
