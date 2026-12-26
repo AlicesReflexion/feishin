@@ -104,32 +104,12 @@ async function findQueueMatchForUris(
     return null;
 }
 
-async function getDlnaUrl(
-    song: QueueSong,
-    transcode: TranscodingConfig,
-): Promise<string | undefined> {
-    const { contentType, suffix } = song as unknown as SongWithAudioMeta;
-    if (isOpusByMetadata({ contentType, suffix })) {
-        const mp3Url = await getSongUrl(song, { ...transcode, enabled: true, format: 'mp3' });
-        return mp3Url;
-    }
-    // Detection falls back to a probe of the actual stream if there isn't a positive from the initial metadata/suffix test
-    const probeUrl = await getSongUrl(song, { ...transcode, enabled: false }, true);
-    if (probeUrl) {
-        const isOpus = await probeIsOpusOgg(probeUrl);
-        if (isOpus) {
-            const mp3Url = await getSongUrl(song, { ...transcode, enabled: true, format: 'mp3' });
-            return mp3Url ?? probeUrl;
-        }
-        if (isOggByMetadata({ contentType, suffix })) {
-            const mp3Url = await getSongUrl(song, { ...transcode, enabled: true, format: 'mp3' });
-            return mp3Url ?? probeUrl;
-        }
-    }
-    const playbackUrl = await getSongUrl(song, transcode);
-    return playbackUrl;
-}
+// The file as it is on the server, unless transcoding is on in the settings: the main process
+// transcodes what the speaker can't play.
+const getDlnaUrl = (song: QueueSong, transcode: TranscodingConfig) =>
+    getSongUrl(song, transcode, true);
 
+// Only a guess from what the server says. The main process looks at the file itself if it can.
 function getMimeType(url: string, contentType?: null | string, suffix?: null | string): string {
     const formatMatch = url.match(/[?&]format=([^&]+)/i);
     if (formatMatch) {
@@ -147,87 +127,6 @@ function getMimeType(url: string, contentType?: null | string, suffix?: null | s
     if (suffix) {
         const mapped = SUFFIX_MIME_MAP[suffix.toLowerCase()];
         if (mapped) return mapped;
-    }
-    return 'audio/mpeg';
-}
-
-function isOggByMetadata(song: SongWithAudioMeta): boolean {
-    if (song.suffix?.toLowerCase() === 'ogg') return true;
-    const ct = song.contentType?.toLowerCase();
-    if (ct?.includes('ogg') || ct?.includes('vorbis')) return true;
-    return false;
-}
-
-function isOpusByMetadata(song: SongWithAudioMeta): boolean {
-    if (song.suffix?.toLowerCase() === 'opus') return true;
-    if (song.contentType?.toLowerCase().includes('opus')) return true;
-    return false;
-}
-
-// Identification here is by looking at the first 36 bytes in the OGG stream for the OPUS magic header in bytes 28-35
-// Obviously, doing this client-side isn't ideal, but this was the only thing that worked with my files.
-// I think that all of the providers detect OPUS on their side anyway, so at some point, I'll modify the APIs instead.
-async function probeIsOpusOgg(url: string): Promise<boolean> {
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 2000);
-    try {
-        const res = await fetch(url, {
-            headers: { Range: 'bytes=0-35' },
-            signal: controller.signal,
-        });
-        if (!res.ok && res.status !== 206) {
-            return false;
-        }
-        if (!res.body) {
-            return false;
-        }
-        const reader = res.body.getReader();
-        const bytes = new Uint8Array(36);
-        let offset = 0;
-        while (offset < 36) {
-            const { done, value } = await reader.read();
-            if (done || !value) break;
-            const copy = Math.min(value.length, 36 - offset);
-            bytes.set(value.subarray(0, copy), offset);
-            offset += copy;
-        }
-        reader.cancel();
-        if (offset < 36) {
-            return false;
-        }
-        const result =
-            bytes[28] === 0x4f &&
-            bytes[29] === 0x70 && // 'O' 'p'
-            bytes[30] === 0x75 &&
-            bytes[31] === 0x73 && // 'u' 's'
-            bytes[32] === 0x48 &&
-            bytes[33] === 0x65 && // 'H' 'e'
-            bytes[34] === 0x61 &&
-            bytes[35] === 0x64; // 'a' 'd'
-        return result;
-    } catch {
-        return false;
-    } finally {
-        clearTimeout(tid);
-    }
-}
-
-async function resolveMimeType(
-    url: string,
-    contentType?: null | string,
-    suffix?: null | string,
-): Promise<string> {
-    const fromMetadata = getMimeType(url, contentType, suffix);
-    if (fromMetadata !== 'audio/mpeg') return fromMetadata;
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 1000);
-        const res = await fetch(url, { method: 'HEAD', signal: controller.signal });
-        clearTimeout(timeoutId);
-        const ct = res.headers.get('content-type');
-        if (ct?.startsWith('audio/')) return ct.split(';')[0].trim();
-    } catch {
-        // Handle
     }
     return 'audio/mpeg';
 }
@@ -353,9 +252,7 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
             // Ignore image URL errors
         }
         const { contentType, suffix } = song as unknown as SongWithAudioMeta;
-        const mimeType = isProxy
-            ? 'audio/mpeg'
-            : await resolveMimeType(rawUrl, contentType, suffix);
+        const mimeType = isProxy ? 'audio/mpeg' : getMimeType(rawUrl, contentType, suffix);
         const isCurrentlyPlaying = usePlayerStore.getState().player.status === PlayerStatus.PLAYING;
         const shouldAutoPlay =
             isAutoAdvancingRef.current ||
@@ -419,11 +316,7 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
                     } catch {
                         // Ignore image URL errors
                     }
-                    const nextMimeType = await resolveMimeType(
-                        nextUrl,
-                        nextContentType,
-                        nextSuffix,
-                    );
+                    const nextMimeType = getMimeType(nextUrl, nextContentType, nextSuffix);
                     dlnaPlayer.setNextUrl(nextUrl, {
                         albumArtUrl: nextArtUrl,
                         albumName: nextSong.album || undefined,
@@ -480,7 +373,7 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
             } catch {
                 // Ignore image URL errors
             }
-            const mimeType = await resolveMimeType(nextUrl, nextContentType, nextSuffix);
+            const mimeType = getMimeType(nextUrl, nextContentType, nextSuffix);
             dlnaPlayer.setNextUrl(nextUrl, {
                 albumArtUrl: nextArtUrl,
                 albumName: nextSong.album || undefined,

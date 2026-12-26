@@ -10,7 +10,7 @@ import { createMediaServer, parseRange } from '../src/main/features/core/cast/me
 
 const audio = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251));
 
-async function start(t, handler) {
+async function start(t, handler, options) {
     const seen = [];
     const upstream = http.createServer((req, res) => {
         seen.push({ method: req.method, range: req.headers.range, url: req.url });
@@ -22,6 +22,7 @@ async function start(t, handler) {
         canServeFile: (file) => file.endsWith('a b.mp3'),
         fetch,
         onError: (message) => errors.push(message),
+        ...options,
     });
     await server.listen();
     t.after(() => {
@@ -138,6 +139,106 @@ test('serves local files with ranges', async (t) => {
     const upperCase = pathToFileURL(other).href.replace('file:', 'FILE:');
     assert.equal((await fetch(server.urlFor(upperCase, '127.0.0.1'))).status, 403);
     assert.equal((await fetch(server.urlFor('data:,secret', '127.0.0.1'))).status, 403);
+});
+
+// Stands in for FFmpeg, and reads the original like FFmpeg does.
+function fakeTranscoder(seconds = 10) {
+    const opus = Buffer.from(Array.from({ length: 500 }, (_, i) => (i * 7) % 256));
+    const files = [];
+    return {
+        files,
+        options: {
+            probe: async (url) => ({ original: await (await fetch(url)).arrayBuffer(), seconds }),
+            transcode(url) {
+                let fail;
+                const done = new Promise((_, reject) => (fail = reject));
+                const file = {
+                    done,
+                    fail,
+                    async *read(start, end) {
+                        yield opus.subarray(start, end + 1);
+                    },
+                    remove: async () => void (file.removed = true),
+                    removed: false,
+                    size: opus.length,
+                    url,
+                };
+                files.push(file);
+                return file;
+            },
+        },
+        opus,
+    };
+}
+
+test('transcodes what the speaker cannot play, once', async (t) => {
+    const { files, options, opus } = fakeTranscoder();
+    const { server, source, url } = await start(t, serveRanges, options);
+
+    assert.equal(await server.prepare(source), 'audio/ogg; codecs=opus');
+    assert.equal(await server.prepare(source), 'audio/ogg; codecs=opus');
+    assert.equal(server.wasRequested(source), false, 'FFmpeg is not the speaker');
+
+    const res = await fetch(url, { headers: { Range: 'bytes=10-' } });
+    assert.equal(res.status, 206);
+    assert.equal(res.headers.get('content-type'), 'audio/ogg; codecs=opus');
+    assert.equal(res.headers.get('content-range'), 'bytes 10-499/500');
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), opus.subarray(10));
+    assert.equal(files.length, 1);
+    assert.deepEqual(Buffer.from(await (await fetch(files[0].url)).arrayBuffer()), audio);
+});
+
+test('passes on what the speaker can play, or what nobody knows the length of', async (t) => {
+    const { files, options } = fakeTranscoder(0);
+    const { server, source, url } = await start(t, serveRanges, options);
+    assert.equal(await server.prepare(source), undefined);
+    assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), audio);
+
+    const flac = await start(t, serveRanges, {
+        ...options,
+        probe: async () => ({ contentType: 'audio/flac', seconds: 10 }),
+    });
+    assert.equal(await flac.server.prepare(flac.source), 'audio/flac');
+    assert.deepEqual(Buffer.from(await (await fetch(flac.url)).arrayBuffer()), audio);
+    assert.equal(files.length, 0);
+});
+
+test('plays the original without FFmpeg', async (t) => {
+    const { errors, server, source, url } = await start(t, serveRanges, {
+        probe: async () => {
+            throw Object.assign(new Error('spawn ffprobe ENOENT'), { code: 'ENOENT' });
+        },
+    });
+    assert.equal(await server.prepare(source), undefined);
+    assert.equal(server.isFfmpegMissing(), true);
+    assert.equal(errors.length, 1);
+    assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), audio);
+});
+
+test('removes old transcodes and tries a failed one again', async (t) => {
+    const { files, options } = fakeTranscoder();
+    const { errors, server, source, url } = await start(t, serveRanges, options);
+    const next = `${source}&next`;
+    await server.prepare(source);
+    await server.prepare(next);
+
+    await server.keepOnly([next, '']);
+    assert.deepEqual(
+        files.map(({ removed }) => removed),
+        [true, false],
+    );
+    files[0].fail(new Error('Stopped'));
+
+    assert.equal((await fetch(url)).status, 200);
+    assert.equal(files.length, 3);
+    assert.deepEqual(errors, []);
+
+    files[2].fail(new Error('broken'));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(errors.length, 1);
+    assert.equal(files[2].removed, true);
+    assert.equal((await fetch(url)).status, 200);
+    assert.equal(files.length, 4);
 });
 
 test('reads byte ranges', () => {

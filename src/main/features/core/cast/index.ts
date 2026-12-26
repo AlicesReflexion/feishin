@@ -17,7 +17,8 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 
 import { getMainWindow } from '../../../index';
-import { createMediaServer } from './media-server';
+import { createMediaServer, OPUS_FILE_PREFIX } from './media-server';
+import { probe, transcodeToOpus } from './opus-file';
 
 import log from '/@/main/logger';
 
@@ -47,6 +48,8 @@ let pollTimer: NodeJS.Timeout | null = null;
 let loading = false;
 let isRadioMode = false;
 let lastCommandedUri = '';
+// Still the previous track while the speaker loads the one it was last told to play.
+let loadedUri = '';
 let lastPosition = 0;
 let lastState = '';
 let lastAppCommandAt = 0;
@@ -55,6 +58,9 @@ let lastAppVolumeAt = 0;
 let currentItemId: null | number = null;
 let nextItemId: null | number = null;
 let nextUri = '';
+// Counted up by whatever makes a load or queued track that is still being prepared obsolete.
+let loadRequest = 0;
+let nextRequest = 0;
 let endedItemId: null | number = null;
 let playErrorUri = '';
 
@@ -81,6 +87,8 @@ const mediaServer = createMediaServer({
     canServeFile: (file) => servedTempFiles.has(file),
     fetch: (url, init) => net.fetch(url, init),
     onError: castLog,
+    probe,
+    transcode: transcodeToOpus,
 });
 
 const mapState = (status: CastMediaStatus | null | undefined) => {
@@ -185,7 +193,7 @@ function handleStatus(status: CastMediaStatus | null) {
             const gapless = status.currentItemId === nextItemId;
             currentItemId = status.currentItemId;
             nextItemId = null;
-            if (gapless) lastCommandedUri = nextUri;
+            if (gapless) lastCommandedUri = loadedUri = nextUri;
             if (gapless && !isRadioMode) send('renderer-dlna-track-ended', { gapless: true });
         } else if (currentItemId === null) {
             currentItemId = status.currentItemId;
@@ -232,20 +240,33 @@ function reportPlayError(uri: string) {
     playErrorUri = uri;
     const { origin } = new URL(mediaServer.urlFor(uri, localAddress));
     const message = mediaServer.wasRequested(uri)
-        ? 'The Cast device could not play the track.'
+        ? `The Cast device could not play the track.${mediaServer.isFfmpegMissing() ? ' If FFmpeg is installed and added to PATH, Feishin can convert it.' : ''}`
         : `The Cast device could not reach Feishin at ${origin}. Check that the firewall on this computer allows incoming connections to Feishin.`;
     castLog(message);
     send('renderer-dlna-toast', { message, type: 'error' });
 }
 
+// Speakers may come back for any part of the tracks they know of.
+const removeOldTracks = () => mediaServer.keepOnly([loadedUri, lastCommandedUri, nextUri]);
+
+// The type the speaker gets the track in. Radio has no end, so it is passed on as it is.
+const prepareTrack = async (url: string, metadata: TrackMetadata) =>
+    isRadioMode || url.startsWith('file:')
+        ? metadata
+        : { ...metadata, mimeType: (await mediaServer.prepare(url)) ?? metadata.mimeType };
+
 function resetPlaybackState() {
+    loadRequest++;
+    nextRequest++;
     loading = false;
     lastCommandedUri = '';
+    loadedUri = '';
     lastPosition = 0;
     lastState = '';
     lastVolume = -1;
     currentItemId = null;
     nextItemId = null;
+    nextUri = '';
     endedItemId = null;
     playErrorUri = '';
 }
@@ -278,6 +299,7 @@ async function teardown(stopApp: boolean) {
     stopCurrentTranscode();
     if (!c) return;
     if (stopApp && p) await call((cb) => c.stop(p, cb)).catch(() => {});
+    if (stopApp) void removeOldTracks();
     try {
         c.close();
     } catch {
@@ -442,12 +464,18 @@ ipcMain.on(
         // Already set now, so that an error that comes after a failed load is put down to it.
         lastCommandedUri = data.url;
         playErrorUri = '';
+        nextUri = '';
+        nextRequest++;
+        const request = ++loadRequest;
         try {
+            const metadata = await prepareTrack(data.url, data.metadata);
+            if (request !== loadRequest) return;
+            void removeOldTracks();
             const p = await ensurePlayer();
             const speed = getActiveProxyState(data.url)?.speed ?? 1;
             const status = await call<CastMediaStatus>((cb) =>
                 p.load(
-                    toMedia(data.url, data.metadata),
+                    toMedia(data.url, metadata),
                     {
                         autoplay: data.metadata.autoPlay !== false,
                         currentTime: (data.seekTo ?? 0) / speed,
@@ -457,6 +485,10 @@ ipcMain.on(
             );
             // castv2-client only records the media session from broadcasts; a new load has a new one.
             if (status) p.media.currentSession = status;
+            if (request === loadRequest) {
+                loadedUri = data.url;
+                void removeOldTracks();
+            }
             lastPosition = data.seekTo ?? 0;
             currentItemId = status?.currentItemId ?? null;
             nextItemId = null;
@@ -468,7 +500,7 @@ ipcMain.on(
             // this one with another message.
             if ((err as Error).message === 'Load failed') reportPlayError(data.url);
         } finally {
-            loading = false;
+            if (request === loadRequest) loading = false;
             lastAppCommandAt = Date.now();
         }
     },
@@ -488,20 +520,25 @@ async function clearNext() {
 }
 
 ipcMain.on('dlna-set-next-url', async (_event, data: { metadata: TrackMetadata; url: string }) => {
+    const request = ++nextRequest;
     await clearNext();
     // A track the device failed to play has no media session left to queue onto.
     if (!data.url || (playErrorUri && playErrorUri === lastCommandedUri)) return;
+    if (request !== nextRequest) return;
+    nextUri = data.url;
+    const metadata = await prepareTrack(data.url, data.metadata);
+    if (request !== nextRequest) return;
+    void removeOldTracks();
     const p = await withSession().catch(() => null);
     if (!p) return;
     try {
         const status = await call<CastMediaStatus>((cb) =>
             p.queueInsert(
-                [{ autoplay: true, media: toMedia(data.url, data.metadata), preloadTime: 10 }],
+                [{ autoplay: true, media: toMedia(data.url, metadata), preloadTime: 10 }],
                 {},
                 cb,
             ),
         );
-        nextUri = data.url;
         const ids = (status?.items ?? []).map((i) => i.itemId);
         nextItemId = ids.length
             ? Math.max(...ids)
@@ -514,7 +551,10 @@ ipcMain.on('dlna-set-next-url', async (_event, data: { metadata: TrackMetadata; 
     }
 });
 
-ipcMain.on('dlna-clear-next', () => void clearNext());
+ipcMain.on('dlna-clear-next', () => {
+    nextRequest++;
+    void clearNext();
+});
 
 const mediaCommand = (name: 'pause' | 'play' | 'stop', run?: () => void) => async () => {
     lastAppCommandAt = Date.now();
@@ -525,8 +565,12 @@ const mediaCommand = (name: 'pause' | 'play' | 'stop', run?: () => void) => asyn
 };
 
 const stopMedia = mediaCommand('stop', () => {
+    loadRequest++;
+    nextRequest++;
+    loading = false;
     lastCommandedUri = '';
     nextItemId = null;
+    nextUri = '';
 });
 const pauseMedia = mediaCommand('pause');
 ipcMain.on('dlna-play', mediaCommand('play'));
@@ -579,7 +623,7 @@ cleanupTempFiles();
 function cleanupTempFiles() {
     try {
         for (const file of readdirSync(os.tmpdir())) {
-            if (file.startsWith('cast-speed-') && file.endsWith('.mp3')) {
+            if (/^cast-speed-.*\.mp3$/.test(file) || file.startsWith(OPUS_FILE_PREFIX)) {
                 unlinkSync(path.join(os.tmpdir(), file));
             }
         }
