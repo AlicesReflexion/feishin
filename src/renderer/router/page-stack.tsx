@@ -85,6 +85,9 @@ const MAX_VISITED = 50;
 const focusedLinks = new Map<string, { href: string; occurrence: number }>();
 let isRehearsed = false;
 
+const hasPortrait = (stack: HTMLElement, page: string) =>
+    !!stack.querySelector(`${page} [data-cover-of^="/library/album-artists/"]`);
+
 // Shows the current page and keeps the one before it mounted, so that going back is instant and
 // the two can fade into each other
 export const PageStack = () => {
@@ -179,13 +182,18 @@ function DesktopPages() {
     const [rehearsal, setRehearsal] = useState<{ behind: number; page: Page }>();
     const isSettled = isShown && !leaving;
     useEffect(() => {
-        if (isArtistPage(current.location.pathname)) isRehearsed = true;
         if (isRehearsed || !isSettled) return undefined;
         let page: Page | undefined;
         let isLoaded = false;
         // One step at a time, whenever nothing is moving. The links may only come with the data.
         const timer = window.setInterval(() => {
-            if (isFlying() || imageQueue.isScrolling()) return;
+            if (isFlying() || imageQueue.isScrolling() || imageQueue.isBusy()) return;
+            // The real one has been drawn
+            if (hasPortrait(root.current!, '[data-shown]')) {
+                isRehearsed = true;
+                window.clearInterval(timer);
+                return;
+            }
             if (page) {
                 if (!isLoaded) return;
                 window.clearInterval(timer);
@@ -204,7 +212,7 @@ function DesktopPages() {
     }, [current, isSettled]);
     const endRehearsal = useCallback(() => {
         // Without the portrait it was an error, or the way to the compilations. The next page tries again.
-        isRehearsed = !!root.current?.querySelector(`.${styles.rehearsal} [data-cover-of]`);
+        if (hasPortrait(root.current!, `.${styles.rehearsal}`)) isRehearsed = true;
         window.setTimeout(() => setRehearsal(undefined), REHEARSAL_MS);
     }, []);
 
