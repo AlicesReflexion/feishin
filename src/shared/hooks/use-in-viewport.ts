@@ -5,9 +5,11 @@ export function useInViewport<T extends HTMLElement = HTMLElement>(initial = fal
     const [inViewport, setInViewport] = useState(initial);
     const ref = useCallback((node: null | T) => {
         if (!node) return undefined;
-        const observer = new IntersectionObserver((entries) => {
-            setInViewport(entries[entries.length - 1].isIntersecting);
-        });
+        const observer = new IntersectionObserver(
+            (entries) => setInViewport(entries[entries.length - 1].isIntersecting),
+            // Within its page, so that nothing changes while the page itself moves
+            { root: node.closest('[data-page]') },
+        );
         observer.observe(node);
         return () => observer.disconnect();
     }, []);
