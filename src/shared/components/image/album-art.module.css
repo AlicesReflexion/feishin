@@ -17,10 +17,10 @@
     transition-duration: 0.2s;
 }
 
-/* Pushed in like a button, unless it is one on top of the cover that is pressed. The flight to the
-   album page takes off from this size. */
-a:active:not(:has(button:active)) .artwork,
-a.artwork:active:not(:has(button:active)) {
+/* Pushed in like a button, unless it is one on top of the cover that is pressed, or the back or
+   forward button of the mouse. The flight to the album page takes off from this size. */
+:root:not([data-side-button]) a:active:not(:has(button:active)) .artwork,
+:root:not([data-side-button]) a.artwork:active:not(:has(button:active)) {
     scale: 0.95;
     transition-duration: 0.1s;
 }

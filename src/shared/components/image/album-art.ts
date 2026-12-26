@@ -6,6 +6,16 @@ import styles from './album-art.module.css';
 
 import { LibraryItem } from '/@/shared/types/domain-types';
 
+// :active also matches while the back or forward button (3 and 4) is down, and CSS can't tell the
+// buttons apart
+if (typeof window !== 'undefined') {
+    window.addEventListener(
+        'pointerdown',
+        ({ button }) => document.documentElement.toggleAttribute('data-side-button', button > 2),
+        { capture: true },
+    );
+}
+
 export const hasAlbumArt = (type?: LibraryItem) =>
     type === LibraryItem.ALBUM ||
     type === LibraryItem.SONG ||
