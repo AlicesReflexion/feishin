@@ -54,6 +54,7 @@ let lastVolume = -1;
 let lastAppVolumeAt = 0;
 let currentItemId: null | number = null;
 let nextItemId: null | number = null;
+let nextUri = '';
 let endedItemId: null | number = null;
 let playErrorUri = '';
 
@@ -184,6 +185,7 @@ function handleStatus(status: CastMediaStatus | null) {
             const gapless = status.currentItemId === nextItemId;
             currentItemId = status.currentItemId;
             nextItemId = null;
+            if (gapless) lastCommandedUri = nextUri;
             if (gapless && !isRadioMode) send('renderer-dlna-track-ended', { gapless: true });
         } else if (currentItemId === null) {
             currentItemId = status.currentItemId;
@@ -207,16 +209,9 @@ function handleStatus(status: CastMediaStatus | null) {
         !loading &&
         status.playerState === 'IDLE' &&
         status.idleReason === 'ERROR' &&
-        lastCommandedUri &&
-        playErrorUri !== lastCommandedUri
+        lastCommandedUri
     ) {
-        playErrorUri = lastCommandedUri;
-        const { origin } = new URL(mediaServer.urlFor(lastCommandedUri, localAddress));
-        const message = mediaServer.wasRequested(lastCommandedUri)
-            ? 'The Cast device could not play the track.'
-            : `The Cast device could not reach Feishin at ${origin}. Check that the firewall on this computer allows incoming connections to Feishin.`;
-        castLog(message);
-        send('renderer-dlna-toast', { message, type: 'error' });
+        reportPlayError(lastCommandedUri);
     }
     if (status.playerState !== 'IDLE' && typeof status.currentTime === 'number') {
         const speed = getActiveProxyState(lastCommandedUri)?.speed ?? 1;
@@ -230,6 +225,17 @@ function handleStatus(status: CastMediaStatus | null) {
     if (fromDevice && (state !== 'STOPPED' || stoppedOnDevice)) {
         send('renderer-dlna-transport-state', state);
     }
+}
+
+function reportPlayError(uri: string) {
+    if (playErrorUri === uri) return;
+    playErrorUri = uri;
+    const { origin } = new URL(mediaServer.urlFor(uri, localAddress));
+    const message = mediaServer.wasRequested(uri)
+        ? 'The Cast device could not play the track.'
+        : `The Cast device could not reach Feishin at ${origin}. Check that the firewall on this computer allows incoming connections to Feishin.`;
+    castLog(message);
+    send('renderer-dlna-toast', { message, type: 'error' });
 }
 
 function resetPlaybackState() {
@@ -433,6 +439,9 @@ ipcMain.on(
         if (!client) return;
         loading = true;
         lastAppCommandAt = Date.now();
+        // Already set now, so that an error that comes after a failed load is put down to it.
+        lastCommandedUri = data.url;
+        playErrorUri = '';
         try {
             const p = await ensurePlayer();
             const speed = getActiveProxyState(data.url)?.speed ?? 1;
@@ -448,7 +457,6 @@ ipcMain.on(
             );
             // castv2-client only records the media session from broadcasts; a new load has a new one.
             if (status) p.media.currentSession = status;
-            lastCommandedUri = data.url;
             lastPosition = data.seekTo ?? 0;
             currentItemId = status?.currentItemId ?? null;
             nextItemId = null;
@@ -456,6 +464,9 @@ ipcMain.on(
             castLog(`Playing: ${data.metadata.title}`);
         } catch (err) {
             castLog(`Failed to load ${data.metadata.title}`, err);
+            // The device's answer when it can't fetch or decode the track. A newer load cancels
+            // this one with another message.
+            if ((err as Error).message === 'Load failed') reportPlayError(data.url);
         } finally {
             loading = false;
             lastAppCommandAt = Date.now();
@@ -490,6 +501,7 @@ ipcMain.on('dlna-set-next-url', async (_event, data: { metadata: TrackMetadata; 
                 cb,
             ),
         );
+        nextUri = data.url;
         const ids = (status?.items ?? []).map((i) => i.itemId);
         nextItemId = ids.length
             ? Math.max(...ids)
