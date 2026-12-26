@@ -52,7 +52,7 @@ const FileListBase = ({ files, onPreview, serverId }: FileListProps) => {
                 <div className={styles.directory}>
                     <span>{directory}</span>
                     <span className={sheet.leader} />
-                    {entries.length}
+                    <span className={styles.size}>{entries.length}</span>
                 </div>
             )}
             {entries.map((file) => {
@@ -143,7 +143,7 @@ export const AlbumFiles = ({ imageId, previewTarget, serverId, songs }: AlbumFil
         serverId,
         type: 'table',
     });
-    const color = useCoverColor(opened ? imageUrl : undefined);
+    const color = useCoverColor(imageUrl, opened);
     const supported = server?.id === serverId && hasFeature(server, ServerFeature.ALBUM_FILES);
     // The extension takes a directory ID. Different discs may live in different directories.
     const { folders, queries } = useMemo(() => {

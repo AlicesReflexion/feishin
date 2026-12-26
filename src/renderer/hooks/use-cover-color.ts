@@ -23,9 +23,9 @@ const readCoverColor = async (src: string) => {
 };
 
 /** The main color of a cover, or undefined until it is known and when there is none */
-export const useCoverColor = (src: null | string | undefined) => {
+export const useCoverColor = (src: null | string | undefined, enabled = true) => {
     const { data } = useQuery({
-        enabled: !!src,
+        enabled: enabled && !!src,
         // The server can be on this computer or the local network
         networkMode: 'always',
         queryFn: () => readCoverColor(src!),

@@ -113,6 +113,7 @@
 }
 
 .size {
+    flex: none;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
