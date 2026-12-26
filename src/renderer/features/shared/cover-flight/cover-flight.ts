@@ -332,7 +332,7 @@ function createFollowers(
         return [{ cover, distance, place: measurePlace(cover, stack), tile }];
     });
     if (!covers.length) return [];
-    // One for all of them, or they would cross each other's way
+    // One for all of them, so that they stay together
     const motion = createMotion(
         Math.max(...covers.map(({ distance }) => distance.x)),
         Math.max(...covers.map(({ distance }) => distance.y)),

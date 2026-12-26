@@ -48,6 +48,7 @@ export interface Flight {
     land: () => void;
     // Once it has ended in any way
     landed: Promise<void>;
+    layer: HTMLElement;
     // On the way home, but the tile was clicked again: heads for a page that is yet to come
     leaveAgain: () => void;
     // Draws the card once where nobody sees it. The first time costs the graphics card two frames.
@@ -169,7 +170,8 @@ export function createFlight(options: FlightOptions): Flight {
     const showStill = (isShown: boolean) => (still.style.visibility = isShown ? '' : 'hidden');
     showStill(!(cover ?? tile).querySelector('[data-playing]'));
     art.append(still);
-    stack.append(layer);
+    // All at once, as none of them can be measured after that without another layout
+    if (!following) stack.append(...followers.map((follower) => follower.layer), layer);
     // Small tiles keep the still they have until the card is big enough for the sharp one, and get
     // it back on the way home
     const isSmall = tileScale < SHARP_SCALE;
@@ -384,6 +386,7 @@ export function createFlight(options: FlightOptions): Flight {
             void fadeOut(SETTLE_MS).then(() => layer.remove());
         },
         landed,
+        layer,
         leaveAgain: () => {
             // Only the clicked cover has a place on the page to come
             followers.forEach((follower) => follower.cancel());
@@ -414,7 +417,8 @@ export function createFlight(options: FlightOptions): Flight {
             layer.remove();
         },
         takeOff: () => {
-            if (!isBack) {
+            // A prepared one was created a while ago
+            if (!isBack && !following) {
                 tileState = readTile();
                 drawTileShadow();
             }
