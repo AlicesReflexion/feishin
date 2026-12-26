@@ -25,7 +25,7 @@ const TOLERANCE = 0.1;
 // since FFmpeg started: after a seek, or a long hiccup. It has to stay well below the head start.
 const JUMP = 0.5;
 
-// The speaker only plays the audio, so FFmpeg listens to the same track at the same pace on this
+// The speaker only plays the audio, so FFmpeg listens to the same track on this
 // computer, and each result is shown when the speaker gets to it.
 export function createCastSpectrum({ onError, send }: CastSpectrumOptions) {
     let ffmpeg: ChildProcess | undefined;
