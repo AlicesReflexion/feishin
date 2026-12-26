@@ -8,6 +8,7 @@ import {
     type Flight,
     loadSharpStill,
     measurePlace,
+    nextFrame,
     type Place,
 } from './flight';
 import { createMotion } from './flight-motion';
@@ -23,8 +24,8 @@ import { whenStill } from '/@/renderer/utils/when-still';
 // Carries the cover of a clicked album over to its place on the album page, and back again. The
 // album page itself is opened by the link, one frame after takeoff. From there, the cover also flies
 // to its place on the page of the artist, once that is open, and back again. The other albums of the
-// artist below the tracks follow it. The portrait of an artist flies to their page like a cover. What
-// is said about covers here goes for portraits as well.
+// artist, below the tracks of an album, follow it from and to any page they can be seen on. The portrait
+// of an artist flies to their page like a cover. What is said about covers here goes for portraits as well.
 
 // When the pages may start to fade into each other
 const REVEAL_MS = 150;
@@ -36,6 +37,8 @@ const BACK_MS = 450;
 const TOP_FADE = 18;
 // Before a pointer that only passes by is taken for interest
 const HOVER_MS = 80;
+// With less time left, the other covers would have to rush
+const MIN_FOLLOW_MS = 250;
 
 let prepared: Flight | undefined;
 let flight: Flight | undefined;
@@ -110,6 +113,13 @@ export function landingRef(cover: HTMLElement | null) {
     flight.arrive(cover);
 }
 
+// Ref for the other albums of the artist on the page of an album, in case they are there only after it
+// has opened
+export function moreRef(more: HTMLElement | null) {
+    const page = more?.closest<HTMLElement>('[data-page]:not([inert])');
+    if (page && isOpened) void takeAlong(page.parentElement!, page);
+}
+
 // Once the current page has changed, with both pages still in the document
 export function onPageChange(stack: HTMLElement, pathname: string, isBack: boolean) {
     dropPrepared();
@@ -124,6 +134,7 @@ export function onPageChange(stack: HTMLElement, pathname: string, isBack: boole
         if (isFirst) {
             // A page that was kept has had its cover all along
             landingRef(front?.querySelector<HTMLElement>(PAGE_COVER) ?? null);
+            if (front) void takeAlong(stack, front);
             return;
         }
         const cover = flight.cover();
@@ -135,7 +146,7 @@ export function onPageChange(stack: HTMLElement, pathname: string, isBack: boole
         overtake();
     }
     const isToArtist = isArtistPage(pathname) && !!left?.querySelector(ARTIST_COVER);
-    if (left && (isBack || isToArtist)) flyToTile(stack, left, isToArtist);
+    if (left && (isBack || isToArtist)) flyToTile(stack, left);
 }
 
 export function onStackUnmount() {
@@ -179,9 +190,7 @@ export function flyThroughHistory(stack: HTMLElement, pathname: string, isBack: 
     overtake();
     isOpened = false;
     const duration = isBack ? BACK_MS : FORTH_MS;
-    const albumPage = isBack && cover?.closest<HTMLElement>('[data-page]');
-    const followers = albumPage ? createFollowers(stack, albumPage, duration, false) : [];
-    flight = createFlight({ duration, followers, onEnd: forget, place, stack, tile });
+    flight = createFlight({ duration, onEnd: forget, place, stack, tile });
     return flight.takeOff();
 }
 
@@ -315,18 +324,20 @@ function copyArtistPage(parent: HTMLElement) {
     return element(artist.portrait, banner);
 }
 
-// For the other albums of the artist on the album page that can be seen on the page of the artist too
+// For the other albums of the artist on the page of an album that can be seen on another page too
 function createFollowers(
     stack: HTMLElement,
     albumPage: HTMLElement,
+    tilePage: HTMLElement,
     duration: number,
-    isToArtist: boolean,
+    isToTile: boolean,
 ) {
     const links = albumPage.querySelectorAll<HTMLAnchorElement>('[data-more-from] a');
     const covers = [...links].flatMap((link) => {
         const cover = findArtwork(link);
-        const tile = cover && isInView(cover) && findTile(getPath(link));
-        if (!tile) return [];
+        const tile = cover && isInView(cover) && findTile(getPath(link), tilePage);
+        // Another card may still be on its way to one of them
+        if (!tile || [cover, tile].some(({ style }) => style.visibility === 'hidden')) return [];
         const [from, to] = [cover.getBoundingClientRect(), tile.getBoundingClientRect()];
         const distance = { x: Math.abs(to.x - from.x), y: Math.abs(to.y - from.y) };
         return [{ cover, distance, place: measurePlace(cover, stack), tile }];
@@ -339,7 +350,7 @@ function createFollowers(
     );
     return covers.map(({ cover, place, tile }) =>
         createFlight({
-            cover: isToArtist ? cover : undefined,
+            cover: isToTile ? cover : undefined,
             duration,
             following: { landing: cover, motion },
             place,
@@ -363,19 +374,19 @@ function findPlace(stack: HTMLElement, isPortrait: boolean): Place | undefined {
 
 // The tile that leads to a page on the current one: the one that was clicked, or another one if the page was
 // rebuilt
-function findTile(pathname?: string) {
-    const origin = front && origins.get(front);
-    if (origin && front?.contains(origin) && isLinkTo(origin.closest('a'), pathname)) {
+function findTile(pathname?: string, page = front) {
+    const origin = page && origins.get(page);
+    if (origin && page?.contains(origin) && isLinkTo(origin.closest('a'), pathname)) {
         return canFly(origin) && isInView(origin) ? origin : undefined;
     }
-    return [...(front?.querySelectorAll<HTMLAnchorElement>('a[href*="/library/album"]') ?? [])]
+    return [...(page?.querySelectorAll<HTMLAnchorElement>('a[href*="/library/album"]') ?? [])]
         .filter((link) => isLinkTo(link, pathname))
         .map(findArtwork)
         .find((artwork) => artwork && isInView(artwork));
 }
 
 // From the page of an album or an artist to a tile on the page that is the current one now
-function flyToTile(stack: HTMLElement, left: HTMLElement, isToArtist: boolean) {
+function flyToTile(stack: HTMLElement, left: HTMLElement) {
     const cover = left.querySelector<HTMLElement>(PAGE_COVER);
     // It may not have been on screen yet
     if (!cover || Number(getComputedStyle(left).opacity) < 0.5) return;
@@ -383,17 +394,10 @@ function flyToTile(stack: HTMLElement, left: HTMLElement, isToArtist: boolean) {
     if (!tile) return;
     const place = measurePlace(cover, stack);
     isOpened = true;
-    const followers = isToArtist ? createFollowers(stack, left, BACK_MS, true) : [];
-    flight = createFlight({
-        cover,
-        duration: BACK_MS,
-        followers,
-        onEnd: forget,
-        place,
-        stack,
-        tile,
-    });
+    const followers = createFollowers(stack, left, front!, BACK_MS, true);
+    flight = createFlight({ cover, duration: BACK_MS, onEnd: forget, place, stack, tile });
     void flight.takeOff();
+    flight.join(followers);
 }
 
 function forget(ended: Flight) {
@@ -438,4 +442,19 @@ function rehearse(stack: HTMLElement, tile: HTMLElement) {
     if (!place) return;
     isRehearsed = true;
     void createFlight({ duration: FORTH_MS, onEnd: forget, place, stack, tile }).rehearse(video);
+}
+
+// The other albums of the artist go to their places below the tracks. Those are only known once the page
+// is there, so they take off after the cover of the album, and land together with it.
+async function takeAlong(stack: HTMLElement, albumPage: HTMLElement) {
+    const lead = flight;
+    const left = lead?.tile.closest<HTMLElement>('[data-page]');
+    // By then the page has its layout
+    await nextFrame();
+    await nextFrame();
+    if (!lead || !left || lead !== flight || lead.isHeadingHome()) return;
+    const duration = lead.remaining();
+    // On a page that has faded for longer, they would light up again
+    if (duration < MIN_FOLLOW_MS || Number(getComputedStyle(left).opacity) < 0.7) return;
+    lead.join(createFollowers(stack, albumPage, left, duration, false));
 }

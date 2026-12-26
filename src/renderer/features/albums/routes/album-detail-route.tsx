@@ -29,7 +29,7 @@ import {
 } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { WalnutExternalLinks } from '/@/renderer/features/shared/components/walnut/walnut-external-links';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { landingRef } from '/@/renderer/features/shared/cover-flight/cover-flight';
+import { landingRef, moreRef } from '/@/renderer/features/shared/cover-flight/cover-flight';
 import {
     DETAIL_COVER_WIDTH,
     useDetailCoverSize,
@@ -174,7 +174,7 @@ const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
                     <Icon className={styles.moreChevron} icon="sectionArrow" size={22} />
                 </Link>
             </h2>
-            <div className={styles.moreGrid} data-more-from>
+            <div className={styles.moreGrid} data-more-from ref={moreRef}>
                 {moreAlbums.map((item) => (
                     <WalnutAlbumTile album={item} animate key={item.id} showYear />
                 ))}

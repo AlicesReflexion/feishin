@@ -44,6 +44,8 @@ export interface Flight {
     // Turns around if it is on its way to the other end
     head: (home: boolean) => void;
     isHeadingHome: () => boolean;
+    // Takes others along, which do as it does from then on
+    join: (others: Flight[]) => void;
     // Ends it on the spot with a short fade
     land: () => void;
     // Once it has ended in any way
@@ -53,6 +55,8 @@ export interface Flight {
     leaveAgain: () => void;
     // Draws the card once where nobody sees it. The first time costs the graphics card two frames.
     rehearse: (video: HTMLVideoElement) => Promise<void>;
+    // How long it takes to the end it is heading for
+    remaining: () => number;
     // Ends it on the spot without one
     retire: () => void;
     takenOffAt?: number;
@@ -74,10 +78,8 @@ interface FlightOptions {
     // Where it starts on the way back, otherwise not known yet
     cover?: HTMLElement;
     duration: number;
-    // Covers that fly along, already created so that they are behind this one
-    followers?: Flight[];
-    // For a follower: where it lands once its page is there, and the motion that all of them share
-    following?: { landing?: HTMLElement; motion: Motion };
+    // For a follower: its cover on the album page, and the motion that all of them share
+    following?: { landing: HTMLElement; motion: Motion };
     onEnd?: (flight: Flight) => void;
     place: Place;
     stack: HTMLElement;
@@ -93,7 +95,7 @@ interface Pose {
 }
 
 export function createFlight(options: FlightOptions): Flight {
-    const { duration, followers = [], following, onEnd, place, stack, tile } = options;
+    const { duration, following, onEnd, place, stack, tile } = options;
     let { cover } = options;
     const isBack = !!cover;
     const { clientHeight: stackHeight, clientWidth: stackWidth } = stack;
@@ -170,19 +172,19 @@ export function createFlight(options: FlightOptions): Flight {
     const showStill = (isShown: boolean) => (still.style.visibility = isShown ? '' : 'hidden');
     showStill(!(cover ?? tile).querySelector('[data-playing]'));
     art.append(still);
-    // All at once, as none of them can be measured after that without another layout
-    if (!following) stack.append(...followers.map((follower) => follower.layer), layer);
+    if (!following) stack.append(layer);
     // Small tiles keep the still they have until the card is big enough for the sharp one, and get
     // it back on the way home
     const isSmall = tileScale < SHARP_SCALE;
     const loadSecondStill = async () => {
         if (isBack) return loadSmallStill(tile, cover!);
-        // A follower does not get much bigger
-        return following ? undefined : loadSharpStill(tile);
+        // Most followers do not get much bigger
+        return following && !isSmall ? undefined : loadSharpStill(tile);
     };
     const secondStill = loadSecondStill();
     if (!isBack && !isSmall) void secondStill.then((image) => image && still.append(own(image)));
 
+    const followers: Flight[] = [];
     let isHome = isBack;
     let isOver = false;
     // Changes with every turn, for whatever was waiting for the old direction
@@ -224,11 +226,10 @@ export function createFlight(options: FlightOptions): Flight {
     const correct = (next: typeof offset) => {
         if (next.x === offset.x && next.y === offset.y) return;
         offset = next;
-        const remaining = isHome === isBack ? duration - elapsed() : elapsed();
         settled = correction.animate(
             { translate: `${next.x}px ${next.y}px` },
             {
-                duration: Math.max(SETTLE_MS, remaining),
+                duration: Math.max(SETTLE_MS, self.remaining()),
                 easing: 'ease-in-out',
                 fill: 'forwards',
             },
@@ -326,7 +327,6 @@ export function createFlight(options: FlightOptions): Flight {
     const self: Flight = {
         arrive: (next = following?.landing) => {
             if (isOver || cover || !next) return;
-            followers.forEach((follower) => follower.arrive());
             cover = next;
             hide(cover);
             // By then the page has its layout, and its cover can take the video
@@ -372,6 +372,15 @@ export function createFlight(options: FlightOptions): Flight {
             followLeg();
         },
         isHeadingHome: () => isHome,
+        join: (others) => {
+            followers.push(...others);
+            // Behind this one, and only now that all of them are measured
+            layer.before(...others.map((other) => other.layer));
+            others.forEach((other) => {
+                void other.takeOff();
+                other.arrive();
+            });
+        },
         land: () => {
             if (isOver) return;
             const goal = target();
@@ -411,6 +420,7 @@ export function createFlight(options: FlightOptions): Flight {
             video.removeAttribute('src');
             video.load();
         },
+        remaining: () => (isHome === isBack ? duration - elapsed() : elapsed()),
         retire: () => {
             followers.forEach((follower) => follower.retire());
             if (!isOver) finish(getSlot(target() ?? tile));
@@ -489,8 +499,6 @@ export function createFlight(options: FlightOptions): Flight {
                 { capture: true, signal: watching.signal },
             );
             followLeg();
-            // After this one, whose video goes on playing
-            followers.forEach((follower) => void follower.takeOff());
             return animations[0].ready;
         },
         tile,
@@ -644,7 +652,7 @@ async function loadSmallStill(tile: HTMLElement, cover: HTMLElement) {
     return image && !isHidden ? loadImage(image.src) : undefined;
 }
 
-const nextFrame = () => new Promise<unknown>((resolve) => requestAnimationFrame(resolve));
+export const nextFrame = () => new Promise<unknown>((resolve) => requestAnimationFrame(resolve));
 
 // The same image can be on screen already, in another flight or on a tile, and stays there
 function own(image: HTMLImageElement) {
