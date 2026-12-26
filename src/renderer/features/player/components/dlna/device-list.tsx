@@ -1,10 +1,13 @@
+import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 
 import type { DlnaDevice } from './types';
 
-import { Button } from '/@/shared/components/button/button';
+import styles from '../dlna-cast-button.module.css';
+
 import { Group } from '/@/shared/components/group/group';
 import { AppIcon } from '/@/shared/components/icon/icon';
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
 
@@ -67,12 +70,11 @@ const DeviceListItem = ({
     const { t } = useTranslation();
 
     return (
-        <Button
+        <button
+            className={clsx(sheet.row, styles.row)}
             disabled={disabled}
-            fullWidth
-            justify="space-between"
             onClick={() => onSelect(device)}
-            variant={disabled ? 'filled' : 'subtle'}
+            type="button"
         >
             {device.name}
             {disabled && (
@@ -80,6 +82,6 @@ const DeviceListItem = ({
                     {t('dlna.connected')}
                 </Text>
             )}
-        </Button>
+        </button>
     );
 };

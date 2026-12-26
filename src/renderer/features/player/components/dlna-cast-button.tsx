@@ -1,5 +1,6 @@
-import type { WheelEvent } from 'react';
+import type { ReactNode, WheelEvent } from 'react';
 
+import clsx from 'clsx';
 import isElectron from 'is-electron';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { DlnaDevice, GroupMember } from './dlna/types';
 
 import { playerHandoff } from '../audio-player/engine/player-handoff';
+import styles from './dlna-cast-button.module.css';
 
 import { DeviceList } from '/@/renderer/features/player/components/dlna/device-list';
 import { GroupBuilder } from '/@/renderer/features/player/components/dlna/group-builder';
@@ -25,10 +27,9 @@ import {
 import { useSettingsStore } from '/@/renderer/store/settings.store';
 import { useTimestampStoreBase } from '/@/renderer/store/timestamp.store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
-import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
-import { AppIcon } from '/@/shared/components/icon/icon';
-import { Paper } from '/@/shared/components/paper/paper';
+import { MenuBand, menuBandProps } from '/@/shared/components/menu-sheet/menu-band';
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
 import { Popover } from '/@/shared/components/popover/popover';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Text } from '/@/shared/components/text/text';
@@ -45,6 +46,24 @@ type Screen = 'connected' | 'connecting' | 'expand-group' | 'group' | 'group-bui
 function isSonosDevice(device: DlnaDevice): boolean {
     return device.id.toUpperCase().includes('RINCON');
 }
+
+const Row = ({
+    children,
+    isDanger,
+    onClick,
+}: {
+    children: ReactNode;
+    isDanger?: boolean;
+    onClick: () => void;
+}) => (
+    <button
+        className={clsx(sheet.row, styles.row, isDanger && styles.danger)}
+        onClick={onClick}
+        type="button"
+    >
+        {children}
+    </button>
+);
 
 const VolumeRow = ({
     muted,
@@ -102,6 +121,7 @@ const VolumeRow = ({
                 thumbLabel={t('dlna.volume.label', { name })}
                 value={value}
             />
+            <span className={clsx(sheet.hand, styles.volume)}>{Math.round(value)}</span>
         </Group>
     );
 };
@@ -132,7 +152,6 @@ export const DlnaCastButton = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [connectedDeviceName, setConnectedDeviceName] = useState('');
     const [groupMemberList, setGroupMemberList] = useState<GroupMember[]>([]);
-    const [isShiftDown, setIsShiftDown] = useState(false);
     const coordinatorRef = useRef<DlnaDevice | null>(null);
 
     const previousPlayerTypeRef = useRef<PlayerType>(
@@ -141,17 +160,6 @@ export const DlnaCastButton = () => {
 
     const isConnected = settings.type === PlayerType.DLNA;
     const hasSonosDevices = devices.some(isSonosDevice);
-    useEffect(() => {
-        if (!showPopover) return;
-        const onKey = (e: KeyboardEvent) => setIsShiftDown(e.shiftKey);
-        window.addEventListener('keydown', onKey);
-        window.addEventListener('keyup', onKey);
-        return () => {
-            window.removeEventListener('keydown', onKey);
-            window.removeEventListener('keyup', onKey);
-            setIsShiftDown(false);
-        };
-    }, [showPopover]);
     useEffect(() => {
         if (!dlnaPlayerListener) return;
         const handler = (
@@ -453,12 +461,12 @@ export const DlnaCastButton = () => {
         [t],
     );
 
-    const handleDisconnect = useCallback(async () => {
+    const handleDisconnect = async (keepPlaying: boolean) => {
         if (!dlnaPlayer) return;
         const position = await dlnaPlayer.getPosition();
         if (position > 0) playerHandoff.pendingLocalSeek = position;
 
-        if (isShiftDown) {
+        if (keepPlaying) {
             await dlnaPlayer.disconnectPassive();
             mediaPause?.();
         } else {
@@ -479,7 +487,7 @@ export const DlnaCastButton = () => {
         endCastSettings(nextType);
         setDevices([]);
         void handleDiscover();
-    }, [setVolume, settings, handleDiscover, mediaPause, isShiftDown]);
+    };
 
     useEffect(() => {
         // App was closed while casting: go back to the pre-cast player. Otherwise only drop
@@ -523,8 +531,32 @@ export const DlnaCastButton = () => {
             : t('dlna.castingToDevice', { name: connectedDeviceName })
         : t('dlna.castToDevice');
 
+    const speaker = coordinatorRef.current;
+    const isCastingScreen = screen === 'connected' || screen === 'group';
+    const band: MenuBand = {
+        subtitle: isCastingScreen && t('dlna.nowCasting'),
+        title: {
+            connected: connectedDeviceName,
+            connecting: t('dlna.devices'),
+            'expand-group': t('dlna.group.addSpeakers'),
+            group: t('dlna.group.title', { count: groupMemberList.length }),
+            'group-build': t('dlna.group.selectSpeakers'),
+            idle: t('dlna.devices'),
+        }[screen],
+        variant: 'slim',
+    };
+    const openExpandGroup = () => {
+        setScreen('expand-group');
+        void handleDiscover();
+    };
+
     return (
-        <Popover onChange={setShowPopover} opened={showPopover} position="top">
+        <Popover
+            onChange={setShowPopover}
+            opened={showPopover}
+            position="top"
+            width="min(330px, calc(100vw - 24px))"
+        >
             <Popover.Target>
                 <ActionIcon
                     aria-label={castLabel}
@@ -550,13 +582,14 @@ export const DlnaCastButton = () => {
             </Popover.Target>
 
             <Popover.Dropdown
+                className={styles.dropdown}
                 onClick={(event) => event.stopPropagation()}
-                p="sm"
-                style={{ maxHeight: '80dvh', minWidth: 340, overflowY: 'auto' }}
+                {...menuBandProps(band)}
             >
-                <Paper p="md" radius="md">
+                <MenuBand {...band} />
+                <div className={styles.body}>
                     {screen === 'connecting' && (
-                        <Group p="sm">
+                        <Group p="10px">
                             <Spinner size="sm" />
                             <Text c="dimmed">{t('dlna.connecting')}</Text>
                         </Group>
@@ -570,11 +603,11 @@ export const DlnaCastButton = () => {
                             onRefresh={handleDiscover}
                         />
                     )}
-                    {screen === 'expand-group' && coordinatorRef.current && (
+                    {screen === 'expand-group' && speaker && (
                         <GroupBuilder
                             devices={expandGroupDevices}
                             isLoading={isLoading}
-                            lockedCoordinator={coordinatorRef.current}
+                            lockedCoordinator={speaker}
                             onCancel={() =>
                                 setScreen(groupMemberList.length > 1 ? 'group' : 'connected')
                             }
@@ -584,37 +617,26 @@ export const DlnaCastButton = () => {
                     )}
                     {screen === 'idle' && (
                         <>
-                            <Text fw="600" pb="md" size="sm" ta="center">
-                                {t('dlna.devices')}
-                            </Text>
                             {devices
                                 .filter((d) => d.groupMembers && d.groupMembers.length > 1)
                                 .map((groupDevice) => (
-                                    <div
+                                    <Row
                                         key={groupDevice.id}
                                         onClick={() => void handleSelect(groupDevice)}
-                                        style={{
-                                            borderRadius: 6,
-                                            cursor: 'pointer',
-                                            marginBottom: 4,
-                                            padding: '8px 10px',
-                                        }}
                                     >
-                                        <Text fw={600} size="sm">
-                                            {groupDevice.name}
-                                        </Text>
+                                        {groupDevice.name}
                                         {groupDevice.groupMembers!.map((m) => (
                                             <Text
                                                 c="dimmed"
                                                 fw={m.id === groupDevice.id ? 700 : 400}
                                                 key={m.id}
+                                                pl="sm"
                                                 size="xs"
-                                                style={{ paddingLeft: 8 }}
                                             >
                                                 {m.name}
                                             </Text>
                                         ))}
-                                    </div>
+                                    </Row>
                                 ))}
                             <DeviceList
                                 devices={devices.filter(
@@ -625,226 +647,117 @@ export const DlnaCastButton = () => {
                                 showEmptyState={devices.length === 0}
                             />
                             {!isLoading && (
-                                <Group gap="xs" mt="sm">
-                                    <Button
-                                        flex={
-                                            hasSonosDevices && devices.length >= 2 ? 1 : undefined
-                                        }
-                                        fullWidth={!hasSonosDevices || devices.length < 2}
-                                        leftSection={<AppIcon.refresh size={12} />}
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            void handleDiscover();
-                                        }}
-                                        size="xs"
-                                        variant="outline"
-                                    >
+                                <>
+                                    <div className={sheet.gap} />
+                                    <Row onClick={() => void handleDiscover()}>
                                         {t('dlna.group.refresh')}
-                                    </Button>
+                                    </Row>
                                     {hasSonosDevices && devices.length >= 2 && (
-                                        <Button
-                                            flex={1}
-                                            leftSection={<AppIcon.group size={12} />}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setScreen('group-build');
-                                            }}
-                                            size="xs"
-                                            variant="outline"
-                                        >
+                                        <Row onClick={() => setScreen('group-build')}>
                                             {t('dlna.createGroup')}
-                                        </Button>
+                                        </Row>
                                     )}
-                                </Group>
+                                </>
                             )}
                         </>
                     )}
                     {screen === 'connected' && (
-                        <>
-                            <Text fw="600" pb="md" size="sm" ta="center">
-                                {t('dlna.nowCasting')}
-                            </Text>
-
-                            <Group justify="space-between">
-                                <Text c="dimmed" size="sm">
-                                    {connectedDeviceName}
-                                </Text>
-                                {coordinatorRef.current &&
-                                    isSonosDevice(coordinatorRef.current) && (
-                                        <SpeakerPropertiesButton
-                                            deviceId={coordinatorRef.current.id}
-                                            deviceName={coordinatorRef.current.name}
-                                        />
-                                    )}
-                            </Group>
-                            {coordinatorVolumeRow}
-                            <Group gap="xs" mt="sm">
-                                {coordinatorRef.current &&
-                                    isSonosDevice(coordinatorRef.current) && (
-                                        <Button
-                                            flex={1}
-                                            leftSection={<AppIcon.group size={12} />}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setScreen('expand-group');
-                                                void handleDiscover();
-                                            }}
-                                            size="xs"
-                                            variant="outline"
-                                        >
-                                            {t('dlna.group.addToGroup')}
-                                        </Button>
-                                    )}
-                                <Button
-                                    color={isShiftDown ? 'white' : 'red'}
-                                    flex={1}
-                                    onClick={handleDisconnect}
-                                    size="xs"
-                                    style={{
-                                        color: isShiftDown
-                                            ? undefined
-                                            : 'var(--theme-colors-state-error)',
-                                    }}
-                                    variant="outline"
-                                >
-                                    {t('dlna.disconnect')}
-                                </Button>
-                            </Group>
-                            <Text
-                                c="dimmed"
-                                mt={6}
-                                size="xs"
-                                style={{
-                                    opacity: isShiftDown ? 0 : 1,
-                                    textAlign: 'center',
-                                    transition: 'opacity 150ms',
-                                }}
-                            >
-                                {t('dlna.shiftDisconnectHint')}
-                            </Text>
-                        </>
+                        <div className={styles.speaker}>
+                            <div className={styles.grow}>{coordinatorVolumeRow}</div>
+                            {speaker && isSonosDevice(speaker) && (
+                                <SpeakerPropertiesButton
+                                    deviceId={speaker.id}
+                                    deviceName={speaker.name}
+                                />
+                            )}
+                        </div>
                     )}
                     {screen === 'group' && (
                         <>
-                            <Text fw="600" pb="md" size="sm" ta="center">
-                                {t('dlna.group.title', { count: groupMemberList.length })}
-                            </Text>
-
-                            {isStereoPair ? (
-                                coordinatorVolumeRow
-                            ) : (
-                                <div style={{ paddingBottom: 8 }}>
-                                    <Text c="dimmed" size="sm">
-                                        {t('dlna.group.volume')}
-                                    </Text>
-                                    <VolumeRow
-                                        muted={isGroupMuted}
-                                        name={t('dlna.group.label')}
-                                        onMuteToggle={toggleGroupMute}
-                                        onVolume={setGroupVolume}
-                                        volume={groupVolume}
-                                    />
+                            <div className={styles.speaker}>
+                                {!isStereoPair && <Text size="sm">{t('dlna.group.volume')}</Text>}
+                                <div className={styles.volumeLine}>
+                                    {isStereoPair ? (
+                                        coordinatorVolumeRow
+                                    ) : (
+                                        <VolumeRow
+                                            muted={isGroupMuted}
+                                            name={t('dlna.group.label')}
+                                            onMuteToggle={toggleGroupMute}
+                                            onVolume={setGroupVolume}
+                                            volume={groupVolume}
+                                        />
+                                    )}
                                 </div>
-                            )}
+                            </div>
                             {groupMemberList.map((member) => (
-                                <div key={member.device.id} style={{ padding: '4px 0' }}>
-                                    <Group justify="space-between">
-                                        <Group>
-                                            <Text
-                                                c={member.isCoordinator ? 'primary' : undefined}
-                                                size="sm"
-                                            >
-                                                {member.device.name}
-                                            </Text>
-                                            {member.isCoordinator && <AppIcon.star size={12} />}
-                                        </Group>
-
-                                        <Group gap="xs">
-                                            {!member.isCoordinator && !member.device.isPair && (
-                                                <Button
-                                                    color="red"
-                                                    onClick={() =>
-                                                        handleRemoveMember(member.device.id)
+                                <div className={styles.speaker} key={member.device.id}>
+                                    <Text
+                                        c={member.isCoordinator ? 'primary' : undefined}
+                                        className={styles.grow}
+                                        size="sm"
+                                    >
+                                        {member.device.name}
+                                    </Text>
+                                    {!member.isCoordinator && !member.device.isPair && (
+                                        <button
+                                            className={styles.remove}
+                                            onClick={() => handleRemoveMember(member.device.id)}
+                                            type="button"
+                                        >
+                                            {t('dlna.group.remove')}
+                                        </button>
+                                    )}
+                                    {isSonosDevice(member.device) && (
+                                        <SpeakerPropertiesButton
+                                            deviceId={member.device.id}
+                                            deviceName={member.device.name}
+                                        />
+                                    )}
+                                    {!isStereoPair && (
+                                        <div className={styles.volumeLine}>
+                                            {member.isCoordinator ? (
+                                                coordinatorVolumeRow
+                                            ) : (
+                                                <VolumeRow
+                                                    muted={memberMutes[member.device.id] ?? false}
+                                                    name={member.device.name}
+                                                    onMuteToggle={() =>
+                                                        toggleMemberMute(member.device.id)
                                                     }
-                                                    size="compact-xs"
-                                                    style={{
-                                                        color: 'var(--theme-colors-state-error)',
-                                                    }}
-                                                    variant="subtle"
-                                                >
-                                                    {t('dlna.group.remove')}
-                                                </Button>
-                                            )}
-                                            {isSonosDevice(member.device) && (
-                                                <SpeakerPropertiesButton
-                                                    deviceId={member.device.id}
-                                                    deviceName={member.device.name}
+                                                    onVolume={(v) =>
+                                                        setMemberVolume(member.device.id, v)
+                                                    }
+                                                    volume={member.volume}
                                                 />
                                             )}
-                                        </Group>
-                                    </Group>
-                                    {!isStereoPair &&
-                                        (member.isCoordinator ? (
-                                            coordinatorVolumeRow
-                                        ) : (
-                                            <VolumeRow
-                                                muted={memberMutes[member.device.id] ?? false}
-                                                name={member.device.name}
-                                                onMuteToggle={() =>
-                                                    toggleMemberMute(member.device.id)
-                                                }
-                                                onVolume={(v) =>
-                                                    setMemberVolume(member.device.id, v)
-                                                }
-                                                volume={member.volume}
-                                            />
-                                        ))}
+                                        </div>
+                                    )}
                                 </div>
                             ))}
-
-                            <Group gap="xs" mt="sm">
-                                <Button
-                                    flex={1}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setScreen('expand-group');
-                                        void handleDiscover();
-                                    }}
-                                    size="xs"
-                                    variant="outline"
-                                >
-                                    {t('dlna.group.addSpeaker')}
-                                </Button>
-                                <Button
-                                    color={isShiftDown ? 'white' : 'red'}
-                                    flex={1}
-                                    onClick={handleDisconnect}
-                                    size="xs"
-                                    style={{
-                                        color: isShiftDown
-                                            ? undefined
-                                            : 'var(--theme-colors-state-error)',
-                                    }}
-                                    variant="outline"
-                                >
-                                    {t('dlna.disconnect')}
-                                </Button>
-                            </Group>
-                            <Text
-                                c="dimmed"
-                                mt={6}
-                                size="xs"
-                                style={{
-                                    opacity: isShiftDown ? 0 : 1,
-                                    textAlign: 'center',
-                                    transition: 'opacity 150ms',
-                                }}
-                            >
-                                {t('dlna.shiftDisconnectHint')}
-                            </Text>
                         </>
                     )}
-                </Paper>
+                    {isCastingScreen && (
+                        <>
+                            <div className={sheet.gap} />
+                            {(screen === 'group' || (speaker && isSonosDevice(speaker))) && (
+                                <Row onClick={openExpandGroup}>
+                                    {t(
+                                        screen === 'group'
+                                            ? 'dlna.group.addSpeaker'
+                                            : 'dlna.group.addToGroup',
+                                    )}
+                                </Row>
+                            )}
+                            <Row isDanger onClick={() => void handleDisconnect(false)}>
+                                {t('dlna.disconnect')}
+                            </Row>
+                            <Row onClick={() => void handleDisconnect(true)}>
+                                {t('dlna.disconnectAndContinue')}
+                            </Row>
+                        </>
+                    )}
+                </div>
             </Popover.Dropdown>
         </Popover>
     );

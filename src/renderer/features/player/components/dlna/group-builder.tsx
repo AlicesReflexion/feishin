@@ -47,10 +47,6 @@ export const GroupBuilder = ({
 
     return (
         <>
-            <Text fw="600" pb="md" size="sm" ta="center">
-                {lockedCoordinator ? t('dlna.group.addSpeakers') : t('dlna.group.selectSpeakers')}
-            </Text>
-
             {isLoading && (
                 <Group p="sm">
                     <Spinner size="sm" />
