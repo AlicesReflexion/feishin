@@ -30,7 +30,7 @@ export interface ModalProps extends Omit<MantineModalProps, 'onClose'> {
     };
 }
 
-export const Modal = ({ children, classNames, handlers, ...rest }: ModalProps) => {
+export const Modal = ({ children, classNames, handlers, transitionProps, ...rest }: ModalProps) => {
     return (
         <MantineModal
             {...rest}
@@ -60,6 +60,7 @@ export const Modal = ({ children, classNames, handlers, ...rest }: ModalProps) =
                 duration: 300,
                 exitDuration: 300,
                 transition: 'fade' as const,
+                ...transitionProps,
             }}
         >
             {children}

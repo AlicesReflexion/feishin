@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useReducedMotion } from 'motion/react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
@@ -53,6 +54,17 @@ const TYPE_LABEL = {
     [LibraryItem.SONG]: 'entity.song',
 } as const;
 
+// All the way out of the window: its own height, the 8vh gap above it and its shadow
+const SLIDE_FROM_TOP = {
+    duration: 400,
+    timingFunction: 'cubic-bezier(0.83, 0, 0.17, 1)', // easeInOutQuint
+    transition: {
+        in: { transform: 'translateY(0)' },
+        out: { transform: 'translateY(calc(-100% - 8vh - 120px))' },
+        transitionProperty: 'transform',
+    },
+};
+
 const recentKey = (serverId: string) => `feishin-search-recent-${serverId}`;
 
 const isHit = (v: null | Partial<Hit>): v is Hit =>
@@ -90,6 +102,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     const navigate = useNavigate();
     const serverId = useCurrentServerId();
     const { addToQueueByData } = usePlayer();
+    const reducedMotion = useReducedMotion();
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const recentSongReqRef = useRef(0);
@@ -274,6 +287,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 root: styles.root,
             }}
             onExitTransitionEnd={() => setQuery('')}
+            transitionProps={reducedMotion ? undefined : SLIDE_FROM_TOP}
             withCloseButton={false}
         >
             <div className={styles.query}>
