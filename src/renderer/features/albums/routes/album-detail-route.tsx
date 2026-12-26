@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
@@ -15,6 +15,7 @@ import { JoinedArtists } from '/@/renderer/features/albums/components/joined-art
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
 import { sortTracks } from '/@/renderer/features/albums/utils/sort-tracks';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
+import { prefetchArtist } from '/@/renderer/features/artists/api/prefetch-artist';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -138,6 +139,11 @@ const MoreFromArtist = ({ albumId, artist, serverId }: MoreFromArtistProps) => {
     const { t } = useTranslation();
     const albumsQuery = useQuery(artistsQueries.albumArtistAlbums({ id: artist.id, serverId }));
     const albumItems = albumsQuery.data?.items;
+
+    // The rest of the same answer, so that the cover can fly to the page of the artist at once
+    useEffect(() => {
+        if (!isVariousArtists(artist.name)) void prefetchArtist(artist.id);
+    }, [artist.id, artist.name]);
 
     const moreAlbums = useMemo(() => {
         if (!albumItems?.length) return [];
