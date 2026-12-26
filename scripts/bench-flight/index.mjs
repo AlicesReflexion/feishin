@@ -31,8 +31,9 @@ async function click(target) {
 }
 
 // Follows the flying cover from frame to frame, together with the video it carries
-const watch = (from, to) => `(() => { window.flightLog = [];
+const watch = (from, to, hasVideo = true) => `(() => { window.flightLog = [];
     const clicked = (${from}).querySelector('video');
+    if (${hasVideo} && !clicked) throw new Error('Nothing to follow');
     let flown = false;
     const slot = (element) => element && (({ x, y, width, height }) =>
         [x + width / 2, y + height / 2, width].map((n) => Math.round(n * 100) / 100))(element.getBoundingClientRect());
@@ -161,11 +162,11 @@ const scenarios = {
                 .find((node) => !node.closest('[inert]'))`;
             await app.until(`(${target})?.querySelector('img')`);
             await sleep(800);
-            await app.evaluate(watch(target, PAGE_PORTRAIT));
+            await app.evaluate(watch(target, PAGE_PORTRAIT, false));
             const forth = await record(() => click(target), 1600);
             result.halfRate += forth.halfRate;
             result[id] = { late: forth.late, ...(await readFlight()) };
-            await app.evaluate(watch(PAGE_PORTRAIT, target));
+            await app.evaluate(watch(PAGE_PORTRAIT, target, false));
             const back = await record(() => app.evaluate('history.back()'), 1400);
             result.halfRate += back.halfRate;
             result[`${id} back`] = { late: back.late, ...(await readFlight()) };

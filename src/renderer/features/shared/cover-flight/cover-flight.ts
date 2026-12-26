@@ -182,7 +182,10 @@ export function flyThroughHistory(stack: HTMLElement, pathname: string, isBack: 
 }
 
 export function prepareFlight(stack: HTMLElement, target: EventTarget) {
-    const artwork = findArtwork(findLink(target));
+    const found = findArtwork(findLink(target));
+    // The name below a cover can be clicked while the cover itself is out of view
+    const isSeen = found && (found.contains(target as Node) || isInView(found));
+    const artwork = isSeen ? found : undefined;
     const place = artwork && getPlace(stack, artwork);
     dropPrepared();
     prepared =
