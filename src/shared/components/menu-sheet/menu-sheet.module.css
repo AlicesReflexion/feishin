@@ -153,7 +153,7 @@ any color, so lightness and chroma are held to a range where the text stays read
 
 .sheet[data-band='full'] .band-subtitle {
     flex: none;
-    max-height: 45%;
+    max-height: var(--band-subtitle-size, 45%);
 }
 
 .sheet[data-band='slim'] .band-title {

@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router';
 
 import { controller } from '/@/renderer/api/controller';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
-import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
 import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
@@ -115,9 +114,6 @@ export const ServerSelectorItems = () => {
                     <DropdownMenu.Item
                         isSelected={currentServer?.id === server.id && !isSessionExpired}
                         key={`server-${server.id}`}
-                        leftSection={
-                            <img src={OpenSubsonicLogo} style={{ height: '1rem', width: '1rem' }} />
-                        }
                         onClick={() => {
                             if (isSessionExpired) {
                                 handleCredentialsModal(server);
@@ -125,9 +121,7 @@ export const ServerSelectorItems = () => {
                                 handleSetCurrentServer(server);
                             }
                         }}
-                        rightSection={
-                            isSessionExpired ? <Icon icon="lock" /> : <Icon icon="arrowRight" />
-                        }
+                        rightSection={isSessionExpired && <Icon icon="lock" />}
                     >
                         {server.name}
                     </DropdownMenu.Item>
@@ -136,36 +130,23 @@ export const ServerSelectorItems = () => {
             {!isServerLock() && (
                 <>
                     <DropdownMenu.Divider />
-                    <DropdownMenu.Item
-                        leftSection={<Icon icon="edit" />}
-                        onClick={handleManageServersModal}
-                    >
+                    <DropdownMenu.Item onClick={handleManageServersModal}>
                         {t('page.appMenu.manageServers')}
                     </DropdownMenu.Item>
                     {currentServer.isAdmin && (
-                        <DropdownMenu.Item
-                            leftSection={<Icon icon="refresh" />}
-                            onClick={handleRescanLibrary}
-                        >
+                        <DropdownMenu.Item onClick={handleRescanLibrary}>
                             {t('page.appMenu.rescanLibrary')}
                         </DropdownMenu.Item>
                     )}
                 </>
             )}
-            <DropdownMenu.Item
-                leftSection={<Icon color="error" icon="signOut" />}
-                onClick={handleLogout}
-            >
-                {t('page.appMenu.logout')}
-            </DropdownMenu.Item>
-            {!isServerLock() && <></>}
+            <DropdownMenu.Item onClick={handleLogout}>{t('page.appMenu.logout')}</DropdownMenu.Item>
             {musicFolders && musicFolders.items.length > 0 && (
                 <>
                     <DropdownMenu.Divider />
                     <DropdownMenu.Label>{t('page.appMenu.selectMusicFolder')}</DropdownMenu.Label>
                     <DropdownMenu.Item
                         isSelected={selectedMusicFolders.length === 0}
-                        leftSection={<Icon icon="minus" />}
                         onClick={handleClearMusicFolders}
                     >
                         {t('common.none')}
@@ -176,7 +157,6 @@ export const ServerSelectorItems = () => {
                             <DropdownMenu.Item
                                 isSelected={isSelected}
                                 key={`musicFolder-${folder.id}`}
-                                leftSection={<Icon icon={isSelected ? 'check' : 'folder'} />}
                                 onClick={() => handleToggleMusicFolder(folder.id)}
                             >
                                 {folder.name}

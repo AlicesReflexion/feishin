@@ -35,6 +35,12 @@
     padding: 8px;
 }
 
+/* Doubled to win over the sheet style, which loads later */
+.menu-dropdown.menu-dropdown[data-band='full'] {
+    width: 288px;
+    padding-left: 52px;
+}
+
 .menu-item-section {
     margin: 0;
 }

@@ -122,7 +122,7 @@ export const Sidebar = () => {
                         <span className={styles.label}>{server?.name ?? t('common.menu')}</span>
                     </button>
                 </DropdownMenu.Target>
-                <DropdownMenu.Dropdown>
+                <DropdownMenu.Dropdown data-band={server && 'full'}>
                     <AppMenu />
                 </DropdownMenu.Dropdown>
             </DropdownMenu>

@@ -1,7 +1,6 @@
 import isElectron from 'is-electron';
-import { Fragment, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 import styles from './app-menu.module.css';
 
@@ -14,277 +13,94 @@ import {
     useAppStore,
     useAppStoreActions,
     useCommandPalette,
-    useCurrentServer,
+    useHotkeySettings,
     useLatestVersion,
 } from '/@/renderer/store';
-import { DropdownMenu, MenuItemProps } from '/@/shared/components/dropdown-menu/dropdown-menu';
+import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Flex } from '/@/shared/components/flex/flex';
-import { Icon } from '/@/shared/components/icon/icon';
+import sheet from '/@/shared/components/menu-sheet/menu-sheet.module.css';
 import { toast } from '/@/shared/components/toast/toast';
 
 const browser = isElectron() ? window.api.browser : null;
+const utils = isElectron() ? window.api.utils : null;
 
-interface BaseMenuItem {
-    id: string;
-    type: 'conditional-group' | 'conditional-item' | 'custom' | 'divider' | 'item';
-}
+const formatHotkey = (hotkey: string) =>
+    hotkey
+        .split('+')
+        .map((key) =>
+            key === 'mod'
+                ? utils?.isMacOS()
+                    ? 'Cmd'
+                    : 'Ctrl'
+                : key.charAt(0).toUpperCase() + key.slice(1),
+        )
+        .join(' ');
 
-interface ConditionalGroupItem extends BaseMenuItem {
-    condition: boolean;
-    items: MenuItem[];
-    type: 'conditional-group';
-}
-
-interface ConditionalItem extends BaseMenuItem {
-    condition: boolean;
-    item: Omit<MenuItem, 'id' | 'type'>;
-    type: 'conditional-item';
-}
-
-interface CustomItem extends BaseMenuItem {
-    component: ReactNode;
-    type: 'custom';
-}
-
-interface DividerItem extends BaseMenuItem {
-    type: 'divider';
-}
-
-type MenuItem = ConditionalGroupItem | ConditionalItem | CustomItem | DividerItem | RegularMenuItem;
-
-interface RegularMenuItem extends BaseMenuItem {
-    component?: 'a' | typeof Link;
-    href?: string;
-    icon?: keyof typeof import('/@/shared/components/icon/icon').AppIcon;
-    iconColor?:
-        | 'contrast'
-        | 'default'
-        | 'error'
-        | 'info'
-        | 'inherit'
-        | 'muted'
-        | 'primary'
-        | 'success'
-        | 'warn';
-    label: string;
-    leftSection?: ReactNode;
-    onClick?: () => void;
-    rightSection?: ReactNode;
-    target?: string;
-    to?: string;
-    type: 'item';
-}
-
+/** Goes in a dropdown with `data-band="full"`, for the server's name */
 export const AppMenu = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const privateMode = useAppStore((state) => state.privateMode);
     const { setPrivateMode } = useAppStoreActions();
-    const currentServer = useCurrentServer();
     const { open: openCommandPalette } = useCommandPalette();
-
-    const handleBrowserDevTools = () => {
-        browser?.devtools();
-    };
-
-    const handlePrivateModeOff = () => {
-        setPrivateMode(false);
-        toast.info({
-            message: t('form.privateMode.disabled'),
-            title: t('form.privateMode.title'),
-        });
-    };
-
-    const handlePrivateModeOn = () => {
-        setPrivateMode(true);
-        toast.info({
-            message: t('form.privateMode.enabled'),
-            title: t('form.privateMode.title'),
-        });
-    };
-
-    const handleQuit = () => {
-        browser?.quit();
-    };
-
+    const { bindings } = useHotkeySettings();
     const { currentVersion } = useLatestVersion();
+    const paletteHotkey = bindings.globalSearch.hotkey;
 
-    const serverHeaderMenuItems: MenuItem[] = currentServer
-        ? [
-              {
-                  component: (
-                      <div className={styles.serverSelector}>
-                          <ServerSelector />
-                      </div>
-                  ),
-                  id: 'server-selector',
-                  type: 'custom',
-              },
-              {
-                  id: 'divider-server',
-                  type: 'divider',
-              },
-          ]
-        : [];
-
-    const menuConfig: MenuItem[] = [
-        ...serverHeaderMenuItems,
-        {
-            icon: 'search',
-            id: 'command-palette',
-            label: t('page.appMenu.commandPalette'),
-            onClick: openCommandPalette,
-            type: 'item',
-        },
-        {
-            id: 'divider-1',
-            type: 'divider',
-        },
-        {
-            icon: 'arrowLeftS',
-            id: 'go-back',
-            label: t('page.appMenu.goBack'),
-            onClick: goBack,
-            type: 'item',
-        },
-        {
-            icon: 'arrowRightS',
-            id: 'go-forward',
-            label: t('page.appMenu.goForward'),
-            onClick: () => navigate(1),
-            type: 'item',
-        },
-        {
-            id: 'divider-2',
-            type: 'divider',
-        },
-        {
-            icon: 'settings',
-            id: 'settings',
-            label: t('page.appMenu.settings'),
-            onClick: () => openSettingsModal(),
-            type: 'item',
-        },
-        {
-            condition: privateMode,
-            id: 'private-mode-off',
-            item: {
-                icon: 'lock',
-                iconColor: 'error',
-                label: t('page.appMenu.privateModeOff'),
-                onClick: handlePrivateModeOff,
-                type: 'item',
-            },
-            type: 'conditional-item',
-        },
-        {
-            condition: !privateMode,
-            id: 'private-mode-on',
-            item: {
-                icon: 'lockOpen',
-                label: t('page.appMenu.privateModeOn'),
-                onClick: handlePrivateModeOn,
-                type: 'item',
-            },
-            type: 'conditional-item',
-        },
-        {
-            id: 'divider-4',
-            type: 'divider',
-        },
-        {
-            icon: 'brandGitHub',
-            id: 'version',
-            label: t('page.appMenu.version', { version: currentVersion }),
-            onClick: () =>
-                openReleaseNotesModal(
-                    t('common.newVersion', { version: currentVersion }) as string,
-                ),
-            type: 'item',
-        },
-        {
-            condition: isElectron(),
-            id: 'devtools',
-            item: {
-                icon: 'appWindow',
-                id: 'open-devtools',
-                label: t('page.appMenu.openBrowserDevtools'),
-                onClick: handleBrowserDevTools,
-                type: 'item',
-            },
-            type: 'conditional-item',
-        },
-        {
-            condition: isElectron(),
-            id: 'quit',
-            item: {
-                icon: 'x',
-                id: 'quit-app',
-                label: t('page.appMenu.quit'),
-                onClick: handleQuit,
-                type: 'item',
-            },
-            type: 'conditional-item',
-        },
-        {
-            component: (
-                <Flex align="center" justify="center" w="100%">
-                    <UpdateAvailableButton />
-                </Flex>
-            ),
-            id: 'update-available',
-            type: 'custom',
-        },
-    ];
-
-    const renderMenuItem = (item: MenuItem): ReactNode => {
-        switch (item.type) {
-            case 'conditional-group':
-                if (!item.condition) return null;
-                return (
-                    <div key={item.id}>
-                        {item.items.map((subItem) => {
-                            return <Fragment key={subItem.id}>{renderMenuItem(subItem)}</Fragment>;
-                        })}
-                    </div>
-                );
-
-            case 'conditional-item':
-                if (!item.condition) return null;
-                return <Fragment key={item.id}>{renderMenuItem(item.item as MenuItem)}</Fragment>;
-
-            case 'custom':
-                return <div key={item.id}>{item.component}</div>;
-
-            case 'divider':
-                return <DropdownMenu.Divider key={item.id} />;
-
-            case 'item': {
-                const leftSection =
-                    item.leftSection ||
-                    (item.icon && <Icon color={item.iconColor} icon={item.icon} />);
-
-                const props = {
-                    leftSection,
-                    ...(item.rightSection && { rightSection: item.rightSection }),
-                    ...(item.onClick && { onClick: item.onClick }),
-                    ...(item.component && { component: item.component }),
-                    ...(item.to && { to: item.to }),
-                    ...(item.href && { href: item.href }),
-                    ...(item.target && { target: item.target }),
-                } as MenuItemProps;
-
-                return (
-                    <DropdownMenu.Item key={item.id} {...props}>
-                        {item.label}
-                    </DropdownMenu.Item>
-                );
-            }
-
-            default:
-                return null;
-        }
+    const togglePrivateMode = () => {
+        setPrivateMode(!privateMode);
+        toast.info({
+            message: t(privateMode ? 'form.privateMode.disabled' : 'form.privateMode.enabled'),
+            title: t('form.privateMode.title'),
+        });
     };
 
-    return <>{menuConfig.map((item) => renderMenuItem(item))}</>;
+    return (
+        <>
+            <ServerSelector isBand />
+            <DropdownMenu.Item onClick={openCommandPalette}>
+                <span className={styles.withValue}>
+                    {t('page.appMenu.commandPalette')}
+                    {paletteHotkey && (
+                        <>
+                            <span className={sheet.leader} />
+                            <span className={styles.hotkey}>{formatHotkey(paletteHotkey)}</span>
+                        </>
+                    )}
+                </span>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onClick={goBack}>{t('page.appMenu.goBack')}</DropdownMenu.Item>
+            <DropdownMenu.Item onClick={() => navigate(1)}>
+                {t('page.appMenu.goForward')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Divider />
+            <DropdownMenu.Item onClick={() => openSettingsModal()}>
+                {t('page.appMenu.settings')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onClick={togglePrivateMode}>
+                {t(privateMode ? 'page.appMenu.privateModeOff' : 'page.appMenu.privateModeOn')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Divider />
+            {browser && (
+                <DropdownMenu.Item onClick={() => browser.devtools()}>
+                    {t('page.appMenu.openBrowserDevtools')}
+                </DropdownMenu.Item>
+            )}
+            <DropdownMenu.Item
+                onClick={() =>
+                    openReleaseNotesModal(t('common.newVersion', { version: currentVersion }))
+                }
+            >
+                {t('page.appMenu.version', { version: currentVersion })}
+            </DropdownMenu.Item>
+            {browser && (
+                <DropdownMenu.Item onClick={() => browser.quit()}>
+                    {t('page.appMenu.quit')}
+                </DropdownMenu.Item>
+            )}
+            <Flex justify="center">
+                <UpdateAvailableButton />
+            </Flex>
+        </>
+    );
 };

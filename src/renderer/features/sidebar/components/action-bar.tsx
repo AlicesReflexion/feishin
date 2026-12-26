@@ -5,7 +5,7 @@ import styles from './action-bar.module.css';
 
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { AppMenu } from '/@/renderer/features/titlebar/components/app-menu';
-import { useCommandPalette } from '/@/renderer/store';
+import { useCommandPalette, useCurrentServer } from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Grid } from '/@/shared/components/grid/grid';
@@ -17,6 +17,7 @@ export const ActionBar = () => {
     const { t } = useTranslation();
     const { open } = useCommandPalette();
     const { isScanning } = useScanStatus();
+    const server = useCurrentServer();
 
     return (
         <div className={styles.container}>
@@ -58,7 +59,7 @@ export const ActionBar = () => {
                                     />
                                 </Button>
                             </DropdownMenu.Target>
-                            <DropdownMenu.Dropdown>
+                            <DropdownMenu.Dropdown data-band={server && 'full'}>
                                 <AppMenu />
                             </DropdownMenu.Dropdown>
                         </DropdownMenu>
