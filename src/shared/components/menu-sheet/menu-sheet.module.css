@@ -25,6 +25,11 @@
     background: color-mix(in srgb, var(--theme-colors-foreground) 6.5%, transparent);
 }
 
+/* The pointer can be on one row while the keyboard is on another */
+.row:focus-visible {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-colors-foreground) 45%, transparent);
+}
+
 /* Groups are set apart by space instead of a line. Some groups can be empty. */
 .gap {
     height: 9px;

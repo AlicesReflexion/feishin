@@ -4,6 +4,7 @@
     overflow: hidden;
     font-size: var(--theme-font-size-md);
     line-height: 1.35;
+    color: var(--theme-colors-surface-foreground);
     border-radius: 5px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
 }
