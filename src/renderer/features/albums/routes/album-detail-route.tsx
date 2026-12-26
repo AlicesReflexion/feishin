@@ -34,6 +34,7 @@ import {
 } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
 import { useSavedScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
+import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServerId, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
 import { formatDurationStringShort } from '/@/renderer/utils';
@@ -254,6 +255,9 @@ const AlbumDetailRoute = () => {
                                 <div
                                     className={styles.cover}
                                     data-album-cover={albumId}
+                                    data-compilation={
+                                        isVariousArtists(album.albumArtistName ?? '') || undefined
+                                    }
                                     ref={landingRef}
                                     style={albumArtProps(album.imageId || album.id).style}
                                 >

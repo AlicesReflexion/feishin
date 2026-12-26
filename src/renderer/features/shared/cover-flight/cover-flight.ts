@@ -13,12 +13,14 @@ import {
 
 import { prefetchAlbum } from '/@/renderer/features/albums/api/prefetch-album';
 import album from '/@/renderer/features/albums/routes/album-detail-route.module.css';
+import { prefetchArtist } from '/@/renderer/features/artists/api/prefetch-artist';
 import page from '/@/renderer/features/shared/components/animated-page.module.css';
 import { AppRoute } from '/@/renderer/router/routes';
 import { whenStill } from '/@/renderer/utils/when-still';
 
 // Carries the cover of a clicked album over to its place on the album page, and back again. The
-// album page itself is opened by the link, one frame after takeoff.
+// album page itself is opened by the link, one frame after takeoff. From there, the cover also flies
+// to its place on the page of the artist, once that is open.
 
 // When the pages may start to fade into each other
 const REVEAL_MS = 150;
@@ -46,9 +48,25 @@ let isRehearsed = false;
 // The tile on each page that a cover last left from, as a page can have several for one album
 const origins = new WeakMap<Element, HTMLElement>();
 
-// Loads what the album page needs once the pointer or the focus rests on a link to it
-export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed = false) {
-    const link = findLink(target);
+// Before the page of an artist opens from that of an album. Returns what to wait for until then, if
+// the cover can fly: it has to know its place as soon as the page is there.
+export function beforeArtist(left: HTMLElement, pathname: string) {
+    const artistId = getArtistId(pathname);
+    const cover = artistId && left.querySelector<HTMLElement>(ARTIST_COVER);
+    return cover && canFly(cover) && isInView(cover) ? prefetchArtist(artistId) : undefined;
+}
+
+// The pointer has left the pages, or they are gone
+export function expectNothing() {
+    hovered = undefined;
+    cancelHover?.();
+    cancelHover = undefined;
+}
+
+// Loads what the page of an album needs once the pointer or the focus rests on a link to it, or
+// what the page of an artist needs for a cover to fly there
+export function expectPage(stack: HTMLElement, target: EventTarget, isPressed = false) {
+    const link = findLink(target) ?? findArtistLink(target);
     if (link === hovered && !isPressed) return;
     hovered = link;
     cancelHover?.();
@@ -57,6 +75,11 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
     const load = () => {
         // Answers would arrive in the middle of the motion
         if (!link.isConnected || link.closest('[inert]') || (flight && !isPressed)) return;
+        const artistId = getArtistId(link.hash.slice(1));
+        if (artistId) {
+            void prefetchArtist(artistId);
+            return;
+        }
         // First in line for a connection, as the tracks take the server no time
         prefetchAlbum(getAlbumId(link));
         const artwork = findArtwork(link);
@@ -72,13 +95,6 @@ export function expectAlbum(stack: HTMLElement, target: EventTarget, isPressed =
     else cancelHover = whenStill(HOVER_MS, load);
 }
 
-// The pointer has left the pages, or they are gone
-export function expectNothing() {
-    hovered = undefined;
-    cancelHover?.();
-    cancelHover = undefined;
-}
-
 // Ref for the cover on the album page. PageStack may be rebuilding one in the background.
 export function landingRef(cover: HTMLElement | null) {
     if (!cover || cover.closest('[inert]') || !flight || flight.cover()) return;
@@ -90,7 +106,7 @@ export function landingRef(cover: HTMLElement | null) {
 }
 
 // Once the current page has changed, with both pages still in the document
-export function onPageChange(stack: HTMLElement, isBack: boolean) {
+export function onPageChange(stack: HTMLElement, pathname: string, isBack: boolean) {
     dropPrepared();
     expectNothing();
     const left = front;
@@ -113,7 +129,8 @@ export function onPageChange(stack: HTMLElement, isBack: boolean) {
         }
         overtake();
     }
-    if (isBack && left) flyBack(stack, left);
+    const isToArtist = !!getArtistId(pathname) && !!left?.querySelector(ARTIST_COVER);
+    if (left && (isBack || isToArtist)) flyToTile(stack, left);
 }
 
 export function onStackUnmount() {
@@ -224,6 +241,21 @@ const findLink = (target: EventTarget) =>
           ) ?? undefined)
         : undefined;
 
+// On the page of an album by a single artist. Compilations lead to a page of their own instead.
+const ARTIST_COVER = '[data-album-cover]:not([data-compilation])';
+
+const getArtistId = (pathname: string) =>
+    matchPath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, pathname)?.params.albumArtistId;
+
+// Only where a cover could fly along
+const findArtistLink = (target: EventTarget) => {
+    const link =
+        target instanceof Element
+            ? target.closest<HTMLAnchorElement>('a[href*="/library/album-artists/"]')
+            : null;
+    return link?.closest('[data-page]')?.querySelector(ARTIST_COVER) ? link : undefined;
+};
+
 const getAlbumId = (link: HTMLAnchorElement) =>
     decodeURIComponent(link.getAttribute('href')!.split('/').pop()!);
 
@@ -278,7 +310,8 @@ function findTile(albumId?: string) {
         .find((artwork) => artwork && isInView(artwork));
 }
 
-function flyBack(stack: HTMLElement, left: HTMLElement) {
+// From the album page to a tile on the page that is the current one now
+function flyToTile(stack: HTMLElement, left: HTMLElement) {
     const cover = left.querySelector<HTMLElement>('[data-album-cover]');
     // It may not have been on screen yet
     if (!cover || Number(getComputedStyle(left).opacity) < 0.5) return;
@@ -314,7 +347,8 @@ function isInView(artwork: HTMLElement) {
         if (top < edge - 1 || left < box.left - 1 || right > box.right + 1) return false;
         if ((top + bottom) / 2 > box.bottom) return false;
     }
-    return true;
+    // A page that was just rendered has no scroll container yet
+    return !node || (top + bottom) / 2 <= node.getBoundingClientRect().bottom;
 }
 
 function overtake() {

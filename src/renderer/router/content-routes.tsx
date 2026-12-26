@@ -58,7 +58,7 @@ const AlbumArtistListRoute = lazyAhead(
     () => import('/@/renderer/features/artists/routes/album-artist-list-route'),
 );
 
-const AlbumArtistDetailRoute = lazy(
+const AlbumArtistDetailRoute = lazyAhead(
     () => import('/@/renderer/features/artists/routes/album-artist-detail-route'),
 );
 
@@ -95,8 +95,8 @@ const FavoritesRoute = lazy(() => import('/@/renderer/features/favorites/routes/
 
 const SettingsRoute = lazy(() => import('/@/renderer/features/settings/routes/settings-route'));
 
-// The main views, so that the first visit does not hold up the move between pages, and the album
-// page, so that the cover of the first album does not fly to an empty one
+// The main views, so that the first visit does not hold up the move between pages, and those of an
+// album and an artist, so that the first cover does not fly to an empty page
 export async function loadRoutes() {
     for (const load of loaders) await load();
 }

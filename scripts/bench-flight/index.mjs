@@ -123,6 +123,27 @@ const scenarios = {
         }
         return result;
     },
+    // The cover on an album page flies to its place on the page of the artist
+    async artist() {
+        await app.goto('/library/albums');
+        const result = { halfRate: 0 };
+        for (const id of ['al-2', 'al-16', 'al-30']) {
+            const target = `[...document.querySelectorAll('[data-album-record] a[aria-hidden][href$="/${id}"] [style*="--album-pose"]')]
+                .find((node) => !node.closest('[inert]'))`;
+            await app.goto(`/library/albums/${id}`);
+            await app.until(`(${PAGE_COVER})?.dataset.albumCover === '${id}' &&
+                (${PAGE_COVER}).querySelector('[data-playing] > video')`);
+            await sleep(800);
+            await app.evaluate(watch(PAGE_COVER, target));
+            const link = `[...document.querySelectorAll('header a[href*="/album-artists/"]')].find((node) => !node.closest('[inert]'))`;
+            const { halfRate, late } = await record(() => click(link), 1600);
+            result.halfRate += halfRate;
+            result[id] = { late, ...(await readFlight()) };
+        }
+        await app.goto('/library/albums');
+        await sleep(1500);
+        return result;
+    },
     // Many flights there and back, from the click until 300 ms after landing. The times of late
     // frames count from takeoff.
     // ROUNDS=25 LATENCY=0 HELD=80 node scripts/bench-flight/index.mjs gate

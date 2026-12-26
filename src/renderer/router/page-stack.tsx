@@ -25,8 +25,9 @@ import styles from './page-stack.module.css';
 import { updateCovers } from '/@/renderer/components/item-image/cover-playback';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
-    expectAlbum,
+    beforeArtist,
     expectNothing,
+    expectPage,
     flyForward,
     isFlying,
     onPageChange,
@@ -66,6 +67,8 @@ function whenIdle(run: () => void) {
     const timer = window.setTimeout(run, 1000);
     return () => window.clearTimeout(timer);
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 const historyIndex = (): number => window.history.state?.idx ?? 0;
 
@@ -119,6 +122,11 @@ function DesktopPages() {
             openAfter(whenStarted(takeoff));
             return;
         }
+        const artist = from && page.idx > from.idx && beforeArtist(from.view, location.pathname);
+        if (artist) {
+            openAfter(Promise.race([artist, sleep(REVEAL_MS)]));
+            return;
+        }
         // Going back from an album, its cover may fly. That is only known once the page is open.
         const mayFlyBack =
             !!from && page.idx < from.idx && !!from.view.querySelector('[data-album-cover]');
@@ -160,7 +168,7 @@ function DesktopPages() {
         const isBack = current.idx < lastIdx.current;
         lastIdx.current = current.idx;
         // First, because no other cover may start while one is flying
-        onPageChange(root.current!, isBack);
+        onPageChange(root.current!, current.location.pathname, isBack);
         updateCovers();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [current.id]);
@@ -239,14 +247,14 @@ function DesktopPages() {
                 event.preventDefault();
                 event.stopPropagation();
             }}
-            onFocusCapture={(event) => expectAlbum(event.currentTarget, event.target)}
+            onFocusCapture={(event) => expectPage(event.currentTarget, event.target)}
             onPointerDownCapture={(event) => {
                 if (event.button !== 0) return;
-                expectAlbum(event.currentTarget, event.target, true);
+                expectPage(event.currentTarget, event.target, true);
                 prepareFlight(event.currentTarget, event.target);
             }}
             onPointerLeave={expectNothing}
-            onPointerOverCapture={(event) => expectAlbum(event.currentTarget, event.target)}
+            onPointerOverCapture={(event) => expectPage(event.currentTarget, event.target)}
             ref={root}
         >
             {pages.map((page) => (
