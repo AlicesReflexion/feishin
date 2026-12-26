@@ -24,6 +24,7 @@ declare module 'castv2-client' {
     }
 
     export class Client extends EventEmitter {
+        client: { socket: null | { localAddress?: string } };
         close(): void;
         connect(options: { host: string; port?: number }, callback: () => void): void;
         getSessions(callback: Callback<CastSession[]>): void;

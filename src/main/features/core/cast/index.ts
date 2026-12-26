@@ -10,20 +10,16 @@ import type {
 
 import { ChildProcess, execSync, spawn } from 'child_process';
 import { createHash } from 'crypto';
-import { ipcMain } from 'electron';
-import { createReadStream, existsSync, readdirSync, statSync, unlinkSync } from 'fs';
-import http from 'http';
+import { ipcMain, net } from 'electron';
+import { existsSync, readdirSync, unlinkSync } from 'fs';
 import os from 'os';
 import path from 'path';
+import { pathToFileURL } from 'url';
 
 import { getMainWindow } from '../../../index';
+import { createMediaServer } from './media-server';
 
 import log from '/@/main/logger';
-
-// Media URLs handed to the Cast device get this scheme, host and port (path and query are kept),
-// so the device reaches the music server directly instead of through the HTTPS proxy, whose
-// certificate does not cover an IP address.
-const CAST_MEDIA_ORIGIN = new URL('http://192.168.1.100:4747');
 
 interface CastDevice {
     controlUrl: string;
@@ -44,6 +40,8 @@ interface TrackMetadata {
 }
 
 let client: Client | null = null;
+// This computer's address on the network the connected speaker is in.
+let localAddress = '';
 let player: DefaultMediaReceiver | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
 let loading = false;
@@ -75,18 +73,11 @@ const call = <T>(fn: (cb: (err: Error | null, res: T) => void) => void, ms = CAS
         });
     });
 
-function toCastUrl(url: string): string {
-    try {
-        const parsed = new URL(url);
-        // Speed-changed files are served by this computer, not the music server.
-        if (parsed.pathname === '/serve-temp') return url;
-        parsed.protocol = CAST_MEDIA_ORIGIN.protocol;
-        parsed.host = CAST_MEDIA_ORIGIN.host;
-        return parsed.toString();
-    } catch {
-        return url;
-    }
-}
+// net.fetch trusts the same certificates as the rest of the app.
+const mediaServer = createMediaServer({
+    fetch: (url, init) => net.fetch(url, init),
+    onError: castLog,
+});
 
 const mapState = (status: CastMediaStatus | null | undefined) => {
     switch (status?.playerState) {
@@ -217,17 +208,12 @@ function handleStatus(status: CastMediaStatus | null) {
         playErrorUri !== lastCommandedUri
     ) {
         playErrorUri = lastCommandedUri;
-        let origin = '';
-        try {
-            origin = new URL(toCastUrl(lastCommandedUri)).origin;
-        } catch {
-            // Not a URL
-        }
-        castLog(`The device could not play the track from ${origin}`);
-        send('renderer-dlna-toast', {
-            message: `The Cast device could not play the track from ${origin}. Check that the device can reach that address and, for HTTPS, that the server's certificate is valid for it.`,
-            type: 'error',
-        });
+        const { origin } = new URL(mediaServer.urlFor(lastCommandedUri, localAddress));
+        const message = mediaServer.wasRequested(lastCommandedUri)
+            ? 'The Cast device could not play the track.'
+            : `The Cast device could not reach Feishin at ${origin}. Check that the firewall on this computer allows incoming connections to Feishin.`;
+        castLog(message);
+        send('renderer-dlna-toast', { message, type: 'error' });
     }
     if (status.playerState !== 'IDLE' && typeof status.currentTime === 'number') {
         const speed = getActiveProxyState(lastCommandedUri)?.speed ?? 1;
@@ -292,13 +278,15 @@ async function teardown(stopApp: boolean) {
 
 function toMedia(url: string, metadata: TrackMetadata) {
     return {
-        contentId: toCastUrl(url),
+        contentId: mediaServer.urlFor(url, localAddress),
         contentType: metadata.mimeType || 'audio/mpeg',
         duration: metadata.duration || undefined,
         metadata: {
             albumName: metadata.albumName,
             artist: metadata.artistName,
-            images: metadata.albumArtUrl ? [{ url: toCastUrl(metadata.albumArtUrl) }] : [],
+            images: metadata.albumArtUrl
+                ? [{ url: mediaServer.urlFor(metadata.albumArtUrl, localAddress) }]
+                : [],
             metadataType: 3, // MUSIC_TRACK
             title: metadata.title,
         },
@@ -334,6 +322,7 @@ ipcMain.handle('dlna-connect', async (_event, device: CastDevice) => {
     let stage = 'opening the connection';
     try {
         const { hostname, port } = new URL(device.controlUrl);
+        await mediaServer.listen();
         castLog(`Connecting to ${device.name} at ${hostname}:${port}`);
         await call<void>((cb) => {
             const onError = (err: Error) => cb(err, undefined);
@@ -343,6 +332,7 @@ ipcMain.handle('dlna-connect', async (_event, device: CastDevice) => {
                 cb(null, undefined);
             });
         });
+        localAddress = c.client.socket?.localAddress ?? '';
         client = c;
         c.on('error', (err) => {
             castLog(`Connection to ${device.name} lost`, err);
@@ -379,11 +369,13 @@ ipcMain.handle('dlna-connect', async (_event, device: CastDevice) => {
         startPolling();
         castLog(`Connected to ${device.name}`);
 
+        // The renderer finds the song by the address it knows, not by the one on this server.
+        const uri = status?.media?.contentId ?? '';
         const result = {
             currentDuration: status?.media?.duration ?? 0,
             currentPosition: status?.currentTime ?? 0,
             currentTransportState: mapState(status),
-            currentUri: status?.media?.contentId ?? '',
+            currentUri: mediaServer.sourceOf(uri) ?? uri,
             nextUri: '',
             success: true,
             volume,
@@ -562,13 +554,11 @@ ipcMain.handle('dlna-get-position', async () => {
 });
 
 // Playback speed: the track is re-encoded at the new speed with FFmpeg into a temp file,
-// which a small local HTTP server hands to the Cast device.
+// which the media server hands to the Cast device.
 
 let currentFfmpegProcess: ChildProcess | null = null;
 let currentTranscodeFile = '';
 const servedTempFiles = new Set<string>();
-let fileServer: http.Server | null = null;
-let fileServerPort = 0;
 
 cleanupTempFiles();
 
@@ -584,77 +574,9 @@ function cleanupTempFiles() {
     }
 }
 
-async function ensureFileServer() {
-    if (fileServer) return;
-    fileServer = http.createServer((req, res) => {
-        if (
-            !req.url?.startsWith('/serve-temp') ||
-            (req.method !== 'GET' && req.method !== 'HEAD')
-        ) {
-            res.writeHead(404);
-            res.end();
-            return;
-        }
-        try {
-            const filePath = new URLSearchParams(req.url.split('?')[1] ?? '').get('path');
-            const resolved = filePath ? path.resolve(filePath) : '';
-            if (!resolved || !servedTempFiles.has(resolved)) {
-                res.writeHead(403);
-                res.end();
-                return;
-            }
-            const size = statSync(resolved).size;
-            const range = req.headers.range;
-            if (range && req.method === 'GET') {
-                const [startStr, endStr] = range.replace(/bytes=/, '').split('-');
-                const start = parseInt(startStr, 10);
-                const end = endStr ? parseInt(endStr, 10) : size - 1;
-                res.writeHead(206, {
-                    'Accept-Ranges': 'bytes',
-                    'Content-Length': end - start + 1,
-                    'Content-Range': `bytes ${start}-${end}/${size}`,
-                    'Content-Type': 'audio/mpeg',
-                });
-                createReadStream(resolved, { end, start }).pipe(res);
-                return;
-            }
-            res.writeHead(200, {
-                'Accept-Ranges': 'bytes',
-                'Content-Length': size,
-                'Content-Type': 'audio/mpeg',
-            });
-            if (req.method === 'HEAD') {
-                res.end();
-                return;
-            }
-            createReadStream(resolved).pipe(res);
-        } catch (err) {
-            castLog('Temp file serve error', err);
-            if (!res.writableEnded) {
-                res.writeHead(404);
-                res.end();
-            }
-        }
-    });
-    await new Promise<void>((resolve) => {
-        fileServer!.listen(0, '0.0.0.0', () => {
-            const addr = fileServer!.address();
-            fileServerPort = typeof addr === 'object' && addr ? addr.port : 0;
-            resolve();
-        });
-    });
-}
-
 function getActiveProxyState(uri: string) {
     const match = uri.match(/cast-speed-[^-]+-s([0-9.]+)-p[01]\.mp3/);
     return match ? { speed: parseFloat(match[1]) } : null;
-}
-
-function getLanIp(): null | string {
-    for (const iface of Object.values(os.networkInterfaces()).flat()) {
-        if (iface && iface.family === 'IPv4' && !iface.internal) return iface.address;
-    }
-    return null;
 }
 
 function speedFilePath(data: { preservePitch: boolean; speed: number; url: string }) {
@@ -718,7 +640,6 @@ ipcMain.handle(
             });
             return null;
         }
-        await ensureFileServer();
         const filePath = speedFilePath(data);
         if (servedTempFiles.has(path.resolve(filePath)) && existsSync(filePath)) return true;
         currentTranscodeFile = filePath;
@@ -755,12 +676,8 @@ ipcMain.handle(
     'dlna-check-speed-file',
     async (_event, data: { preservePitch: boolean; speed: number; url: string }) => {
         const filePath = path.resolve(speedFilePath(data));
-        if (!servedTempFiles.has(filePath) || !existsSync(filePath) || !fileServerPort) {
-            return null;
-        }
-        const lanIp = getLanIp();
-        if (!lanIp) return null;
-        return `http://${lanIp}:${fileServerPort}/serve-temp?path=${encodeURIComponent(filePath)}`;
+        if (!servedTempFiles.has(filePath) || !existsSync(filePath)) return null;
+        return pathToFileURL(filePath).href;
     },
 );
 
