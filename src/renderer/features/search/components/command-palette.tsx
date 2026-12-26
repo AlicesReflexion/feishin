@@ -101,7 +101,9 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     const [recent, setRecent] = useState<Hit[]>([]);
 
     useEffect(() => {
-        if (modalProps.opened && serverId) setRecent(readRecent(serverId));
+        if (!modalProps.opened) return;
+        setSelectedIndex(0);
+        if (serverId) setRecent(readRecent(serverId));
     }, [modalProps.opened, serverId]);
 
     const { data, isError, isFetching } = useQuery({
