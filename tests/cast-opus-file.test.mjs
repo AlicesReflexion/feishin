@@ -119,7 +119,7 @@ test('tells what speakers can play', { skip }, async (t) => {
         await Promise.all([
             type('a.mp3', 1),
             type('a.flac', 1),
-            type('hires.flac', 1, '-ar', '192000'),
+            type('hires.flac', 1, '-ar', '96000'),
             type('surround.flac', 1, '-ac', '6'),
             type('aac.m4a', 1, '-c:a', 'aac'),
             type('alac.m4a', 1, '-c:a', 'alac'),

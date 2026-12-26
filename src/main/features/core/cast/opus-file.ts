@@ -14,7 +14,8 @@ const PLAYABLE: Record<string, string> = {
     'wav/pcm_s16le': 'audio/wav',
     'wav/pcm_s24le': 'audio/wav',
 };
-const MAX_SAMPLE_RATE = 96000;
+// Google promises 96 kHz, but groups of Nest speakers seem to drop such tracks after a second.
+const MAX_SAMPLE_RATE = 48000;
 
 export interface Probe {
     // Missing if speakers can't play the file.
