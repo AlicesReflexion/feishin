@@ -18,7 +18,11 @@ async function start(t, handler) {
     });
     await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
     const errors = [];
-    const server = createMediaServer({ fetch, onError: (message) => errors.push(message) });
+    const server = createMediaServer({
+        canServeFile: (file) => file.endsWith('a b.mp3'),
+        fetch,
+        onError: (message) => errors.push(message),
+    });
     await server.listen();
     t.after(() => {
         server.close();
@@ -126,6 +130,11 @@ test('serves local files with ranges', async (t) => {
     assert.equal(part.headers.get('content-range'), 'bytes 990-999/1000');
     assert.deepEqual(Buffer.from(await part.arrayBuffer()), audio.subarray(990));
     assert.equal((await fetch(url, { headers: { Range: 'bytes=1000-' } })).status, 416);
+
+    const other = path.join(dir, 'private.txt');
+    fs.writeFileSync(other, 'secret');
+    const refused = await fetch(server.urlFor(pathToFileURL(other).href, '127.0.0.1'));
+    assert.equal(refused.status, 403);
 });
 
 test('reads byte ranges', () => {

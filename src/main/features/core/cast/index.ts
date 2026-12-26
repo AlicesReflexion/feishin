@@ -73,8 +73,11 @@ const call = <T>(fn: (cb: (err: Error | null, res: T) => void) => void, ms = CAS
         });
     });
 
+// Finished files with a changed playback speed, the only local files speakers can get.
+const servedTempFiles = new Set<string>();
 // net.fetch trusts the same certificates as the rest of the app.
 const mediaServer = createMediaServer({
+    canServeFile: (file) => servedTempFiles.has(file),
     fetch: (url, init) => net.fetch(url, init),
     onError: castLog,
 });
@@ -558,7 +561,6 @@ ipcMain.handle('dlna-get-position', async () => {
 
 let currentFfmpegProcess: ChildProcess | null = null;
 let currentTranscodeFile = '';
-const servedTempFiles = new Set<string>();
 
 cleanupTempFiles();
 

@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 // The speakers get their audio and covers from this server, never from the music server. That
 // way they need no access to it, nor a certificate they trust, and never see its credentials.
 export interface MediaServerOptions {
+    // Sources can come from the music server, so not every file: address is ours to serve.
+    canServeFile: (path: string) => boolean;
     fetch: (url: string, init: RequestInit) => Promise<Response>;
     onError: (message: string, error: unknown) => void;
 }
@@ -31,7 +33,7 @@ const FORWARDED_HEADERS = [
 
 export type MediaServer = ReturnType<typeof createMediaServer>;
 
-export function createMediaServer({ fetch, onError }: MediaServerOptions) {
+export function createMediaServer({ canServeFile, fetch, onError }: MediaServerOptions) {
     const bySource = new Map<string, Item>();
     const byToken = new Map<string, Item>();
     let listening: Promise<number> | undefined;
@@ -44,6 +46,10 @@ export function createMediaServer({ fetch, onError }: MediaServerOptions) {
 
     async function sendFile(source: string, req: http.IncomingMessage, res: http.ServerResponse) {
         const file = fileURLToPath(source);
+        if (!canServeFile(file)) {
+            res.writeHead(403).end();
+            return;
+        }
         const { size } = await stat(file);
         const range = parseRange(req.headers.range, size);
         if (range === null) {
