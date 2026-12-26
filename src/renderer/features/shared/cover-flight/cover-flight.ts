@@ -26,6 +26,7 @@ import { whenStill } from '/@/renderer/utils/when-still';
 const REVEAL_MS = 150;
 // The motion is drawn for FLIGHT_MS in flight-motion.ts and played faster
 const FORTH_MS = 520;
+// Over before the page stack takes the other page down
 const BACK_MS = 450;
 // Where the notes on the album page fade out at the top
 const TOP_FADE = 18;
@@ -152,7 +153,7 @@ export const revealDelay = () =>
 
 // Before the history goes forward to a page, or back to it from that of an artist, while the one with
 // the tile is still the current one. Returns what to wait for until the page is opened, if a cover takes off.
-export function flyThroughHistory(stack: HTMLElement, pathname: string) {
+export function flyThroughHistory(stack: HTMLElement, pathname: string, isBack: boolean) {
     const albumId = matchPath(AppRoute.LIBRARY_ALBUMS_DETAIL, pathname)?.params.albumId;
     // The page may not have been on screen yet
     if (!albumId || !front || Number(getComputedStyle(front).opacity) < 0.5) return undefined;
@@ -173,7 +174,8 @@ export function flyThroughHistory(stack: HTMLElement, pathname: string) {
     dropPrepared();
     overtake();
     isOpened = false;
-    flight = createFlight({ duration: FORTH_MS, onEnd: forget, place, stack, tile });
+    const duration = isBack ? BACK_MS : FORTH_MS;
+    flight = createFlight({ duration, onEnd: forget, place, stack, tile });
     return flight.takeOff();
 }
 

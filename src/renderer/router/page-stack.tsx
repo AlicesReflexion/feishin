@@ -117,11 +117,12 @@ function DesktopPages() {
             });
         };
         const from = onScreen.current;
+        const isBack = !!from && page.idx < from.idx;
         const mayTakeOff =
             !!from &&
             navigationType === NavigationType.Pop &&
-            (page.idx > from.idx || isArtistPage(from.pathname));
-        const takeoff = mayTakeOff && flyThroughHistory(root.current!, location.pathname);
+            (!isBack || isArtistPage(from.pathname));
+        const takeoff = mayTakeOff && flyThroughHistory(root.current!, location.pathname, isBack);
         if (takeoff) {
             openAfter(whenStarted(takeoff));
             return;
