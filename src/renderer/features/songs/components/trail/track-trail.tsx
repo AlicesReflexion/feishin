@@ -10,7 +10,6 @@ import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { loadPenFont } from '/@/renderer/features/shared/components/handwriting/pen';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useDetailCoverSize } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
-import { FavoriteHeart } from '/@/renderer/features/songs/components/trail/favorite-heart';
 import {
     createAxis,
     placeSteps,
@@ -208,13 +207,12 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
                                     return (
                                         <TrailRow
                                             axis={axis}
+                                            hasHeart={
+                                                view !== 'favorites' && step.song.userFavorite
+                                            }
                                             hasLine={!!following && following.link !== 'none'}
                                             hasSleeve={hasSleeve(index)}
                                             imageSize={sleeveSize}
-                                            isAway={
-                                                !!layout.spot &&
-                                                (index === at || step.id === flying)
-                                            }
                                             isCurrent={index === at}
                                             isLoaded={index === at && isLoaded}
                                             isNew={step.id === newStep}
@@ -280,7 +278,6 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
                                                         src={step.song.imageUrl}
                                                     />
                                                 ))}
-                                                <FavoriteHeart step={step} />
                                             </div>
                                         </div>
                                     </div>

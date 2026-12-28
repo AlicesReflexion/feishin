@@ -172,71 +172,27 @@
     opacity: 1;
 }
 
-/* In a corner of the artwork, with the same part of it on the line and on the spot, see HEART_GROWTH
-   in use-trail-motion.ts */
-.favorite {
-    --size: 28.6%;
-
+/* It stays when the sleeve goes to the spot. Songs from before have a darker one, as the edge of the
+   sleeve would show through if it was fainter. */
+.heart {
     position: absolute;
-    inset: 0;
-
-    /* As the image */
     z-index: 1;
-    color: var(--theme-colors-primary);
-    pointer-events: none;
-}
-
-.favorite svg {
-    position: absolute;
-    width: var(--size);
+    width: 26px;
+    height: 26px;
     overflow: visible;
-    filter: drop-shadow(0 0 2px rgb(11 6 5 / 70%));
-}
-
-.favorite[data-corner~='top'] svg {
-    top: calc(var(--size) * 0.25);
-}
-
-.favorite[data-corner~='bottom'] svg {
-    bottom: calc(var(--size) * 0.25);
-}
-
-.favorite[data-corner~='left'] svg {
-    left: calc(var(--size) * 0.25);
-}
-
-.favorite[data-corner~='right'] svg {
-    right: calc(var(--size) * 0.25);
-}
-
-.favorite[data-corner='top left'] {
-    transform-origin: top left;
-}
-
-.favorite[data-corner='top right'] {
-    transform-origin: top right;
-}
-
-.favorite[data-corner='bottom left'] {
-    transform-origin: bottom left;
-}
-
-.favorite[data-corner='bottom right'] {
-    transform-origin: bottom right;
-}
-
-.artwork .favorite {
-    --size: 11%;
-}
-
-/* A sleeve that another song of the record has */
-.place {
-    position: absolute;
-    top: -42px;
-    width: 84px;
-    height: 84px;
+    color: color-mix(
+        in srgb,
+        var(--theme-colors-primary) calc(var(--past) * 100%),
+        var(--theme-colors-background)
+    );
     pointer-events: none;
-    opacity: var(--past);
+    filter: drop-shadow(0 0 2px rgb(11 6 5 / 70%));
+    translate: -50% -50%;
+    transition: color 0.5s;
+}
+
+.row[data-current] .heart {
+    color: var(--theme-colors-primary);
 }
 
 .drawing {
@@ -375,7 +331,7 @@
     translate: 0 5px;
 }
 
-.row[data-new] :is(.label, .sleeve) {
+.row[data-new] :is(.heart, .label, .sleeve) {
     opacity: 1;
     animation: appear 0.5s backwards;
 }

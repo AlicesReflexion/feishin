@@ -10,7 +10,6 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { TrackUnderline } from '/@/renderer/features/albums/components/track-underline';
 import { Handwriting } from '/@/renderer/features/shared/components/handwriting/handwriting';
 import { layoutNote } from '/@/renderer/features/shared/components/handwriting/note-layout';
-import { FavoriteHeart } from '/@/renderer/features/songs/components/trail/favorite-heart';
 import {
     Axis,
     drawLink,
@@ -24,6 +23,7 @@ import {
 import { getSongYear } from '/@/renderer/features/songs/components/trail/trail-notes';
 import { TrailStep } from '/@/renderer/features/songs/store/trail.store';
 import { typeset } from '/@/renderer/utils/typeset';
+import { HeartSticker } from '/@/shared/components/icon/detail-icons';
 import { albumArtProps } from '/@/shared/components/image/album-art';
 import { LibraryItem, Song } from '/@/shared/types/domain-types';
 
@@ -34,12 +34,11 @@ export const getPose = ({ albumId, imageId }: Song) => albumArtProps(imageId || 
 
 interface TrailRowProps {
     axis: Axis;
+    hasHeart: boolean;
     // Whether the pen draws a line to the next song
     hasLine: boolean;
     hasSleeve: boolean;
     imageSize?: number;
-    // Its artwork is on the spot, or on the way
-    isAway: boolean;
     isCurrent: boolean;
     // Whether the player has it
     isLoaded: boolean;
@@ -62,10 +61,10 @@ interface TrailRowProps {
 export const TrailRow = memo(
     ({
         axis,
+        hasHeart,
         hasLine,
         hasSleeve,
         imageSize,
-        isAway,
         isCurrent,
         isLoaded,
         isNew,
@@ -82,6 +81,7 @@ export const TrailRow = memo(
     }: TrailRowProps) => {
         const { t } = useTranslation();
         const { song } = step;
+        const seed = seedOf(step);
         const year = getSongYear(song);
         // Towards the middle of the page
         const isLeft = x > axis.width / 2;
@@ -120,22 +120,25 @@ export const TrailRow = memo(
                             src={song.imageUrl}
                             thumbHash={song.thumbHash}
                         />
-                        <FavoriteHeart step={step} />
                     </button>
                 ) : (
-                    <>
-                        <svg aria-hidden className={styles.drawing} style={{ left: x }}>
-                            <path
-                                className={styles.emptySleeve}
-                                d={EMPTY_SLEEVES[seedOf(step) % EMPTY_SLEEVES.length]}
-                            />
-                        </svg>
-                        {!isAway && (
-                            <div className={styles.place} style={{ left: x - SLEEVE / 2 }}>
-                                <FavoriteHeart step={step} />
-                            </div>
-                        )}
-                    </>
+                    <svg aria-hidden className={styles.drawing} style={{ left: x }}>
+                        <path
+                            className={styles.emptySleeve}
+                            d={EMPTY_SLEEVES[seed % EMPTY_SLEEVES.length]}
+                        />
+                    </svg>
+                )}
+                {hasHeart && (
+                    <HeartSticker
+                        className={styles.heart}
+                        seed={seed >>> 4}
+                        // On one of the corners
+                        style={{
+                            left: x + (seed & 1 ? SLEEVE : -SLEEVE) / 2,
+                            top: (seed & 2 ? SLEEVE : -SLEEVE) / 2,
+                        }}
+                    />
                 )}
                 <button
                     aria-current={isCurrent || undefined}

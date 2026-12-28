@@ -148,11 +148,17 @@ const hearts = [
     },
 ];
 
+interface HeartStickerProps {
+    className?: string;
+    seed: number;
+    style?: CSSProperties;
+}
+
 // The same number always gives the same one
-export const HeartSticker = ({ className, seed }: { className?: string; seed: number }) => {
+export const HeartSticker = ({ className, seed, style }: HeartStickerProps) => {
     const { d, tilt } = hearts[seed % hearts.length];
     return (
-        <svg aria-hidden className={className} viewBox="0 0 24 24">
+        <svg aria-hidden className={className} style={style} viewBox="0 0 24 24">
             <path
                 d={d}
                 fill="currentColor"
