@@ -266,9 +266,11 @@ test('the trails are written once after a few changes', async () => {
 
 test('the start of a long trail is forgotten', async () => {
     const { change, now, songs } = await start();
-    for (let i = 1; i < 510; i++) await change((queue) => (queue.index = i));
+    for (let i = 1; i < 599; i++) await change((queue) => (queue.index = i));
+    assert.equal(now().steps.length, 600);
+    await change((queue) => queue.index++);
     assert.equal(now().steps.length, 500);
-    assert.deepEqual([songs().at(-1), now().at, now().reached], ['tr-511', 498, 498]);
+    assert.deepEqual([songs().at(-1), now().at, now().reached], ['tr-601', 498, 498]);
 });
 
 test('every favorite plays before one comes again, and none comes again soon', () => {

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import styles from './track-trail.module.css';
 
 import { ItemImage, useItemImageUrl } from '/@/renderer/components/item-image/item-image';
+import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { loadPenFont } from '/@/renderer/features/shared/components/handwriting/pen';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useDetailCoverSize } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
@@ -26,9 +27,10 @@ import {
 import { Trail, TrailStep } from '/@/renderer/features/songs/store/trail.store';
 import { useFastAverageColor } from '/@/renderer/hooks';
 import { PageContext } from '/@/renderer/router/page-context';
-import { usePlayerStoreBase } from '/@/renderer/store';
+import { usePlayerStatus, usePlayerStoreBase } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { LibraryItem } from '/@/shared/types/domain-types';
+import { PlayerStatus } from '/@/shared/types/types';
 
 // The widest that the artwork of the current song gets, see the stylesheet
 const SPOT_WIDTH = 520;
@@ -47,9 +49,12 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
     const { isActive } = useContext(PageContext);
     const { at, reached, steps, view } = trail;
     const current = steps[at];
-    const isPlaying = usePlayerStoreBase(
+    // Whether the player has it, even if it is paused
+    const isLoaded = usePlayerStoreBase(
         (state) => state.getCurrentSong()?._trailStep === current.id,
     );
+    const isPlaying = usePlayerStatus() === PlayerStatus.PLAYING && isLoaded;
+    const { mediaPlay } = usePlayer();
     const canMove = useCallback(
         () =>
             isActive() &&
@@ -70,7 +75,7 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
     const next = at + 1 < steps.length ? steps[at + 1] : undefined;
     const { last, newStep, onWritten, writing } = useNextSong({
         canMove,
-        isPlaying,
+        isLoaded,
         note: next && notes.get(next.id),
         trail,
     });
@@ -92,13 +97,17 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
         trail,
     });
 
+    // Below the one that arrives. The next one, if the user goes back.
+    const leaving = flying ? steps.find(({ id }) => id === flying) : undefined;
+
     const sleeveSize = useDetailCoverSize(SLEEVE);
     const coverSize = useDetailCoverSize(SPOT_WIDTH);
     const glowUrl = useItemImageUrl({
         id: current.song.imageId,
         itemType: LibraryItem.SONG,
         serverId: current.song._serverId,
-        type: 'itemCard',
+        // The one of the sleeves, which is there already
+        size: sleeveSize,
     });
     const { background: glow } = useFastAverageColor({ src: glowUrl, srcLoaded: true });
 
@@ -117,14 +126,15 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
 
     const play = useCallback(
         (step: TrailStep) => {
-            if (step.id === current.id && isPlaying) {
+            if (step.id === current.id && isLoaded) {
                 back();
+                if (!isPlaying) mediaPlay();
                 return;
             }
             follow();
             onPlay(step);
         },
-        [back, current.id, follow, isPlaying, onPlay],
+        [back, current.id, follow, isLoaded, isPlaying, mediaPlay, onPlay],
     );
 
     return (
@@ -221,13 +231,13 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
                     </div>
                 </div>
                 {layout?.spot &&
-                    [steps.find(({ id }) => id === flying), current, next].map(
+                    [leaving, current, next !== leaving && next].map(
                         (step) =>
                             step && (
                                 <div
                                     aria-hidden
                                     className={styles.cover}
-                                    data-next={step === next || undefined}
+                                    data-next={(step === next && step !== leaving) || undefined}
                                     key={step.id}
                                     ref={(element) => {
                                         if (element) covers.current.set(step.id, element);

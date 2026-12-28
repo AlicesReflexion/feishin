@@ -6,8 +6,9 @@ import { createWithEqualityFn } from 'zustand/traditional';
 
 import { RelatedSongResponse, Song, SongLink } from '/@/shared/types/domain-types';
 
-// Older songs are forgotten
+// Older songs are forgotten, but only a lot at once, as the page can't move anything while they go
 const MAX_STEPS = 500;
+const SPARE_STEPS = 100;
 
 // Songs that follow each other. There is one trail for each view of the page of all tracks.
 export interface Trail {
@@ -111,7 +112,8 @@ export const findStep = (stepId: string | undefined) => {
 
 export const addStep = (trail: Trail, next: RelatedSongResponse) => {
     const steps = [...trail.steps, toStep(next)];
-    const forgotten = Math.min(Math.max(0, steps.length - MAX_STEPS), trail.at);
+    const isLong = steps.length > MAX_STEPS + SPARE_STEPS;
+    const forgotten = isLong ? Math.min(steps.length - MAX_STEPS, trail.at) : 0;
     putTrail({
         ...trail,
         at: trail.at - forgotten,

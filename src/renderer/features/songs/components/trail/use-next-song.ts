@@ -9,7 +9,7 @@ const REVEAL_S = 30;
 
 interface NextSongOptions {
     canMove: () => boolean;
-    isPlaying: boolean;
+    isLoaded: boolean;
     // None between favorites, or while the font is loading
     note?: string;
     trail: Trail;
@@ -17,7 +17,7 @@ interface NextSongOptions {
 
 // The next song shows up near the end of the current one, once the pen has written how they are
 // related. If it starts before that, it is just there.
-export const useNextSong = ({ canMove, isPlaying, note, trail }: NextSongOptions) => {
+export const useNextSong = ({ canMove, isLoaded, note, trail }: NextSongOptions) => {
     const { at, reached, steps } = trail;
     const { duration } = steps[at].song;
     const next = at + 1 < steps.length ? steps[at + 1].id : undefined;
@@ -30,13 +30,13 @@ export const useNextSong = ({ canMove, isPlaying, note, trail }: NextSongOptions
     }, [note]);
 
     useEffect(() => {
-        if (!isPlaying || !isNew || isTold || !next) return undefined;
+        if (!isLoaded || !isNew || isTold || !next) return undefined;
         return subscribePlayerProgress(({ timestamp }) => {
             const seconds = duration / 1000;
             if (seconds - timestamp > Math.min(REVEAL_S, seconds / 2)) return;
             setTold({ id: next, isWriting: !!note && canMove() });
         });
-    }, [canMove, duration, isNew, isPlaying, isTold, next, note]);
+    }, [canMove, duration, isNew, isLoaded, isTold, next, note]);
 
     const onWritten = useCallback(
         () => setTold((latest) => latest && { ...latest, isWriting: false }),

@@ -191,6 +191,8 @@ export const useTrailMotion = (options: MotionOptions) => {
             onScroll: () => {
                 const { scrollTop } = latest.current.roll.current!;
                 if (Math.abs(scrollTop - ownScroll.current) > 1.5) {
+                    // It can come back to the same place
+                    ownScroll.current = -1;
                     glideCount.current++;
                     isFollowing.current =
                         Math.abs(scrollTop - seen.current.at * ROW) < FOLLOW_DISTANCE;
@@ -211,7 +213,7 @@ export const useTrailMotion = (options: MotionOptions) => {
         const { scrollTop } = roll.current;
         if (oldId === id) {
             // The first songs of a long trail were forgotten, or the window has another size
-            endFlights.current?.();
+            actions.land();
             actions.scrollTo(isFollowing.current ? at * ROW : scrollTop + (at - oldAt) * ROW);
             return;
         }

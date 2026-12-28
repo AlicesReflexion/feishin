@@ -120,6 +120,7 @@
     position: absolute;
     inset: 28px -24px 0 0;
     overflow: hidden auto;
+    overflow-anchor: none;
     overscroll-behavior: contain;
     scrollbar-color: transparent transparent;
     scrollbar-width: thin;
