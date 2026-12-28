@@ -179,17 +179,17 @@ const traceLetter = (letter: string, strokes: string): PenStroke[] => {
     const snap = (point: string) => {
         const [x, y] = point.split(',').map(Number);
         const target: Point = [(x * SIZE) / EM + LEFT, (y * SIZE) / EM + BASELINE];
-        const farness = (i: number) => Math.hypot(xOf(i) - target[0], yOf(i) - target[1]);
-        const limit = Math.hypot(
-            ink.reduce((min, i) => Math.min(min, farness(i)), Infinity),
-            5,
-        );
+        const farness = (i: number) => (xOf(i) - target[0]) ** 2 + (yOf(i) - target[1]) ** 2;
+        let min = Infinity;
+        for (const i of ink) min = Math.min(min, farness(i));
         let [best, bestScore] = [ink[0], -Infinity];
         for (const i of ink) {
             const far = farness(i);
-            if (far >= limit || depth[i] * 2 - far <= bestScore) continue;
+            if (far >= min + 25) continue;
+            const score = depth[i] * 2 - Math.sqrt(far);
+            if (score <= bestScore) continue;
             best = i;
-            bestScore = depth[i] * 2 - far;
+            bestScore = score;
         }
         return best;
     };
@@ -210,19 +210,22 @@ const traceLetter = (letter: string, strokes: string): PenStroke[] => {
         return smooth(points);
     });
 
-    // Each has to be as wide as it takes to reach all ink that is closest to it
+    // Each has to be as wide as it takes to reach all ink that is closest to it. In flat lists, as
+    // this compares every pixel with every point.
     const radii = paths.map(() => 5);
+    const xs = Float64Array.from(paths.flat(), ([x]) => x);
+    const ys = Float64Array.from(paths.flat(), ([, y]) => y);
+    const owners = paths.flatMap((points, path) => points.map(() => path));
     for (const i of ink) {
+        const [x, y] = [xOf(i), yOf(i)];
         let [closest, min] = [0, Infinity];
-        paths.forEach((points, path) => {
-            for (const [x, y] of points) {
-                const far = (x - xOf(i)) ** 2 + (y - yOf(i)) ** 2;
-                if (far >= min) continue;
-                min = far;
-                closest = path;
-            }
-        });
-        radii[closest] = Math.max(radii[closest], Math.sqrt(min));
+        for (let j = 0; j < xs.length; j++) {
+            const far = (xs[j] - x) * (xs[j] - x) + (ys[j] - y) * (ys[j] - y);
+            if (far >= min) continue;
+            min = far;
+            closest = j;
+        }
+        radii[owners[closest]] = Math.max(radii[owners[closest]], Math.sqrt(min));
     }
     return paths.map((points, i) =>
         toStroke(
@@ -234,7 +237,8 @@ const traceLetter = (letter: string, strokes: string): PenStroke[] => {
 
 const letters = new Map<string, PenStroke[]>();
 
-// The strokes only fit the letters of this font
+// Before anything else here and in note-layout.ts, which remember what they find out about letters.
+// The strokes only fit those of this font.
 let isInstalled = false;
 export const loadPenFont = async () => {
     const [face] = await document.fonts.load(`40px 'IZUMOJI Rangai'`).catch(() => []);

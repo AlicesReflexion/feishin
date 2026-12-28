@@ -84,5 +84,8 @@ export const layoutNote = (text: string, size: number, maxWidth: number): NoteLa
             return note;
         }
     }
-    return layLines(text, size, maxWidth);
+    const note = layLines(text, size, maxWidth);
+    // A word can be too long by itself
+    const scale = Math.min(1, (maxWidth / note.width) * 0.99);
+    return scale < 1 ? layLines(text, size * scale, maxWidth) : note;
 };
