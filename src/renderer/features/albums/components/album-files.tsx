@@ -132,11 +132,14 @@ export const AlbumFiles = ({ imageId, previewTarget, serverId, songs }: AlbumFil
     const server = useCurrentServer();
     const [opened, setOpened] = useState(false);
     const [selected, setSelected] = useState<string>();
+    const [closing, setClosing] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
     const openPreview = useCallback((token: string) => {
         setOpened(false);
+        setClosing(false);
         setSelected(token);
     }, []);
+    const removePreview = useCallback(() => setSelected(undefined), []);
     const imageUrl = useItemImageUrl({
         id: imageId || undefined,
         itemType: LibraryItem.ALBUM,
@@ -252,14 +255,16 @@ export const AlbumFiles = ({ imageId, previewTarget, serverId, songs }: AlbumFil
                 previewTarget.current &&
                 createPortal(
                     <AlbumFilePreview
+                        closing={closing}
                         files={previews}
                         index={index}
                         onClose={() => {
-                            setSelected(undefined);
+                            setClosing(true);
                             requestAnimationFrame(() =>
                                 trigger.current?.focus({ preventScroll: true }),
                             );
                         }}
+                        onClosed={removePreview}
                         onSelect={setSelected}
                         serverId={serverId}
                     />,

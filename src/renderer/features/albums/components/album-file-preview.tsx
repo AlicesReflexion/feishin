@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './album-file-preview.module.css';
@@ -28,9 +28,12 @@ interface ControlProps {
 }
 
 interface PreviewProps {
+    closing: boolean;
     files: PreviewFile[];
     index: number;
     onClose: () => void;
+    /** Once it is out of view. Has to be stable. */
+    onClosed: () => void;
     onSelect: (token: string) => void;
     serverId: string;
 }
@@ -101,7 +104,15 @@ const PdfPage = ({
     );
 };
 
-export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: PreviewProps) => {
+export const AlbumFilePreview = ({
+    closing,
+    files,
+    index,
+    onClose,
+    onClosed,
+    onSelect,
+    serverId,
+}: PreviewProps) => {
     const { t } = useTranslation();
     const [expanded, setExpanded] = useState(false);
     const [picker, setPicker] = useState(false);
@@ -162,6 +173,22 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
         viewport.current?.scrollTo(0, 0);
     }, [file, page]);
 
+    // The page below stays visible until the slide is over. There is none with reduced motion.
+    const [settled, setSettled] = useState(false);
+    useLayoutEffect(() => {
+        let current = true;
+        setSettled(false);
+        const slides = panel.current!.getAnimations().map((slide) => slide.finished);
+        void Promise.allSettled(slides).then(() => {
+            if (!current) return;
+            if (closing) onClosed();
+            else setSettled(true);
+        });
+        return () => {
+            current = false;
+        };
+    }, [closing, onClosed]);
+
     const step = (delta: number) => {
         if (loadingPdf) return;
         if (delta < 0 ? previousPage : nextPage) {
@@ -179,216 +206,227 @@ export const AlbumFilePreview = ({ files, index, onClose, onSelect, serverId }: 
     const toggleZoom = () => setZoom(zoom === 1 ? 2 : 1);
 
     return (
-        <aside
-            aria-label={t('page.albumDetail.files')}
-            className={styles.panel}
+        <div
+            className={styles.pocket}
             data-expanded={expanded || undefined}
-            onKeyDown={(event) => {
-                if (picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-                    return;
-                const view = viewport.current;
-                if (event.key === 'Escape') onClose();
-                else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                    view?.scrollBy(0, event.key === 'ArrowUp' ? -64 : 64);
-                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                    const delta = event.key === 'ArrowLeft' ? -1 : 1;
-                    const canPan =
-                        view &&
-                        (delta < 0
-                            ? view.scrollLeft > 0
-                            : view.scrollLeft + view.clientWidth < view.scrollWidth - 1);
-                    if (canPan) view.scrollBy(delta * 64, 0);
-                    else step(delta);
-                } else return;
-                event.preventDefault();
-                event.stopPropagation();
-            }}
-            ref={panel}
-            tabIndex={-1}
+            data-preview={closing ? 'closing' : settled ? 'open' : 'opening'}
         >
-            <div className={styles.header}>
-                <Popover
-                    middlewares={{ shift: { padding: 12 }, size: { padding: 12 } }}
-                    onChange={setPicker}
-                    opened={picker}
-                    position="bottom-start"
-                    returnFocus
-                    trapFocus
-                    width="min(380px, calc(100vw - 24px))"
-                >
-                    <Popover.Target>
-                        <button
-                            className={styles.name}
-                            onClick={() => setPicker(!picker)}
-                            title={current.label}
-                            type="button"
-                        >
-                            <span>{name}</span>
-                            <Icon icon="arrowDownS" size={16} />
-                        </button>
-                    </Popover.Target>
-                    <Popover.Dropdown
-                        aria-label={t('page.albumDetail.files')}
-                        className={styles.picker}
-                        p={6}
+            <aside
+                aria-label={t('page.albumDetail.files')}
+                className={styles.panel}
+                onKeyDown={(event) => {
+                    if (picker || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+                        return;
+                    const view = viewport.current;
+                    if (event.key === 'Escape') onClose();
+                    else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                        view?.scrollBy(0, event.key === 'ArrowUp' ? -64 : 64);
+                    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                        const delta = event.key === 'ArrowLeft' ? -1 : 1;
+                        const canPan =
+                            view &&
+                            (delta < 0
+                                ? view.scrollLeft > 0
+                                : view.scrollLeft + view.clientWidth < view.scrollWidth - 1);
+                        if (canPan) view.scrollBy(delta * 64, 0);
+                        else step(delta);
+                    } else return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                }}
+                ref={panel}
+                tabIndex={-1}
+            >
+                <div className={styles.header}>
+                    <Popover
+                        middlewares={{ shift: { padding: 12 }, size: { padding: 12 } }}
+                        onChange={setPicker}
+                        opened={picker}
+                        position="bottom-start"
+                        returnFocus
+                        trapFocus
+                        width="min(380px, calc(100vw - 24px))"
                     >
-                        {files.map(({ file: item, label }) => (
+                        <Popover.Target>
                             <button
-                                aria-current={file.token === item.token}
-                                key={item.token}
-                                onClick={() => {
-                                    setPicker(false);
-                                    enterFromEnd.current = null;
-                                    onSelect(item.token);
-                                }}
+                                className={styles.name}
+                                onClick={() => setPicker(!picker)}
+                                title={current.label}
                                 type="button"
                             >
-                                <Icon icon={getAlbumFileIcon(item.name)} size={17} />
-                                {label}
+                                <span>{name}</span>
+                                <Icon icon="arrowDownS" size={16} />
                             </button>
-                        ))}
-                    </Popover.Dropdown>
-                </Popover>
-                <Control
-                    icon="download"
-                    label={t('page.albumDetail.downloadFile', { name: file.name, size })}
-                    onClick={() => downloadAlbumFile(serverId, file.token)}
-                />
-                <Control
-                    className={styles.expand}
-                    icon={expanded ? 'shrink' : 'expand'}
-                    label={t(expanded ? 'common.collapse' : 'common.expand')}
-                    onClick={() => setExpanded(!expanded)}
-                />
-                <Control icon="x" label={t('common.close')} onClick={onClose} />
-            </div>
-            <div
-                className={styles.viewport}
-                data-fit={(typeof content === 'object' && !text && zoom <= 1) || undefined}
-                data-text={text || undefined}
-                ref={viewport}
-                style={{ '--zoom': zoom } as React.CSSProperties}
-            >
-                {content === 'tooLarge' ? (
-                    <div className={styles.failure} role="alert">
-                        {t('page.albumDetail.tooLarge')}
+                        </Popover.Target>
+                        <Popover.Dropdown
+                            aria-label={t('page.albumDetail.files')}
+                            className={styles.picker}
+                            p={6}
+                        >
+                            {files.map(({ file: item, label }) => (
+                                <button
+                                    aria-current={file.token === item.token}
+                                    key={item.token}
+                                    onClick={() => {
+                                        setPicker(false);
+                                        enterFromEnd.current = null;
+                                        onSelect(item.token);
+                                    }}
+                                    type="button"
+                                >
+                                    <Icon icon={getAlbumFileIcon(item.name)} size={17} />
+                                    {label}
+                                </button>
+                            ))}
+                        </Popover.Dropdown>
+                    </Popover>
+                    <Control
+                        icon="download"
+                        label={t('page.albumDetail.downloadFile', { name: file.name, size })}
+                        onClick={() => downloadAlbumFile(serverId, file.token)}
+                    />
+                    <Control
+                        className={styles.expand}
+                        icon={expanded ? 'shrink' : 'expand'}
+                        label={t(expanded ? 'common.collapse' : 'common.expand')}
+                        onClick={() => setExpanded(!expanded)}
+                    />
+                    <Control icon="x" label={t('common.close')} onClick={onClose} />
+                </div>
+                <div
+                    className={styles.viewport}
+                    data-fit={(typeof content === 'object' && !text && zoom <= 1) || undefined}
+                    data-text={text || undefined}
+                    ref={viewport}
+                    style={{ '--zoom': zoom } as React.CSSProperties}
+                >
+                    {content === 'tooLarge' ? (
+                        <div className={styles.failure} role="alert">
+                            {t('page.albumDetail.tooLarge')}
+                            <button
+                                onClick={() => downloadAlbumFile(serverId, file.token)}
+                                type="button"
+                            >
+                                {t('page.albumDetail.downloadFile', { name, size })}
+                            </button>
+                        </div>
+                    ) : content === 'error' ? (
+                        <div className={styles.failure} role="alert">
+                            {t('page.albumDetail.previewError')}
+                            <button onClick={() => setAttempt(attempt + 1)} type="button">
+                                {t('common.retry')}
+                            </button>
+                        </div>
+                    ) : !content ? (
+                        <Spinner />
+                    ) : 'text' in content ? (
+                        <pre data-unwrapped={!wrap || undefined} style={{ fontSize: font }}>
+                            {content.text}
+                        </pre>
+                    ) : (
                         <button
-                            onClick={() => downloadAlbumFile(serverId, file.token)}
+                            aria-label={t(
+                                zoom === 1
+                                    ? 'page.albumDetail.zoomIn'
+                                    : 'page.albumDetail.fitToWindow',
+                            )}
+                            className={styles.media}
+                            data-zoomed={zoom !== 1 || undefined}
+                            onClick={toggleZoom}
                             type="button"
                         >
-                            {t('page.albumDetail.downloadFile', { name, size })}
+                            {'image' in content ? (
+                                <img
+                                    alt={name}
+                                    decoding="async"
+                                    onError={fail}
+                                    onLoad={({ currentTarget: img }) => {
+                                        if (!img.naturalWidth || !img.naturalHeight) return;
+                                        img.style.setProperty(
+                                            '--aspect',
+                                            String(img.naturalWidth / img.naturalHeight),
+                                        );
+                                    }}
+                                    src={content.image}
+                                />
+                            ) : (
+                                <PdfPage
+                                    key={page}
+                                    name={name}
+                                    onError={fail}
+                                    page={page}
+                                    pdf={content.pdf}
+                                />
+                            )}
                         </button>
-                    </div>
-                ) : content === 'error' ? (
-                    <div className={styles.failure} role="alert">
-                        {t('page.albumDetail.previewError')}
-                        <button onClick={() => setAttempt(attempt + 1)} type="button">
-                            {t('common.retry')}
-                        </button>
-                    </div>
-                ) : !content ? (
-                    <Spinner />
-                ) : 'text' in content ? (
-                    <pre data-unwrapped={!wrap || undefined} style={{ fontSize: font }}>
-                        {content.text}
-                    </pre>
-                ) : (
-                    <button
-                        aria-label={t(
-                            zoom === 1 ? 'page.albumDetail.zoomIn' : 'page.albumDetail.fitToWindow',
+                    )}
+                </div>
+                <div className={styles.caption}>
+                    {(getFileExtension(name) || file.contentType).toUpperCase()} · {size}
+                </div>
+                <div className={styles.controls}>
+                    <Control
+                        disabled={loadingPdf || (!previousPage && single)}
+                        icon="arrowLeftS"
+                        label={t(
+                            previousPage
+                                ? 'page.albumDetail.previousPage'
+                                : 'page.albumDetail.previousFile',
                         )}
-                        className={styles.media}
-                        data-zoomed={zoom !== 1 || undefined}
-                        onClick={toggleZoom}
+                        onClick={() => step(-1)}
+                    />
+                    <span aria-live="polite">
+                        {loadingPdf
+                            ? '…'
+                            : pages
+                              ? t('page.albumDetail.pageNumber', { count: pages, page })
+                              : `${index + 1} / ${files.length}`}
+                    </span>
+                    <Control
+                        disabled={loadingPdf || (!nextPage && single)}
+                        icon="arrowRightS"
+                        label={t(
+                            nextPage ? 'page.albumDetail.nextPage' : 'page.albumDetail.nextFile',
+                        )}
+                        onClick={() => step(1)}
+                    />
+                    <Control
+                        disabled={text ? font <= 9 : zoom <= 0.5}
+                        icon="minus"
+                        label={t('page.albumDetail.zoomOut')}
+                        onClick={() => changeZoom(-1)}
+                    />
+                    <button
+                        onClick={() => (text ? setFont(12) : setZoom(1))}
+                        title={t(
+                            text
+                                ? 'page.albumDetail.resetTextSize'
+                                : 'page.albumDetail.fitToWindow',
+                        )}
                         type="button"
                     >
-                        {'image' in content ? (
-                            <img
-                                alt={name}
-                                decoding="async"
-                                onError={fail}
-                                onLoad={({ currentTarget: img }) => {
-                                    if (!img.naturalWidth || !img.naturalHeight) return;
-                                    img.style.setProperty(
-                                        '--aspect',
-                                        String(img.naturalWidth / img.naturalHeight),
-                                    );
-                                }}
-                                src={content.image}
-                            />
-                        ) : (
-                            <PdfPage
-                                key={page}
-                                name={name}
-                                onError={fail}
-                                page={page}
-                                pdf={content.pdf}
-                            />
-                        )}
+                        {text
+                            ? `${font} px`
+                            : zoom === 1
+                              ? t('page.albumDetail.fit')
+                              : `${zoom * 100}%`}
                     </button>
-                )}
-            </div>
-            <div className={styles.caption}>
-                {(getFileExtension(name) || file.contentType).toUpperCase()} · {size}
-            </div>
-            <div className={styles.controls}>
-                <Control
-                    disabled={loadingPdf || (!previousPage && single)}
-                    icon="arrowLeftS"
-                    label={t(
-                        previousPage
-                            ? 'page.albumDetail.previousPage'
-                            : 'page.albumDetail.previousFile',
-                    )}
-                    onClick={() => step(-1)}
-                />
-                <span aria-live="polite">
-                    {loadingPdf
-                        ? '…'
-                        : pages
-                          ? t('page.albumDetail.pageNumber', { count: pages, page })
-                          : `${index + 1} / ${files.length}`}
-                </span>
-                <Control
-                    disabled={loadingPdf || (!nextPage && single)}
-                    icon="arrowRightS"
-                    label={t(nextPage ? 'page.albumDetail.nextPage' : 'page.albumDetail.nextFile')}
-                    onClick={() => step(1)}
-                />
-                <Control
-                    disabled={text ? font <= 9 : zoom <= 0.5}
-                    icon="minus"
-                    label={t('page.albumDetail.zoomOut')}
-                    onClick={() => changeZoom(-1)}
-                />
-                <button
-                    onClick={() => (text ? setFont(12) : setZoom(1))}
-                    title={t(
-                        text ? 'page.albumDetail.resetTextSize' : 'page.albumDetail.fitToWindow',
-                    )}
-                    type="button"
-                >
-                    {text
-                        ? `${font} px`
-                        : zoom === 1
-                          ? t('page.albumDetail.fit')
-                          : `${zoom * 100}%`}
-                </button>
-                <Control
-                    disabled={text ? font >= 28 : zoom >= 4}
-                    icon="plus"
-                    label={t('page.albumDetail.zoomIn')}
-                    onClick={() => changeZoom(1)}
-                />
-                {text && (
                     <Control
-                        icon="wrapText"
-                        label={t('page.albumDetail.wrapLines')}
-                        onClick={() => setWrap(!wrap)}
-                        pressed={wrap}
+                        disabled={text ? font >= 28 : zoom >= 4}
+                        icon="plus"
+                        label={t('page.albumDetail.zoomIn')}
+                        onClick={() => changeZoom(1)}
                     />
-                )}
-            </div>
-        </aside>
+                    {text && (
+                        <Control
+                            icon="wrapText"
+                            label={t('page.albumDetail.wrapLines')}
+                            onClick={() => setWrap(!wrap)}
+                            pressed={wrap}
+                        />
+                    )}
+                </div>
+            </aside>
+        </div>
     );
 };

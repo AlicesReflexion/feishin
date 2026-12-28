@@ -280,12 +280,25 @@
     }
 }
 
-/* A preview covers the notes, or everything once expanded */
-.layout:has(> aside) .notes,
-.layout:has(> aside[data-expanded]) .spread {
+/* A preview covers the notes, or everything once expanded. What it covers is hidden after the slide. */
+.layout:has(> [data-preview='open']) .notes,
+.layout:has(> [data-preview='open'][data-expanded]) .spread {
     --album-cover-visibility: hidden;
 
     visibility: hidden;
+}
+
+/* With the timing of the slide in album-file-preview.module.css */
+@container page (width >= 900px) {
+    .layout:has(> [data-preview]) .notes {
+        opacity: 0.65;
+        transition: opacity 360ms cubic-bezier(0.165, 0.84, 0.44, 1);
+    }
+
+    .layout:has(> [data-preview='closing']) .notes {
+        opacity: 1;
+        transition: opacity 280ms linear;
+    }
 }
 
 @container page (width < 900px) {
@@ -337,13 +350,15 @@
         max-width: none;
     }
 
-    .layout:has(> aside) .spread {
+    .layout:has(> [data-preview='open']) .spread {
         visibility: hidden;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .more-chevron {
+    .more-chevron,
+    .layout:has(> [data-preview]) .notes,
+    .layout:has(> [data-preview='closing']) .notes {
         transition: none;
     }
 }

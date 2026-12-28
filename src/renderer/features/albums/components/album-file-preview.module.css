@@ -1,8 +1,45 @@
-/* Covers the left half of the gatefold, below the page's back button */
-.panel {
+/* Covers the left half of the gatefold, below the page's back button. The preview slides out of the
+   fold like a booklet out of its pocket, a little crooked until it is all the way out. */
+.pocket {
+    --slide: 360ms cubic-bezier(0.165, 0.84, 0.44, 1);
+    --tilt: 1.3deg;
+
     position: absolute;
     inset: 0 50% 0 0;
     z-index: 1;
+    overflow: clip;
+}
+
+.pocket[data-preview='closing'] {
+    --slide: 280ms cubic-bezier(0.895, 0.03, 0.685, 0.22);
+
+    pointer-events: none;
+}
+
+/* The shadow of the page above it */
+.pocket::after {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 56px;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(270deg, rgb(0 0 0 / 50%), transparent);
+    opacity: 0;
+    transition: opacity 160ms linear 200ms;
+
+    @starting-style {
+        opacity: 1;
+    }
+}
+
+.pocket[data-preview='closing']::after {
+    opacity: 1;
+    transition: opacity 120ms linear;
+}
+
+.panel {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
     padding: var(--back-height) 0 clamp(8px, 2vh, 22px);
@@ -13,17 +50,47 @@
     outline: none;
     background: var(--theme-colors-surface);
     border-right: 1px solid var(--theme-colors-border);
+    box-shadow: -6px 0 34px rgb(0 0 0 / 50%);
+    transform-origin: 100% 50%;
+    transition: transform var(--slide);
+
+    @starting-style {
+        transform: translateX(104%) rotate(var(--tilt));
+    }
 }
 
-.panel[data-expanded] {
+.pocket[data-preview='closing'] .panel {
+    transform: translateX(104%) rotate(var(--tilt));
+}
+
+/* Without a fold beside it, it comes in from the edge of the page */
+.pocket[data-expanded] {
+    --tilt: 0deg;
+
     right: 0;
+}
+
+.pocket[data-expanded]::after {
+    display: none;
+}
+
+.pocket[data-expanded] .panel {
     border-right: 0;
 }
 
 /* Matches the single-column breakpoint in album-detail-route.module.css */
 @container page (width < 900px) {
-    .panel {
+    .pocket {
+        --tilt: 0deg;
+
         right: 0;
+    }
+
+    .pocket::after {
+        display: none;
+    }
+
+    .panel {
         border-right: 0;
     }
 
@@ -229,5 +296,13 @@
     .header,
     .caption {
         padding-block: 4px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .panel,
+    .pocket::after,
+    .pocket[data-preview='closing']::after {
+        transition: none;
     }
 }
