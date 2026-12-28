@@ -203,34 +203,38 @@ const pickRelatedSong = (
     const { albums, songs } = data.tables;
     const links = songLinks(data);
     const isIn = inFolder(folder);
+    // Those of the album if it has none of its own
+    const artistsOf = (song: SongRow) =>
+        song.artists.length ? song.artists : (albums.get(song.albumId)?.artists ?? []);
     // The library can have a song more than once
-    const nameOf = ({ artists, title }: SongRow) =>
-        `${title.toLowerCase()} ${artists.length ? refId(artists[0]) : ''}`;
+    const nameOf = (song: SongRow) =>
+        `${song.title.toLowerCase()} ${artistsOf(song).slice(0, 1).map(refId)}`;
     const past = [...exclude, id ?? ''].flatMap((song) => songs.get(song) ?? []);
     const used = new Set(past.map(nameOf));
     const isFree = (song: SongRow) =>
         !used.has(nameOf(song)) && isIn(getComplete(albums, song.albumId));
     const isBy = (artists: ArtistRef[], song: SongRow) => {
         const ids = new Set(artists.map(refId));
-        return song.artists.some((ref) => ids.has(refId(ref)));
+        return artistsOf(song).some((ref) => ids.has(refId(ref)));
     };
     const leadsOn = (song: SongRow) =>
         links.get(song.id)!.some((next) => isFree(next.song) && nameOf(next.song) !== nameOf(song));
     // Rather to another artist, or one with many relations would keep the trail for itself
     const leadsAway = (song: SongRow) =>
-        links.get(song.id)!.some((next) => isFree(next.song) && !isBy(song.artists, next.song));
+        links.get(song.id)!.some((next) => isFree(next.song) && !isBy(artistsOf(song), next.song));
     const prefer = <T>(items: T[], isBetter: (item: T) => boolean) => {
         const better = items.filter(isBetter);
         return better.length ? better : items;
     };
 
     const current = songs.get(id ?? '');
+    const artists = current ? artistsOf(current) : [];
     if (current) {
         const related = (links.get(current.id) ?? []).filter(({ song }) => isFree(song));
         const next = sample(
             prefer(
                 prefer(related, ({ link }) => !VERSIONS.has(link)),
-                ({ song }) => !isBy(current.artists, song),
+                ({ song }) => !isBy(artists, song),
             ),
         );
         if (next) return next;
@@ -242,11 +246,9 @@ const pickRelatedSong = (
     const recent = past.slice(-MAX_SAME_ARTIST);
     const isStuck =
         recent.length === MAX_SAME_ARTIST &&
-        recent.every((song) => current && isBy(current.artists, song));
+        artists.some((artist) => recent.every((song) => isBy([artist], song)));
     if (current && !isStuck) {
-        const near = open.filter(
-            (song) => song.albumId === current.albumId || isBy(current.artists, song),
-        );
+        const near = open.filter((song) => song.albumId === current.albumId || isBy(artists, song));
         const song = sample(prefer(near, leadsAway));
         if (song) {
             return { link: song.albumId === current.albumId ? 'sameAlbum' : 'sameArtist', song };

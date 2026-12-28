@@ -473,6 +473,43 @@ test('the same song is not played twice, even if the library has it twice', () =
     assert.deepEqual(nextSongs(data, 'tr-3', ['tr-1']), [null]);
 });
 
+test('a song without artists counts as one by those of its album', () => {
+    const data = related(
+        [
+            ['Song', 'ar-1', 'al-9'],
+            ['Song', 'ar-2', 'al-10'],
+        ],
+        ['tr-2', 'cover_of', 'tr-1'],
+    );
+    const credit = (albumArtists) => {
+        for (const id of ['al-9', 'al-10']) {
+            data.tables.albums.get(id).artists = albumArtists[id];
+            for (const song of data.tables.songs.values()) song.artists = [];
+        }
+    };
+    credit({ 'al-9': ['ar-1'], 'al-10': ['ar-2'] });
+    assert.deepEqual(nextSongs(data, 'tr-2'), ['coverOf tr-1']);
+    credit({ 'al-9': ['ar-1'], 'al-10': ['ar-1'] });
+    assert.deepEqual(nextSongs(data, 'tr-2'), [null]);
+});
+
+test('the artist only changes after three songs that all have the same one', () => {
+    const data = related(
+        [
+            ['First', 'ar-1', 'al-1'],
+            ['Second', 'ar-2', 'al-2'],
+            ['Both', 'ar-1', 'al-3'],
+            ['Near', 'ar-1', 'al-4'],
+            ['Far', 'ar-3', 'al-5'],
+        ],
+        ['tr-5', 'samples', 'tr-4'],
+    );
+    data.tables.songs.get('tr-3').artists = ['ar-1', 'ar-2'];
+    assert.deepEqual(nextSongs(data, 'tr-3', ['tr-1', 'tr-2']), ['sameArtist tr-4']);
+    data.tables.songs.get('tr-2').artists = ['ar-1'];
+    assert.deepEqual(nextSongs(data, 'tr-3', ['tr-1', 'tr-2']), ['none tr-4', 'none tr-5']);
+});
+
 test('related songs stay in the chosen folder', () => {
     const data = related(
         [
