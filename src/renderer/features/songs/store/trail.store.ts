@@ -1,0 +1,112 @@
+import { del, get, set } from 'idb-keyval';
+import { nanoid } from 'nanoid/non-secure';
+import { persist } from 'zustand/middleware';
+import { createWithEqualityFn } from 'zustand/traditional';
+
+import { RelatedSongResponse, Song, SongLink } from '/@/shared/types/domain-types';
+
+// Older songs are forgotten
+const MAX_STEPS = 500;
+
+// Songs that follow each other. There is one trail for each view of the page of all tracks.
+export interface Trail {
+    // The song that plays, or did last
+    at: number;
+    id: string;
+    // The furthest one it got to, so the ones after it are still unknown to the user
+    reached: number;
+    serverId: string;
+    // Songs that the user took out
+    skipped: string[];
+    steps: TrailStep[];
+    view: TrailView;
+}
+
+// The song in the queue has its ID, see `_trailStep`
+export interface TrailStep {
+    id: string;
+    // How the song before leads to it
+    link: SongLink;
+    song: Song;
+}
+
+export type TrailView = 'discover' | 'favorites';
+
+interface TrailState {
+    isLoaded: boolean;
+    trails: Record<string, Trail>;
+}
+
+export const useTrailStore = createWithEqualityFn<TrailState>()(
+    persist((): TrailState => ({ isLoaded: false, trails: {} }), {
+        name: 'song-trails',
+        onRehydrateStorage: () => () => useTrailStore.setState({ isLoaded: true }),
+        partialize: ({ trails }) => ({ trails }),
+        storage: {
+            getItem: async (name) => (await get(name)) ?? null,
+            removeItem: del,
+            setItem: set,
+        },
+        version: 1,
+    }),
+);
+
+const keyOf = (serverId: string, view: TrailView) => `${serverId} ${view}`;
+
+export const useTrail = (serverId: string, view: TrailView) =>
+    useTrailStore((state) => state.trails[keyOf(serverId, view)] as Trail | undefined);
+
+export const getTrail = (serverId: string, view: TrailView): Trail | undefined =>
+    useTrailStore.getState().trails[keyOf(serverId, view)];
+
+const putTrail = (trail: Trail) =>
+    useTrailStore.setState(({ trails }) => ({
+        trails: { ...trails, [keyOf(trail.serverId, trail.view)]: trail },
+    }));
+
+const toStep = ({ link, song }: RelatedSongResponse): TrailStep => ({ id: nanoid(), link, song });
+
+export const createTrail = (serverId: string, view: TrailView, first: RelatedSongResponse) => {
+    const steps = [toStep(first)];
+    const trail = { at: 0, id: nanoid(), reached: 0, serverId, skipped: [], steps, view };
+    putTrail(trail);
+    return trail;
+};
+
+export const findStep = (stepId: string | undefined) => {
+    if (!stepId) return undefined;
+    for (const trail of Object.values(useTrailStore.getState().trails)) {
+        const index = trail.steps.findIndex(({ id }) => id === stepId);
+        if (index !== -1) return { index, trail };
+    }
+    return undefined;
+};
+
+export const addStep = (trail: Trail, next: RelatedSongResponse) => {
+    const steps = [...trail.steps, toStep(next)];
+    const forgotten = Math.min(Math.max(0, steps.length - MAX_STEPS), trail.at);
+    putTrail({
+        ...trail,
+        at: trail.at - forgotten,
+        reached: trail.reached - forgotten,
+        steps: steps.slice(forgotten),
+    });
+};
+
+export const visitStep = (trail: Trail, index: number) => {
+    if (trail.at === index) return;
+    putTrail({ ...trail, at: index, reached: Math.max(trail.reached, index) });
+};
+
+// One after the current song
+export const removeStep = (trail: Trail, index: number) => {
+    const steps = trail.steps.filter((_, i) => i !== index);
+    // It doesn't follow from the one that is before it now
+    if (steps[index]) steps[index] = { ...steps[index], link: 'none' };
+    putTrail({
+        ...trail,
+        reached: trail.reached < index ? trail.reached : trail.reached - 1,
+        skipped: [...trail.skipped, trail.steps[index].song.id],
+        steps,
+    });
+};

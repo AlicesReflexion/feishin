@@ -6,6 +6,7 @@ import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { runAutoDjAlbumIds } from '/@/renderer/features/player/auto-dj/auto-dj-albums';
 import { runAutoDjSongs } from '/@/renderer/features/player/auto-dj/auto-dj-songs';
 import { useIsPlayerFetching, usePlayer } from '/@/renderer/features/player/context/player-context';
+import { isTrailQueued } from '/@/renderer/features/songs/hooks/use-trail';
 import {
     AUTO_DJ_STRATEGY,
     isShuffleEnabled,
@@ -68,6 +69,11 @@ export const useAutoDJ = () => {
                 }
 
                 if (properties.remaining >= settings.timing) {
+                    return;
+                }
+
+                // It goes on by itself
+                if (isTrailQueued()) {
                     return;
                 }
 

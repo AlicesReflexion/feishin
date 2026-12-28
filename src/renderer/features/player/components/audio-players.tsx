@@ -29,6 +29,7 @@ import { RemoteQueuePushHook } from '/@/renderer/features/remote/hooks/use-remot
 import { RemoteRadioPushHook } from '/@/renderer/features/remote/hooks/use-remote-radio-push';
 import { RemoteSettingsPushHook } from '/@/renderer/features/remote/hooks/use-remote-settings-push';
 import { ComponentErrorBoundary } from '/@/renderer/features/shared/components/component-error-boundary';
+import { TrailHook } from '/@/renderer/features/songs/hooks/use-trail';
 import { useSettingsStore } from '/@/renderer/store';
 import {
     updateQueueFavorites,
@@ -171,6 +172,7 @@ export const AudioPlayers = () => {
             <RemoteRadioPushHook />
             <RemoteSettingsPushHook />
             <AutoDJHook />
+            <TrailHook />
             <QueueRestoreTimestampHook />
             <InitialTimestampRestoreHook />
             <UpdateCurrentSongHook />

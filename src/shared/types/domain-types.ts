@@ -277,6 +277,8 @@ export interface QueueData {
 
 export type QueueSong = Song & {
     _contextPlaylistId?: null | string;
+    // The step of a trail that it was added as
+    _trailStep?: string;
     _uniqueId: string;
 };
 
