@@ -37,6 +37,7 @@ const settle = async () => {
 const start = async ({ blocked = [], next } = {}) => {
     let count = 1;
     const queue = { index: 0, songs: [] };
+    const ids = new Map();
     const asked = [];
     const player = new TrailPlayer({
         append: (step) => change(() => queue.songs.push({ step: step.id })),
@@ -46,8 +47,8 @@ const start = async ({ blocked = [], next } = {}) => {
         },
         isPlayable: ({ id }) => !blocked.includes(id),
         look: () => ({
-            current: queue.songs[queue.index]?.id ?? queue.songs[queue.index]?.step,
             currentStep: queue.songs[queue.index]?.step,
+            ids: queue.songs.map((item) => ids.get(item) ?? ids.set(item, `${ids.size}`).get(item)),
             remaining: queue.songs.length - queue.index - 1,
             steps: queue.songs.flatMap(({ step }) => step ?? []),
         }),
@@ -141,6 +142,26 @@ test('it does not come back either if another song was added before', async () =
     assert.equal(now().steps.length, 1);
     await change((queue) => (queue.index = 1));
     assert.deepEqual(queued(), ['tr-1', 'other', 'tr-3']);
+});
+
+test('the current song can be taken out together with the next one', async () => {
+    const { change, now, queued } = await start();
+    await change((queue) => queue.index++);
+    await change((queue) => Object.assign(queue, { index: 0, songs: queue.songs.slice(0, 1) }));
+    assert.deepEqual(queued(), ['tr-1', 'tr-4']);
+    assert.deepEqual(now().skipped, ['tr-2', 'tr-3']);
+});
+
+test('a queue that is replaced leaves the trail as it is', async () => {
+    const { change, now, queue, queued, songs } = await start();
+    await change(() => queue.index++);
+    // Even if songs of the old one stay
+    const [, , last] = queue.songs;
+    await change(() => Object.assign(queue, { index: 0, songs: [{ id: 'other' }, last] }));
+    assert.deepEqual(songs(), ['tr-1', 'tr-2', 'tr-3']);
+    await change(() => (queue.songs = []));
+    await change(() => (queue.songs = [{ step: now().steps[0].id }]));
+    assert.deepEqual(queued(), ['tr-1', 'tr-2']);
 });
 
 test('a new trail only replaces the old one once it plays', async () => {

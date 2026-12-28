@@ -70,10 +70,9 @@ const look = () => {
     const state = usePlayerStoreBase.getState();
     const { items } = state.getQueue();
     const length = isShuffleEnabled(state) ? state.queue.shuffled.length : items.length;
-    const current = state.getCurrentSong();
     return {
-        current: current?._uniqueId,
-        currentStep: current?._trailStep,
+        currentStep: state.getCurrentSong()?._trailStep,
+        ids: items.map(({ _uniqueId }) => _uniqueId),
         remaining: length - state.player.index - 1,
         steps: items.flatMap(({ _trailStep }) => _trailStep ?? []),
     };

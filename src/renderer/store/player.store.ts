@@ -418,6 +418,14 @@ export const isUpNextQueueBoundaryDrop = (
     return rowIndex >= currentIndex && rowIndex < upNextStart;
 };
 
+// Into a queue that replaces this one. The trail that a song was part of ends with the old queue.
+function carryUpNextOver({ queue }: Pick<State, 'queue'>): string[] {
+    queue.priority.forEach((id) => {
+        queue.songs[id]._trailStep = undefined;
+    });
+    return queue.priority;
+}
+
 // Keeps the Up Next songs (queue.priority) as a contiguous block after the current song, in
 // both the displayed order and the shuffled play order. Queue items pinned between the current
 // song and the block are left in place. Songs that are playing or were removed from the queue
@@ -716,8 +724,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                                 state.player.status = PlayerStatus.PLAYING;
                                 state.player.playerNum = 1;
                                 setTimestampStore(0);
-                                // Up Next carries over to the new queue
-                                state.queue.default = [...newUniqueIds, ...state.queue.priority];
+                                state.queue.default = [...newUniqueIds, ...carryUpNextOver(state)];
 
                                 if (state.player.shuffle === PlayerShuffle.TRACK) {
                                     // If targetSongUniqueId is provided, ensure it's at position 0 in shuffled array
@@ -778,8 +785,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                                 state.player.status = PlayerStatus.PLAYING;
                                 state.player.playerNum = 1;
                                 setTimestampStore(0);
-                                // Up Next carries over to the new queue
-                                state.queue.default = [...shuffledIds, ...state.queue.priority];
+                                state.queue.default = [...shuffledIds, ...carryUpNextOver(state)];
 
                                 // Always maintain shuffled array when using Play.SHUFFLE
                                 state.queue.shuffled = generateShuffledIndexes(shuffledIds.length);

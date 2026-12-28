@@ -23,12 +23,12 @@ export interface TrailHost {
 }
 
 export interface TrailQueue {
-    // The current song, as the queue knows it
-    current?: string;
     currentStep?: string;
+    // Of all songs in the queue
+    ids: string[];
     // How many songs follow the current one
     remaining: number;
-    // Those of all songs in the queue, in their order
+    // Of the songs that have one, in their order
     steps: string[];
 }
 
@@ -70,10 +70,12 @@ export class TrailPlayer {
 
         const current = findStep(queue.currentStep);
         if (current) visitStep(current.trail, current.index);
-        // The user doesn't want to hear what they take out of the queue
-        if (before?.current === queue.current) {
+        // The user doesn't want to hear what they take out of the queue. If it has other songs or none,
+        // something else plays instead.
+        const known = new Set(before?.steps.length ? before.ids : []);
+        if (before && queue.ids.length && queue.ids.every((id) => known.has(id))) {
             const queued = new Set(queue.steps);
-            for (const id of before?.steps ?? []) {
+            for (const id of before.steps) {
                 const removed = queued.has(id) ? undefined : findStep(id);
                 if (removed && removed.index > removed.trail.at) {
                     removeStep(removed.trail, removed.index);
