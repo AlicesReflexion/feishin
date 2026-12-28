@@ -6,6 +6,7 @@ import orderBy from 'lodash/orderBy';
 import md5 from 'md5';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
+import { askLibrary } from '/@/renderer/api/subsonic/library/local-library';
 import { isExpectedSubsonicError, ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
 import { getSubsonicImageRequest } from '/@/renderer/api/subsonic/subsonic-image-request';
 import { mapStructuredLyric } from '/@/renderer/api/subsonic/subsonic-structured-lyrics';
@@ -35,6 +36,7 @@ import {
     PlaylistListSort,
     ServerType,
     Song,
+    SongLink,
     SongListSort,
     SortOrder,
 } from '/@/shared/types/domain-types';
@@ -1516,6 +1518,35 @@ export const SubsonicController: InternalControllerEndpoint = {
             startIndex: 0,
             totalRecordCount: normalizedResults.length,
         };
+    },
+    getRelatedSong: async (args) => {
+        const { apiClientProps, query } = args;
+        const { server } = apiClientProps;
+
+        const folder = getLibraryId(query.musicFolderId);
+
+        // Only the copy of the library knows how songs are related
+        const answer =
+            server &&
+            (await askLibrary(server, 'relatedSong', {
+                exclude: query.exclude,
+                id: query.id ? [query.id] : undefined,
+                musicFolderId: folder ? [folder] : undefined,
+            }));
+        if (answer) {
+            const { link, song } = answer.body as {
+                link: SongLink;
+                song: Parameters<typeof ssNormalize.song>[0];
+            };
+            return { link, song: ssNormalize.song(song, server) };
+        }
+
+        const { items } = await SubsonicController.getRandomSongList({
+            apiClientProps,
+            query: { limit: 20, musicFolderId: query.musicFolderId },
+        });
+        const song = items.find(({ id }) => id !== query.id && !query.exclude?.includes(id));
+        return song ? { link: 'none', song } : null;
     },
     getRoles: async (args) => {
         const { apiClientProps } = args;

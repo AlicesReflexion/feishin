@@ -1,3 +1,4 @@
+import sample from 'lodash/sample';
 import shuffle from 'lodash/shuffle';
 import uniqBy from 'lodash/uniqBy';
 
@@ -10,6 +11,7 @@ import {
     TableName,
     UserRow,
 } from '/@/renderer/api/subsonic/library/library-data';
+import { SongLink } from '/@/shared/types/domain-types';
 
 // Answers Subsonic requests like the server would, from a copy of its library
 
@@ -147,6 +149,111 @@ const toSong = (data: LibraryData, row: SongRow) => {
         year: row.year ?? undefined,
         ...toUserFields(user),
     };
+};
+
+// How a song leads to another one that it is made from, and the other way around. Karaoke versions
+// and edits are left out, as they sound like the same song twice in a row.
+const LINKS: Record<string, [toOriginal: SongLink, fromOriginal: SongLink] | undefined> = {
+    acapella_of: ['full', 'acapella'],
+    based_on: ['basedOn', 'basisOf'],
+    cover_of: ['coverOf', 'coveredBy'],
+    instrumental_of: ['full', 'instrumental'],
+    interpolates: ['interpolates', 'interpolatedBy'],
+    live_version_of: ['studio', 'live'],
+    mashes_up: ['mashesUp', 'mashedUpBy'],
+    remix_of: ['remixOf', 'remixedBy'],
+    samples: ['samples', 'sampledBy'],
+};
+// Another version of the same recording
+const VERSIONS = new Set<SongLink>(['acapella', 'full', 'instrumental', 'live', 'studio']);
+// After so many songs of one artist, a trail goes somewhere else
+const MAX_SAME_ARTIST = 3;
+
+interface LinkedSong {
+    link: SongLink;
+    song: SongRow;
+}
+
+const songLinks = (data: LibraryData) =>
+    data.view('songLinks', ['relations', 'songs'], () => {
+        const links = new Map<string, LinkedSong[]>();
+        const add = (from: SongRow, link: SongLink, song: SongRow) => {
+            const all = links.get(from.id);
+            if (all) all.push({ link, song });
+            else links.set(from.id, [{ link, song }]);
+        };
+        for (const { from, to, type } of data.tables.relations.values()) {
+            const [version, original] = [data.tables.songs.get(from), data.tables.songs.get(to)];
+            const kinds = LINKS[type];
+            if (!version || !original || !kinds) continue;
+            add(version, kinds[0], original);
+            add(original, kinds[1], version);
+        }
+        return links;
+    });
+
+// Where a trail of related songs goes on, without those it had already. If the song has no relation
+// left, the next one is by the same artist and does have one. Null if there are no relations at all.
+const pickRelatedSong = (
+    data: LibraryData,
+    id: string | undefined,
+    exclude: string[],
+    folder: string,
+): LinkedSong | null => {
+    const { albums, songs } = data.tables;
+    const links = songLinks(data);
+    const isIn = inFolder(folder);
+    // The library can have a song more than once
+    const nameOf = ({ artists, title }: SongRow) =>
+        `${title.toLowerCase()} ${artists.length ? refId(artists[0]) : ''}`;
+    const past = [...exclude, id ?? ''].flatMap((song) => songs.get(song) ?? []);
+    const used = new Set(past.map(nameOf));
+    const isFree = (song: SongRow) =>
+        !used.has(nameOf(song)) && isIn(getComplete(albums, song.albumId));
+    const isBy = (artists: ArtistRef[], song: SongRow) => {
+        const ids = new Set(artists.map(refId));
+        return song.artists.some((ref) => ids.has(refId(ref)));
+    };
+    const leadsOn = (song: SongRow) =>
+        links.get(song.id)!.some((next) => isFree(next.song) && nameOf(next.song) !== nameOf(song));
+    // Rather to another artist, or one with many relations would keep the trail for itself
+    const leadsAway = (song: SongRow) =>
+        links.get(song.id)!.some((next) => isFree(next.song) && !isBy(song.artists, next.song));
+    const prefer = <T>(items: T[], isBetter: (item: T) => boolean) => {
+        const better = items.filter(isBetter);
+        return better.length ? better : items;
+    };
+
+    const current = songs.get(id ?? '');
+    if (current) {
+        const related = (links.get(current.id) ?? []).filter(({ song }) => isFree(song));
+        const next = sample(
+            prefer(
+                prefer(related, ({ link }) => !VERSIONS.has(link)),
+                ({ song }) => !isBy(current.artists, song),
+            ),
+        );
+        if (next) return next;
+    }
+
+    const open = [...links.keys()]
+        .map((song) => songs.get(song)!)
+        .filter((song) => isFree(song) && leadsOn(song));
+    const recent = past.slice(-MAX_SAME_ARTIST);
+    const isStuck =
+        recent.length === MAX_SAME_ARTIST &&
+        recent.every((song) => current && isBy(current.artists, song));
+    if (current && !isStuck) {
+        const near = open.filter(
+            (song) => song.albumId === current.albumId || isBy(current.artists, song),
+        );
+        const song = sample(prefer(near, leadsAway));
+        if (song) {
+            return { link: song.albumId === current.albumId ? 'sameAlbum' : 'sameArtist', song };
+        }
+    }
+    const song = sample(open);
+    return song ? { link: 'none', song } : null;
 };
 
 // Last.fm's genres first, then those of the files that aren't among them
@@ -576,6 +683,11 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         },
         getStarred: (data, params) => ({ body: { starred: getStarred(data, params) } }),
         getStarred2: (data, params) => ({ body: { starred2: getStarred(data, params) } }),
+        // Not one of the server
+        relatedSong: (data, { exclude = [], id, musicFolderId }) => {
+            const next = pickRelatedSong(data, id?.[0], exclude, musicFolderId?.[0] ?? '');
+            return next && { body: { link: next.link, song: toSong(data, next.song) } };
+        },
         search3: (data, params) =>
             isSpecialSearch(params.query?.[0] ?? '')
                 ? null

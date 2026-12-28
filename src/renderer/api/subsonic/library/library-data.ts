@@ -51,6 +51,13 @@ export interface LibraryFile {
     tables: Record<string, Columns>;
     version: number;
 }
+// A song that is made from another one: `from` samples `to`, or covers it, and so on
+export interface RelationRow {
+    from: string;
+    id: string;
+    to: string;
+    type: string;
+}
 export interface SongRow {
     albumGain: null | number;
     albumId: string;
@@ -96,6 +103,7 @@ interface Rows {
     albums: AlbumRow;
     artists: ArtistRow;
     genres: GenreRow;
+    relations: RelationRow;
     songs: SongRow;
     userAlbums: UserRow;
     userArtists: UserRow;
@@ -106,6 +114,7 @@ const TABLE_NAMES: TableName[] = [
     'albums',
     'artists',
     'genres',
+    'relations',
     'songs',
     'userAlbums',
     'userArtists',

@@ -790,6 +790,23 @@ export type RefreshItemsArgs = BaseEndpointArgs & { query: { ids: string[] } };
 
 export type RefreshItemsResponse = null;
 
+export type RelatedSongArgs = BaseEndpointArgs & {
+    query: RelatedSongQuery;
+};
+
+export type RelatedSongQuery = {
+    // Those before it, from old to new
+    exclude?: string[];
+    // Any song that has a relation if there is none
+    id?: string;
+    musicFolderId?: string | string[];
+};
+
+export type RelatedSongResponse = {
+    link: SongLink;
+    song: Song;
+};
+
 export type RemoveFromPlaylistArgs = BaseEndpointArgs & {
     query: RemoveFromPlaylistQuery;
 };
@@ -894,6 +911,29 @@ export type SongDetailQuery = { id: string };
 export type SongDetailResponse = Song;
 
 export type SongIdListResponse = BasePaginatedResponse<string[]>;
+
+// How a song leads to the next one: it `samples` that one, or is `sampledBy` it
+export type SongLink =
+    | 'acapella'
+    | 'basedOn'
+    | 'basisOf'
+    | 'coveredBy'
+    | 'coverOf'
+    | 'full'
+    | 'instrumental'
+    | 'interpolatedBy'
+    | 'interpolates'
+    | 'live'
+    | 'mashedUpBy'
+    | 'mashesUp'
+    | 'none'
+    | 'remixedBy'
+    | 'remixOf'
+    | 'sameAlbum'
+    | 'sameArtist'
+    | 'sampledBy'
+    | 'samples'
+    | 'studio';
 
 export type SongListArgs = BaseEndpointArgs & { query: SongListQuery };
 
@@ -1095,6 +1135,7 @@ export type ControllerEndpoint = {
     getPlaylistSongList: (args: PlaylistSongListArgs) => Promise<SongListResponse>;
     getPlayQueue: (args: GetQueueArgs) => Promise<GetQueueResponse>;
     getRandomSongList: (args: RandomSongListArgs) => Promise<SongListResponse>;
+    getRelatedSong: (args: RelatedSongArgs) => Promise<null | RelatedSongResponse>;
     getRoles: (args: BaseEndpointArgs) => Promise<Array<string | { label: string; value: string }>>;
     getScanStatus: (args: GetScanStatusArgs) => Promise<GetScanStatusResponse>;
     getServerInfo: (args: ServerInfoArgs) => Promise<ServerInfo>;
@@ -1242,6 +1283,9 @@ export type InternalControllerEndpoint = {
     getRandomSongList: (
         args: ReplaceApiClientProps<RandomSongListArgs>,
     ) => Promise<SongListResponse>;
+    getRelatedSong: (
+        args: ReplaceApiClientProps<RelatedSongArgs>,
+    ) => Promise<null | RelatedSongResponse>;
     getRoles: (
         args: ReplaceApiClientProps<BaseEndpointArgs>,
     ) => Promise<Array<string | { label: string; value: string }>>;

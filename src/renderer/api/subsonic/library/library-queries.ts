@@ -75,7 +75,11 @@ export const allowOffline = (serverId: string) => {
 };
 
 // After a change of the library, whoever made it
-export const refreshQueries = (serverId: string, names: ChangeName[], isLate: boolean) => {
+export const refreshQueries = (serverId: string, all: ChangeName[], isLate: boolean) => {
+    // No list shows them, and new ones come in for days
+    const names = all.filter((name) => name !== 'relations');
+    if (!names.length) return;
+
     const isAffected = ({ queryKey }: Query) => {
         const [id, resource, kind, ...rest] = queryKey;
         return (

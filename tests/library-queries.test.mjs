@@ -53,6 +53,8 @@ test('only what can have changed is loaded again', () => {
     ]);
     // This happens at every start, and playlists come from the server
     assert.deepEqual(refresh(['order']), ['albums', 'songs']);
+    // New ones come in for days, and no list shows them
+    assert.deepEqual(refresh(['relations']), []);
     assert.deepEqual(refresh(['actions']), ['playlist']);
     assert.deepEqual(refresh(['userAlbums'], false), ['album', 'albums']);
     assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'songs']);

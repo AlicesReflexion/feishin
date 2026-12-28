@@ -270,6 +270,8 @@ export class LibrarySync {
         const file = await this.host.request(signal);
         // The next connection loads its own, and that can already be here
         if (signal.aborted) return;
+        // Older servers don't have them
+        file.tables.relations ??= { id: [] };
         this.data = new LibraryData(file);
         // It answers once it has caught up, or the server is gone
         this.isBehind = true;
@@ -283,7 +285,8 @@ export class LibrarySync {
         this.queue.actions = (await this.host.readActions().catch(() => undefined)) ?? [];
         try {
             const file = await this.host.read();
-            if (!file) return;
+            // One from before there were relations would never get those the server has already
+            if (!file?.tables.relations) return;
             this.data = new LibraryData(file);
             this.takeOver();
             this.showActions(this.data);

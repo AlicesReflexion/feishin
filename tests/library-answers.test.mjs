@@ -81,6 +81,12 @@ const songs = (...rows) =>
         },
         rows,
     );
+const relations = (...rows) => ({
+    from: rows.map(([from]) => from),
+    id: rows.map((_, i) => `re-${i}`),
+    to: rows.map(([, , to]) => to),
+    type: rows.map(([, type]) => type),
+});
 const user = (...rows) =>
     columns(
         { id: '', playCount: 0, playDuration: 0, played: null, rating: 0, starred: null },
@@ -121,6 +127,7 @@ const library = () =>
                 name: ['Rock', 'Jazz'],
                 songCount: [1, 0],
             },
+            relations: relations(),
             songs: songs(
                 { albumId: 'al-10', id: 'tr-1', title: 'Second', track: 2 },
                 {
@@ -336,6 +343,7 @@ test('an empty library has empty answers', () => {
         'albums',
         'artists',
         'genres',
+        'relations',
         'songs',
         'userAlbums',
         'userArtists',
@@ -350,4 +358,143 @@ test('an empty library has empty answers', () => {
     const data = new LibraryData(empty.toFile());
     assert.deepEqual(list(data, 'random'), [0]);
     assert.deepEqual(ask(data, 'getRandomSongs').body.randomSongs.song, []);
+});
+
+// Songs are [title, artist, album], and get the IDs tr-1, tr-2 and so on
+const related = (rows, ...links) => {
+    const data = library();
+    const artistIds = [...new Set(rows.map(([, artist]) => artist))];
+    const albumIds = [...new Set(rows.map(([, , album = 'al-9']) => album))];
+    data.apply({
+        more: false,
+        removed: { songs: [...data.tables.songs.keys()] },
+        revision: '2',
+        tables: {
+            albums: albums(...albumIds.map((id) => ({ id, name: id, path: id }))),
+            artists: artists(...artistIds.map((id) => ({ id, name: id }))),
+            relations: relations(...links),
+        },
+    });
+    data.apply({
+        more: false,
+        revision: '3',
+        tables: {
+            songs: songs(
+                ...rows.map(([title, artist, albumId = 'al-9'], i) => ({
+                    albumId,
+                    artists: [artist],
+                    id: `tr-${i + 1}`,
+                    title,
+                })),
+            ),
+        },
+    });
+    return data;
+};
+// Every answer it can give
+const nextSongs = (data, id, exclude = [], query = {}) => {
+    const seen = new Set();
+    for (let i = 0; i < 80; i++) {
+        const next = answer(data, 'relatedSong', { exclude, id: id && [id], ...query });
+        seen.add(next && `${next.body.link} ${next.body.song.id}`);
+    }
+    return [...seen].sort();
+};
+
+test('a related song follows, whichever of the two it was made from', () => {
+    const data = related(
+        [
+            ['Old', 'ar-1'],
+            ['New', 'ar-2'],
+        ],
+        ['tr-2', 'samples', 'tr-1'],
+    );
+    assert.deepEqual(nextSongs(data, 'tr-2'), ['samples tr-1']);
+    assert.deepEqual(nextSongs(data, 'tr-1'), ['sampledBy tr-2']);
+    // Both were there
+    assert.deepEqual(nextSongs(data, 'tr-2', ['tr-1']), [null]);
+    assert.deepEqual(nextSongs(data), ['none tr-1', 'none tr-2']);
+});
+
+test('without relations there is nothing to follow, and unknown ones are left out', () => {
+    const rows = [
+        ['Old', 'ar-1'],
+        ['New', 'ar-2'],
+    ];
+    assert.deepEqual(nextSongs(related(rows), 'tr-1'), [null]);
+    const links = [
+        ['tr-2', 'karaoke_of', 'tr-1'],
+        ['tr-2', 'something_new', 'tr-1'],
+        ['tr-2', 'samples', 'tr-404'],
+    ];
+    assert.deepEqual(nextSongs(related(rows, ...links), 'tr-1'), [null]);
+});
+
+test('another version only follows if there is no other relation, and rather another artist', () => {
+    const rows = [
+        ['Song', 'ar-1'],
+        ['Song live', 'ar-1'],
+        ['Sampled at home', 'ar-1'],
+        ['Sampled elsewhere', 'ar-2'],
+    ];
+    const live = ['tr-2', 'live_version_of', 'tr-1'];
+    const home = ['tr-3', 'samples', 'tr-1'];
+    const away = ['tr-4', 'samples', 'tr-1'];
+    assert.deepEqual(nextSongs(related(rows, live, home, away), 'tr-1'), ['sampledBy tr-4']);
+    assert.deepEqual(nextSongs(related(rows, live, home), 'tr-1'), ['sampledBy tr-3']);
+    assert.deepEqual(nextSongs(related(rows, live), 'tr-1'), ['live tr-2']);
+});
+
+test('a song without a relation leads to one by the same artist that has some', () => {
+    const rows = [
+        ['Plain', 'ar-1', 'al-9'],
+        ['Same record', 'ar-1', 'al-9'],
+        ['Other record', 'ar-1', 'al-1'],
+        ['Elsewhere', 'ar-2', 'al-10'],
+        ['Nothing at all', 'ar-1', 'al-9'],
+    ];
+    const data = related(rows, ['tr-4', 'samples', 'tr-2'], ['tr-4', 'cover_of', 'tr-3']);
+    assert.deepEqual(nextSongs(data, 'tr-1'), ['sameAlbum tr-2', 'sameArtist tr-3']);
+    // It would be the fourth in a row
+    assert.deepEqual(nextSongs(data, 'tr-1', ['tr-5', 'tr-2']), ['none tr-3', 'none tr-4']);
+});
+
+test('the same song is not played twice, even if the library has it twice', () => {
+    const data = related(
+        [
+            ['Song', 'ar-1', 'al-9'],
+            ['Song', 'ar-1', 'al-1'],
+            ['Cover', 'ar-2', 'al-10'],
+        ],
+        ['tr-3', 'cover_of', 'tr-1'],
+        ['tr-3', 'cover_of', 'tr-2'],
+    );
+    assert.deepEqual(nextSongs(data, 'tr-3'), ['coverOf tr-1', 'coverOf tr-2']);
+    assert.deepEqual(nextSongs(data, 'tr-3', ['tr-1']), [null]);
+});
+
+test('related songs stay in the chosen folder', () => {
+    const data = related(
+        [
+            ['Old', 'ar-1', 'al-9'],
+            ['New', 'ar-2', 'al-9'],
+        ],
+        ['tr-2', 'samples', 'tr-1'],
+    );
+    assert.deepEqual(nextSongs(data, 'tr-1', [], { musicFolderId: ['0'] }), ['sampledBy tr-2']);
+    assert.deepEqual(nextSongs(data, 'tr-1', [], { musicFolderId: ['1'] }), [null]);
+});
+
+test('a long trail through many relations never repeats a song', () => {
+    const rows = Array.from({ length: 300 }, (_, i) => [`Song ${i}`, `ar-${i % 40}`]);
+    const links = rows.flatMap((_, i) =>
+        [7, 31, 113].map((step) => [`tr-${i + 1}`, 'samples', `tr-${((i + step) % 300) + 1}`]),
+    );
+    const data = related(rows, ...links);
+    const trail = [answer(data, 'relatedSong', {}).body.song.id];
+    while (trail.length < 200) {
+        const id = [trail.at(-1)];
+        trail.push(answer(data, 'relatedSong', { exclude: trail.slice(0, -1), id }).body.song.id);
+    }
+    assert.equal(new Set(trail).size, 200);
 });

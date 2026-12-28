@@ -711,6 +711,24 @@ export const controller = {
             }),
         );
     },
+    getRelatedSong(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getRelatedSong`);
+        }
+
+        return apiController(
+            'getRelatedSong',
+            server.type,
+        )?.(
+            addContext({
+                ...args,
+                apiClientProps: { ...args.apiClientProps, server },
+                query: mergeMusicFolderId(args.query, server),
+            }),
+        );
+    },
     getRoles(args) {
         const server = getServerById(args.apiClientProps.serverId);
 

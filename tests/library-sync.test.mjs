@@ -10,7 +10,16 @@ const { LibrarySync } = (
     })
 ).module;
 
-const TABLES = ['albums', 'artists', 'genres', 'songs', 'userAlbums', 'userArtists', 'userSongs'];
+const TABLES = [
+    'albums',
+    'artists',
+    'genres',
+    'relations',
+    'songs',
+    'userAlbums',
+    'userArtists',
+    'userSongs',
+];
 const genres = (...names) => ({
     genres: {
         albumCount: names.map(() => 1),
@@ -140,6 +149,25 @@ test('the stored copy answers at once and gets what it missed', async () => {
     await sockets[0].say({ more: false, revision: 'r4', type: 'changes' });
     assert.equal(changes.length, 2);
     assert.deepEqual(written, []);
+});
+
+test('a stored copy from before there were relations is loaded again', async () => {
+    const stored = file('r1', 'Old');
+    delete stored.tables.relations;
+    const { names, sockets } = await start({ files: [file('r1', 'New')], stored });
+    assert.equal(await names(), null);
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    assert.deepEqual(await names(), ['New']);
+});
+
+test('an older server has no relations', async () => {
+    const old = file('r1', 'Rock');
+    delete old.tables.relations;
+    const { names, sockets } = await start({ files: [old] });
+    await sockets[0].open();
+    await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });
+    assert.deepEqual(await names(), ['Rock']);
 });
 
 test('the library is loaded again if the server lost track', async () => {
