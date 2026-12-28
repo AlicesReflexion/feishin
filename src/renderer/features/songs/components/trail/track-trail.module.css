@@ -223,8 +223,11 @@
     opacity: 1;
 }
 
+/* Letters reach below their line */
 .name {
     display: -webkit-box;
+    padding-bottom: 0.2em;
+    margin-bottom: -0.2em;
     overflow: hidden;
     -webkit-line-clamp: 2;
     font-family: var(--theme-font-heading-serif);
