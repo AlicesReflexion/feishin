@@ -23,9 +23,12 @@ import { Play } from '/@/shared/types/types';
 
 // The user can have a filter for what never plays
 const MAX_TRIES = 20;
+// A new trail doesn't start with one of the last songs of the old one
+const RECENT = 20;
 
-const isPlayable = (song: Song) =>
-    filterSongsByPlayerFilters([song], useSettingsStore.getState().playback.filters).length > 0;
+const filterPlayable = (songs: Song[]) =>
+    filterSongsByPlayerFilters(songs, useSettingsStore.getState().playback.filters);
+const isPlayable = (song: Song) => filterPlayable([song]).length > 0;
 
 const fetchNext = async (
     queryClient: QueryClient,
@@ -45,7 +48,7 @@ const fetchNext = async (
             }),
             networkMode: 'always',
         });
-        const song = pickFavorite(items.filter(isPlayable), past, skipped);
+        const song = pickFavorite(filterPlayable(items), past, skipped);
         return song ? { link: 'none', song } : null;
     }
 
@@ -77,7 +80,10 @@ const look = () => {
 };
 
 // Whether a trail goes on after the last song of the queue
-export const isTrailQueued = () => !!findStep(look().steps.at(-1));
+export const isTrailQueued = () => {
+    const last = look().steps.at(-1);
+    return !!last && (!useTrailStore.getState().isLoaded || !!findStep(last));
+};
 
 export const TrailHook = () => {
     const player = usePlayer();
@@ -118,25 +124,32 @@ export const useTrailActions = (serverId: string, view: TrailView) => {
     return useMemo(() => {
         const play = (step: TrailStep) => {
             const queued = player.getQueue().findLast(({ _trailStep }) => _trailStep === step.id);
-            if (queued) player.mediaPlay(queued._uniqueId);
-            else player.addToQueueByData([toQueue(step)], Play.NOW);
+            // In a shuffled queue, others would follow it than those on the line
+            if (queued && !isShuffleEnabled(usePlayerStoreBase.getState())) {
+                player.mediaPlay(queued._uniqueId);
+            } else if (isPlayable(step.song)) {
+                player.addToQueueByData([toQueue(step)], Play.NOW);
+            }
         };
         return {
             play,
             // Somewhere else, with nothing before it. If the old trail plays, the new one does now.
+            // Returns whether there is a song to start from.
             start: async () => {
-                const old = getTrail(serverId, view);
-                const recent = old?.steps.slice(-MAX_TRIES).map(({ song }) => song.id) ?? [];
+                const recent = getTrail(serverId, view)?.steps.slice(-RECENT) ?? [];
+                const isShuffle = view === 'favorites';
                 const first = await fetchNext(queryClient, {
                     serverId,
-                    skipped: recent,
-                    steps: [],
+                    skipped: isShuffle ? [] : recent.map(({ song }) => song.id),
+                    steps: isShuffle ? recent : [],
                     view,
                 });
-                if (!first) return;
-                const isOver = findStep(look().currentStep)?.trail.id !== old?.id;
-                const trail = createTrail(serverId, view, first);
-                if (old && !isOver) play(trail.steps[0]);
+                if (!first) return false;
+                const current = findStep(look().currentStep)?.trail;
+                const isPlaying = !!current && current === getTrail(serverId, view);
+                const trail = createTrail(serverId, view, first, isPlaying);
+                if (isPlaying) play(trail.steps[0]);
+                return true;
             },
         };
     }, [player, queryClient, serverId, view]);

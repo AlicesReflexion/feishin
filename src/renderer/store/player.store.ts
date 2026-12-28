@@ -2631,6 +2631,8 @@ function recalculatePlayerIndex(state: any, queue: string[]) {
 function toQueueSong(item: Song): QueueSong {
     return {
         ...item,
+        // A copy of a song in the queue isn't part of its trail
+        _trailStep: '_uniqueId' in item ? undefined : (item as QueueSong)._trailStep,
         _uniqueId: nanoid(),
     };
 }

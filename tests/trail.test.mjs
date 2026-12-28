@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import test, { afterEach, beforeEach, mock } from 'node:test';
 import { runnerImport } from 'vite';
 
+globalThis.window = new EventTarget();
+
 // Both have to use the same store
 const { pickFavorite, store, TrailPlayer } = (
     await runnerImport('trail', {
@@ -12,7 +14,9 @@ const { pickFavorite, store, TrailPlayer } = (
                 enforce: 'pre',
                 load: (id) =>
                     ({
-                        '\0idb': 'export const get = async () => null, set = get, del = get;',
+                        '\0idb': `export const get = async () => null, del = get;
+                            globalThis.trailWrites = [];
+                            export const set = async (...write) => trailWrites.push(write);`,
                         '\0trail': `export * from '/@/renderer/features/songs/utils/trail-player';
                             export * as store from '/@/renderer/features/songs/store/trail.store';`,
                     })[id],
@@ -74,8 +78,12 @@ const start = async ({ blocked = [], next } = {}) => {
     };
 };
 
-beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }));
-afterEach(() => mock.timers.reset());
+beforeEach(() => mock.timers.enable({ apis: ['Date', 'setTimeout'] }));
+afterEach(() => {
+    // What waits to be written
+    window.dispatchEvent(new Event('pagehide'));
+    mock.timers.reset();
+});
 
 test('the queue is always one song ahead', async () => {
     const { change, now, queued, songs } = await start();
@@ -124,6 +132,26 @@ test('a song that is taken out of the queue does not come back', async () => {
     assert.deepEqual(queued(), ['tr-1', 'tr-3']);
     assert.deepEqual(songs(), ['tr-1', 'tr-3']);
     assert.deepEqual(now().skipped, ['tr-2']);
+});
+
+test('it does not come back either if another song was added before', async () => {
+    const { change, now, queued } = await start();
+    await change((queue) => queue.songs.splice(1, 0, { id: 'other' }));
+    await change((queue) => queue.songs.pop());
+    assert.equal(now().steps.length, 1);
+    await change((queue) => (queue.index = 1));
+    assert.deepEqual(queued(), ['tr-1', 'other', 'tr-3']);
+});
+
+test('a new trail only replaces the old one once it plays', async () => {
+    const { change, now, queued, songs } = await start();
+    const first = { link: 'none', song: song('new') };
+    const trail = store.createTrail('server', 'discover', first, true);
+    await change(() => undefined);
+    assert.deepEqual(songs(), ['tr-1', 'tr-2']);
+    await change((queue) => (queue.songs = [{ step: trail.steps[0].id }]));
+    assert.deepEqual(queued(), ['new', 'tr-3']);
+    assert.equal(now().id, trail.id);
 });
 
 test('a song that is not to be played anymore is left out', async () => {
@@ -178,6 +206,43 @@ test('a song that was looked for before a new trail does not get into it', async
     assert.deepEqual(queued(), ['new', 'next']);
 });
 
+test('another trail does not wait for a song that is still looked for', async () => {
+    const waiting = [];
+    const { change, now, songs } = await start({
+        next: () => new Promise((resolve, reject) => waiting.push({ reject, resolve })),
+    });
+    const first = { link: 'none', song: song('favorite') };
+    const favorites = store.createTrail('server', 'favorites', first);
+    await change((queue) => (queue.songs = [{ step: favorites.steps[0].id }]));
+    assert.equal(waiting.length, 2);
+    waiting[0].reject(new Error('down'));
+    waiting[1].resolve({ link: 'none', song: song('next') });
+    await settle();
+    assert.equal(store.getTrail('server', 'favorites').steps.length, 2);
+    assert.deepEqual(songs(), ['tr-1']);
+    // It is looked for again after a return
+    await change((queue) => (queue.songs = [{ step: now().steps[0].id }]));
+    waiting[2].resolve({ link: 'samples', song: song('tr-2') });
+    await settle();
+    assert.deepEqual(songs(), ['tr-1', 'tr-2']);
+});
+
+test('the trails are written once after a few changes', async () => {
+    const writes = globalThis.trailWrites;
+    const { change } = await start();
+    await change((queue) => queue.index++);
+    await change((queue) => queue.index++);
+    writes.length = 0;
+    mock.timers.tick(1000);
+    assert.equal(writes.length, 1);
+    store.useTrailStore.setState({ isLoaded: true });
+    mock.timers.tick(1000);
+    assert.equal(writes.length, 1);
+    await change((queue) => queue.index--);
+    window.dispatchEvent(new Event('pagehide'));
+    assert.equal(writes.length, 2);
+});
+
 test('the start of a long trail is forgotten', async () => {
     const { change, now, songs } = await start();
     for (let i = 1; i < 510; i++) await change((queue) => (queue.index = i));
@@ -185,14 +250,17 @@ test('the start of a long trail is forgotten', async () => {
     assert.deepEqual([songs().at(-1), now().at, now().reached], ['tr-511', 498, 498]);
 });
 
-test('every favorite plays before one comes again', () => {
-    const favorites = ['a', 'b', 'c', 'd'].map(song);
-    const past = [];
-    for (let i = 0; i < 40; i++) past.push(pickFavorite(favorites, past, ['d']).id);
-    for (let i = 0; i < 39; i += 3) {
-        assert.deepEqual(past.slice(i, i + 3).sort(), ['a', 'b', 'c']);
+test('every favorite plays before one comes again, and none comes again soon', () => {
+    const favorites = Array.from({ length: 200 }, (_, i) => song(`tr-${i}`));
+    let past = [];
+    for (let i = 0; i < 1500; i++) {
+        const { id } = pickFavorite(favorites, past, ['tr-7']);
+        assert.notEqual(id, 'tr-7');
+        assert(!past.slice(-99).includes(id));
+        // As much as a trail remembers
+        past = [...past, id].slice(-500);
+        if (i === 198) assert.equal(new Set(past).size, 199);
     }
-    assert(past.every((id, i) => id !== past[i + 1]));
     // The only one there is
     assert.equal(pickFavorite([song('a')], ['a'], []).id, 'a');
     assert.equal(pickFavorite([], [], []), undefined);

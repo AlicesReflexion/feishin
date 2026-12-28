@@ -1,5 +1,5 @@
-import minBy from 'lodash/minBy';
-import shuffle from 'lodash/shuffle';
+import sample from 'lodash/sample';
+import sortBy from 'lodash/sortBy';
 
 import {
     addStep,
@@ -32,13 +32,14 @@ export interface TrailQueue {
     steps: string[];
 }
 
-// One of those that played the fewest times, so all of them do before one comes again
+// One that hasn't played yet. After that, one of the half that played the longest time ago.
 export const pickFavorite = (favorites: Song[], past: string[], skipped: string[]) => {
-    const counts = new Map<string, number>();
-    for (const id of past) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const last = new Map(past.map((id, index) => [id, index]));
     const wanted = favorites.filter(({ id }) => !skipped.includes(id));
-    const others = wanted.filter(({ id }) => id !== past.at(-1));
-    return minBy(shuffle(others.length ? others : wanted), ({ id }) => counts.get(id) ?? 0);
+    const unheard = wanted.filter(({ id }) => !last.has(id));
+    if (unheard.length) return sample(unheard);
+    const oldest = sortBy(wanted, ({ id }) => last.get(id));
+    return sample(oldest.slice(0, Math.ceil(oldest.length / 2)));
 };
 
 // Keeps the queue one song ahead of a trail. What the user adds to the queue plays before the trail
@@ -46,9 +47,10 @@ export const pickFavorite = (favorites: Song[], past: string[], skipped: string[
 export class TrailPlayer {
     private before?: TrailQueue;
     private host: TrailHost;
-    private isBusy = false;
     private isStopped = false;
     private retry?: ReturnType<typeof setTimeout>;
+    // The step whose next song is being looked for
+    private searchedFor?: string;
 
     constructor(host: TrailHost) {
         this.host = host;
@@ -68,6 +70,16 @@ export class TrailPlayer {
 
         const current = findStep(queue.currentStep);
         if (current) visitStep(current.trail, current.index);
+        // The user doesn't want to hear what they take out of the queue
+        if (before?.current === queue.current) {
+            const queued = new Set(queue.steps);
+            for (const id of before?.steps ?? []) {
+                const removed = queued.has(id) ? undefined : findStep(id);
+                if (removed && removed.index > removed.trail.at) {
+                    removeStep(removed.trail, removed.index);
+                }
+            }
+        }
         if (queue.remaining > 0) return;
 
         const last = findStep(queue.steps.at(-1));
@@ -77,12 +89,7 @@ export class TrailPlayer {
             void this.extend(last.trail);
             return;
         }
-        // The user doesn't want to hear it
-        const isRemoved =
-            before?.current === queue.current &&
-            before?.steps.includes(next.id) &&
-            !queue.steps.includes(next.id);
-        if (!isRemoved && this.host.isPlayable(next.song)) {
+        if (this.host.isPlayable(next.song)) {
             this.host.append(next);
             return;
         }
@@ -91,8 +98,9 @@ export class TrailPlayer {
     }
 
     private async extend(trail: Trail) {
-        if (this.isBusy) return;
-        this.isBusy = true;
+        const end = trail.steps.at(-1)!;
+        if (this.searchedFor === end.id) return;
+        this.searchedFor = end.id;
         clearTimeout(this.retry);
         let next: null | RelatedSongResponse = null;
         let hasFailed = false;
@@ -102,16 +110,18 @@ export class TrailPlayer {
             hasFailed = true;
             this.host.onError(error);
         }
-        this.isBusy = false;
-        if (this.isStopped) return;
+        // The queue goes on with something else by now
+        if (this.isStopped || this.searchedFor !== end.id) return;
+        this.searchedFor = undefined;
 
-        // It can be another trail by now, or have changed
-        const end = trail.steps.at(-1)!;
+        if (hasFailed) {
+            this.retry = setTimeout(() => this.update(), RETRY_MS);
+            return;
+        }
+        // The trail can have changed, or be gone
         const now = findStep(end.id);
-        const isSame = now?.trail.steps.at(-1) === end;
-        if (hasFailed) this.retry = setTimeout(() => this.update(), RETRY_MS);
-        else if (next && isSame) addStep(now!.trail, next);
-        // There is nothing that could follow
-        if (!hasFailed && (next || !isSame)) this.update();
+        if (!next || now?.trail.steps.at(-1) !== end) return;
+        addStep(now.trail, next);
+        this.update();
     }
 }

@@ -1,6 +1,7 @@
 import { del, get, set } from 'idb-keyval';
+import debounce from 'lodash/debounce';
 import { nanoid } from 'nanoid/non-secure';
-import { persist } from 'zustand/middleware';
+import { persist, StorageValue } from 'zustand/middleware';
 import { createWithEqualityFn } from 'zustand/traditional';
 
 import { RelatedSongResponse, Song, SongLink } from '/@/shared/types/domain-types';
@@ -32,10 +33,24 @@ export interface TrailStep {
 
 export type TrailView = 'discover' | 'favorites';
 
+type StoredTrails = Pick<TrailState, 'trails'>;
+
 interface TrailState {
     isLoaded: boolean;
+    // A new one that replaces another once it plays, as the user may first have to confirm that
+    pending?: Trail;
     trails: Record<string, Trail>;
 }
+
+let stored: StoredTrails['trails'] | undefined;
+
+// A change of the song changes a trail more than once, and all of them are written each time
+const save = debounce((name: string, value: StorageValue<StoredTrails>) => {
+    if (value.state.trails === stored) return;
+    stored = value.state.trails;
+    void set(name, value);
+}, 1000);
+window.addEventListener('pagehide', () => save.flush());
 
 export const useTrailStore = createWithEqualityFn<TrailState>()(
     persist((): TrailState => ({ isLoaded: false, trails: {} }), {
@@ -43,9 +58,13 @@ export const useTrailStore = createWithEqualityFn<TrailState>()(
         onRehydrateStorage: () => () => useTrailStore.setState({ isLoaded: true }),
         partialize: ({ trails }) => ({ trails }),
         storage: {
-            getItem: async (name) => (await get(name)) ?? null,
+            getItem: async (name) => {
+                const value = (await get<StorageValue<StoredTrails>>(name)) ?? null;
+                stored = value?.state.trails;
+                return value;
+            },
             removeItem: del,
-            setItem: set,
+            setItem: save,
         },
         version: 1,
     }),
@@ -60,22 +79,30 @@ export const getTrail = (serverId: string, view: TrailView): Trail | undefined =
     useTrailStore.getState().trails[keyOf(serverId, view)];
 
 const putTrail = (trail: Trail) =>
-    useTrailStore.setState(({ trails }) => ({
+    useTrailStore.setState(({ pending, trails }) => ({
+        pending: pending?.id === trail.id ? undefined : pending,
         trails: { ...trails, [keyOf(trail.serverId, trail.view)]: trail },
     }));
 
 const toStep = ({ link, song }: RelatedSongResponse): TrailStep => ({ id: nanoid(), link, song });
 
-export const createTrail = (serverId: string, view: TrailView, first: RelatedSongResponse) => {
+export const createTrail = (
+    serverId: string,
+    view: TrailView,
+    first: RelatedSongResponse,
+    isPending = false,
+) => {
     const steps = [toStep(first)];
     const trail = { at: 0, id: nanoid(), reached: 0, serverId, skipped: [], steps, view };
-    putTrail(trail);
+    if (isPending) useTrailStore.setState({ pending: trail });
+    else putTrail(trail);
     return trail;
 };
 
 export const findStep = (stepId: string | undefined) => {
     if (!stepId) return undefined;
-    for (const trail of Object.values(useTrailStore.getState().trails)) {
+    const { pending, trails } = useTrailStore.getState();
+    for (const trail of [...Object.values(trails), ...(pending ? [pending] : [])]) {
         const index = trail.steps.findIndex(({ id }) => id === stepId);
         if (index !== -1) return { index, trail };
     }
@@ -94,7 +121,7 @@ export const addStep = (trail: Trail, next: RelatedSongResponse) => {
 };
 
 export const visitStep = (trail: Trail, index: number) => {
-    if (trail.at === index) return;
+    if (trail.at === index && trail === getTrail(trail.serverId, trail.view)) return;
     putTrail({ ...trail, at: index, reached: Math.max(trail.reached, index) });
 };
 
