@@ -1,158 +1,75 @@
-import { useQueries, UseQueryResult } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import styles from './library-tracks-route.module.css';
 
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { useLibraryFavorites } from '/@/renderer/features/shared/components/walnut/use-library-favorites';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
-import {
-    LibraryTrackTable,
-    TrackSort,
-    TrackSortMenu,
-    trackSorts,
-    useTrackSort,
-} from '/@/renderer/features/songs/components/library-track-table';
-import styles from '/@/renderer/features/songs/components/library-track-table.module.css';
-import { useCurrentServer } from '/@/renderer/store';
-import { sortSongList } from '/@/shared/api/utils';
+import { TrackTrail } from '/@/renderer/features/songs/components/trail/track-trail';
+import { useTrailActions } from '/@/renderer/features/songs/hooks/use-trail';
+import { TrailView, useTrail, useTrailStore } from '/@/renderer/features/songs/store/trail.store';
+import { useCurrentServerId } from '/@/renderer/store';
+import { logger } from '/@/renderer/utils/logger';
+import { Icon } from '/@/shared/components/icon/icon';
 import { Spinner } from '/@/shared/components/spinner/spinner';
-import { Song, SongListResponse } from '/@/shared/types/domain-types';
 
-const PAGE_SIZE = 200;
-
-// Keep ordinary list keys for optimistic heart updates. Stop if a server repeats
-// the last page instead of respecting the offset.
-const combineTracks = (results: UseQueryResult<SongListResponse>[]) => {
-    const byId = new Map<string, Song>();
-    let added = 0;
-    for (const { data } of results) {
-        const before = byId.size;
-        data?.items.forEach((song) => {
-            if (!byId.has(song.id)) byId.set(song.id, song);
-        });
-        added = byId.size - before;
-    }
-    const last = results.at(-1)?.data;
-    return {
-        hasMore:
-            added > 0 &&
-            last?.items.length === PAGE_SIZE &&
-            (!last.totalRecordCount || byId.size < last.totalRecordCount),
-        loading: results[0]?.isLoading,
-        loadingMore: results.length > 1 && results.at(-1)?.isLoading,
-        retry: results.find((result) => result.isError)?.refetch,
-        tracks: [...byId.values()],
-    };
-};
-
-interface TracksProps {
-    favorite?: boolean;
-    onSort?: (sort: TrackSort) => void;
-    serverId: string;
-    sort: TrackSort;
-}
-
-const Tracks = ({ favorite, onSort, serverId, sort }: TracksProps) => {
-    const { t } = useTranslation();
-    const [pages, setPages] = useState(1);
-    // The server returns its entire starred collection on each request.
-    const fetchAll = favorite;
-    const queries = useMemo(() => {
-        const { sortBy, sortOrder } = trackSorts.title;
-        return Array.from({ length: pages }, (_, page) =>
-            songsQueries.list({
-                query: {
-                    favorite,
-                    limit: fetchAll ? undefined : PAGE_SIZE,
-                    sortBy,
-                    sortOrder,
-                    startIndex: page * PAGE_SIZE,
-                },
-                serverId,
-            }),
-        );
-    }, [favorite, fetchAll, pages, serverId]);
-    const {
-        hasMore,
-        loading,
-        loadingMore,
-        retry,
-        tracks: items,
-    } = useQueries({
-        combine: combineTracks,
-        queries,
-    });
-
-    const tracks = useMemo(() => {
-        if (!fetchAll || sort === 'title') return items;
-        const { sortBy, sortOrder } = trackSorts[sort];
-        return sortSongList(items, sortBy, sortOrder);
-    }, [items, fetchAll, sort]);
-    const more = useCallback(() => setPages((p) => p + 1), []);
-
-    if (loading) return <Spinner container />;
-    if (!tracks.length && !retry)
-        return (
-            <p className={walnut.empty}>
-                {t(favorite ? 'page.favorites.emptyTracks' : 'common.noResultsFromQuery')}
-            </p>
-        );
-
-    return (
-        <>
-            {!!tracks.length && (
-                <LibraryTrackTable
-                    onMore={hasMore && !retry && !fetchAll ? more : undefined}
-                    onSort={onSort}
-                    sort={sort}
-                    tracks={tracks}
-                />
-            )}
-            {loadingMore && (
-                <div className={walnut.more}>
-                    <Spinner size={20} />
-                </div>
-            )}
-            {retry && (
-                <div className={walnut.more}>
-                    <span className={walnut.error}>{t('error.genericError')}</span>
-                    <button className={walnut.moreButton} onClick={() => retry()} type="button">
-                        {t('common.retry')}
-                    </button>
-                </div>
-            )}
-        </>
-    );
-};
-
+// One that goes along how songs are related, and one through the favorites. They have nothing to do
+// with each other, so each has its own songs and its own past.
 const LibraryTracks = () => {
     const { t } = useTranslation();
-    const server = useCurrentServer();
+    const serverId = useCurrentServerId();
     const { favorite, favoriteButton } = useLibraryFavorites();
-    const { onSort: setSort, sort } = useTrackSort('title');
-    if (!server) return null;
+    const view: TrailView = favorite ? 'favorites' : 'discover';
+    const isLoaded = useTrailStore((state) => state.isLoaded);
+    const trail = useTrail(serverId, view);
+    const { play, start } = useTrailActions(serverId, view);
+    const [failed, setFailed] = useState<{ type: 'empty' | 'error'; view: TrailView }>();
+    const problem = failed?.view === view ? failed.type : undefined;
+
+    const begin = useCallback(async () => {
+        setFailed(undefined);
+        try {
+            if (!(await start())) setFailed({ type: 'empty', view });
+        } catch (error) {
+            logger.error('Failed to start a trail', { error: String(error) });
+            setFailed({ type: 'error', view });
+        }
+    }, [start, view]);
+    const isMissing = isLoaded && !trail;
+    useEffect(() => {
+        if (isMissing) void begin();
+    }, [begin, isMissing]);
+
     return (
-        <AnimatedPage>
-            <div className={clsx(walnut.page, walnut.pageWide, styles.page)}>
+        <AnimatedPage className={walnut.printed}>
+            <div className={clsx(walnut.page, walnut.pageWide, styles.head)}>
                 <div className={walnut.pagehead}>
-                    <h1 className={walnut.title}>{t('page.sidebar.tracks')}</h1>
+                    <h1 className={walnut.printTitle}>{t('page.sidebar.tracks')}</h1>
                     <div className={walnut.controls}>
+                        <button
+                            className={walnut.favoriteFilter}
+                            onClick={() => void begin()}
+                            type="button"
+                        >
+                            <Icon icon="refresh" size={18} />
+                            {t('page.trackTrail.newPage')}
+                        </button>
                         {favoriteButton}
-                        {favorite && <TrackSortMenu onSort={setSort} sort={sort} />}
                     </div>
                 </div>
-                <Tracks
-                    favorite={favorite}
-                    key={JSON.stringify([server.id, favorite, sort])}
-                    // search3 streams results in server order, without accepting a sort.
-                    onSort={favorite ? setSort : undefined}
-                    serverId={server.id}
-                    sort={sort}
-                />
+                {problem && (
+                    <p className={walnut.empty}>
+                        {problem === 'error'
+                            ? t('error.genericError')
+                            : t(favorite ? 'page.favorites.emptyTracks' : 'page.trackTrail.empty')}
+                    </p>
+                )}
             </div>
+            {trail && <TrackTrail key={trail.id} onPlay={play} trail={trail} />}
+            {!trail && !problem && <Spinner container />}
         </AnimatedPage>
     );
 };

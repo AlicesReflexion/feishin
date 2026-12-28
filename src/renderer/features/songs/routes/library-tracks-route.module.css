@@ -1,0 +1,11 @@
+/* The line below it takes the rest of the page */
+.head {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    padding-bottom: 0;
+}
+
+.head > div {
+    margin-bottom: 18px;
+}

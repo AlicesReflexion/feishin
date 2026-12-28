@@ -1,0 +1,275 @@
+import type { RefObject } from 'react';
+
+import isEqual from 'lodash/isEqual';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+import { createMotion } from '/@/renderer/features/shared/cover-flight/flight-motion';
+import { ROW, SLEEVE } from '/@/renderer/features/songs/components/trail/trail-layout';
+import { Trail } from '/@/renderer/features/songs/store/trail.store';
+import { Song } from '/@/shared/types/domain-types';
+
+// As in cover-flight.ts
+const FORTH_MS = 520;
+const BACK_MS = 450;
+const FADE_MS = 380;
+// This close to the current song, the line follows the music
+const FOLLOW_DISTANCE = 40;
+// Rows that are kept outside of the view
+const SPARE_ROWS = 2;
+
+export interface TrailLayout {
+    // Of the part that scrolls
+    height: number;
+    left: number;
+    // Where the row of the current song is in there
+    rest: number;
+    // For the artwork of the current song. None in a narrow window.
+    spot?: { left: number; size: number; top: number };
+    top: number;
+    width: number;
+}
+
+export const recordOf = ({ albumId, imageId }: Song) => `${albumId} ${imageId}`;
+
+export const useTrailLayout = (
+    page: RefObject<HTMLElement | null>,
+    spot: RefObject<HTMLElement | null>,
+    roll: RefObject<HTMLElement | null>,
+) => {
+    const [layout, setLayout] = useState<TrailLayout>();
+    useLayoutEffect(() => {
+        const measure = () => {
+            const outer = page.current!.getBoundingClientRect();
+            const [inner, place] = [roll, spot].map((ref) => ref.current!.getBoundingClientRect());
+            const next: TrailLayout = {
+                height: inner.height,
+                left: inner.left - outer.left,
+                rest: place.height
+                    ? place.top + place.height / 2 - inner.top
+                    : Math.min(200, inner.height / 3),
+                spot: place.height
+                    ? {
+                          left: place.left - outer.left,
+                          size: place.width,
+                          top: place.top - outer.top,
+                      }
+                    : undefined,
+                top: inner.top - outer.top,
+                // Without the scrollbar next to it
+                width: roll.current!.parentElement!.clientWidth,
+            };
+            setLayout((before) => (isEqual(before, next) ? before : next));
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(page.current!);
+        return () => observer.disconnect();
+    }, [page, roll, spot]);
+    return layout;
+};
+
+interface Offset {
+    scale: number;
+    x: number;
+    y: number;
+}
+
+const HERE = { scale: 1, x: 0, y: 0 };
+
+// Between a sleeve on the line and the spot, where the cover is without any transform
+const fly = (cover: HTMLElement, from: Offset, to: Offset, duration: number) => {
+    const layers = [cover, cover.firstElementChild!, cover.firstElementChild!.firstElementChild!];
+    const { easing } = createMotion(to.x - from.x, to.y - from.y);
+    const frames = [
+        { easing: easing.x, transform: [`translateX(${from.x}px)`, `translateX(${to.x}px)`] },
+        { easing: easing.y, transform: [`translateY(${from.y}px)`, `translateY(${to.y}px)`] },
+        { easing: easing.scale, transform: [`scale(${from.scale})`, `scale(${to.scale})`] },
+    ];
+    return layers.map((layer, i) =>
+        layer.animate(
+            { transform: frames[i].transform },
+            { duration, easing: frames[i].easing, fill: 'both' },
+        ),
+    );
+};
+
+const fade = (cover: HTMLElement, opacity: number[]) =>
+    cover.animate({ opacity }, { duration: FADE_MS, easing: 'ease-out', fill: 'both' });
+
+interface MotionOptions {
+    canMove: () => boolean;
+    // By the IDs of their steps
+    covers: RefObject<Map<string, HTMLElement>>;
+    last: number;
+    layout?: TrailLayout;
+    places?: number[];
+    roll: RefObject<HTMLElement | null>;
+    trail: Trail;
+}
+
+// Keeps the current song in its place while the line below moves on, and carries its cover from the
+// line to the spot, and that of the song before back. Once the user scrolls away, the line stays.
+export const useTrailMotion = (options: MotionOptions) => {
+    const { layout, trail } = options;
+    const { at } = trail;
+    const { id } = trail.steps[at];
+    const latest = useRef(options);
+    useLayoutEffect(() => {
+        latest.current = options;
+    });
+
+    // The cover of the song before stays until it is back in its place on the line
+    const [shown, setShown] = useState<{ before?: string; now: string }>({ now: id });
+    if (shown.now !== id) setShown({ before: shown.now, now: id });
+    const [away, setAway] = useState<'above' | 'below'>();
+    const [rows, setRows] = useState({ first: 0, last: -1 });
+
+    const seen = useRef({ at, id });
+    const isFollowing = useRef(true);
+    const glideCount = useRef(0);
+    // Where a glide has scrolled to, to tell it from the user
+    const ownScroll = useRef(-1);
+    const endFlights = useRef<() => void>(undefined);
+
+    const actions = useMemo(() => {
+        const update = () => {
+            const { layout, roll } = latest.current;
+            if (!roll.current || !layout) return;
+            const { scrollTop } = roll.current;
+            const first = Math.floor((scrollTop - layout.rest) / ROW) - SPARE_ROWS;
+            const next = {
+                first: Math.max(0, first),
+                last: Math.ceil((scrollTop + layout.height - layout.rest) / ROW) + SPARE_ROWS,
+            };
+            setRows((before) => (isEqual(before, next) ? before : next));
+            const distance = scrollTop - seen.current.at * ROW;
+            const side = distance < 0 ? 'above' : 'below';
+            setAway(isFollowing.current ? undefined : side);
+        };
+        const scrollTo = (top: number) => {
+            const element = latest.current.roll.current!;
+            element.scrollTop = top;
+            ownScroll.current = element.scrollTop;
+            update();
+        };
+        const glide = (target: number) => {
+            const run = ++glideCount.current;
+            const { canMove, layout, roll } = latest.current;
+            if (!canMove()) {
+                scrollTo(target);
+                return;
+            }
+            // Not past hundreds of songs
+            const far = (layout?.height ?? 0) * 1.5;
+            const from = Math.min(target + far, Math.max(target - far, roll.current!.scrollTop));
+            const start = performance.now();
+            const step = (now: number) => {
+                if (run !== glideCount.current || !roll.current) return;
+                const part = Math.min(1, Math.max(0, (now - start) / BACK_MS));
+                scrollTo(from + (target - from) * (1 - (1 - part) ** 3));
+                if (part < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        };
+        const land = () => {
+            glideCount.current++;
+            endFlights.current?.();
+        };
+        return {
+            back: () => {
+                isFollowing.current = true;
+                glide(seen.current.at * ROW);
+                update();
+                latest.current.roll.current?.focus({ preventScroll: true });
+            },
+            follow: () => {
+                isFollowing.current = true;
+            },
+            glide,
+            // A hand on the line stops whatever moves
+            land,
+            onScroll: () => {
+                const { scrollTop } = latest.current.roll.current!;
+                if (Math.abs(scrollTop - ownScroll.current) > 1.5) {
+                    glideCount.current++;
+                    isFollowing.current =
+                        Math.abs(scrollTop - seen.current.at * ROW) < FOLLOW_DISTANCE;
+                }
+                update();
+            },
+            scrollTo,
+            update,
+        };
+    }, []);
+
+    // Everything else that it needs is only a means to get there
+    useLayoutEffect(() => {
+        const { canMove, covers, last, places, roll, trail } = latest.current;
+        if (!layout || !places || !roll.current) return;
+        const { at: oldAt, id: oldId } = seen.current;
+        seen.current = { at, id };
+        const { scrollTop } = roll.current;
+        if (oldId === id) {
+            // The first songs of a long trail were forgotten, or the window has another size
+            endFlights.current?.();
+            actions.scrollTo(isFollowing.current ? at * ROW : scrollTop + (at - oldAt) * ROW);
+            return;
+        }
+
+        endFlights.current?.();
+        const target = isFollowing.current ? at * ROW : scrollTop;
+        if (isFollowing.current) actions.glide(target);
+        actions.update();
+
+        const { left, spot, top } = layout;
+        const oldIndex = trail.steps.findIndex((step) => step.id === oldId);
+        const old = trail.steps[oldIndex];
+        const [cover, oldCover] = [covers.current.get(id), covers.current.get(oldId)];
+        const isSame = old && recordOf(old.song) === recordOf(trail.steps[at].song);
+        const end = () => {
+            endFlights.current = undefined;
+            setShown((latest) => (latest.now === id ? { now: id } : latest));
+        };
+        if (!canMove() || !spot || !cover || isSame) {
+            end();
+            return;
+        }
+
+        // From the spot to the sleeve, once the line has scrolled that far. None if that is out of view.
+        const offsetOf = (index: number, scroll: number): Offset | undefined => {
+            const y = layout.rest + index * ROW - scroll;
+            if (y < SLEEVE / 2 || y > layout.height - SLEEVE / 2) return undefined;
+            return {
+                scale: SLEEVE / spot.size,
+                x: left + places[index] - (spot.left + spot.size / 2),
+                y: top + y - (spot.top + spot.size / 2),
+            };
+        };
+        const from = offsetOf(at, scrollTop);
+        const animations = from ? fly(cover, from, HERE, FORTH_MS) : [fade(cover, [0, 1])];
+        if (oldCover) {
+            // Another song of the record can have its sleeve
+            const next = trail.steps[oldIndex + 1];
+            const isTaken = oldIndex < last && next && recordOf(next.song) === recordOf(old!.song);
+            const home = old && !isTaken ? offsetOf(oldIndex, target) : undefined;
+            animations.push(
+                ...(home ? fly(oldCover, HERE, home, BACK_MS) : [fade(oldCover, [1, 0])]),
+            );
+        }
+        let isOver = false;
+        const finish = () => {
+            if (isOver) return;
+            isOver = true;
+            end();
+            animations.forEach((animation) => animation.cancel());
+        };
+        endFlights.current = finish;
+        void Promise.all(animations.map(({ finished }) => finished)).then(finish, () => undefined);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [at, id, layout]);
+
+    useLayoutEffect(() => () => actions.land(), [actions]);
+
+    const { back, follow, land, onScroll } = actions;
+    return { away, back, flying: shown.before, follow, land, onScroll, rows };
+};

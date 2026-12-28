@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import formatDuration from 'format-duration';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { List, RowComponentProps } from 'react-window-v2';
@@ -174,17 +174,7 @@ const Track = ({
     );
 };
 
-export const LibraryTrackTable = ({
-    onMore,
-    onSort,
-    sort,
-    tracks,
-}: {
-    onMore?: () => void;
-    onSort?: SortProps['onSort'];
-    sort?: TrackSort;
-    tracks: Song[];
-}) => {
+export const LibraryTrackTable = ({ onSort, sort, tracks }: SortProps & { tracks: Song[] }) => {
     const { t } = useTranslation();
     const current = usePlayerSong();
     const playing = usePlayerStatus() === PlayerStatus.PLAYING;
@@ -207,26 +197,17 @@ export const LibraryTrackTable = ({
         }),
         [currentId, playing, tracks, t, addToQueueByData, mediaTogglePlayPause, setFavorite],
     );
-    const onRowsRendered = useCallback(
-        ({ stopIndex }: { stopIndex: number }) => {
-            if (stopIndex >= tracks.length - 20) onMore?.();
-        },
-        [tracks.length, onMore],
+    const column = (key: TrackSort) => (
+        <button aria-pressed={sort === key} onClick={() => onSort(key)} type="button">
+            {t(trackSorts[key].label)}
+            {sort === key && (
+                <Icon
+                    icon={trackSorts[key].sortOrder === SortOrder.ASC ? 'arrowUp' : 'arrowDown'}
+                    size={14}
+                />
+            )}
+        </button>
     );
-    const column = (key: TrackSort) =>
-        onSort ? (
-            <button aria-pressed={sort === key} onClick={() => onSort(key)} type="button">
-                {t(trackSorts[key].label)}
-                {sort === key && (
-                    <Icon
-                        icon={trackSorts[key].sortOrder === SortOrder.ASC ? 'arrowUp' : 'arrowDown'}
-                        size={14}
-                    />
-                )}
-            </button>
-        ) : (
-            t(trackSorts[key].label)
-        );
 
     return (
         <>
@@ -241,7 +222,6 @@ export const LibraryTrackTable = ({
             </div>
             <List
                 className={styles.list}
-                onRowsRendered={onRowsRendered}
                 rowComponent={Track}
                 rowCount={tracks.length}
                 rowHeight={64}

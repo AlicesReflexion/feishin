@@ -690,6 +690,163 @@
             "shared": "Shared Playlists",
             "tracks": "Tracks"
         },
+        "trackTrail": {
+            "back": "Back to this song",
+            "empty": "There are no songs here yet.",
+            "label": "The songs so far",
+            "newPage": "New page",
+            "notes": {
+                "acapella": {
+                    "1": "Just the voice this time.",
+                    "2": "The same song, a cappella.",
+                    "3": "Here's the voice on its own."
+                },
+                "basedOn": {
+                    "1": "It's based on this one.",
+                    "2": "It grew out of this song.",
+                    "3": "Based on a song by {{artist}}.",
+                    "4": "The song behind it.",
+                    "5": "It goes back to {{year}}.",
+                    "6": "This is where it began."
+                },
+                "basisOf": {
+                    "1": "This one is based on it.",
+                    "2": "This song grew out of it.",
+                    "3": "{{artist}} built on it here.",
+                    "4": "It became this song.",
+                    "5": "It returns in {{year}}.",
+                    "6": "And this is where it led."
+                },
+                "coverOf": {
+                    "1": "Here's the original.",
+                    "2": "Originally by {{artist}}.",
+                    "3": "The original, from {{year}}.",
+                    "4": "The same song, as it began.",
+                    "5": "This is how {{artist}} played it.",
+                    "6": "The song they covered."
+                },
+                "coveredBy": {
+                    "1": "Covered here!",
+                    "2": "Covered by {{artist}}.",
+                    "3_one": "The same song, a year later.",
+                    "3_other": "The same song, {{count}} years later.",
+                    "4": "This is how {{artist}} plays it.",
+                    "5": "The same song, in new hands.",
+                    "6": "A cover from {{year}}."
+                },
+                "full": {
+                    "1": "Here's the full version.",
+                    "2": "The same song, complete.",
+                    "3": "And now all of it."
+                },
+                "instrumental": {
+                    "1": "The same song, without words.",
+                    "2": "Just the music this time.",
+                    "3": "Here's the instrumental."
+                },
+                "interpolatedBy": {
+                    "1": "Quoted here!",
+                    "2": "Quoted by {{artist}}.",
+                    "3": "Part of it returns in this one.",
+                    "4_one": "Quoted a year later.",
+                    "4_other": "Quoted {{count}} years later.",
+                    "5": "There's a familiar part in here.",
+                    "6": "{{artist}} plays a part of it here."
+                },
+                "interpolates": {
+                    "1": "Part of it comes from here.",
+                    "2": "Borrowed from {{artist}}.",
+                    "3": "The part it quotes is in here.",
+                    "4": "First heard in {{year}}.",
+                    "5": "A nod to {{artist}}.",
+                    "6": "Here's the song it quotes."
+                },
+                "live": {
+                    "1": "The same song, live.",
+                    "2": "Here it is on stage.",
+                    "3": "Now in front of a crowd."
+                },
+                "mashedUpBy": {
+                    "1": "Mashed up here!",
+                    "2": "Here it meets another song.",
+                    "3": "Two songs in one.",
+                    "4": "It's part of this mashup.",
+                    "5": "Together with another song.",
+                    "6": "You'll hear it again in this mix."
+                },
+                "mashesUp": {
+                    "1": "One of the songs in the mashup.",
+                    "2": "The {{artist}} part of it.",
+                    "3": "Here's one of them on its own.",
+                    "4": "Part of it comes from here.",
+                    "5": "You just heard some of this one.",
+                    "6": "One half of the mix."
+                },
+                "none": {
+                    "1": "And now, something else.",
+                    "2": "A new place to start.",
+                    "3": "From another part of your library.",
+                    "4": "A fresh start.",
+                    "5": "Something different now.",
+                    "6": "A new trail starts here."
+                },
+                "remixOf": {
+                    "1": "The song before the remix.",
+                    "2": "Here's the original.",
+                    "3": "The remix started from this.",
+                    "4": "The original, from {{year}}.",
+                    "5": "This is what it was made from.",
+                    "6": "The same song, as it began."
+                },
+                "remixedBy": {
+                    "1": "Remixed here!",
+                    "2": "The same song, remixed.",
+                    "3": "Another side of this song.",
+                    "4": "A remix from {{year}}.",
+                    "5": "Here it is as a remix.",
+                    "6": "The same song, in a new light."
+                },
+                "sameAlbum": {
+                    "1": "From the same record.",
+                    "2": "Also on this record.",
+                    "3": "Staying with this record.",
+                    "4": "Another one from this record.",
+                    "5": "The same record, a little longer.",
+                    "6": "One more from this record."
+                },
+                "sameArtist": {
+                    "1": "More from {{artist}}.",
+                    "2": "Also by {{artist}}.",
+                    "3": "Another one by {{artist}}.",
+                    "4": "{{artist}} again, in {{year}}.",
+                    "5": "Staying with {{artist}}.",
+                    "6": "From {{artist}}, in {{year}}."
+                },
+                "sampledBy": {
+                    "1": "Sampled here!",
+                    "2": "Sampled by {{artist}}.",
+                    "3": "You can hear it again in this one.",
+                    "4_one": "Sampled a year later.",
+                    "4_other": "Sampled {{count}} years later.",
+                    "5": "It lives on in this song.",
+                    "6": "It returns in {{year}}."
+                },
+                "samples": {
+                    "1": "The sample comes from here.",
+                    "2": "Sampled from {{artist}}.",
+                    "3": "Here's the original.",
+                    "4": "The source, from {{year}}.",
+                    "5": "This is where it began.",
+                    "6": "You'll hear the sample in this one."
+                },
+                "studio": {
+                    "1": "And in the studio.",
+                    "2": "Here's the studio version.",
+                    "3": "The same song, on record."
+                }
+            },
+            "playStep": "Play {{title}}"
+        },
         "trackList": {
             "addToQueue": "Add to queue",
             "artistTracks": "Tracks by {{artist}}",
