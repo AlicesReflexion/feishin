@@ -172,6 +172,73 @@
     opacity: 1;
 }
 
+/* In a corner of the artwork, with the same part of it on the line and on the spot, see HEART_GROWTH
+   in use-trail-motion.ts */
+.favorite {
+    --size: 28.6%;
+
+    position: absolute;
+    inset: 0;
+
+    /* As the image */
+    z-index: 1;
+    color: var(--theme-colors-primary);
+    pointer-events: none;
+}
+
+.favorite svg {
+    position: absolute;
+    width: var(--size);
+    overflow: visible;
+    filter: drop-shadow(0 0 2px rgb(11 6 5 / 70%));
+}
+
+.favorite[data-corner~='top'] svg {
+    top: calc(var(--size) * 0.25);
+}
+
+.favorite[data-corner~='bottom'] svg {
+    bottom: calc(var(--size) * 0.25);
+}
+
+.favorite[data-corner~='left'] svg {
+    left: calc(var(--size) * 0.25);
+}
+
+.favorite[data-corner~='right'] svg {
+    right: calc(var(--size) * 0.25);
+}
+
+.favorite[data-corner='top left'] {
+    transform-origin: top left;
+}
+
+.favorite[data-corner='top right'] {
+    transform-origin: top right;
+}
+
+.favorite[data-corner='bottom left'] {
+    transform-origin: bottom left;
+}
+
+.favorite[data-corner='bottom right'] {
+    transform-origin: bottom right;
+}
+
+.artwork .favorite {
+    --size: 11%;
+}
+
+/* A sleeve that another song of the record has */
+.place {
+    position: absolute;
+    top: -42px;
+    width: 84px;
+    height: 84px;
+    pointer-events: none;
+    opacity: var(--past);
+}
+
 .drawing {
     position: absolute;
     top: 0;
@@ -223,6 +290,19 @@
     opacity: 1;
 }
 
+.title {
+    position: relative;
+    display: block;
+}
+
+.underline {
+    --underline-top: 0;
+
+    position: absolute;
+    top: calc(100% - 3px);
+    height: 10px;
+}
+
 /* Letters reach below their line */
 .name {
     display: -webkit-box;
@@ -255,6 +335,7 @@
     line-height: 1.4;
     color: var(--theme-colors-foreground-muted);
     white-space: nowrap;
+    transition: translate 0.5s;
 }
 
 .year {
@@ -285,13 +366,13 @@
     opacity: 1;
 }
 
-.row[data-current] .name {
-    /* No darker than the text next to it */
-    color: color-mix(
-        in oklab,
-        oklch(from var(--trail-glow) clamp(0.72, l, 0.9) c h) 55%,
-        var(--theme-colors-foreground)
-    );
+.row[data-loaded] :is(.name, .year) {
+    color: var(--theme-colors-primary);
+}
+
+/* Room for the underline */
+.row[data-loaded] .facts {
+    translate: 0 5px;
 }
 
 .row[data-new] :is(.label, .sleeve) {

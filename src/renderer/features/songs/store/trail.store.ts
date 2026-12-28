@@ -122,6 +122,19 @@ export const addStep = (trail: Trail, next: RelatedSongResponse) => {
     });
 };
 
+export const updateFavorites = (serverId: string, isFavorite: (song: Song) => boolean) => {
+    for (const trail of Object.values(useTrailStore.getState().trails)) {
+        if (trail.serverId !== serverId) continue;
+        const steps = trail.steps.map((step) => {
+            const userFavorite = isFavorite(step.song);
+            return userFavorite === step.song.userFavorite
+                ? step
+                : { ...step, song: { ...step.song, userFavorite } };
+        });
+        if (steps.some((step, i) => step !== trail.steps[i])) putTrail({ ...trail, steps });
+    }
+};
+
 export const visitStep = (trail: Trail, index: number) => {
     if (trail.at === index && trail === getTrail(trail.serverId, trail.view)) return;
     putTrail({ ...trail, at: index, reached: Math.max(trail.reached, index) });

@@ -3,6 +3,8 @@ import { useEffect, useMemo } from 'react';
 import { shallow } from 'zustand/shallow';
 
 import { api } from '/@/renderer/api';
+import { eventEmitter } from '/@/renderer/events/event-emitter';
+import { UserFavoriteEventPayload } from '/@/renderer/events/events';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { filterSongsByPlayerFilters } from '/@/renderer/features/player/utils';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
@@ -13,12 +15,19 @@ import {
     Trail,
     TrailStep,
     TrailView,
+    updateFavorites,
     useTrailStore,
 } from '/@/renderer/features/songs/store/trail.store';
 import { pickFavorite, TrailPlayer } from '/@/renderer/features/songs/utils/trail-player';
 import { isShuffleEnabled, usePlayerStoreBase, useSettingsStore } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
-import { RelatedSongResponse, Song, SongListSort, SortOrder } from '/@/shared/types/domain-types';
+import {
+    LibraryItem,
+    RelatedSongResponse,
+    Song,
+    SongListSort,
+    SortOrder,
+} from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 // The user can have a filter for what never plays
@@ -30,24 +39,29 @@ const filterPlayable = (songs: Song[]) =>
     filterSongsByPlayerFilters(songs, useSettingsStore.getState().playback.filters);
 const isPlayable = (song: Song) => filterPlayable([song]).length > 0;
 
+const fetchFavorites = async (queryClient: QueryClient, serverId: string) => {
+    const { items } = await queryClient.fetchQuery({
+        ...songsQueries.list({
+            query: {
+                favorite: true,
+                sortBy: SongListSort.NAME,
+                sortOrder: SortOrder.ASC,
+                startIndex: 0,
+            },
+            serverId,
+        }),
+        networkMode: 'always',
+    });
+    return items;
+};
+
 const fetchNext = async (
     queryClient: QueryClient,
     { serverId, skipped, steps, view }: Pick<Trail, 'serverId' | 'skipped' | 'steps' | 'view'>,
 ): Promise<null | RelatedSongResponse> => {
     const past = steps.map(({ song }) => song.id);
     if (view === 'favorites') {
-        const { items } = await queryClient.fetchQuery({
-            ...songsQueries.list({
-                query: {
-                    favorite: true,
-                    sortBy: SongListSort.NAME,
-                    sortOrder: SortOrder.ASC,
-                    startIndex: 0,
-                },
-                serverId,
-            }),
-            networkMode: 'always',
-        });
+        const items = await fetchFavorites(queryClient, serverId);
         const song = pickFavorite(filterPlayable(items), past, skipped);
         return song ? { link: 'none', song } : null;
     }
@@ -114,6 +128,35 @@ export const TrailHook = () => {
     }, [player, queryClient]);
 
     return null;
+};
+
+// The songs of a trail are copies that can be days old, and the user can have changed their favorites
+export const useTrailFavorites = (serverId: string) => {
+    const isLoaded = useTrailStore((state) => state.isLoaded);
+    const queryClient = useQueryClient();
+
+    useEffect(() => {
+        if (!isLoaded) return undefined;
+        const onFavorite = (event: UserFavoriteEventPayload) => {
+            if (event.itemType !== LibraryItem.SONG || event.serverId !== serverId) return;
+            const ids = new Set(event.id);
+            updateFavorites(serverId, (song) =>
+                ids.has(song.id) ? event.favorite : song.userFavorite,
+            );
+        };
+        eventEmitter.on('USER_FAVORITE', onFavorite);
+        fetchFavorites(queryClient, serverId).then(
+            (songs) => {
+                const ids = new Set(songs.filter((song) => song.userFavorite).map(({ id }) => id));
+                updateFavorites(serverId, ({ id }) => ids.has(id));
+            },
+            (error) =>
+                logger.warn('Failed to update the favorites of a trail', { error: String(error) }),
+        );
+        return () => {
+            eventEmitter.off('USER_FAVORITE', onFavorite);
+        };
+    }, [isLoaded, queryClient, serverId]);
 };
 
 export const useTrailActions = (serverId: string, view: TrailView) => {

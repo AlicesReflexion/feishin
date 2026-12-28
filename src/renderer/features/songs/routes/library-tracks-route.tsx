@@ -9,7 +9,7 @@ import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-e
 import { useLibraryFavorites } from '/@/renderer/features/shared/components/walnut/use-library-favorites';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { TrackTrail } from '/@/renderer/features/songs/components/trail/track-trail';
-import { useTrailActions } from '/@/renderer/features/songs/hooks/use-trail';
+import { useTrailActions, useTrailFavorites } from '/@/renderer/features/songs/hooks/use-trail';
 import { TrailView, useTrail, useTrailStore } from '/@/renderer/features/songs/store/trail.store';
 import { useCurrentServerId } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
@@ -26,6 +26,7 @@ const LibraryTracks = () => {
     const isLoaded = useTrailStore((state) => state.isLoaded);
     const trail = useTrail(serverId, view);
     const { play, start } = useTrailActions(serverId, view);
+    useTrailFavorites(serverId);
     const [failed, setFailed] = useState<{ type: 'empty' | 'error'; view: TrailView }>();
     const problem = failed?.view === view ? failed.type : undefined;
 

@@ -148,6 +148,23 @@ const hearts = [
     },
 ];
 
+// The same number always gives the same one
+export const HeartSticker = ({ className, seed }: { className?: string; seed: number }) => {
+    const { d, tilt } = hearts[seed % hearts.length];
+    return (
+        <svg aria-hidden className={className} viewBox="0 0 24 24">
+            <path
+                d={d}
+                fill="currentColor"
+                stroke="currentColor"
+                strokeLinejoin="round"
+                strokeWidth="2.5"
+                transform={`rotate(${tilt} 12 12)`}
+            />
+        </svg>
+    );
+};
+
 export function DetailFavoriteIcon({ className, ref, size = 20 }: DetailIconProps) {
     // Both detail pages key their content by item ID. Keep the drawing across query updates.
     const [heart] = useState(() => hearts[Math.floor(Math.random() * hearts.length)]);

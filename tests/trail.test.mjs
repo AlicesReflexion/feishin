@@ -227,6 +227,25 @@ test('a song that was looked for before a new trail does not get into it', async
     assert.deepEqual(queued(), ['new', 'next']);
 });
 
+test('a trail goes on if its last song becomes a favorite in the meantime', async () => {
+    const waiting = [];
+    const { now, queued } = await start({
+        next: () => new Promise((resolve) => waiting.push(resolve)),
+    });
+    const before = now();
+    store.updateFavorites('elsewhere', () => true);
+    assert.equal(now(), before);
+    store.updateFavorites('server', ({ id }) => id === 'tr-1');
+    assert.equal(now().steps[0].song.userFavorite, true);
+    waiting[0]({ link: 'samples', song: song('next') });
+    await settle();
+    assert.deepEqual(queued(), ['tr-1', 'next']);
+    const { steps } = now();
+    store.updateFavorites('server', () => false);
+    assert.equal(now().steps[0].id, steps[0].id);
+    assert.equal(now().steps[0].song.userFavorite, false);
+});
+
 test('another trail does not wait for a song that is still looked for', async () => {
     const waiting = [];
     const { change, now, songs } = await start({

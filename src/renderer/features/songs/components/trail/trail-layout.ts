@@ -100,9 +100,46 @@ export const positionNote = (
     };
 };
 
-// Where the sleeve that plays has its place, drawn by hand
-export const EMPTY_SLEEVE = (() => {
-    const at = (x: number, y: number) =>
-        [x, y].map((v) => ((v / 112 - 0.5) * (SLEEVE - 2)).toFixed(1)).join(' ');
-    return `M${at(4, 7)}Q${at(55, 1)} ${at(108, 5)}Q${at(112, 58)} ${at(107, 108)}Q${at(55, 112)} ${at(5, 107)}Q${at(1, 55)} ${at(4, 4)}`;
-})();
+// Of the 112 units that a sleeve is wide
+const FRAMES = [
+    // Round once, and a little past the start
+    'M4 7Q55 1 108 5Q112 58 107 108Q55 112 5 107Q1 55 4 4',
+    // From the bottom, and past the start there
+    'M6 111Q1 60 5 4Q60 8 109 3Q106 55 110 106Q50 104 1 109',
+    // Without lifting the pen in the corners
+    'M9 4C40 2 78 3 101 4Q109 5 108 13C110 45 109 75 107 101Q106 108 98 108C70 110 35 109 11 107Q4 106 4 98C2 70 3 35 5 11Q6 3 17 3',
+    // Four lines that cross in the corners
+    'M0 6Q55 3 112 7M106 0Q109 55 105 112M112 106Q55 109 1 105M6 112Q3 55 7 1',
+    // Two halves
+    'M5 4Q3 60 6 107Q60 110 110 106M2 7Q50 3 107 5Q110 50 107 111',
+    // Not quite closed
+    'M17 5Q60 2 108 6Q105 60 109 107Q55 105 4 109Q6 60 3 15',
+    // A loop in one corner
+    'M4 4Q55 6 100 3C114 1 116 14 107 14C101 14 104 6 108 2Q111 60 106 108Q55 106 5 109Q2 55 6 1',
+    // With an unsteady hand
+    'M4 6C25 2 40 8 60 4S95 7 108 4C111 25 104 45 108 62S110 95 107 108C85 111 70 104 50 108S20 105 5 108C1 85 8 70 4 48S6 20 3 3',
+    // The bottom twice
+    'M5 5Q55 2 108 6Q110 58 107 105Q55 108 4 105Q2 55 6 2M9 110Q55 112 102 109',
+    // One side twice
+    'M6 5Q58 3 107 4Q109 55 108 107Q58 106 5 108Q2 58 4 3Q9 50 7 101',
+    // Leaning over
+    'M9 3Q60 6 111 5Q107 60 105 109Q55 107 2 107Q4 50 11 0',
+    // Round sides
+    'M6 6Q56-1 106 5Q114 56 106 106Q56 113 6 107Q-2 56 5 5',
+    // Hollow sides
+    'M2 3Q56 9 110 4Q103 56 109 109Q56 103 3 108Q9 56 2 1',
+    // In a hurry
+    'M12 7Q60 3 107 7Q110 60 107 106Q60 109 6 107Q3 60 4 10Q5 3 27 1',
+];
+
+// Where a sleeve has its place while it isn't there, drawn by hand
+export const EMPTY_SLEEVES = FRAMES.map((path) =>
+    path.replace(/-?[\d.]+/g, (v) => ` ${((Number(v) / 112 - 0.5) * (SLEEVE - 2)).toFixed(1)}`),
+);
+
+// Picks what a step looks like at random, but always the same
+export const seedOf = ({ id }: TrailStep) => {
+    let seed = 2166136261;
+    for (const letter of id) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
+    return (seed ^ (seed >>> 15)) >>> 0;
+};

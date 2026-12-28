@@ -1,21 +1,24 @@
 import type { CSSProperties } from 'react';
 
 import clsx from 'clsx';
-import { memo, useMemo } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './track-trail.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { TrackUnderline } from '/@/renderer/features/albums/components/track-underline';
 import { Handwriting } from '/@/renderer/features/shared/components/handwriting/handwriting';
 import { layoutNote } from '/@/renderer/features/shared/components/handwriting/note-layout';
+import { FavoriteHeart } from '/@/renderer/features/songs/components/trail/favorite-heart';
 import {
     Axis,
     drawLink,
-    EMPTY_SLEEVE,
+    EMPTY_SLEEVES,
     MAX_NOTE_HEIGHT,
     placeNote,
     positionNote,
+    seedOf,
     SLEEVE,
 } from '/@/renderer/features/songs/components/trail/trail-layout';
 import { getSongYear } from '/@/renderer/features/songs/components/trail/trail-notes';
@@ -35,7 +38,11 @@ interface TrailRowProps {
     hasLine: boolean;
     hasSleeve: boolean;
     imageSize?: number;
+    // Its artwork is on the spot, or on the way
+    isAway: boolean;
     isCurrent: boolean;
+    // Whether the player has it
+    isLoaded: boolean;
     // It has just shown up, or the next one has
     isNew: boolean;
     isNextNew: boolean;
@@ -58,7 +65,9 @@ export const TrailRow = memo(
         hasLine,
         hasSleeve,
         imageSize,
+        isAway,
         isCurrent,
+        isLoaded,
         isNew,
         isNextNew,
         isWriting,
@@ -87,6 +96,7 @@ export const TrailRow = memo(
             <div
                 className={styles.row}
                 data-current={isCurrent || undefined}
+                data-loaded={isLoaded || undefined}
                 data-new={isNew || undefined}
                 style={{ top }}
             >
@@ -110,11 +120,22 @@ export const TrailRow = memo(
                             src={song.imageUrl}
                             thumbHash={song.thumbHash}
                         />
+                        <FavoriteHeart step={step} />
                     </button>
                 ) : (
-                    <svg aria-hidden className={styles.drawing} style={{ left: x }}>
-                        <path className={styles.emptySleeve} d={EMPTY_SLEEVE} />
-                    </svg>
+                    <>
+                        <svg aria-hidden className={styles.drawing} style={{ left: x }}>
+                            <path
+                                className={styles.emptySleeve}
+                                d={EMPTY_SLEEVES[seedOf(step) % EMPTY_SLEEVES.length]}
+                            />
+                        </svg>
+                        {!isAway && (
+                            <div className={styles.place} style={{ left: x - SLEEVE / 2 }}>
+                                <FavoriteHeart step={step} />
+                            </div>
+                        )}
+                    </>
                 )}
                 <button
                     aria-current={isCurrent || undefined}
@@ -124,7 +145,10 @@ export const TrailRow = memo(
                     style={label}
                     type="button"
                 >
-                    <span className={styles.name}>{typeset(song.name)}</span>
+                    <span className={styles.title}>
+                        <span className={styles.name}>{typeset(song.name)}</span>
+                        {isLoaded && <TitleUnderline song={song} space={space} />}
+                    </span>
                     <span className={styles.facts}>
                         {typeset(song.artistName || song.albumArtistName)}
                         {year && <span className={styles.year}>{year}</span>}
@@ -157,6 +181,35 @@ export const TrailRow = memo(
 );
 
 TrailRow.displayName = 'TrailRow';
+
+// Below the last line of the title, and only as wide as that. Keyed like the album page, so both show
+// the same one.
+const TitleUnderline = ({ song, space }: { song: Song; space: number }) => {
+    const element = useRef<HTMLSpanElement>(null);
+    const [line, setLine] = useState<CSSProperties>();
+    useLayoutEffect(() => {
+        const measure = () => {
+            const title = element.current?.parentElement;
+            if (!title) return;
+            const text = document.createRange();
+            text.selectNodeContents(title.firstElementChild!);
+            const box = title.getBoundingClientRect();
+            // Lines that don't fit are still there, only hidden
+            const last = [...text.getClientRects()].findLast(
+                ({ bottom }) => bottom < box.bottom + 6,
+            );
+            if (last) setLine({ left: last.left - box.left, width: last.width });
+        };
+        measure();
+        void document.fonts.ready.then(measure);
+    }, [song.name, space]);
+
+    return (
+        <span className={styles.underline} ref={element} style={line}>
+            {line && <TrackUnderline trackKey={`${song._serverId}:${song.id}`} />}
+        </span>
+    );
+};
 
 interface NoteProps extends Pick<
     TrailRowProps,

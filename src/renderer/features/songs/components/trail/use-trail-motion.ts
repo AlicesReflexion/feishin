@@ -74,6 +74,9 @@ interface Offset {
     y: number;
 }
 
+// How much larger the heart of a sleeve is than that of the spot, next to the artwork
+const HEART_GROWTH = 2.6;
+
 const HERE = { scale: 1, x: 0, y: 0 };
 
 // Between a sleeve on the line and the spot, where the cover is without any transform
@@ -85,6 +88,12 @@ const fly = (cover: HTMLElement, from: Offset, to: Offset, duration: number) => 
         { easing: easing.y, transform: [`translateY(${from.y}px)`, `translateY(${to.y}px)`] },
         { easing: easing.scale, transform: [`scale(${from.scale})`, `scale(${to.scale})`] },
     ];
+    const heart = cover.querySelector('[data-corner]');
+    if (heart) {
+        const [start, end] = [from, to].map(({ scale }) => (scale === 1 ? 1 : HEART_GROWTH));
+        layers.push(heart);
+        frames.push({ easing: easing.scale, transform: [`scale(${start})`, `scale(${end})`] });
+    }
     return layers.map((layer, i) =>
         layer.animate(
             { transform: frames[i].transform },

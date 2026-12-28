@@ -122,7 +122,7 @@ export class TrailPlayer {
         }
         // The trail can have changed, or be gone
         const now = findStep(end.id);
-        if (!next || now?.trail.steps.at(-1) !== end) return;
+        if (!next || now?.trail.steps.at(-1)?.id !== end.id) return;
         addStep(now.trail, next);
         this.update();
     }
