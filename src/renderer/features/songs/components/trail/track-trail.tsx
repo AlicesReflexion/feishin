@@ -193,7 +193,7 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
                         {axis && layout && places && (
                             <div
                                 className={styles.line}
-                                style={{ height: layout.height + reached * ROW }}
+                                style={{ height: `calc(100% + ${reached * ROW}px)` }}
                             >
                                 {steps.slice(0, last + 1).map((step, index) => {
                                     // Its note is written first

@@ -128,7 +128,9 @@ export const useTrailMotion = (options: MotionOptions) => {
     const isFollowing = useRef(true);
     const glideCount = useRef(0);
     // Where a glide has scrolled to, to tell it from the user
-    const ownScroll = useRef(-1);
+    const ownScroll = useRef(-Infinity);
+    // The browser moves a line that gets shorter before anything else can
+    const position = useRef(0);
     const endFlights = useRef<() => void>(undefined);
 
     const actions = useMemo(() => {
@@ -136,6 +138,7 @@ export const useTrailMotion = (options: MotionOptions) => {
             const { layout, roll } = latest.current;
             if (!roll.current || !layout) return;
             const { scrollTop } = roll.current;
+            position.current = scrollTop;
             const first = Math.floor((scrollTop - layout.rest) / ROW) - SPARE_ROWS;
             const next = {
                 first: Math.max(0, first),
@@ -192,7 +195,7 @@ export const useTrailMotion = (options: MotionOptions) => {
                 const { scrollTop } = latest.current.roll.current!;
                 if (Math.abs(scrollTop - ownScroll.current) > 1.5) {
                     // It can come back to the same place
-                    ownScroll.current = -1;
+                    ownScroll.current = -Infinity;
                     glideCount.current++;
                     isFollowing.current =
                         Math.abs(scrollTop - seen.current.at * ROW) < FOLLOW_DISTANCE;
@@ -214,7 +217,8 @@ export const useTrailMotion = (options: MotionOptions) => {
         if (oldId === id) {
             // The first songs of a long trail were forgotten, or the window has another size
             actions.land();
-            actions.scrollTo(isFollowing.current ? at * ROW : scrollTop + (at - oldAt) * ROW);
+            const kept = position.current + (at - oldAt) * ROW;
+            actions.scrollTo(isFollowing.current ? at * ROW : kept);
             return;
         }
 

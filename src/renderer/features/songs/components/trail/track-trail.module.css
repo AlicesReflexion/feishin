@@ -23,7 +23,7 @@
     grid-template-columns: min(36cqw, 520px, 100cqh - 130px) minmax(0, 1fr);
     gap: clamp(36px, 5cqw, 84px);
     height: 100%;
-    padding: 0 calc(var(--edge) - 24px) 0 var(--edge);
+    padding: 0 max(24px, var(--edge) - 24px) 0 var(--edge);
     transition: --trail-glow 0.8s;
 }
 
@@ -350,7 +350,6 @@
         padding: 10px 0 14px;
     }
 
-    .side:not(:has(button)),
     .spot {
         display: none;
     }
