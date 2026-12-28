@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 
+import uniqBy from 'lodash/uniqBy';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -99,6 +100,20 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
 
     // Below the one that arrives. The next one, if the user goes back.
     const leaving = flying ? steps.find(({ id }) => id === flying) : undefined;
+    // Songs of one record in a row share a cover, so that its video goes on
+    const coverOf = (step: TrailStep) => {
+        let index = steps.indexOf(step);
+        while (index > 0 && recordOf(steps[index - 1].song) === recordOf(step.song)) index--;
+        return steps[index].id;
+    };
+    const currentCover = coverOf(current);
+    const isFlying = !!leaving && coverOf(leaving) !== currentCover;
+    const covered = uniqBy(
+        [isFlying && leaving, current, next && coverOf(next) !== currentCover && next].filter(
+            (step) => !!step,
+        ),
+        coverOf,
+    );
 
     const sleeveSize = useDetailCoverSize(SLEEVE);
     const coverSize = useDetailCoverSize(SPOT_WIDTH);
@@ -235,55 +250,59 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
                     </div>
                 </div>
                 {layout?.spot &&
-                    [leaving, current, next !== leaving && next].map(
-                        (step) =>
-                            step && (
-                                <div
-                                    aria-hidden
-                                    className={styles.cover}
-                                    data-next={(step === next && step !== leaving) || undefined}
-                                    key={step.id}
-                                    ref={(element) => {
-                                        if (element) covers.current.set(step.id, element);
-                                        else covers.current.delete(step.id);
-                                    }}
-                                    style={{
-                                        height: layout.spot!.size,
-                                        left: layout.spot!.left,
-                                        top: layout.spot!.top,
-                                        width: layout.spot!.size,
-                                    }}
-                                >
-                                    <div>
-                                        <div>
-                                            <div
-                                                className={styles.artwork}
-                                                style={getPose(step.song)}
-                                            >
-                                                {[sleeveSize, coverSize].map((size, i) => (
-                                                    <ItemImage
-                                                        enableDebounce={false}
-                                                        enableViewport={false}
-                                                        explicitStatus={step.song.explicitStatus}
-                                                        fetchPriority={
-                                                            step === next ? 'low' : 'high'
-                                                        }
-                                                        framed
-                                                        id={step.song.imageId}
-                                                        includeLoader={i === 0}
-                                                        itemType={LibraryItem.SONG}
-                                                        key={i}
-                                                        serverId={step.song._serverId}
-                                                        size={size}
-                                                        src={step.song.imageUrl}
-                                                    />
-                                                ))}
-                                            </div>
-                                        </div>
+                    covered.map((step) => (
+                        <div
+                            aria-hidden
+                            className={styles.cover}
+                            data-next={(step !== current && step !== leaving) || undefined}
+                            key={coverOf(step)}
+                            ref={(element) => {
+                                if (element) covers.current.set(step.id, element);
+                                else covers.current.delete(step.id);
+                            }}
+                            style={{
+                                height: layout.spot!.size,
+                                left: layout.spot!.left,
+                                top: layout.spot!.top,
+                                width: layout.spot!.size,
+                            }}
+                        >
+                            <div>
+                                <div>
+                                    <div className={styles.artwork} style={getPose(step.song)}>
+                                        {[sleeveSize, coverSize].map((size, i) => (
+                                            <ItemImage
+                                                // Not while it is on the way there
+                                                animatedImageId={
+                                                    i === 1 &&
+                                                    step === (isFlying ? leaving : current)
+                                                        ? step.song.animatedImageId
+                                                        : undefined
+                                                }
+                                                enableDebounce={false}
+                                                enableViewport={false}
+                                                explicitStatus={step.song.explicitStatus}
+                                                // Another one would start the video over
+                                                fetchPriority={
+                                                    step === next && step !== leaving
+                                                        ? 'low'
+                                                        : 'high'
+                                                }
+                                                framed
+                                                id={step.song.imageId}
+                                                includeLoader={i === 0}
+                                                itemType={LibraryItem.SONG}
+                                                key={i}
+                                                serverId={step.song._serverId}
+                                                size={size}
+                                                src={step.song.imageUrl}
+                                            />
+                                        ))}
                                     </div>
                                 </div>
-                            ),
-                    )}
+                            </div>
+                        </div>
+                    ))}
             </div>
         </div>
     );
