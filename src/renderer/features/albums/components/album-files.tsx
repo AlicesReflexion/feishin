@@ -196,7 +196,7 @@ export const AlbumFiles = ({ imageId, previewTarget, serverId, songs }: AlbumFil
                 onChange={setOpened}
                 opened={opened}
                 position="bottom-end"
-                returnFocus={!selected}
+                returnFocus={!selected || closing}
                 trapFocus
                 width="min(490px, calc(100vw - 24px))"
             >
