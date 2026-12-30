@@ -257,8 +257,8 @@ export const useTrailMotion = (options: MotionOptions) => {
             if (y < SLEEVE / 2 || y > layout.height - SLEEVE / 2) return undefined;
             const scale = SLEEVE / spot.size;
             // The sleeve is as many pixels off its place, but the cover has shrunk
-            const artwork = flown.querySelector('[style*="--album-pose"]')!;
-            const pose = new DOMMatrix(getComputedStyle(artwork).transform);
+            const artwork = flown.querySelector<HTMLElement>('[style*="--album-pose"]');
+            const pose = new DOMMatrix(artwork?.style.getPropertyValue('--album-pose'));
             return {
                 scale,
                 x: left + places[index] - (spot.left + spot.size / 2) + pose.e * (1 - scale),
