@@ -355,9 +355,10 @@
     pointer-events: none;
 }
 
-/* Loads ahead, below the current one */
+/* Loads ahead, below the current one. Not with visibility: Chromium can go on hiding what is inside of
+   the animated layers after this is gone. */
 .cover[data-next] {
-    visibility: hidden;
+    opacity: 0;
 }
 
 .cover > div,
