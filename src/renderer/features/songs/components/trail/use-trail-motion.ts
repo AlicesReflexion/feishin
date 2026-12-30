@@ -39,22 +39,32 @@ export const useTrailLayout = (
     const [layout, setLayout] = useState<TrailLayout>();
     useLayoutEffect(() => {
         const measure = () => {
-            const outer = page.current!.getBoundingClientRect();
-            const [inner, place] = [roll, spot].map((ref) => ref.current!.getBoundingClientRect());
+            // The page is still smaller while it opens
+            const { left, top, width } = page.current!.getBoundingClientRect();
+            const scale = width / parseFloat(getComputedStyle(page.current!).width) || 1;
+            const [inner, place] = [roll, spot].map((ref) => {
+                const box = ref.current!.getBoundingClientRect();
+                return {
+                    height: box.height / scale,
+                    left: (box.left - left) / scale,
+                    top: (box.top - top) / scale,
+                    width: box.width / scale,
+                };
+            });
             const next: TrailLayout = {
                 height: inner.height,
-                left: inner.left - outer.left,
+                left: inner.left,
                 rest: place.height
                     ? place.top + place.height / 2 - inner.top
                     : Math.min(200, inner.height / 3),
                 spot: place.height
                     ? {
-                          left: place.left - outer.left,
+                          left: place.left,
                           size: place.width,
-                          top: place.top - outer.top,
+                          top: place.top,
                       }
                     : undefined,
-                top: inner.top - outer.top,
+                top: inner.top,
                 // Without the scrollbar next to it
                 width: roll.current!.parentElement!.clientWidth,
             };
@@ -242,22 +252,26 @@ export const useTrailMotion = (options: MotionOptions) => {
         }
 
         // From the spot to the sleeve, once the line has scrolled that far. None if that is out of view.
-        const offsetOf = (index: number, scroll: number): Offset | undefined => {
+        const offsetOf = (flown: HTMLElement, index: number, scroll: number) => {
             const y = layout.rest + index * ROW - scroll;
             if (y < SLEEVE / 2 || y > layout.height - SLEEVE / 2) return undefined;
+            const scale = SLEEVE / spot.size;
+            // The sleeve is as many pixels off its place, but the cover has shrunk
+            const artwork = flown.querySelector('[style*="--album-pose"]')!;
+            const pose = new DOMMatrix(getComputedStyle(artwork).transform);
             return {
-                scale: SLEEVE / spot.size,
-                x: left + places[index] - (spot.left + spot.size / 2),
-                y: top + y - (spot.top + spot.size / 2),
-            };
+                scale,
+                x: left + places[index] - (spot.left + spot.size / 2) + pose.e * (1 - scale),
+                y: top + y - (spot.top + spot.size / 2) + pose.f * (1 - scale),
+            } satisfies Offset;
         };
-        const from = offsetOf(at, scrollTop);
+        const from = offsetOf(cover, at, scrollTop);
         const animations = from ? fly(cover, from, HERE, FORTH_MS) : [fade(cover, [0, 1])];
         if (oldCover) {
             // Another song of the record can have its sleeve
             const next = trail.steps[oldIndex + 1];
             const isTaken = oldIndex < last && next && recordOf(next.song) === recordOf(old!.song);
-            const home = old && !isTaken ? offsetOf(oldIndex, target) : undefined;
+            const home = old && !isTaken ? offsetOf(oldCover, oldIndex, target) : undefined;
             animations.push(
                 ...(home ? fly(oldCover, HERE, home, BACK_MS) : [fade(oldCover, [1, 0])]),
             );
