@@ -13,15 +13,25 @@ const FADE_MS = 200;
 // In percent of the height, which leaves a gap between the two
 const DISTANCE = 105;
 export const MOVE_MS = LIFT_MS + SLIDE_MS + DROP_MS;
+// A slide that joins a lift starts this much later, or its first frames are over before they are drawn
+const START_MS = 30;
 
 const LIFTED = { opacity: '0.5', scale: '0.96' };
 const AT_REST = { opacity: '1', scale: '1', translate: '0 0' };
 
 const moves = new Map<HTMLElement, Animation>();
+// Those that only pick up their page
+const lifts = new WeakMap<HTMLElement, Lift>();
 // Animated covers stand still while anything moves
 let hold: CoverLoan | undefined;
 
 export const canMovePages = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+interface Lift {
+    animation: Animation;
+    duration: number;
+    start: Pose;
+}
 
 interface Pose extends Keyframe {
     opacity: string;
@@ -33,8 +43,10 @@ interface Pose extends Keyframe {
 // Resolves once that can be seen. From then on, it goes on even while the main thread is busy.
 export function liftPage(page: HTMLElement) {
     const start = read(page);
-    const { ready } = play(page, [start, { ...start, ...LIFTED }], liftTime(start), 'ease-out');
-    return whenStarted(ready);
+    const duration = liftTime(start);
+    const animation = play(page, [start, { ...start, ...LIFTED }], duration, 'ease-out');
+    lifts.set(page, { animation, duration, start });
+    return whenStarted(animation.ready);
 }
 
 export const whenStarted = (ready: Promise<unknown>) =>
@@ -63,32 +75,50 @@ export function movePages(from: HTMLElement | undefined, to: HTMLElement, direct
         return;
     }
 
-    const lift = Math.max(0, ...[...others].map((page) => liftTime(read(page))));
-    const duration = lift + SLIDE_MS + DROP_MS;
-    const lifted = lift / duration;
-    const arrived = (lift + SLIDE_MS) / duration;
-    const travel = (page: HTMLElement, start: Pose, end: string, last: Pose) =>
-        leave(
+    // Rendering the new page held up the main thread, but not the lift of the old one, so that is
+    // further than it looks from here. It goes on by its own clock, and the others join in.
+    const now = performance.now();
+    const lifting = [...others].find((page) => lifts.has(page) && !isLifted(page));
+    const lift = lifting && lifts.get(lifting);
+    const age = lift ? liftAge(lift) : 0;
+    const wait = Math.max(
+        lift ? Math.max(lift.duration - age, START_MS) : 0,
+        ...[...others].filter((page) => page !== lifting).map((page) => liftTime(read(page))),
+    );
+    const travel = (page: HTMLElement, end: string, last: Pose, start = read(page)) => {
+        const past = page === lifting ? age : 0;
+        const slides = past + wait;
+        const duration = slides + SLIDE_MS + DROP_MS;
+        const held = { ...LIFTED, translate: start.translate };
+        const animation = leave(
             page,
             [
                 { ...start, easing: 'ease-out' },
+                { ...held, offset: (page === lifting ? lift!.duration : slides) / duration },
+                {
+                    ...held,
+                    easing: 'cubic-bezier(0.4, 0.1, 0.5, 1)',
+                    offset: slides / duration,
+                },
                 {
                     ...LIFTED,
-                    easing: 'cubic-bezier(0.4, 0.1, 0.5, 1)',
-                    offset: lifted,
-                    translate: start.translate,
+                    easing: 'ease-out',
+                    offset: (slides + SLIDE_MS) / duration,
+                    translate: end,
                 },
-                { ...LIFTED, easing: 'ease-out', offset: arrived, translate: end },
                 last,
             ],
             duration,
         );
+        if (lift) animation.startTime = now - past;
+    };
     others.forEach((page) => {
         const end = `0 ${-direction * DISTANCE}%`;
-        travel(page, read(page), end, { ...LIFTED, translate: end });
+        const start = page === lifting ? lift!.start : undefined;
+        travel(page, end, { ...LIFTED, translate: end }, start);
     });
     const outside = { ...LIFTED, translate: `0 ${direction * DISTANCE}%` };
-    travel(to, moves.has(to) ? read(to) : outside, '0 0', AT_REST);
+    travel(to, '0 0', AT_REST, moves.has(to) ? undefined : outside);
 }
 
 // The page that was picked up stays after all
@@ -101,6 +131,7 @@ export function putDownPage(page: HTMLElement) {
 function leave(page: HTMLElement, frames: Keyframe[], duration: number) {
     const animation = play(page, frames, duration);
     animation.onfinish = () => release(page);
+    return animation;
 }
 
 function play(page: HTMLElement, frames: Keyframe[], duration: number, easing = 'linear') {
@@ -109,10 +140,21 @@ function play(page: HTMLElement, frames: Keyframe[], duration: number, easing = 
     const animation = page.animate(frames, { duration, easing, fill: 'both' });
     moves.get(page)?.cancel();
     moves.set(page, animation);
+    lifts.delete(page);
     return animation;
 }
 
+// By the clock, because the main thread may not have had a frame since
+const liftAge = ({ animation: { startTime } }: Lift) =>
+    startTime === null ? 0 : performance.now() - Number(startTime);
+
+const isLifted = (page: HTMLElement) => {
+    const lift = lifts.get(page);
+    return !!lift && liftAge(lift) >= lift.duration;
+};
+
 function read(page: HTMLElement): Pose {
+    if (isLifted(page)) return { ...LIFTED, translate: lifts.get(page)!.start.translate };
     const { opacity, scale, translate } = getComputedStyle(page);
     return {
         opacity,
@@ -129,6 +171,7 @@ const liftTime = ({ opacity }: Pose) => LIFT_MS * Math.max(0, (Number(opacity) -
 function release(page: HTMLElement) {
     moves.get(page)?.cancel();
     moves.delete(page);
+    lifts.delete(page);
     delete page.dataset.moving;
     if (moves.size) return;
     hold?.end();
