@@ -127,6 +127,16 @@ interface MotionOptions {
     trail: Trail;
 }
 
+// The songs whose covers are on the spot or on their way, and the last one that is back on the line
+interface Shown {
+    before?: string;
+    landed?: string;
+    now: string;
+}
+
+const landCover = (shown: Shown): Shown =>
+    shown.before ? { landed: shown.before, now: shown.now } : shown;
+
 // Keeps the current song in its place while the line below moves on, and carries its cover from the
 // line to the spot, and that of the song before back. Once the user scrolls away, the line stays.
 export const useTrailMotion = (options: MotionOptions) => {
@@ -139,7 +149,7 @@ export const useTrailMotion = (options: MotionOptions) => {
     });
 
     // The cover of the song before stays until it is back in its place on the line
-    const [shown, setShown] = useState<{ before?: string; now: string }>({ now: id });
+    const [shown, setShown] = useState<Shown>({ now: id });
     if (shown.now !== id) setShown({ before: shown.now, now: id });
     const [away, setAway] = useState<'above' | 'below'>();
     const [rows, setRows] = useState({ first: 0, last: -1 });
@@ -200,7 +210,7 @@ export const useTrailMotion = (options: MotionOptions) => {
         };
         const land = () => {
             glideCount.current++;
-            setShown((latest) => (latest.before ? { now: latest.now } : latest));
+            setShown(landCover);
         };
         return {
             back: () => {
@@ -257,7 +267,7 @@ export const useTrailMotion = (options: MotionOptions) => {
         const old = trail.steps[oldIndex];
         const [cover, oldCover] = [covers.current.get(id), covers.current.get(oldId)];
         const isSame = old && recordOf(old.song) === recordOf(trail.steps[at].song);
-        const end = () => setShown((latest) => (latest.now === id ? { now: id } : latest));
+        const end = () => setShown((latest) => (latest.now === id ? landCover(latest) : latest));
         if (!canMove() || !spot || !cover || isSame) {
             end();
             return;
@@ -309,5 +319,14 @@ export const useTrailMotion = (options: MotionOptions) => {
     );
 
     const { back, follow, land, onScroll } = actions;
-    return { away, back, flying: shown.before, follow, land, onScroll, rows };
+    return {
+        away,
+        back,
+        flying: shown.before,
+        follow,
+        land,
+        landed: shown.landed,
+        onScroll,
+        rows,
+    };
 };

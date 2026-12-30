@@ -35,6 +35,8 @@ export const getPose = ({ albumId, imageId }: Song) => albumArtProps(imageId || 
 interface TrailRowProps {
     axis: Axis;
     hasHeart: boolean;
+    // Its cover has just come back from the spot
+    hasLanded: boolean;
     // Whether the pen draws a line to the next song
     hasLine: boolean;
     hasSleeve: boolean;
@@ -62,6 +64,7 @@ export const TrailRow = memo(
     ({
         axis,
         hasHeart,
+        hasLanded,
         hasLine,
         hasSleeve,
         imageSize,
@@ -96,6 +99,7 @@ export const TrailRow = memo(
             <div
                 className={styles.row}
                 data-current={isCurrent || undefined}
+                data-landed={hasLanded || undefined}
                 data-loaded={isLoaded || undefined}
                 data-new={isNew || undefined}
                 style={{ top }}

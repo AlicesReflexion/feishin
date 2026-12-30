@@ -88,7 +88,7 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
     const layout = useTrailLayout(page, spot, roll);
     const axis = useMemo(() => (layout ? createAxis(layout.width) : undefined), [layout]);
     const places = useMemo(() => axis && placeSteps(steps, axis), [axis, steps]);
-    const { away, back, flying, follow, land, onScroll, rows } = useTrailMotion({
+    const { away, back, flying, follow, land, landed, onScroll, rows } = useTrailMotion({
         canMove,
         covers,
         last,
@@ -225,6 +225,7 @@ export const TrackTrail = ({ onPlay, trail }: TrackTrailProps) => {
                                             hasHeart={
                                                 view !== 'favorites' && step.song.userFavorite
                                             }
+                                            hasLanded={step.id === landed}
                                             hasLine={!!following && following.link !== 'none'}
                                             hasSleeve={hasSleeve(index)}
                                             imageSize={sleeveSize}
