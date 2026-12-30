@@ -88,13 +88,15 @@ export function movePages(from: HTMLElement | undefined, to: HTMLElement, direct
     const travel = (page: HTMLElement, end: string, last: Pose, start = read(page)) => {
         const past = page === lifting ? age : 0;
         const slides = past + wait;
+        const lifted = page === lifting ? lift!.duration : slides;
         const duration = slides + SLIDE_MS + DROP_MS;
         const held = { ...LIFTED, translate: start.translate };
         const animation = leave(
             page,
             [
                 { ...start, easing: 'ease-out' },
-                { ...held, offset: (page === lifting ? lift!.duration : slides) / duration },
+                // Never after the next one, not even by a rounding error, or this throws
+                { ...held, offset: Math.min(lifted, slides) / duration },
                 {
                     ...held,
                     easing: 'cubic-bezier(0.4, 0.1, 0.5, 1)',
