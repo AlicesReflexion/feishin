@@ -12,6 +12,8 @@ import { Song } from '/@/shared/types/domain-types';
 const FORTH_MS = 520;
 const BACK_MS = 450;
 const FADE_MS = 380;
+// The part of the way back in which the video gives way to the still of the sleeve
+const VIDEO_FADE = [0.5, 0.9];
 // This close to the current song, the line follows the music
 const FOLLOW_DISTANCE = 40;
 // Rows that are kept outside of the view
@@ -106,6 +108,14 @@ const fly = (cover: HTMLElement, from: Offset, to: Offset, duration: number) => 
 const fade = (cover: HTMLElement, opacity: number[]) =>
     cover.animate({ opacity }, { duration: FADE_MS, easing: 'ease-out', fill: 'both' });
 
+const fadeVideo = (cover: HTMLElement) =>
+    [...cover.querySelectorAll('[data-cover-slot]')].map((slot) =>
+        slot.animate(
+            { offset: [0, ...VIDEO_FADE, 1], opacity: [1, 1, 0, 0] },
+            { duration: BACK_MS, fill: 'both' },
+        ),
+    );
+
 interface MotionOptions {
     canMove: () => boolean;
     // By the IDs of their steps
@@ -141,7 +151,7 @@ export const useTrailMotion = (options: MotionOptions) => {
     const ownScroll = useRef(-Infinity);
     // The browser moves a line that gets shorter before anything else can
     const position = useRef(0);
-    const endFlights = useRef<() => void>(undefined);
+    const flights = useRef<Animation[]>([]);
 
     const actions = useMemo(() => {
         const update = () => {
@@ -184,9 +194,13 @@ export const useTrailMotion = (options: MotionOptions) => {
             };
             requestAnimationFrame(step);
         };
+        const cancelFlights = () => {
+            flights.current.forEach((animation) => animation.cancel());
+            flights.current = [];
+        };
         const land = () => {
             glideCount.current++;
-            endFlights.current?.();
+            setShown((latest) => (latest.before ? { now: latest.now } : latest));
         };
         return {
             back: () => {
@@ -195,6 +209,7 @@ export const useTrailMotion = (options: MotionOptions) => {
                 update();
                 latest.current.roll.current?.focus({ preventScroll: true });
             },
+            cancelFlights,
             follow: () => {
                 isFollowing.current = true;
             },
@@ -232,7 +247,7 @@ export const useTrailMotion = (options: MotionOptions) => {
             return;
         }
 
-        endFlights.current?.();
+        actions.cancelFlights();
         const target = isFollowing.current ? at * ROW : scrollTop;
         if (isFollowing.current) actions.glide(target);
         actions.update();
@@ -242,10 +257,7 @@ export const useTrailMotion = (options: MotionOptions) => {
         const old = trail.steps[oldIndex];
         const [cover, oldCover] = [covers.current.get(id), covers.current.get(oldId)];
         const isSame = old && recordOf(old.song) === recordOf(trail.steps[at].song);
-        const end = () => {
-            endFlights.current = undefined;
-            setShown((latest) => (latest.now === id ? { now: id } : latest));
-        };
+        const end = () => setShown((latest) => (latest.now === id ? { now: id } : latest));
         if (!canMove() || !spot || !cover || isSame) {
             end();
             return;
@@ -273,22 +285,28 @@ export const useTrailMotion = (options: MotionOptions) => {
             const isTaken = oldIndex < last && next && recordOf(next.song) === recordOf(old!.song);
             const home = old && !isTaken ? offsetOf(oldCover, oldIndex, target) : undefined;
             animations.push(
-                ...(home ? fly(oldCover, HERE, home, BACK_MS) : [fade(oldCover, [1, 0])]),
+                ...(home
+                    ? [...fly(oldCover, HERE, home, BACK_MS), ...fadeVideo(oldCover)]
+                    : [fade(oldCover, [1, 0])]),
             );
         }
-        let isOver = false;
-        const finish = () => {
-            if (isOver) return;
-            isOver = true;
-            end();
-            animations.forEach((animation) => animation.cancel());
-        };
-        endFlights.current = finish;
-        void Promise.all(animations.map(({ finished }) => finished)).then(finish, () => undefined);
+        flights.current = animations;
+        void Promise.all(animations.map(({ finished }) => finished)).then(end, () => undefined);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [at, id, layout]);
 
-    useLayoutEffect(() => () => actions.land(), [actions]);
+    // Only now that the cover of the song before is gone, or it would be back on the spot for a frame
+    useLayoutEffect(() => {
+        if (!shown.before) actions.cancelFlights();
+    }, [actions, shown.before]);
+
+    useLayoutEffect(
+        () => () => {
+            glideCount.current++;
+            actions.cancelFlights();
+        },
+        [actions],
+    );
 
     const { back, follow, land, onScroll } = actions;
     return { away, back, flying: shown.before, follow, land, onScroll, rows };

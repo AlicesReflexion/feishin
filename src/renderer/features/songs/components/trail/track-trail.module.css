@@ -401,9 +401,11 @@
     }
 }
 
-/* It takes over from a cover that has just landed */
+/* It takes over from a cover that has just landed, and that has shrunk with its corners and shadow */
 @keyframes settle {
     from {
+        border-radius: 1.5px;
+        box-shadow: 0 3px 8px rgb(11 6 5 / 50%);
         opacity: 1;
     }
 }
