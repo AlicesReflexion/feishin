@@ -142,6 +142,12 @@
     }
 }
 
+/* The icon trembles, and the one of the active link is a copy on the pill */
+.nav-item:hover,
+.nav:has(.nav-item[aria-current]:hover) .pill {
+    --redraw: redraw;
+}
+
 /* The pill covers the outline of the link itself */
 .nav:has(.nav-item[aria-current]:focus-visible) .pill {
     outline: 2px solid var(--theme-colors-primary);

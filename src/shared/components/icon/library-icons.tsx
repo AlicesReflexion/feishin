@@ -1,10 +1,16 @@
 import type { ReactNode, Ref } from 'react';
 
+import { redraw } from './redraw';
+import { Takes } from './sketch';
+
 interface LibraryIconProps {
     className?: string;
     ref?: Ref<SVGSVGElement>;
     size?: number | string;
 }
+
+// At this size, a line that strays no further than on a large drawing would look still
+const SKETCH_STRENGTH = 1.7;
 
 function glyph(drawing: ReactNode) {
     return function LibraryIcon({ className, ref, size = '1em' }: LibraryIconProps) {
@@ -26,6 +32,14 @@ function glyph(drawing: ReactNode) {
         );
     };
 }
+
+// Trembles while the link it is on is hovered. The first take is the shape as it is.
+const sketch = (drawing: (draw: (path: string) => string) => ReactNode) =>
+    glyph(
+        <Takes>
+            {(take) => drawing((path) => (take ? redraw(path, take, 24, SKETCH_STRENGTH) : path))}
+        </Takes>,
+    );
 
 export const SectionArrowIcon = glyph(
     <path
@@ -92,53 +106,60 @@ export const RateYourMusicLogoIcon = glyph(
 );
 
 // The active link fills the same outlines. Keep the sleeve's note legible against the fill.
-export const SidebarHomeIcon = glyph(
-    <path d="M3.7 10.4Q7.3 6 12.4 2.8L20.5 10.1L20.3 20.6Q18 21.2 14.4 21L14.5 14.2L10.1 14.4L10 21L4 20.9Z" />,
-);
+export const SidebarHomeIcon = sketch((draw) => (
+    <path
+        d={draw(
+            'M3.7 10.4Q7.3 6 12.4 2.8L20.5 10.1L20.3 20.6Q18 21.2 14.4 21L14.5 14.2L10.1 14.4L10 21L4 20.9Z',
+        )}
+    />
+));
 
-export const SidebarArtistsIcon = glyph(
+export const SidebarArtistsIcon = sketch((draw) => (
     <g transform="rotate(6 12 12)">
         <path
-            d="M-3.9-.5C-3.6-5.6 3.8-5.3 3.8.2C3.9 5.8-4.3 4.9-3.9-.5Z"
+            d={draw('M-3.9-.5C-3.6-5.6 3.8-5.3 3.8.2C3.9 5.8-4.3 4.9-3.9-.5Z')}
             strokeWidth="1.99"
             transform="translate(11 6.8) rotate(-6) scale(.93)"
         />
-        <path d="M3 20.4C4 11.2 18 10.2 21 20.2Q10 22 3 20.4Z" />
-    </g>,
-);
+        <path d={draw('M3 20.4C4 11.2 18 10.2 21 20.2Q10 22 3 20.4Z')} />
+    </g>
+));
 
-export const SidebarAlbumsIcon = glyph(
+export const SidebarAlbumsIcon = sketch((draw) => (
     <>
         <g transform="rotate(-8 12 12)">
-            <path d={sleeve} transform="translate(.4 2) scale(.86)" />
+            <path d={draw(sleeve)} transform="translate(.4 2) scale(.86)" />
             <path
-                d="M11 7L11 15C10 20 3 17 7 14Q9 13 11 14M11 7L16 9"
+                d={draw('M11 7L11 15C10 20 3 17 7 14Q9 13 11 14M11 7L16 9')}
                 fill="none"
                 stroke="var(--sleeve-ink, currentColor)"
                 strokeWidth="2"
             />
         </g>
-        <path d="M17 4Q24 8 21 16" fill="none" strokeWidth="1.5" />
-    </>,
-);
+        <path d={draw('M17 4Q24 8 21 16')} fill="none" strokeWidth="1.5" />
+    </>
+));
 
-export const SidebarCompilationsIcon = glyph(
+export const SidebarCompilationsIcon = sketch((draw) => (
     <path
-        d="M2 5L6 4.6L6.2 20H2ZM9.5 4H13L13.3 19.7H9.4ZM15 6L18.4 5L22.5 19L19 20Z"
+        d={draw('M2 5L6 4.6L6.2 20H2ZM9.5 4H13L13.3 19.7H9.4ZM15 6L18.4 5L22.5 19L19 20Z')}
         strokeWidth="1.6"
-    />,
-);
+    />
+));
 
 const note = 'M-4.2-.2C-3.6-3.9 4.5-4.9 4.3-.8C4.2 3.7-4.8 4.8-4.2-.2Z';
 
-export const SidebarTracksIcon = glyph(
+export const SidebarTracksIcon = sketch((draw) => (
     <g strokeWidth="2.3125">
-        <path d={note} transform="translate(5.4 18) scale(.8)" />
-        <path d={note} transform="translate(16.5 16) scale(.8)" />
-        <path d="M8.8 17.5L9 6L20 3L20 15.7" fill="none" strokeWidth="1.85" />
-    </g>,
-);
+        <path d={draw(note)} transform="translate(5.4 18) scale(.8)" />
+        <path d={draw(note)} transform="translate(16.5 16) scale(.8)" />
+        <path d={draw('M8.8 17.5L9 6L20 3L20 15.7')} fill="none" strokeWidth="1.85" />
+    </g>
+));
 
-export const SidebarGenresIcon = glyph(
-    <path d="M2 3L10 2V12H2ZM14 2H22V8H14ZM2 16H10V22H2ZM14 12H22V22H14Z" strokeWidth="1.7" />,
-);
+export const SidebarGenresIcon = sketch((draw) => (
+    <path
+        d={draw('M2 3L10 2V12H2ZM14 2H22V8H14ZM2 16H10V22H2ZM14 12H22V22H14Z')}
+        strokeWidth="1.7"
+    />
+));
