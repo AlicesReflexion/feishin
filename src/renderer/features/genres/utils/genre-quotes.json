@@ -1,4 +1,10 @@
 {
+    "AOR": {
+        "by": "Dave Ling",
+        "quote": "By its very nature, the very best melodic rock is based upon accessible hooklines, sturdy, riff-driven musicianship and an obligatory high-pitched, liquid-larynxed singer.",
+        "source": "Classic Rock, 2025",
+        "url": "https://www.loudersound.com/music/albums/70s-aor-10-essential-albums"
+    },
     "Abstract Hip Hop": {
         "by": "Earl Sweatshirt",
         "quote": "Rap is the number zero, you can multiply it, throw anything in it and it’s just zero. It can be folk, it can be gospel, it can be anything.",
@@ -59,6 +65,12 @@
         "source": "Talkhouse, 2025",
         "url": "https://talkhouse.com/elijah-jamal-asani-naima-nefertari-and-angel-bat-dawid-put-their-ears-to-the-land"
     },
+    "Akishibu-kei": {
+        "by": "Masao Fukuda",
+        "quote": "Hang on, this is the first time I’ve ever heard the word ‘Akishibu-kei’. Is there really such a word?",
+        "source": "SPICE, 2016",
+        "url": "https://spice.eplus.jp/articles/83472"
+    },
     "Alt-Country": {
         "by": "Jeff Tweedy",
         "quote": "Wilco is definitely trying to distance ourselves from the whole notion that we’re poster kids for some alternative country rock music, that’s ridiculous! Who needs that?",
@@ -101,6 +113,12 @@
         "source": "Flow State",
         "url": "https://www.flowstate.fm/p/suss-interview"
     },
+    "Ambient Dub": {
+        "by": "Alex Paterson, The Orb",
+        "quote": "Philip Glass, Brian Eno, Cluster, Manuel Göttsching and David Bowie. And heavy dub bass lines.",
+        "source": "MusicTech",
+        "url": "https://musictech.com/features/the-orb-interview-adventures-of-the-orb/"
+    },
     "Ambient House": {
         "by": "Alex Paterson",
         "quote": "We wanted to take ambient to the streets and give it to the working class.",
@@ -125,6 +143,12 @@
         "source": "Studio One, 2024",
         "url": "https://www.studioone.org/features/2024-11-26/what-is-americana"
     },
+    "Arabic Jazz": {
+        "by": "Dhafer Youssef",
+        "quote": "I absolutely wanted to avoid playing my music with jazz as a kind of added decoration, something you often see in encounters between different music traditions.",
+        "source": "BRUZZ, 2017",
+        "url": "https://www.bruzz.be/culture/music/jazz-meets-arab-tradition-tunisian-singer-dhafer-youssef-2017-11-07"
+    },
     "Arabic Music": {
         "by": "Vish, Dar Disku",
         "quote": "You can’t just say ‘Arabic music’ because there’s so many different types and subgenres and stories behind each subgenre.",
@@ -136,6 +160,12 @@
         "quote": "Art-pop is partly about attitude and style; but it’s essentially about art. It is, if you like, a way of making pure formalism socially acceptable in a pop context.",
         "source": "The Independent, 2003",
         "url": "https://en.wikipedia.org/wiki/Art_pop"
+    },
+    "Art Punk": {
+        "by": "Colin Newman, Wire",
+        "quote": "When we seriously got going in ’77, we didn’t think the punk movement was even slightly interesting. It was already out as we were concerned. We were the next thing.",
+        "source": "Billboard, 2018",
+        "url": "https://www.billboard.com/?p=8462176"
     },
     "Art Rock": {
         "by": "Bandcamp Daily",
@@ -172,6 +202,12 @@
         "quote": "‘Progressive’ meant things like stimulating thought, not acting in bad faith, addressing our public honestly.",
         "source": "Echoes and Dust, 2019",
         "url": "https://echoesanddust.com/2019/09/henry-cow-an-interview-with-chris-cutler/"
+    },
+    "Baggy": {
+        "by": "Ian Brown, The Stone Roses",
+        "quote": "The first six months were great, but then it was about putting warehouse parties on and selling flares down the market.",
+        "source": "Hot Press",
+        "url": "https://www.hotpress.com/music/good-years-for-the-roses-1708719"
     },
     "Baroque Pop": {
         "by": "Tommy LiPuma",
@@ -214,6 +250,12 @@
         "quote": "About perceiving spirit in the world, about being touched by a sense of the sacred.",
         "source": "The Quietus",
         "url": "https://thequietus.com/?p=6161"
+    },
+    "Bitpop": {
+        "by": "Peter, 047",
+        "quote": "You were also quite limited in how you worked with music because you needed that special sound chip or a Game Boy to get the sound you wanted.",
+        "source": "Messed!Up, 2021",
+        "url": "https://www.messedmag.com/2021/07/15/swedish-bitpop-pioneers-to-celebrate-their-20th-anniversary-but-dont-know-how-047-interviewed/"
     },
     "Black Metal": {
         "by": "Aaron Weaver",
@@ -293,6 +335,18 @@
         "source": "Simon Frith, The Sociology of Rock",
         "url": "https://en.wikipedia.org/wiki/Brill_Building"
     },
+    "British Beat Boom": {
+        "by": "Billy J Kramer",
+        "quote": "It felt like something was about to happen. But it was just an explosion. Liverpool was at the centre of things out of nowhere.",
+        "source": "The Guardian",
+        "url": "https://inkl.com/news/john-lennon-was-violent-he-d-fight-about-anything-the-inside-story-of-merseybeat-the-uk-s-early-pop-explosion"
+    },
+    "British Rhythm & Blues": {
+        "by": "Mick Jagger",
+        "quote": "I hope they don’t think we’re a rock ’n’ roll outfit!",
+        "source": "Jazz News, 1962",
+        "url": "https://rollingstonesdata.com/quotes/mick-jagger-i-hope-they-dont-think-we-are-a-rock-n-roll-outfit-1962/"
+    },
     "Britpop": {
         "by": "Noel Gallagher",
         "quote": "We’re not Britpop, we’re universal rock. The media can take the Britpop and stick it as far up the back entry of the country houses as they can take it.",
@@ -316,6 +370,12 @@
         "quote": "Cabaret just kind of encompasses any genre that doesn’t really necessarily have a genre. It’s kind of a lazy way to describe someone you don’t want to really get into describing.",
         "source": "Straz Center, 2019",
         "url": "https://blog.strazcenter.org/2019/03/12/belting-reigns-an-exclusive-interview-with-storm-large/?amp=1"
+    },
+    "Carnatic Music": {
+        "by": "Ramakrishnan Murthy",
+        "quote": "There’s a certain rigour required to get to the point where you can improvise without any limitation. And that rigour is life-long.",
+        "source": "The Indian Express, 2020",
+        "url": "https://indianexpress.com/article/lifestyle/art-and-culture/ramakrishnan-murthy-interview-carnatic-music-singing-6211526/"
     },
     "Chamber Folk": {
         "by": "Andrew Bird",
@@ -358,6 +418,12 @@
         "quote": "Lyrically, rhythmically, and emotionally diminished, which is why they sound so airless and claustrophobic.",
         "source": "Chicago magazine, 2012",
         "url": "https://en.wikipedia.org/wiki/Drill_music"
+    },
+    "Chicago School": {
+        "by": "David Grubbs, Gastr del Sol",
+        "quote": "It’s more of a methodology than anything else. It’s just that people in Chicago are so incredibly generous with their time. John McEntire is one of the busiest people I’ve ever met, and yet he always has time to play on a Gastr Del Sol record, or on any record of mine.",
+        "source": "Paris Transatlantic, 1998",
+        "url": "https://www.paristransatlantic.com/magazine/interviews/grubbs.html"
     },
     "Chillout": {
         "by": "Mixmaster Morris",
@@ -407,6 +473,12 @@
         "source": "Complex, 2022",
         "url": "https://www.complex.com/music/a/j-mckinney/pusha-t-interview-2022"
     },
+    "Coldwave": {
+        "by": "Pieter Schoolwerth, Wierd Records",
+        "quote": "‘Cold’ to me has always suggested more something akin to sensitized and vulnerable - as in being strip searched and laid bare on the ice.",
+        "source": "The Quietus, 2010",
+        "url": "https://thequietus.com/?p=4529"
+    },
     "Comedy": {
         "by": "Tom Lehrer",
         "quote": "I wanted to write songs that were funny in themselves, as opposed to being sung in a funny voice by a funny person […] I wanted the audiences to go home thinking ‘Weren’t those songs funny,’ rather than, ‘Wasn’t he funny.’",
@@ -449,11 +521,23 @@
         "source": "Songwriter Magazine",
         "url": "https://www.songwriter.co.uk/page726.html"
     },
+    "Country Pop": {
+        "by": "Dolly Parton",
+        "quote": "I will go pop, as far as crossing over, sooner or later. But I will go there as me.",
+        "source": "Country Music, 1977, via Billboard Pop Shop on Radio 88.8",
+        "url": "https://radiox.cms.socastsrm.com/2026/08/31/did-dolly-parton-make-pop-music-yes-but-she-preferred-to-call-it-dolly-parton-music/"
+    },
     "Country Rock": {
         "by": "Gram Parsons",
         "quote": "My music is still country - but my feeling is there is no boundary between ‘types’ of music.",
         "source": "letter to a friend, 1972",
         "url": "https://www.wideopencountry.com/the-cosmic-american-legacy-of-gram-parsons/"
+    },
+    "Country Soul": {
+        "by": "Solomon Burke",
+        "quote": "Well, you take your soul with you wherever you go. If it’s jazz or blues or gospel or classical; you add the soul to it because the soul is within you. But approaching the song, with me…it’s the story, and how the story is going to come out. And country music has such great stories.",
+        "source": "American Songwriter, 2007",
+        "url": "https://americansongwriter.com/solomon-burke-nashville-calling/3/"
     },
     "Crust Punk": {
         "by": "Malcolm “Scruff” Lewty",
@@ -472,6 +556,24 @@
         "quote": "In the early 1980s, while Ronald Reagan was perched in the White House, Washington DC was ground zero for US east coast hardcore punk. The DC bands were more political than those in New York and Boston, and more emotional, too.",
         "source": "The Guardian, 2011",
         "url": "https://www.theguardian.com/music/2011/oct/27/faith-void-dischord-washington-hardcore-punk"
+    },
+    "Dance": {
+        "by": "LP Giobbi",
+        "quote": "Dance music is body music. It’s not mind music.",
+        "source": "The Creative Independent, 2022",
+        "url": "https://thecreativeindependent.com/people/producer-and-dj-lp-giobbi-on-not-waiting-around-for-inspiration/"
+    },
+    "Dance-Pop": {
+        "by": "Felix Martin, Hot Chip",
+        "quote": "We need a new word to describe ‘euphoric disco but sad’, but I don’t know what that would be.",
+        "source": "The Line of Best Fit, 2019",
+        "url": "https://www.thelineofbestfit.com/features/interviews/hot-chip-duality-melancholy-euphoria"
+    },
+    "Dance-Punk": {
+        "by": "Vito Roccoforte, The Rapture",
+        "quote": "Even if they were seeing their favorite band in the world, people would just stand there. It was so boring. As a drummer, I fucking hated it. We wanted people to move.",
+        "source": "Spin, 2011",
+        "url": "https://www.spinmagazine.com/2011/09/raptures-second-coming/"
     },
     "Dance-Punk Revival": {
         "by": "Tom Breihan",
@@ -496,6 +598,12 @@
         "quote": "Brechtian punk cabaret.",
         "source": "On The Dresden Dolls, 2003",
         "url": "https://en.wikipedia.org/wiki/Dark_cabaret"
+    },
+    "Dark Folk": {
+        "by": "Vàli",
+        "quote": "I think ‘dark folk’ sounds a bit silly quite frankly. Most genre names sound silly.",
+        "source": "Worm Gear, 2013",
+        "url": "https://wormgearzine.com/2013/11/27/vali-musical-forestry-sonic-subtlety/"
     },
     "Dark Jazz": {
         "by": "Morten Gass, Bohren & der Club of Gore",
@@ -623,6 +731,12 @@
         "source": "The Burt Bacharach Story",
         "url": "http://albumlinernotes.com/Burt_Bacharach_Story.html"
     },
+    "Electro": {
+        "by": "Kurtis Mantronik, Mantronix",
+        "quote": "When I recorded my beats, all you had was the 808. In your face and powerful. No processing. And that was the beauty of those early records.",
+        "source": "MusicRadar, 2021",
+        "url": "https://www.musicradar.com/news/kurtis-mantronik-interview"
+    },
     "Electro House": {
         "by": "Beatportal",
         "quote": "As a reaction against the slickness of trance and filter house, people started gravitating to… big, silly bangers.",
@@ -743,6 +857,12 @@
         "source": "Concert in Amsterdam, 1953",
         "url": "https://barrypopik.com/blog/all_music_is_folk"
     },
+    "Folk Pop": {
+        "by": "Brady Brickner-Wood",
+        "quote": "Cheery folk-pop with acoustic guitars, grand piano, crackling drums, and vocal melodies as soothing as a weighted blanket.",
+        "source": "Pitchfork, 2022",
+        "url": "https://pitchfork.com/reviews/albums/hovvdy-billboard-for-my-feelings-ep/"
+    },
     "Folk Rock": {
         "by": "Roger McGuinn",
         "quote": "The motivation was to expand and to get out of the pigeonhole that we were put in by the press, which was folk rock.",
@@ -845,11 +965,29 @@
         "source": "Rolling Stone",
         "url": "https://www.rollingstone.com/music/music-features/ice-cube-on-n-w-as-reality-rap-and-straight-outta-compton-movie-106622/"
     },
+    "Garage Psych": {
+        "by": "Stu Mackenzie, King Gizzard and the Lizard Wizard",
+        "quote": "If it’s about creating huge walls of glistening, phased-out guitars then we are not. I’ve always felt more like a garage band than anything. We don’t write songs about space, either.",
+        "source": "The Guardian",
+        "url": "https://www.inkl.com/news/king-gizzard-and-the-lizard-wizard-we-should-have-started-a-taxi-service"
+    },
+    "Garage Punk": {
+        "by": "Grant Cogswell",
+        "quote": "Garage punk stuck around, dirty and bright, like gum on a sneaker sole.",
+        "source": "The Stranger, 2000",
+        "url": "https://www.thestranger.com/?p=16777"
+    },
     "Garage Rock": {
         "by": "Lenny Kaye",
         "quote": "You don’t know what’s happening. And so everybody is taking chances.",
         "source": "NPR, 2022",
         "url": "https://www.npr.org/2022/10/09/1127728187/lenny-kayes-groundbreaking-punk-album-nuggets-turns-50"
+    },
+    "Garage Rock Revival": {
+        "by": "Jennifer Maerz",
+        "quote": "Garage rock has become a frustratingly misused phrase since the White Stripes became MTV’s favorite little novelty indie duo.",
+        "source": "The Stranger, 2002",
+        "url": "https://www.thestranger.com/?p=23118"
     },
     "Geek Rock": {
         "by": "John Linnell",
@@ -868,6 +1006,12 @@
         "quote": "When I first heard the word ‘glitch’ in the early aughts, I thought of people with a very sophisticated approach to making electronic music and manipulating sounds with a magic computer.",
         "source": "Cult MTL, 2019",
         "url": "https://cultmtl.com/2019/06/the-overlapping-ideas-of-prefuse-73/"
+    },
+    "Glitch Hop": {
+        "by": "The Glitch Mob",
+        "quote": "Maximal feels, a lot of feels, sort of like adventure dance music. Imagine you’re Indiana Jones riding through a psychedelic tidal wave of machetes and piano notes. That’s kinda what it’s like.",
+        "source": "WXJM, 2014",
+        "url": "https://www.wxjm.org/interview-the-glitch-mob/"
     },
     "Gospel": {
         "by": "Mahalia Jackson",
@@ -905,6 +1049,12 @@
         "source": "Guitar World, 1993",
         "url": "https://classicrockreview.wordpress.com/2014/02/02/jimmy-page-interview-with-guitar-world-may-1993/"
     },
+    "Hardcore Hip Hop": {
+        "by": "Prodigy, Mobb Deep",
+        "quote": "We’ll never change the fact that we are hardcore hip-hop and we make rebellious hip-hop music and we’re going to keep doing that and progress with our production, progress with our lyrical styles, be creative and just have fun with it.",
+        "source": "Interview Magazine, 2014",
+        "url": "https://www.interviewmagazine.com/music/infamous-mobb-deep-reissue"
+    },
     "Hardcore Punk": {
         "by": "Keith Morris",
         "quote": "[Punk] was basically based on English fashion. But we had nothing to do with that. Black Flag and the Circle Jerks were so far from that. We looked like the kid who worked at the gas station or sub. shop.",
@@ -940,6 +1090,12 @@
         "quote": "They’re all at this really strong, potent place with so much power and, for the most part, with so much volume that it almost defines itself.",
         "source": "In the Light, 2020",
         "url": "https://blabbermouth.net/news/what-is-heavy-metal-judas-priests-rob-halford-responds"
+    },
+    "Heavy Psych": {
+        "by": "Dickie Peterson, Blue Cheer",
+        "quote": "I just knew we wanted to be loud. I wanted our music to be physical. I wanted it to be more than just an audio experience.",
+        "source": "Classic Rock",
+        "url": "https://www.loudersound.com/features/archive-blue-cheer-lsd-rehab-whisky-fights"
     },
     "Hip Hop": {
         "by": "Chuck D",
@@ -1020,10 +1176,10 @@
         "url": "https://www.pigeonsandplanes.com/read/indietronica-laptop-twee-scene-report-bassvictim-daine-ear-b7lanket-if-i-was-a-pony-bbpue-ideasforconversations"
     },
     "Industrial": {
-        "by": "Genesis P-Orridge",
-        "quote": "We thought it was time to update it to at least Victorian times - you know, the Industrial Revolution.",
-        "source": "RE/Search, 1983",
-        "url": "https://en.wikipedia.org/wiki/Industrial_music"
+        "by": "Al Jourgensen, Ministry",
+        "quote": "ZZ Top use sequencers and drum machines - do you consider them an industrial band? Of course not. What is industrial as an actual genre? I’m still not sure…",
+        "source": "Metal Hammer, 2020",
+        "url": "https://www.loudersound.com/bands-artists/ministry-and-the-story-of-industrial-metal"
     },
     "Industrial Hip Hop": {
         "by": "William Hutson, clipping.",
@@ -1055,6 +1211,12 @@
         "source": "White Boys, White Noise, via Wikipedia",
         "url": "https://en.wikipedia.org/wiki/Jangle"
     },
+    "Japanese Hip Hop": {
+        "by": "Awich",
+        "quote": "Each language carries a distinct rhythm of thought and emotion. Japanese sharpens my contextual expressions, because in Japanese, much is conveyed through subtlety, silence, or a shared understanding. Okinawan connects me with my roots, while English helps me to be straightforward.",
+        "source": "Numéro Netherlands",
+        "url": "https://www.numeronetherlands.com/in-conversation-with/in-conversation-with-awich"
+    },
     "Jazz": {
         "by": "Sonny Rollins",
         "quote": "Well, jazz, as you know, is an endless source of ideas, because you can use anything.",
@@ -1072,6 +1234,12 @@
         "quote": "Larry Rivers and I tried to kill poetry-and-jazz by parodying it; our first session at the Five Spot, however, turned out to be so enjoyable (for us, at least) that we repeated the experience several times. I don’t think we killed it.",
         "source": "The New American Poetry, 1960",
         "url": "https://en.wikipedia.org/wiki/Jazz_poetry"
+    },
+    "Jazz Pop": {
+        "by": "Laufey",
+        "quote": "My music is a mishmash of jazz and classical and bossanova and pop. I don’t know what it is. I don’t like putting myself in a box, even if it is a jazz box.",
+        "source": "British Vogue, 2025",
+        "url": "https://www.vogue.co.uk/article/laufey-album-interview-2025"
     },
     "Jazz Rap": {
         "by": "Guru",
@@ -1115,6 +1283,12 @@
         "source": "NPR, 2010",
         "url": "https://laist.com/news/npr-news/flying-lotus-beat-music-and-the-coltrane-family-tradition"
     },
+    "Latin Electronic": {
+        "by": "Pepe Mogt, Nortec Collective",
+        "quote": "We just wanted to create an electronic music that captured the sense and the sound of Tijuana, but that somebody from San Francisco or Germany might like. At the beginning people laughed at the idea of sampling norteno - they said that even if we did it ironically it would sound awful. But it’s become a little revolution.",
+        "source": "San Francisco Chronicle, 2001",
+        "url": "https://www.sfgate.com/entertainment/article/Techno-beats-meet-Mexican-folk-music-Nortec-2849639.php"
+    },
     "Lo-Fi Hip Hop": {
         "by": "j a r j a r",
         "quote": "I think at the beginning it was about adding six different layers of vinyl crackle so that everyone thought you were a seasoned vet.",
@@ -1127,11 +1301,23 @@
         "source": "Smile Politely",
         "url": "https://www.smilepolitely.com/music/atomic_age_cocktail_party_radio_show_to_premiere_in_january/"
     },
+    "MPB": {
+        "by": "Aldir Blanc",
+        "quote": "Composing a sonata is no greater an act than writing a samba-canção.",
+        "source": "Revista Homem, 1977",
+        "url": "https://caetanoendetalle.blogspot.com/2017/01/1977-mpb-se-debate.html"
+    },
     "Mafioso Rap": {
         "by": "Raekwon",
         "quote": "We did the hustlin’ thing, we did the crime thing, we did all the things that made us feel like mobsters or mafiosos in some way.",
         "source": "Nerdtorious, 2009",
         "url": "https://nerdtorious.com/2009/07/28/cuban-linx-revisited-interview-with-raekwon/"
+    },
+    "Maqāmic Music": {
+        "by": "Navid, Oud for Guitarists",
+        "quote": "You know you’ve mastered a maqam when you internalize it. It’s like you’ve mastered a language when you start to dream in the language.",
+        "source": "Oud for Guitarists, 2019",
+        "url": "https://www.oudforguitarists.com/arabic-maqam-101/"
     },
     "Math Pop": {
         "by": "Kadir, FXTRT",
@@ -1168,6 +1354,12 @@
         "quote": "But we were determined to be quieter than that, more post-rocky and jazzy than loud and aggressive.",
         "source": "Noisey",
         "url": "https://www.vice.com/en/article/never-meant-the-complete-oral-history-of-american-football/"
+    },
+    "Midwest Hip Hop": {
+        "by": "Slug, Atmosphere",
+        "quote": "When I was younger it seems as if it was a disadvantage to be from the midwest because everything that was happening was either in NYC or LA. […] As time went on, it turns out that being from the Midwest was actually an advantage because, there was an energy there. People would not become jaded or bitter.",
+        "source": "The BackPackerz",
+        "url": "https://www.thebackpackerz.com/interview-slug-atmosphere-english/"
     },
     "Minimal Synth": {
         "by": "Veronica Vasicka",
@@ -1216,6 +1408,12 @@
         "quote": "If you take all the sounds of all the AACM musicians, that’s the AACM sound. But no-one’s heard that yet.",
         "source": "All About Jazz",
         "url": "https://www.allaboutjazz.com/aacm-together-we-are-stronger"
+    },
+    "Musical Theatre and Entertainment": {
+        "by": "Leonard Bernstein",
+        "quote": "If you stripped down any of my serious compositions, you would still find a theatrical core.",
+        "source": "Interlude",
+        "url": "https://interlude.hk/leonard-bernstein-music-can-communicate-unknowable/"
     },
     "Musique concrète": {
         "by": "Pierre Schaeffer",
@@ -1319,6 +1517,12 @@
         "source": "New Straits Times, 2007",
         "url": "https://en.wikipedia.org/wiki/Nu_jazz"
     },
+    "Nu Metal": {
+        "by": "Jonathan Davis, Korn",
+        "quote": "When we first started, we were like, ‘We’re not a metal band, y’all,’ then they’d go: ‘Oh, then you’re nu metal!’ Well fuck you!",
+        "source": "Metal Hammer",
+        "url": "https://www.loudersound.com/features/nu-metal-musicians-on-nu-metal"
+    },
     "Nu-Disco": {
         "by": "Todd Terje",
         "quote": "I don’t think highly of it of course, nobody likes getting tags on their music, it sounds like my music is that, and only that. Which it’s not. […] AOR, scandomed, silly wave, whatever works.",
@@ -1330,6 +1534,18 @@
         "quote": "No good opera plot can be sensible, for people do not sing when they are feeling sensible.",
         "source": "TIME, 1961",
         "url": "https://en.wikiquote.org/wiki/Opera"
+    },
+    "Organic House": {
+        "by": "Lee Burridge, All Day I Dream",
+        "quote": "I love the ability that certain music has to take you away to a different place and that it induces dreamlike states in people. Eyes closed. Middle of dance floor. We’ve all been there. I wanted people to embrace the idea of daydreaming to music all afternoon over certain moments in a set.",
+        "source": "XLR8R",
+        "url": "https://xlr8r.com/features/interview-all-day-i-dream/"
+    },
+    "Piano Rock": {
+        "by": "Elton John",
+        "quote": "What can you do with a piano? You can decorate it, jump on it or lie underneath it.",
+        "source": "Rolling Stone, 2011",
+        "url": "https://www.rollingstone.com/music/music-news/the-rolling-stone-interview-elton-john-100053/"
     },
     "Pigfuck": {
         "by": "Ivan Kreilkamp",
@@ -1366,6 +1582,12 @@
         "quote": "A pop rapper is assumed to be a sellout - someone who has compromised artistic principles in order to fit commercial expectations.",
         "source": "Prefix",
         "url": "https://en.wikipedia.org/wiki/Pop_rap"
+    },
+    "Pop Rock": {
+        "by": "Nina Corcoran",
+        "quote": "Glossy pop-rock, leaning into big production and bigger hooks with the confidence of someone who’s tried on enough pants to shop without hitting the dressing room.",
+        "source": "Pitchfork, 2024",
+        "url": "https://pitchfork.com/reviews/albums/pouty-forgot-about-me/"
     },
     "Pop Soul": {
         "by": "Berry Gordy, quoted by Smokey Robinson",
@@ -1439,6 +1661,12 @@
         "source": "NME, 1967",
         "url": "https://en.wikipedia.org/wiki/Power_pop"
     },
+    "Progressive Electronic": {
+        "by": "Edgar Froese, Tangerine Dream",
+        "quote": "We’ve never ever created ‘electronic music’! Such music emphasizes the intellect and is normally produced as a pure studio event. Working with synthesizers is a completely different approach to electrified music.",
+        "source": "The Quietus, 2010",
+        "url": "https://www.synthtopia.com/content/2010/03/12/tangerine-dreams-edgar-froese-we%E2%80%99ve-never-created-electronic-music/"
+    },
     "Progressive Folk": {
         "by": "John Renbourn",
         "quote": "I don’t think there are any barriers once you’re into music - it’s just a whole world to explore. You could take a scale and improvise on it, like a raga in Eastern music. But what happens if you take not an Indian or Arabic scale, but an old Irish scale instead and improvise on that?",
@@ -1493,6 +1721,12 @@
         "source": "Seasons They Change, 2010",
         "url": "https://en.wikipedia.org/wiki/Psychedelic_folk"
     },
+    "Psychedelic Pop": {
+        "by": "Jay Watson, Pond",
+        "quote": "I kind of think of it as anything that makes you feel a bit out of body. Often, for me, it’s like straight pop music. It’s like Savage Garden or some shit.",
+        "source": "Huck",
+        "url": "https://huckmag.com/article/australian-band-pond-revival-psychedelia"
+    },
     "Psychedelic Rock": {
         "by": "Electric Eye",
         "quote": "For me, Psychedelic rock is the perfect merge of rock & roll, prog-rock, krautrock, improvisational music and Jazz. Miles Davis was a psych-rocker.",
@@ -1510,6 +1744,18 @@
         "quote": "Rockabilly is on the family tree, but it’s a totally different sound and attitude.",
         "source": "Ryan Downey",
         "url": "https://en.wikipedia.org/wiki/Psychobilly"
+    },
+    "Punk": {
+        "by": "Patti Smith",
+        "quote": "Punk is an idea. It’s freedom. And it’ll be around 200 years from now for the people who want it.",
+        "source": "Spin, 2008",
+        "url": "https://www.grunge.com/2272610/quote-of-the-day-patti-smith-punk-an-idea/"
+    },
+    "Punk Blues": {
+        "by": "Jon Spencer",
+        "quote": "I never thought there was much of a difference between blues music and punk rock. But we weren’t the first. We had some great shoulders to stand on.",
+        "source": "The Austin Chronicle, 2013",
+        "url": "https://www.austinchronicle.com/music/acl-interview-jon-spencer-blues-explosion-11758811/"
     },
     "Punk Rock": {
         "by": "Joe Strummer",
@@ -1631,6 +1877,12 @@
         "source": "Paul Du Noyer",
         "url": "https://www.pauldunoyer.com/smokey-robinson-interview/"
     },
+    "Soft Rock": {
+        "by": "Jennifer Otter Bickerdike",
+        "quote": "I was often teased for being an aficionado of the soft-rock genre by colleagues at the office and bands I toured with. It was completely uncool to admit to being a fan of glossily produced songs in the era of indie rock, grunge and riot grrrls.",
+        "source": "The Guardian, 2016",
+        "url": "https://www.theguardian.com/music/2016/apr/20/yacht-rock-doobie-brothers-hall-and-oates-rupert-holmes"
+    },
     "Songhai Music": {
         "by": "Ali Farka Toure",
         "quote": "John Lee Hooker does not know the sources of his music. […] my music is the roots and the trunk, and he is only the branches and the leaves.",
@@ -1672,6 +1924,18 @@
         "quote": "The art of being a film composer hasn’t changed. The basic idea remains the same and that is to ask a question: ‘Why are we having music here?’",
         "source": "MusicTech",
         "url": "https://musictech.com/features/hans-zimmer-interview/"
+    },
+    "South Asian Classical Music": {
+        "by": "Anoushka Shankar",
+        "quote": "Improvisation is definitely hugely important when playing Indian classical music and having learned from my father, who improvises almost 90% of the time, it is something I love. As you say it is what makes a very ancient music timeless because even though you are playing a form that is centuries old, what you are playing is being created in that moment.",
+        "source": "All About Jazz, 2012",
+        "url": "https://www.allaboutjazz.com/anoushka-shankar-a-celebration-of-joy-anoushka-shankar-by-lloyd-n-peterson-jr"
+    },
+    "Southeast Asian Classical Music": {
+        "by": "Chad Bailey Nelson",
+        "quote": "No one instrument plays the melody: all the instruments have to be there to create it. It’s an amorphous, communal melody that’s created out of the whole.",
+        "source": "Many Mouths One Stomach, 2008",
+        "url": "https://manymouths.org/all-parts-make-the-song/"
     },
     "Southern Hip Hop": {
         "by": "André 3000",
@@ -1751,6 +2015,18 @@
         "source": "NPR, 2010",
         "url": "https://www.npr.org/2010/09/25/130111454/dick-dales-guitar-screams-with-pain-and-pleasure"
     },
+    "Symphonic Prog": {
+        "by": "Mike Pinder, The Moody Blues",
+        "quote": "When you become the orchestra, I think you become the arranger by default.",
+        "source": "Rolling Stone, 2018",
+        "url": "https://www.rollingstone.com/music/features/the-moody-blues-nights-in-white-satin-oral-history-w518709"
+    },
+    "Synth Funk": {
+        "by": "Dâm-Funk",
+        "quote": "It’s the chords. They’re more colorful. They aren’t those gray, dark chords that are down and dirty. It’s more like that beautiful funk that’s connected to post-disco and boogie and a lot of that club music that came out of the late ’70s to mid-’80s. It involved a lot more electronics and beautiful chords on top of street rhythms and tempos.",
+        "source": "DCist, 2011",
+        "url": "https://dcist.com/story/11/10/27/dcist-interview-dam-funk/"
+    },
     "Synth Punk": {
         "by": "Alan Vega, on Suicide",
         "quote": "New York Jewish Blues.",
@@ -1805,6 +2081,12 @@
         "source": "The Guardian, 2008",
         "url": "https://www.theguardian.com/music/2008/mar/21/folk"
     },
+    "Traditional Pop": {
+        "by": "Michael Feinstein",
+        "quote": "Any song that endures and has a life that transcends the time it was written in becomes a standard. And so the Great American Songbook is ever-evolving.",
+        "source": "BroadwayWorld, 2021",
+        "url": "https://www.broadwayworld.com/cabaret/article/BWW-Interview-Michael-Feinstein-of-MICHAEL-FEINSTEIN-SUMMERTIME-SWING-Talks-About-The-Great-American-Songbook-and-His-Return-to-Feinsteins-54-Below-20210819"
+    },
     "Trance": {
         "by": "Sven Väth",
         "quote": "They are following a format - always producing the same structure. It’s a pop format for trance.",
@@ -1816,6 +2098,12 @@
         "quote": "Trap music to me is hustling music. When I think of trap, I think of something that is unrehearsed. It’s something that’s edgy, not too well put together.",
         "source": "The Fader, 2016",
         "url": "https://www.thefader.com/2016/05/02/zaytoven-trap-metro-boomin-sonny-digital-rbma"
+    },
+    "Trap Soul": {
+        "by": "Yoh",
+        "quote": "Vibe setting is such a strange, yet necessary part of creating trap R&B.",
+        "source": "DJBooth, 2017",
+        "url": "https://djbooth.net/features/2017-05-26-bryson-tiller-true-to-self-album-review/"
     },
     "Trap [EDM]": {
         "by": "Curt Cameruci, Flosstradamus",
@@ -1858,6 +2146,12 @@
         "quote": "Global capitalism is nearly there. At the end of the world there will only be liquid advertisement and gaseous desire. Sublimated from our bodies, our untethered senses will endlessly ride escalators through pristine artificial environments.",
         "source": "Dummy, 2012",
         "url": "https://dmy.co/news/adam-harper-vaporwave"
+    },
+    "Vocal Jazz": {
+        "by": "Ella Fitzgerald",
+        "quote": "I stole everything I ever heard, but mostly I stole from the horns.",
+        "source": "ellafitzgerald.com",
+        "url": "https://www.ellafitzgerald.com/quotes/"
     },
     "Western Classical Music": {
         "by": "Leonard Bernstein",
