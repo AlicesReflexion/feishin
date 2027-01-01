@@ -255,14 +255,16 @@ const toPiece = (data: LibraryData, row: PieceRow): Piece => ({
     ...getSeries(data, row),
 });
 
-// "Mozart, Süßmayr" are two people, and "Frédéric Chopin" is another name for one
-const isJoint = (name: string) => new Set(name.split(', ')).size > 1;
+// Those that are the composer, like another spelling, but not "Mozart, Süßmayr". The one with the most
+// albums comes first.
+const artistsOf = (data: LibraryData, { artists, name }: Pick<ComposerRow, 'artists' | 'name'>) =>
+    artists
+        .flatMap((id) => data.tables.artists.get(id) ?? [])
+        .filter((artist) => artist.name === name || new Set(artist.name.split(', ')).size === 1)
+        .sort((a, b) => b.albumCount - a.albumCount);
 
 const toComposer = (data: LibraryData, { artists, ...row }: ComposerRow) => {
-    // The others are names like "Mozart, Süßmayr"
-    const [artist] = artists
-        .flatMap((id) => data.tables.artists.get(id) ?? [])
-        .sort((a, b) => b.albumCount - a.albumCount);
+    const [artist] = artistsOf(data, { artists, name: row.name });
     return { ...row, artist: artist ? toArtist(data, artist) : null };
 };
 
@@ -357,11 +359,10 @@ const summarize = (data: LibraryData, { albumId, songs }: Recording): RecordingS
 // Null if they are no classical composer
 export const getComposerWorks = (data: LibraryData, artistId: string) => {
     const { albums, composers, pieces } = data.tables;
-    const found = composers.values().find(({ artists }) => artists.includes(artistId));
-    if (!found) return null;
-    const composer = toComposer(data, found);
-    const isOther = composer.artist && composer.artist.id !== artistId;
-    if (isOther && isJoint(data.tables.artists.get(artistId)?.name ?? '')) return null;
+    const composer = composers
+        .values()
+        .find((row) => artistsOf(data, row).some(({ id }) => id === artistId));
+    if (!composer) return null;
     const works = [...pieces.values()].filter(
         ({ composerId, inLibrary, listed }) => composerId === composer.id && (inLibrary || listed),
     );
@@ -371,10 +372,10 @@ export const getComposerWorks = (data: LibraryData, artistId: string) => {
     });
     const albumIds = new Set(byPiece.flatMap(([, all]) => all.map(({ albumId }) => albumId)));
     const isOwn = (artists: string[]) =>
-        artists.length > 0 && artists.every((id) => found.artists.includes(id));
+        artists.length > 0 && artists.every((id) => composer.artists.includes(id));
     return {
         albums: [...albumIds].map((id) => toAlbum(data, getComplete(albums, id))),
-        composer,
+        composer: toComposer(data, composer),
         hasOwnRecords:
             (!composer.died || parseInt(composer.died) >= FIRST_RECORDS) &&
             albums.values().some(({ artists }) => isOwn(artists.map(refId))),

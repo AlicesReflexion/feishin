@@ -371,6 +371,14 @@ test('a composer has all of their works, and who plays them', () => {
 
     // "Chopin, Liszt" is a page of its own, and another spelling is the same composer
     assert.equal(ask(data, 'composerWorks', { id: 'ar-2' }), null);
+    const joint = artists([
+        { id: 'ar-1', name: 'Fryderyk Chopin' },
+        { albumCount: 5, id: 'ar-2', name: 'Chopin, Liszt' },
+        { id: 'ar-9', name: 'Pianist' },
+    ]);
+    const credited = library({ 'al-1': [[['n1']]] }, { artists: joint, pieces: NOCTURNES });
+    assert.equal(ask(credited, 'composerWorks', { id: 'ar-2' }), null);
+    assert.equal(ask(credited, 'composerWorks', { id: 'ar-1' }).composer.artist.id, 'ar-1');
     const spellings = artists([
         { albumCount: 2, id: 'ar-1', name: 'Fryderyk Chopin' },
         { id: 'ar-2', name: 'Frédéric Chopin' },
