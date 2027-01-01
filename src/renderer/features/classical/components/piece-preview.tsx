@@ -1,3 +1,4 @@
+import uniqBy from 'lodash/uniqBy';
 import { useTranslation } from 'react-i18next';
 
 import styles from './piece-preview.module.css';
@@ -29,6 +30,11 @@ export const PiecePreview = ({ low, piece, works }: PiecePreviewProps) => {
         if (!album) return [];
         return { album, name: performers[0] ?? getAlbumArtist(album, works.composer.artist?.id) };
     });
+    // An archive can have several takes
+    const albums = uniqBy(
+        versions.map(({ album }) => album),
+        'id',
+    );
     const names = [...new Set(versions.map(({ name }) => name))];
 
     return (
@@ -44,9 +50,9 @@ export const PiecePreview = ({ low, piece, works }: PiecePreviewProps) => {
                     {names.length ? typeset(names.join(', ')) : t('page.classical.notHere')}
                 </small>
             </div>
-            {versions.length > 0 && (
+            {albums.length > 0 && (
                 <div className={styles.pile}>
-                    {versions.slice(0, MAX_SLEEVES).map(({ album }) => (
+                    {albums.slice(0, MAX_SLEEVES).map((album) => (
                         <span className={styles.sleeve} key={album.id}>
                             <ItemImage
                                 enableDebounce={false}

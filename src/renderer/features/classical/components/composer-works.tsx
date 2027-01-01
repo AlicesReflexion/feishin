@@ -34,7 +34,12 @@ const Row = ({ isOnly, row }: { isOnly: boolean; row: WorkRow }) => {
                         : t('page.classical.someOf', { count: ownedCount, total: pieces.length })}
                 </small>
             </h3>
-            <PieceIndex hasPreview isCollection={!!collection} pieces={pieces} />
+            <PieceIndex
+                hasPreview
+                isCollection={!!collection}
+                isMixed={name === null}
+                pieces={pieces}
+            />
         </section>
     );
 };

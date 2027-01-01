@@ -369,6 +369,16 @@ test('a composer has all of their works, and who plays them', () => {
     );
     assert.equal(works.hasOwnRecords, false);
 
+    // "Chopin, Liszt" is a page of its own, and another spelling is the same composer
+    assert.equal(ask(data, 'composerWorks', { id: 'ar-2' }), null);
+    const spellings = artists([
+        { albumCount: 2, id: 'ar-1', name: 'Fryderyk Chopin' },
+        { id: 'ar-2', name: 'Frédéric Chopin' },
+        { id: 'ar-9', name: 'Pianist' },
+    ]);
+    const spelled = library({ 'al-1': [[['n1']]] }, { artists: spellings, pieces: NOCTURNES });
+    assert.equal(ask(spelled, 'composerWorks', { id: 'ar-2' }).composer.artist.id, 'ar-1');
+
     const own = (died) =>
         ask(
             library(

@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import styles from './piece-index.module.css';
 
 import { getOpus } from '/@/renderer/features/classical/utils/piece-facts';
-import { getPieceLabels } from '/@/renderer/features/classical/utils/piece-labels';
+import { getPieceLabels, getPieceNames } from '/@/renderer/features/classical/utils/piece-labels';
 import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
 import { getPieceTitle } from '/@/renderer/features/classical/utils/piece-titles';
 import { typeset } from '/@/renderer/utils/typeset';
@@ -22,16 +22,26 @@ interface PieceIndexProps {
     hasPreview?: boolean;
     // Or else they are a series, or of the same kind
     isCollection?: boolean;
+    // Of all kinds, where a number wouldn't say of what
+    isMixed?: boolean;
     pieces: Piece[];
 }
 
 // Pieces next to each other, as numbers if they have nothing else. What the library has is printed,
 // and what it doesn't have is pencilled in.
-export const PieceIndex = ({ currentId, hasPreview, isCollection, pieces }: PieceIndexProps) => {
+export const PieceIndex = ({
+    currentId,
+    hasPreview,
+    isCollection,
+    isMixed,
+    pieces,
+}: PieceIndexProps) => {
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const { hiddenCount, isSeries, items } = useMemo(() => {
-        const labels = getPieceLabels(pieces, isCollection);
+        const labels = isMixed
+            ? getPieceNames(pieces).map((text) => ({ isNumber: false, text }))
+            : getPieceLabels(pieces, isCollection);
         const items = pieces.map((piece, i) => ({ label: labels[i], piece }));
         const isSeries = labels.some(({ isNumber }) => isNumber);
         const [printed, missing] = partition(
@@ -45,7 +55,7 @@ export const PieceIndex = ({ currentId, hasPreview, isCollection, pieces }: Piec
             isSeries,
             items: [...printed, ...missing],
         };
-    }, [currentId, isCollection, pieces]);
+    }, [currentId, isCollection, isMixed, pieces]);
     const shown = isOpen ? items : items.slice(0, items.length - hiddenCount);
 
     return (

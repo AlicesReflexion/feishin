@@ -76,6 +76,18 @@ test('a collection is a row if the library has some of it, or else one thing', (
     );
 });
 
+test('a collection that is only there as a whole is not lost', () => {
+    const op9 = piece('op9', { isCollection: true, ...owned });
+    const nocturnes = series('Nocturne', 3, { parentId: 'op9' });
+    assert.deepEqual(rows([op9, ...nocturnes]), [
+        ['Nocturnes', 0, 3],
+        [null, 1, 1],
+    ]);
+    assert.deepEqual(rows([op9, { ...nocturnes[0], ...owned }, ...nocturnes.slice(1)]), [
+        ['Nocturnes', 1, 3],
+    ]);
+});
+
 test('a collection of numbered pieces is not there twice', () => {
     const quartets = series('Quartet', 6, { parentId: 'op18' });
     const op18 = piece('op18', { form: 'quartet', isCollection: true });

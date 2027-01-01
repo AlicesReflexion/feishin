@@ -81,8 +81,10 @@ export const getWorkRows = (all: Piece[]): WorkRow[] => {
         } else if (!pieces.some(isOwned)) {
             for (const piece of pieces) rest.delete(piece);
         }
-        // Everything in it is somewhere else
-        const isEmpty = !pieces.length && all.some(({ parentId }) => parentId === collection.id);
+        // Everything in it is somewhere else, unless the library only has it as a whole
+        const parts = all.filter(({ parentId }) => parentId === collection.id);
+        const isWhole = isOwned(collection) && !parts.some(isOwned);
+        const isEmpty = !pieces.length && parts.length > 0 && !isWhole;
         if (isShown || isEmpty || pieces.some(isOwned)) rest.delete(collection);
     }
 
