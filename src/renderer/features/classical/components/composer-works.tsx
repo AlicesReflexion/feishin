@@ -1,5 +1,5 @@
 import partition from 'lodash/partition';
-import { FocusEvent, PointerEvent, useMemo, useState } from 'react';
+import { memo, RefObject, SyntheticEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -11,12 +11,17 @@ import { PiecePreview } from '/@/renderer/features/classical/components/piece-pr
 import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
 import { getWorkRows, WorkRow } from '/@/renderer/features/classical/utils/work-rows';
 import { typeset } from '/@/renderer/utils/typeset';
+import { whenStill } from '/@/renderer/utils/when-still';
 import { ComposerWorks as Works } from '/@/shared/types/classical-types';
 
 // So much of the top of the page is under the preview
 const PREVIEW_HEIGHT = 230;
+// Before a pointer that only passes by is taken for interest. It is also how long the preview stays
+// while the pointer is between two pieces.
+const HOVER_MS = 80;
 
-const Row = ({ isOnly, row }: { isOnly: boolean; row: WorkRow }) => {
+// There can be a thousand pieces, and none of them changes with the one under the pointer
+const Row = memo(({ isOnly, row }: { isOnly: boolean; row: WorkRow }) => {
     const { t } = useTranslation();
     const { collection, name, ownedCount, pieces } = row;
     const title = name
@@ -42,11 +47,13 @@ const Row = ({ isOnly, row }: { isOnly: boolean; row: WorkRow }) => {
             />
         </section>
     );
-};
+});
+
+Row.displayName = 'Row';
 
 interface ComposerWorksProps {
     // At the top of the page, for what the piece under the pointer is
-    previewNode: HTMLElement | null;
+    previewRef: RefObject<HTMLElement | null>;
     works: Works;
 }
 
@@ -54,10 +61,11 @@ interface Shown {
     id: string;
     // How far down, if the preview would be over the piece at the top
     low: null | number;
+    node: HTMLElement;
 }
 
 // Everything a composer wrote: printed if the library has it, or else pencilled in
-export const ComposerWorks = ({ previewNode, works }: ComposerWorksProps) => {
+export const ComposerWorks = ({ previewRef, works }: ComposerWorksProps) => {
     const { t } = useTranslation();
     const [owned, missing] = useMemo(
         () => partition(getWorkRows(works.pieces), ({ ownedCount }) => ownedCount > 0),
@@ -68,27 +76,37 @@ export const ComposerWorks = ({ previewNode, works }: ComposerWorksProps) => {
 
     const piece = works.pieces.find(({ id }) => id === shown?.id);
 
-    const show = ({ target }: FocusEvent | PointerEvent) => {
-        const link = (target as Element).closest<HTMLElement>('[data-piece]');
-        if (!link) return setShown(null);
-        const view = link.closest('[data-overlayscrollbars-viewport]')?.getBoundingClientRect();
-        const isLow = view && link.getBoundingClientRect().top - view.top < PREVIEW_HEIGHT;
-        return setShown({ id: link.dataset.piece!, low: isLow ? view.height : null });
+    const cancel = useRef<() => void>(undefined);
+    useEffect(() => () => cancel.current?.(), []);
+    const change = (next: () => null | Shown) => {
+        cancel.current?.();
+        cancel.current = whenStill(HOVER_MS, () => setShown(next()));
     };
+    const show = ({ target }: SyntheticEvent) => {
+        const link = (target as Element).closest<HTMLElement>('[data-piece]');
+        change(() => {
+            const node = previewRef.current;
+            if (!link || !node) return null;
+            const view = link.closest('[data-overlayscrollbars-viewport]')?.getBoundingClientRect();
+            const isLow = view && link.getBoundingClientRect().top - view.top < PREVIEW_HEIGHT;
+            return { id: link.dataset.piece!, low: isLow ? view.height : null, node };
+        });
+    };
+    const hide = () => change(() => null);
 
     return (
         <>
-            {previewNode &&
+            {shown &&
                 piece &&
                 createPortal(
-                    <PiecePreview low={shown?.low ?? null} piece={piece} works={works} />,
-                    previewNode,
+                    <PiecePreview low={shown.low} piece={piece} works={works} />,
+                    shown.node,
                 )}
             <div
                 className={styles.works}
-                onBlur={() => setShown(null)}
+                onBlur={hide}
                 onFocus={show}
-                onPointerLeave={() => setShown(null)}
+                onPointerLeave={hide}
                 onPointerOver={show}
             >
                 {owned.map((row) => (
