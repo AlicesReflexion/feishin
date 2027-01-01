@@ -86,13 +86,28 @@ const toPerformance = (data: LibraryData, song: SongRow): Performance => {
 const getPart = (data: LibraryData, song: SongRow, pieceId: null | string) =>
     getParts(data, song.id).find(({ piece }) => piece === pieceId);
 
+// Without movements, a piece that is there again can be its next part or another recording
+const isSameRecording = (data: LibraryData, a: SongRow, b: SongRow) => {
+    const [before, after] = [a, b].map(({ id }) => data.tables.performances.get(id));
+    const names = new Set(before?.performers.map(({ name }) => name));
+    return (
+        before?.recordedFrom === after?.recordedFrom &&
+        (!names.size ||
+            !after?.performers.length ||
+            after.performers.some(({ name }) => names.has(name)))
+    );
+};
+
 // Whether the piece starts from the beginning again, or in another version
 const isAnotherTake = (data: LibraryData, { pieceId, songs }: Section, song: SongRow) => {
     const part = getPart(data, song, pieceId);
     const before = songs.map((other) => getPart(data, other, pieceId));
     const last = before.at(-1);
-    // One movement can go on over several songs
-    if (last?.movement === part?.movement) return last?.version !== part?.version;
+    if (last?.movement === part?.movement) {
+        if (last?.version !== part?.version) return true;
+        // One movement can go on over several songs
+        return !part?.movement && !isSameRecording(data, songs.at(-1)!, song);
+    }
     return before.some((other) => other?.movement === part?.movement);
 };
 
@@ -125,7 +140,7 @@ const childrenOf = (data: LibraryData) =>
     });
 
 // By piece. An album can have more than one. A collection has those of the albums that play at least
-// half of it, as one nocturne is no recording of all of them.
+// half of it, and more than one piece, as one nocturne is no recording of all of them.
 const recordings = (data: LibraryData) =>
     data.view('recordings', ['performances', 'pieces', 'songs'], () => {
         const { performances, pieces, songs } = data.tables;
@@ -166,10 +181,15 @@ const recordings = (data: LibraryData) =>
             }
             for (const [parentId, played] of byCollection) {
                 const size = parentId && childrenOf(data).get(parentId)?.length;
-                if (!size || played.length < 2 || played.length < size / 2) continue;
-                if (ofAlbum.has(parentId)) continue;
-                const songs = played.flatMap((id) => ofAlbum.get(id)![0].songs);
-                add(parentId, { albumId, songs });
+                if (!size || ofAlbum.has(parentId)) continue;
+                if (played.length < size && played.length < Math.max(2, size / 2)) continue;
+                const songs = new Set(played.flatMap((id) => ofAlbum.get(id)![0].songs));
+                add(parentId, {
+                    albumId,
+                    songs: songsByAlbum(data)
+                        .get(albumId)!
+                        .filter((song) => songs.has(song)),
+                });
             }
         }
         return all;
@@ -368,14 +388,15 @@ export const searchPieces = (data: LibraryData, query: string, count: number) =>
         .filter(Boolean);
     if (!words.length) return { composers: [], pieces: [] };
     // Numbers are whole, as 1 isn't 10
-    const tests = words.map((word) =>
-        /^\d+$/.test(word)
-            ? (text: string) => new RegExp(`\\D${word}(?!\\d)`).test(text)
-            : (text: string) => text.includes(` ${word}`) || text.includes(`-${word}`),
-    );
+    const tests = words.map((word) => {
+        const number = /^\d+$/.test(word) && new RegExp(`\\D${word}(?!\\d)`);
+        return (text: string) =>
+            number ? number.test(text) : text.includes(` ${word}`) || text.includes(`-${word}`);
+    });
+    const recorded = recordings(data);
     const found = searchable
         .filter(({ text }) => tests.every((test) => test(text)))
-        .map(({ row }) => ({ count: recordings(data).get(row.id)?.length ?? 0, row }))
+        .map(({ row }) => ({ count: recorded.get(row.id)?.length ?? 0, row }))
         .sort((a, b) => b.count - a.count || byId(a.row, b.row))
         .slice(0, count)
         .map(({ row }) => row);

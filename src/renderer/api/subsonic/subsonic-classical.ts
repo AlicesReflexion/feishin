@@ -13,8 +13,8 @@ import {
     ServerListItemWithCredential,
 } from '/@/shared/types/domain-types';
 
-// Only the copy of the library knows about pieces and composers. Without one, or on a server that
-// doesn't know either, the answer is null.
+// Only the copy of the library knows about pieces and composers. Null means that there is nothing, and
+// undefined that there is no copy to ask, which can be over in a moment.
 
 type RawAlbum = Parameters<typeof ssNormalize.album>[0];
 type RawComposer = Omit<Composer, 'artist'> & {
@@ -28,9 +28,9 @@ const ask = async <T>(
     server: Server,
     endpoint: string,
     params: Record<string, string[]>,
-): Promise<null | T> => {
+): Promise<null | T | undefined> => {
     const answer = server && (await askLibrary(server, endpoint, params));
-    return answer ? (answer.body as T) : null;
+    return answer ? (answer.body.value as null | T) : undefined;
 };
 
 const toComposer = (server: Server, composer: RawComposer): Composer => ({
@@ -38,7 +38,7 @@ const toComposer = (server: Server, composer: RawComposer): Composer => ({
     artist: composer.artist && ssNormalize.albumArtist(composer.artist, server),
 });
 
-const withComposers = <T>(server: Server, answer: null | WithRawComposers<T>) =>
+const withComposers = <T>(server: Server, answer: null | undefined | WithRawComposers<T>) =>
     answer && {
         ...answer,
         composers: answer.composers.map((composer) => toComposer(server, composer)),

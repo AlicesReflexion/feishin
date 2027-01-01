@@ -62,7 +62,7 @@ test('only what can have changed is loaded again', () => {
     // They come in for hours after a scan, and only some pages show them
     assert.deepEqual(refresh(['performances', 'pieces']), ['composer', 'piece']);
     assert.deepEqual(refresh(['actions']), ['playlist']);
-    assert.deepEqual(refresh(['userAlbums'], false), ['album', 'albums', 'piece']);
+    assert.deepEqual(refresh(['userAlbums'], false), ['album', 'albums', 'composer', 'piece']);
     assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'piece', 'songs']);
 });
 

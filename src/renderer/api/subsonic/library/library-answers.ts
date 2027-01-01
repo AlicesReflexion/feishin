@@ -483,7 +483,8 @@ const getStarred = (data: LibraryData, params: LibraryParams) => {
     };
 };
 
-const toAnswer = (body: null | object) => body && { body: body as LibraryAnswer['body'] };
+// Null if there is nothing, which is an answer too: the server wouldn't know more
+const toAnswer = (value: null | object) => ({ body: { value } });
 
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 

@@ -46,11 +46,10 @@ const AFFECTED: Partial<Record<ChangeName, (queryKey: QueryKey) => boolean>> = {
     performances: isClassical,
     pieces: isClassical,
     userAlbums: ([, resource, kind]) =>
-        ['albums', 'home', 'search'].includes(resource as string) ||
-        kind === 'piece' ||
+        ['albums', 'classical', 'home', 'search'].includes(resource as string) ||
         (resource === 'albumArtists' && kind === 'detail'),
     userArtists: ([, resource]) =>
-        ['albumArtists', 'artists', 'search'].includes(resource as string),
+        ['albumArtists', 'artists', 'classical', 'search'].includes(resource as string),
     userSongs: ([, resource, kind, ...rest]) =>
         ['home', 'search'].includes(resource as string) ||
         // How many there are only changes for favorites, and is a lot to count

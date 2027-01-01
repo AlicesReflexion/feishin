@@ -1,66 +1,61 @@
-import { queryOptions } from '@tanstack/react-query';
+import { QueryKey, queryOptions } from '@tanstack/react-query';
 
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { PieceSearchQuery } from '/@/shared/types/domain-types';
 
-// Null without classical music. The copy of the library has no answer for a moment when it has lost
-// the server, and a page shouldn't change its shape because of that.
-const keepLast = (before: unknown, now: unknown) => now ?? before;
-
 // All of it is local, so it is quick, and reported when it changes
-const OPTIONS = { staleTime: 1000 * 60 * 60, structuralSharing: keepLast };
+const STALE_TIME = 1000 * 60 * 60;
+
+// Null without classical music. While the copy of the library can't answer, as it has lost the server
+// for a moment, the last answer still counts. A page shouldn't change its shape because of that.
+const query = <T>(
+    queryKey: QueryKey,
+    ask: (signal: AbortSignal) => Promise<null | T | undefined> | undefined,
+) =>
+    queryOptions({
+        queryFn: async ({ client, signal }): Promise<null | T> => {
+            const answer = await ask(signal);
+            return answer === undefined ? (client.getQueryData<T>(queryKey) ?? null) : answer;
+        },
+        queryKey,
+        staleTime: STALE_TIME,
+    });
 
 export const classicalQueries = {
     composer: (serverId: string, artistId: string) =>
-        queryOptions({
-            ...OPTIONS,
-            queryFn: async ({ signal }) =>
-                (await api.controller.getComposerWorks?.({
-                    apiClientProps: { serverId, signal },
-                    query: { id: artistId },
-                })) ?? null,
-            queryKey: queryKeys.classical.composer(serverId, artistId),
-        }),
+        query(queryKeys.classical.composer(serverId, artistId), (signal) =>
+            api.controller.getComposerWorks?.({
+                apiClientProps: { serverId, signal },
+                query: { id: artistId },
+            }),
+        ),
     piece: (serverId: string, pieceId: string) =>
-        queryOptions({
-            ...OPTIONS,
-            queryFn: async ({ signal }) =>
-                (await api.controller.getPiece?.({
-                    apiClientProps: { serverId, signal },
-                    query: { id: pieceId },
-                })) ?? null,
-            queryKey: queryKeys.classical.piece(serverId, pieceId),
-        }),
+        query(queryKeys.classical.piece(serverId, pieceId), (signal) =>
+            api.controller.getPiece?.({
+                apiClientProps: { serverId, signal },
+                query: { id: pieceId },
+            }),
+        ),
     programme: (serverId: string, albumId: string) =>
-        queryOptions({
-            ...OPTIONS,
-            queryFn: async ({ signal }) =>
-                (await api.controller.getAlbumProgramme?.({
-                    apiClientProps: { serverId, signal },
-                    query: { id: albumId },
-                })) ?? null,
-            queryKey: queryKeys.classical.programme(serverId, albumId),
-        }),
-    search: (serverId: string, query: PieceSearchQuery) =>
-        queryOptions({
-            ...OPTIONS,
-            gcTime: 1000 * 60,
-            queryFn: async ({ signal }) =>
-                (await api.controller.getPieceSearch?.({
-                    apiClientProps: { serverId, signal },
-                    query,
-                })) ?? null,
-            queryKey: queryKeys.classical.search(serverId, query),
-        }),
+        query(queryKeys.classical.programme(serverId, albumId), (signal) =>
+            api.controller.getAlbumProgramme?.({
+                apiClientProps: { serverId, signal },
+                query: { id: albumId },
+            }),
+        ),
+    search: (serverId: string, search: PieceSearchQuery) =>
+        query(queryKeys.classical.search(serverId, search), (signal) =>
+            api.controller.getPieceSearch?.({
+                apiClientProps: { serverId, signal },
+                query: search,
+            }),
+        ),
     song: (serverId: string, songId: string) =>
-        queryOptions({
-            ...OPTIONS,
-            queryFn: async ({ signal }) =>
-                (await api.controller.getSongPieces?.({
-                    apiClientProps: { serverId, signal },
-                    query: { id: songId },
-                })) ?? null,
-            queryKey: queryKeys.classical.song(serverId, songId),
-        }),
+        query(queryKeys.classical.song(serverId, songId), (signal) =>
+            api.controller.getSongPieces?.({
+                apiClientProps: { serverId, signal },
+                query: { id: songId },
+            }),
+        ),
 };

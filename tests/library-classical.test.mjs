@@ -153,7 +153,7 @@ const ask = (data, endpoint, params) =>
         data,
         endpoint,
         Object.fromEntries(Object.entries(params).map(([name, value]) => [name, [String(value)]])),
-    )?.body;
+    )?.body.value;
 const sections = (data, id) =>
     ask(data, 'programme', { id })?.sections.map(({ pieceId, songs }) => [
         pieceId,
@@ -253,11 +253,28 @@ test('a song that is the original and an arrangement is the arrangement', () => 
 
 test('albums without classical music have no programme', () => {
     const data = library({ 'al-1': [[], []], 'al-2': [[['waltz']]] });
-    assert.equal(ask(data, 'programme', { id: 'al-1' }), undefined);
-    assert.equal(ask(data, 'programme', { id: 'al-3' }), undefined);
-    assert.equal(ask(data, 'piece', { id: 'wo-1' }), undefined);
-    assert.equal(ask(data, 'composerWorks', { id: 'ar-9' }), undefined);
+    assert.equal(ask(data, 'programme', { id: 'al-1' }), null);
+    assert.equal(ask(data, 'programme', { id: 'al-3' }), null);
+    assert.equal(ask(data, 'piece', { id: 'wo-1' }), null);
+    assert.equal(ask(data, 'composerWorks', { id: 'ar-9' }), null);
     assert.deepEqual(ask(data, 'songPieces', { id: 'tr-al-1-1' }), { composers: [], pieces: [] });
+});
+
+test('a whole piece over several songs is one recording, and by others it is another one', () => {
+    const data = library({ 'al-1': [[['quartet']], [['quartet']], [['quartet']], [['quartet']]] });
+    const change = (id, row) => {
+        const before = data.tables.performances.get(id);
+        data.tables.performances.set(id, { ...before, ...row });
+    };
+    const others = [{ artist: null, name: 'Others', plays: [], role: 'ensemble', solo: false }];
+    change('tr-al-1-3', { performers: others });
+    change('tr-al-1-4', { performers: others, recordedFrom: '1999' });
+    assert.deepEqual(sections(data, 'al-1'), [
+        ['quartet', '1 2'],
+        ['quartet', '3'],
+        ['quartet', '4'],
+    ]);
+    assert.equal(recordings(data, 'quartet').length, 3);
 });
 
 const NOCTURNES = pieces([
@@ -288,6 +305,12 @@ test('a collection is recorded by who plays most of it', () => {
         { pieces: NOCTURNES },
     );
     assert.deepEqual(recordings(data, 'op9'), [['al-1', '1 2']]);
+    // In the order of the album, and a song with two of them only once
+    const mixed = library(
+        { 'al-1': [[['n2']], [['n19']], [['n1'], ['n3']]] },
+        { pieces: NOCTURNES },
+    );
+    assert.deepEqual(recordings(mixed, 'op9'), [['al-1', '1 3']]);
     const related = (id) => ask(data, 'piece', { id }).related.map((piece) => piece.id);
     assert.deepEqual(related('op9'), ['n1', 'n2', 'n3']);
     assert.deepEqual(related('n1'), ['n1', 'n2', 'n3']);
