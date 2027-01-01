@@ -11,6 +11,9 @@ import { isExpectedSubsonicError, ssApiClient } from '/@/renderer/api/subsonic/s
 import {
     getSubsonicComposerWorks,
     getSubsonicPiece,
+    getSubsonicPieceDescription,
+    getSubsonicPieceMovements,
+    getSubsonicPieceOpenings,
     getSubsonicProgramme,
     getSubsonicSongPieces,
     searchSubsonicPieces,
@@ -1396,6 +1399,9 @@ export const SubsonicController: InternalControllerEndpoint = {
     },
 
     getPiece: getSubsonicPiece,
+    getPieceDescription: getSubsonicPieceDescription,
+    getPieceMovements: getSubsonicPieceMovements,
+    getPieceOpenings: getSubsonicPieceOpenings,
     getPieceSearch: searchSubsonicPieces,
     getPlaylistDetail: async (args) => {
         const { apiClientProps, query } = args;

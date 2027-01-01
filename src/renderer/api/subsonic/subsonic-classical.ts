@@ -1,11 +1,15 @@
 import { askLibrary } from '/@/renderer/api/subsonic/library/local-library';
+import { RawMovements, toMovements } from '/@/renderer/api/subsonic/subsonic-movements';
+import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ssNormalize } from '/@/shared/api/subsonic/subsonic-normalize';
 import {
     AlbumProgramme,
     Composer,
     ComposerWorks,
     Performance,
+    PieceDescription,
     PieceDetail,
+    PieceOpening,
     PiecesResponse,
 } from '/@/shared/types/classical-types';
 import {
@@ -112,5 +116,80 @@ export const getSubsonicComposerWorks: InternalControllerEndpoint['getComposerWo
             albums: answer.albums.map((album) => ssNormalize.album(album, server)),
             composer: toComposer(server, answer.composer),
         }
+    );
+};
+
+// These would make the copy of the library too big, so the server has them, in a form of their own
+const askServer = async <T>(
+    server: Server,
+    endpoint: string,
+    id: string,
+    signal?: AbortSignal,
+): Promise<T> => {
+    const url = getServerUrl(server);
+    if (!server || !url) throw new Error('No server');
+    const query = new URLSearchParams({ c: 'Feishin', f: 'json', id, v: '1.13.0' });
+    const response = await fetch(`${url}/rest/${endpoint}?${server.credential}&${query}`, {
+        signal,
+    });
+    const answer = await response.json();
+    const error = answer['subsonic-response'];
+    if (!response.ok || error) throw new Error(error?.error?.message ?? response.statusText);
+    return answer;
+};
+
+export const getSubsonicPieceDescription: InternalControllerEndpoint['getPieceDescription'] =
+    async ({ apiClientProps: { server, signal }, query }) => {
+        const answer = await askServer<Partial<PieceDescription>>(
+            server,
+            'getPieceDescription',
+            query.id,
+            signal,
+        );
+        return {
+            license: answer.license ?? null,
+            retryAfter: answer.retryAfter ?? null,
+            source: answer.source ?? null,
+            text: answer.text || null,
+            title: answer.title ?? null,
+            url: answer.url ?? null,
+        };
+    };
+
+export const getSubsonicPieceMovements: InternalControllerEndpoint['getPieceMovements'] = async ({
+    apiClientProps: { server, signal },
+    query,
+}) => {
+    const { tables } = await askServer<{ tables: { movements: RawMovements } }>(
+        server,
+        'getPieceMovements',
+        query.id,
+        signal,
+    );
+    return toMovements(tables.movements);
+};
+
+export const getSubsonicPieceOpenings: InternalControllerEndpoint['getPieceOpenings'] = async ({
+    apiClientProps: { server, signal },
+    query,
+}) => {
+    const { incipits } = await askServer<{
+        incipits: (Partial<PieceOpening> & { id: string })[];
+    }>(server, 'getPieceIncipits', query.id, signal);
+    return incipits.flatMap(({ format, id, isOther, license, notation, source, url, voice }) =>
+        notation && (format === 'mei' || format === 'pae')
+            ? [
+                  {
+                      format,
+                      id,
+                      isOther: !!isOther,
+                      license: license ?? null,
+                      notation,
+                      source: source ?? null,
+                      url: url ?? null,
+                      voice: voice ?? null,
+                  },
+              ]
+            : [],
     );
 };

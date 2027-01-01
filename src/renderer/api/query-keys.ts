@@ -243,6 +243,12 @@ export const queryKeys: Record<
             [serverId, 'classical', 'composer', artistId] as const,
         piece: (serverId: string, pieceId: string) =>
             [serverId, 'classical', 'piece', pieceId] as const,
+        pieceDescription: (serverId: string, pieceId: string) =>
+            [serverId, 'classical', 'pieceDescription', pieceId] as const,
+        pieceMovements: (serverId: string, pieceId: string) =>
+            [serverId, 'classical', 'pieceMovements', pieceId] as const,
+        pieceOpenings: (serverId: string, pieceId: string) =>
+            [serverId, 'classical', 'pieceOpenings', pieceId] as const,
         programme: (serverId: string, albumId: string) =>
             [serverId, 'classical', 'programme', albumId] as const,
         search: (serverId: string, query: PieceSearchQuery) =>

@@ -1,0 +1,39 @@
+.bars {
+    position: relative;
+    display: block;
+    max-width: 100%;
+    background: currentcolor;
+    mask-repeat: no-repeat;
+    mask-size: 100% 100%;
+    animation: appear 0.3s ease-out;
+}
+
+.played {
+    position: absolute;
+    inset: 0;
+    background: var(--theme-colors-primary);
+    animation: play 7s linear both;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes play {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+
+    to {
+        clip-path: inset(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bars,
+    .played {
+        animation: none;
+    }
+}

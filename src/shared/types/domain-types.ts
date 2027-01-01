@@ -1,7 +1,10 @@
 import {
     AlbumProgramme,
     ComposerWorks,
+    PieceDescription,
     PieceDetail,
+    PieceMovement,
+    PieceOpening,
     PiecesResponse,
 } from '/@/shared/types/classical-types';
 import { ServerFeatures } from '/@/shared/types/features-types';
@@ -1159,6 +1162,9 @@ export type ControllerEndpoint = {
     ) => Promise<GetInternetRadioStationsResponse>;
     getMusicFolderList: (args: MusicFolderListArgs) => Promise<MusicFolderListResponse>;
     getPiece?: (args: ClassicalArgs) => Promise<null | PieceDetail | undefined>;
+    getPieceDescription?: (args: ClassicalArgs) => Promise<PieceDescription>;
+    getPieceMovements?: (args: ClassicalArgs) => Promise<PieceMovement[]>;
+    getPieceOpenings?: (args: ClassicalArgs) => Promise<PieceOpening[]>;
     getPieceSearch?: (args: PieceSearchArgs) => Promise<null | PiecesResponse | undefined>;
     getPlaylistDetail: (args: PlaylistDetailArgs) => Promise<PlaylistDetailResponse>;
     getPlaylistList: (args: PlaylistListArgs) => Promise<PlaylistListResponse>;
@@ -1309,6 +1315,9 @@ export type InternalControllerEndpoint = {
     getPiece?: (
         args: ReplaceApiClientProps<ClassicalArgs>,
     ) => Promise<null | PieceDetail | undefined>;
+    getPieceDescription?: (args: ReplaceApiClientProps<ClassicalArgs>) => Promise<PieceDescription>;
+    getPieceMovements?: (args: ReplaceApiClientProps<ClassicalArgs>) => Promise<PieceMovement[]>;
+    getPieceOpenings?: (args: ReplaceApiClientProps<ClassicalArgs>) => Promise<PieceOpening[]>;
     getPieceSearch?: (
         args: ReplaceApiClientProps<PieceSearchArgs>,
     ) => Promise<null | PiecesResponse | undefined>;

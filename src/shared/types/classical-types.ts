@@ -90,6 +90,17 @@ export interface Piece {
     version: null | string;
     versionOf: null | string;
 }
+// The introduction of an article, maybe one about the collection that the piece is in
+export interface PieceDescription {
+    license: null | string;
+    // In how many seconds the server knows more
+    retryAfter: null | number;
+    source: null | string;
+    // Null if there is no article, or none yet
+    text: null | string;
+    title: null | string;
+    url: null | string;
+}
 export interface PieceDetail {
     composer: Composer | null;
     // The collection it is in, or the original if it is another version of one
@@ -99,6 +110,28 @@ export interface PieceDetail {
     recordings: PieceRecording[];
     // What is in the same collection, or in this one. Else the others of a numbered set.
     related: Piece[];
+}
+export interface PieceMovement {
+    // How many parts it is in, like the act of an opera
+    depth: number;
+    id: string;
+    key: null | string;
+    numeral: null | string;
+    title: string;
+}
+// The first bars, for Verovio to draw
+export interface PieceOpening {
+    format: 'mei' | 'pae';
+    // Of the piece or a movement
+    id: string;
+    // Of another version, which can be in another key
+    isOther: boolean;
+    license: null | string;
+    notation: string;
+    source: null | string;
+    url: null | string;
+    // Null if it is the whole score
+    voice: null | string;
 }
 // What a song plays of a piece. Without a movement, that is all of it.
 export interface PiecePart {

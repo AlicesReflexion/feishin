@@ -39,6 +39,42 @@ export const classicalQueries = {
                 query: { id: pieceId },
             }),
         ),
+    pieceDescription: (serverId: string, pieceId: string) =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                api.controller.getPieceDescription!({
+                    apiClientProps: { serverId, signal },
+                    query: { id: pieceId },
+                }),
+            queryKey: queryKeys.classical.pieceDescription(serverId, pieceId),
+            // The server looks for it on the internet the first time
+            refetchInterval: ({ state: { data } }) =>
+                data?.retryAfter && !data.text ? data.retryAfter * 1000 : false,
+            retry: 1,
+            staleTime: STALE_TIME,
+        }),
+    pieceMovements: (serverId: string, pieceId: string) =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                api.controller.getPieceMovements!({
+                    apiClientProps: { serverId, signal },
+                    query: { id: pieceId },
+                }),
+            queryKey: queryKeys.classical.pieceMovements(serverId, pieceId),
+            retry: 1,
+            staleTime: STALE_TIME,
+        }),
+    pieceOpenings: (serverId: string, pieceId: string) =>
+        queryOptions({
+            queryFn: ({ signal }) =>
+                api.controller.getPieceOpenings!({
+                    apiClientProps: { serverId, signal },
+                    query: { id: pieceId },
+                }),
+            queryKey: queryKeys.classical.pieceOpenings(serverId, pieceId),
+            retry: 1,
+            staleTime: STALE_TIME,
+        }),
     programme: (serverId: string, albumId: string) =>
         query(queryKeys.classical.programme(serverId, albumId), (signal) =>
             api.controller.getAlbumProgramme?.({

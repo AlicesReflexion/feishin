@@ -17,7 +17,16 @@ const RESOURCES = new Set([
     'songs',
 ]);
 // These come from the server, and Last.fm behind it
-const REMOTE = new Set(['albumRadio', 'artistRadio', 'info', 'randomSongList', 'topSongs']);
+const REMOTE = new Set([
+    'albumRadio',
+    'artistRadio',
+    'info',
+    'pieceDescription',
+    'pieceMovements',
+    'pieceOpenings',
+    'randomSongList',
+    'topSongs',
+]);
 // Shown on a page about one thing, so nothing in there changes its place
 const DETAILS = new Set(['composer', 'detail', 'favoriteSongs', 'piece']);
 // Only the pages about classical music show what is in them

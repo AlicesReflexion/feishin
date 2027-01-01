@@ -475,6 +475,7 @@
             "andYear": "and {{year}}",
             "forForces": "for {{forces}}",
             "inKey": "in {{key}}",
+            "openingBars": "The opening bars",
             "pieceWithCount_one": "{{count}} piece",
             "pieceWithCount_other": "{{count}} pieces",
             "playPiece": "Play {{piece}}",
