@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { ReactNode, RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigationType } from 'react-router';
+import { useLocation } from 'react-router';
 
 import {
     gridItems,
@@ -20,6 +20,7 @@ import {
     GridPageQuery,
     useGridQueries,
 } from '/@/renderer/components/item-list/helpers/use-infinite-grid';
+import { useReturnKey } from '/@/renderer/features/shared/hooks/use-saved-scroll';
 
 interface Position {
     end: number;
@@ -31,6 +32,8 @@ interface Position {
 }
 
 const positions = new Map<string, Position>();
+// Of grids that are still there, on a page in the background
+const readers = new Map<string, () => Position | undefined>();
 
 interface GridProps<T> {
     empty?: string;
@@ -183,9 +186,13 @@ function GridBody<T extends { id: string }>({
 
 function useGridWindow(scrollRef: RefObject<HTMLDivElement | null>, identity: string) {
     const location = useLocation();
-    const navigation = useNavigationType();
+    const returnKey = useReturnKey();
     const key = location.key + ':' + identity;
-    const [saved] = useState(() => (navigation === 'POP' ? positions.get(key) : undefined));
+    const [saved] = useState(() => {
+        if (!returnKey) return undefined;
+        const savedKey = returnKey + ':' + identity;
+        return readers.get(savedKey)?.() ?? positions.get(savedKey);
+    });
     const gridRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLElement | null>(null);
     const [layout, setLayout] = useState<GridLayout>();
@@ -199,23 +206,29 @@ function useGridWindow(scrollRef: RefObject<HTMLDivElement | null>, identity: st
         latest.current = { ...range, pages, skipped };
     }, [range, pages, skipped]);
 
-    useLayoutEffect(
-        () => () => {
+    useLayoutEffect(() => {
+        const read = () => {
             const viewport = viewportRef.current;
-            if (!viewport) return;
-            positions.delete(key);
+            if (!viewport) return undefined;
             const focused = viewport.querySelector<HTMLElement>(
                 '[data-grid-index]:has(a:focus-visible)',
             );
-            positions.set(key, {
+            return {
                 ...latest.current,
                 focusIndex: focused?.dataset.gridIndex,
                 offset: viewport.scrollTop,
-            });
+            };
+        };
+        readers.set(key, read);
+        return () => {
+            readers.delete(key);
+            const position = read();
+            if (!position) return;
+            positions.delete(key);
+            positions.set(key, position);
             if (positions.size > 50) positions.delete(positions.keys().next().value!);
-        },
-        [key],
-    );
+        };
+    }, [key]);
 
     useEffect(() => {
         // NativeScrollArea creates its OverlayScrollbars viewport in the parent's effect.

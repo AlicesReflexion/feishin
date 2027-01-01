@@ -31,7 +31,7 @@ import { AnimatedPage } from '/@/renderer/features/shared/components/animated-pa
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { WalnutGrid } from '/@/renderer/features/shared/components/walnut/walnut-grid';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
-import { useSavedScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
+import { useSavedPageScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
 import { usePageHistory } from '/@/renderer/router/page-history';
 import { useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -51,7 +51,7 @@ const GenreDetailRoute = () => {
     const serverId = useCurrentServerId() ?? '';
     const player = usePlayer();
     const scrollRef = useRef<HTMLDivElement>(null);
-    const notesRef = useSavedScroll('notes');
+    useSavedPageScroll(scrollRef, `.${styles.notes}`);
     // The name of a genre is also its id
     usePageHistory(genreId);
 
@@ -126,7 +126,7 @@ const GenreDetailRoute = () => {
                 <NativeScrollArea noHeader ref={scrollRef}>
                     <div className={clsx(walnut.page, walnut.pageWide)}>
                         <div className={styles.spread}>
-                            <section className={styles.notes} ref={notesRef}>
+                            <section className={styles.notes}>
                                 <h1 className={styles.title}>{genreId}</h1>
                                 <button
                                     className={clsx(walnut.primaryButton, styles.play)}

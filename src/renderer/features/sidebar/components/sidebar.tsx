@@ -1,6 +1,6 @@
 import { type CSSProperties, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router';
+import { Link, type Location, useLocation } from 'react-router';
 
 import styles from './sidebar.module.css';
 
@@ -20,9 +20,14 @@ import { Icon } from '/@/shared/components/icon/icon';
 
 const Nav = () => {
     const { t } = useTranslation();
-    const { pathname } = useLocation();
+    const location = useLocation();
     const serverId = useCurrentServerId();
-    const section = getSection(pathname);
+    const section = getSection(location.pathname);
+
+    // The genres stay open where they were left. From there, the link leads to all of them.
+    const isInGenres = SECTIONS[section]?.to === AppRoute.LIBRARY_GENRES;
+    const [lastGenres, setLastGenres] = useState<Location>();
+    if (isInGenres && lastGenres !== location) setLastGenres(location);
 
     // Without a section the pill fades out where it is, and a new one fades in at the next
     const [pill, setPill] = useState({ id: 0, place: section, section });
@@ -36,23 +41,27 @@ const Nav = () => {
 
     return (
         <nav className={styles.nav}>
-            {SECTIONS.map(({ icon, label, to }, index) => (
-                <Link
-                    aria-current={index === section ? 'page' : undefined}
-                    className={styles.navItem}
-                    draggable={false}
-                    key={to}
-                    // Only All Albums is prefetched, on pointer-down intent
-                    onPointerDown={() => {
-                        if (to === AppRoute.LIBRARY_ALBUMS && index !== section && serverId)
-                            prefetchAlbumList(serverId);
-                    }}
-                    to={to}
-                >
-                    <Icon icon={icon} size={20} />
-                    <span className={styles.label}>{t(label)}</span>
-                </Link>
-            ))}
+            {SECTIONS.map(({ icon, label, to }, index) => {
+                const left = to === AppRoute.LIBRARY_GENRES && !isInGenres && lastGenres;
+                return (
+                    <Link
+                        aria-current={index === section ? 'page' : undefined}
+                        className={styles.navItem}
+                        draggable={false}
+                        key={to}
+                        // Only All Albums is prefetched, on pointer-down intent
+                        onPointerDown={() => {
+                            if (to === AppRoute.LIBRARY_ALBUMS && index !== section && serverId)
+                                prefetchAlbumList(serverId);
+                        }}
+                        state={left ? { ...left.state, resumes: left.key } : undefined}
+                        to={left ? left.pathname : to}
+                    >
+                        <Icon icon={icon} size={20} />
+                        <span className={styles.label}>{t(label)}</span>
+                    </Link>
+                );
+            })}
             {/* A window onto a second list in the active style, which stays in place behind it */}
             <div
                 aria-hidden
