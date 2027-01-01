@@ -535,3 +535,82 @@ test('a long trail through many relations never repeats a song', () => {
     }
     assert.equal(new Set(trail).size, 200);
 });
+
+const genreLibrary = () => {
+    const row = (n, genres, more) => ({
+        coverArt: `al-${n}`,
+        genres,
+        id: `al-${n}`,
+        name: `${n}`,
+        ...more,
+    });
+    const data = library();
+    data.apply({
+        more: false,
+        removed: {
+            albums: ['al-1', 'al-3', 'al-9', 'al-10'],
+            songs: [...data.tables.songs.keys()],
+        },
+        revision: '4',
+        tables: {
+            albums: albums(
+                row(11, ['Rock']),
+                row(12, ['Rock', 'Punk'], { created: 2 }),
+                row(13, ['Rock'], { created: 1 }),
+                row(14, ['Rock'], { coverArt: null }),
+                row(15, ['Rock'], { musicFolder: 1 }),
+                row(16, ['Punk', 'Punk', 'Jazz']),
+            ),
+            songs: songs(
+                ...[11, 12, 14, 15, 16].map((n) => ({ albumId: `al-${n}`, id: `tr-${n}` })),
+            ),
+            userSongs: user(
+                { id: 'tr-11', playDuration: 10 },
+                { id: 'tr-12', playDuration: 30 },
+                { id: 'tr-14', playDuration: 50 },
+                { id: 'tr-15', playDuration: 20 },
+            ),
+        },
+    });
+    return data;
+};
+
+test('the albums of a genre come in the order of their plays', () => {
+    const data = genreLibrary();
+    const list = (query) => {
+        const { body, totalCount } = answer(data, 'genreAlbums', query);
+        return [...body.album.map(({ id }) => id), totalCount];
+    };
+    const genre = ['Rock'];
+    assert.deepEqual(list({ genre }), ['al-14', 'al-12', 'al-15', 'al-11', 'al-13', 5]);
+    assert.deepEqual(list({ genre, offset: ['1'], size: ['2'] }), ['al-12', 'al-15', 5]);
+    assert.deepEqual(list({ genre, musicFolderId: ['1'] }), ['al-15', 1]);
+    assert.deepEqual(list({ first: ['al-13', 'al-16', 'al-11'], genre }), [
+        'al-13',
+        'al-11',
+        'al-14',
+        'al-12',
+        'al-15',
+        5,
+    ]);
+    assert.deepEqual(list({ genre: ['Polka'] }), [0]);
+});
+
+test('no album is in the piles of two genres, and the small ones choose first', () => {
+    const data = genreLibrary();
+    const piles = (query) =>
+        Object.entries(answer(data, 'genrePiles', query).body).map(
+            ([genre, pile]) => `${genre}: ${pile.map(({ id }) => id).join(' ')}`,
+        );
+    const genre = ['Rock', 'Punk', 'Jazz', 'Polka'];
+    const all = ['Polka: ', 'Jazz: al-16', 'Punk: al-12', 'Rock: al-15 al-11 al-13'];
+    assert.deepEqual(piles({ genre }), all);
+    assert.deepEqual(piles({ genre, musicFolderId: ['1'] }).at(-1), 'Rock: al-15');
+    // They stay where they are while music plays
+    data.apply({
+        more: false,
+        revision: '5',
+        tables: { userSongs: user({ id: 'tr-11', playDuration: 99 }) },
+    });
+    assert.deepEqual(piles({ genre }), all);
+});

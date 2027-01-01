@@ -560,6 +560,24 @@ export const controller = {
             }),
         );
     },
+    getGenrePiles(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getGenrePiles`);
+        }
+
+        return apiController(
+            'getGenrePiles',
+            server.type,
+        )?.(
+            addContext({
+                ...args,
+                apiClientProps: { ...args.apiClientProps, server },
+                query: mergeMusicFolderId(args.query, server),
+            }),
+        );
+    },
     getImageRequest(args) {
         const server = getServerById(args.apiClientProps.serverId);
 

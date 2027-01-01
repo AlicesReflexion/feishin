@@ -220,6 +220,16 @@ export interface GenreListQuery extends BaseQuery<GenreListSort> {
 // Genre List
 export type GenreListResponse = BasePaginatedResponse<Genre[]>;
 
+export type GenrePilesArgs = BaseEndpointArgs & { query: GenrePilesQuery };
+
+export type GenrePilesQuery = {
+    genreIds: string[];
+    musicFolderId?: string | string[];
+};
+
+// A few albums for each genre, none of them twice
+export type GenrePilesResponse = Record<string, Album[] | undefined>;
+
 export type GenresResponse = Genre[];
 
 export type ListSortOrder = 'asc' | 'desc';
@@ -558,6 +568,8 @@ export interface AlbumListQuery extends BaseQuery<AlbumListSort> {
     artistIds?: string[];
     compilation?: boolean;
     favorite?: boolean;
+    // Those to begin with, for the most played albums of a genre
+    firstIds?: string[];
     genreIds?: string[];
     limit?: number;
     maxYear?: number;
@@ -1124,6 +1136,7 @@ export type ControllerEndpoint = {
     getFavoriteSongs: (args: FavoriteSongListArgs) => Promise<FavoriteSongListResponse>;
     getFolder: (args: FolderArgs) => Promise<FolderResponse>;
     getGenreList: (args: GenreListArgs) => Promise<GenreListResponse>;
+    getGenrePiles: (args: GenrePilesArgs) => Promise<GenrePilesResponse>;
     getImageRequest: (args: ImageArgs) => ImageRequest | null;
     getImageUrl: (args: ImageArgs) => null | string;
     getInternetRadioStations: (
@@ -1260,6 +1273,7 @@ export type InternalControllerEndpoint = {
     ) => Promise<FavoriteSongListResponse>;
     getFolder: (args: ReplaceApiClientProps<FolderArgs>) => Promise<FolderResponse>;
     getGenreList: (args: ReplaceApiClientProps<GenreListArgs>) => Promise<GenreListResponse>;
+    getGenrePiles: (args: ReplaceApiClientProps<GenrePilesArgs>) => Promise<GenrePilesResponse>;
     getImageRequest: (args: ReplaceApiClientProps<ImageArgs>) => ImageRequest | null;
     getImageUrl: (args: ReplaceApiClientProps<ImageArgs>) => null | string;
     getInternetRadioStations: (

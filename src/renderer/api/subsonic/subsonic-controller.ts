@@ -806,6 +806,28 @@ export const SubsonicController: InternalControllerEndpoint = {
 
         if (query.genreIds?.length) {
             type = AlbumListSortType.BY_GENRE;
+
+            // Only the copy of the library can sort them. The server has them by name.
+            if (query.sortBy === AlbumListSort.PLAY_COUNT && apiClientProps.server) {
+                const folder = getLibraryId(query.musicFolderId);
+                const answer = await askLibrary(apiClientProps.server, 'genreAlbums', {
+                    first: query.firstIds,
+                    genre: query.genreIds.slice(0, 1),
+                    musicFolderId: folder ? [folder] : undefined,
+                    offset: [String(query.startIndex)],
+                    size: [String(query.limit ?? MAX_SUBSONIC_ITEMS)],
+                });
+                if (answer) {
+                    const { album } = answer.body as {
+                        album: Parameters<typeof ssNormalize.album>[0][];
+                    };
+                    return {
+                        items: album.map((item) => ssNormalize.album(item, apiClientProps.server)),
+                        startIndex: query.startIndex,
+                        totalRecordCount: answer.totalCount ?? null,
+                    };
+                }
+            }
         }
 
         if (query.minYear || query.maxYear) {
@@ -1306,6 +1328,26 @@ export const SubsonicController: InternalControllerEndpoint = {
             limit: query.limit,
             startIndex: query.startIndex,
         });
+    },
+    getGenrePiles: async ({ apiClientProps: { server }, query }) => {
+        const folder = getLibraryId(query.musicFolderId);
+        // Nothing without a copy of the library, as it would be a request for each genre
+        const answer =
+            server &&
+            (await askLibrary(server, 'genrePiles', {
+                genre: query.genreIds,
+                musicFolderId: folder ? [folder] : undefined,
+            }));
+        const piles = (answer?.body ?? {}) as Record<
+            string,
+            Parameters<typeof ssNormalize.album>[0][]
+        >;
+        return Object.fromEntries(
+            Object.entries(piles).map(([genre, albums]) => [
+                genre,
+                albums.map((album) => ssNormalize.album(album, server)),
+            ]),
+        );
     },
     getImageRequest: getSubsonicImageRequest,
     getImageUrl: (args) => getSubsonicImageRequest(args)?.url || null,

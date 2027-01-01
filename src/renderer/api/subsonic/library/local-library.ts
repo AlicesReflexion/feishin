@@ -19,6 +19,9 @@ import { hasFeature } from '/@/shared/api/utils';
 import { ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
+// What only the copy knows
+const LOCAL = new Set(['genreAlbums', 'genrePiles', 'relatedSong']);
+
 // By server, aborted once its copy answers instead of it. There can be requests before there is a copy.
 const takeOvers = new Map<string, AbortController>();
 
@@ -47,8 +50,8 @@ class LocalLibrary {
     }
 
     ask(endpoint: string, params: LibraryParams): Promise<LibraryAnswer | null> {
-        // The server is faster than the start of the worker, but doesn't know about related songs
-        const isForServer = !isAction(endpoint) && endpoint !== 'relatedSong';
+        // The server is faster than the start of the worker
+        const isForServer = !isAction(endpoint) && !LOCAL.has(endpoint);
         const isEarly = !this.isReady && isForServer && navigator.onLine;
         if (this.isBroken || isEarly) return Promise.resolve(null);
         return new Promise((resolve) => {

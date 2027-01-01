@@ -297,6 +297,39 @@ const albumPlays = (data: LibraryData) =>
         return plays;
     });
 
+// More than any tile shows
+const PILE_SIZE = 8;
+
+const byPlays = (data: LibraryData): Compare<AlbumRow> => {
+    const plays = albumPlays(data);
+    return (a, b) =>
+        (plays.get(b.id)?.duration ?? 0) - (plays.get(a.id)?.duration ?? 0) ||
+        b.created - a.created;
+};
+
+// The most played albums of each genre that have a cover. None is in two piles, so small genres choose
+// first. Made again only after the albums changed, as what is on a page shouldn't move after every song.
+const genrePiles = (data: LibraryData, genres: string[], folder: string) =>
+    data.view(
+        `genrePiles ${folder}`,
+        ['albums'],
+        () => {
+            const albums = new Map(genres.map((genre) => [genre, [] as AlbumRow[]]));
+            for (const album of sorted(allAlbums(data, folder), byPlays(data))) {
+                if (!album.coverArt) continue;
+                for (const genre of new Set(album.genres)) albums.get(genre)?.push(album);
+            }
+            const used = new Set<AlbumRow>();
+            const piles: Record<string, AlbumRow[]> = {};
+            for (const [genre, all] of [...albums].sort(([, a], [, b]) => a.length - b.length)) {
+                piles[genre] = all.filter((album) => !used.has(album)).slice(0, PILE_SIZE);
+                piles[genre].forEach((album) => used.add(album));
+            }
+            return piles;
+        },
+        genres.join('\n'),
+    );
+
 const inFolder = (folder: string) => {
     const index = Number(folder);
     return (album: AlbumRow) => folder === '' || album.musicFolder === index;
@@ -572,6 +605,40 @@ const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 const answers: Record<string, (data: LibraryData, params: LibraryParams) => LibraryAnswer | null> =
     {
+        // Not one of the server, which has them by name
+        genreAlbums: (data, { first = [], genre, musicFolderId, offset, size }) => {
+            const name = genre?.[0] ?? '';
+            const folder = musicFolderId?.[0] ?? '';
+            const albums = data.view(
+                `genreAlbums ${folder}`,
+                ['albums'],
+                () => {
+                    const all = allAlbums(data, folder).filter(({ genres }) =>
+                        genres.includes(name),
+                    );
+                    const order = new Map(first.map((id, i) => [id, i]));
+                    const place = ({ id }: AlbumRow) => order.get(id) ?? first.length;
+                    return sorted(all, (a, b) => place(a) - place(b), byPlays(data));
+                },
+                [name, ...first].join('\n'),
+            );
+            return {
+                body: {
+                    album: getPage(albums, offset, Number(size?.[0] ?? 10)).map((album) =>
+                        toAlbum(data, album),
+                    ),
+                },
+                totalCount: albums.length,
+            };
+        },
+        // Not one of the server either
+        genrePiles: (data, { genre = [], musicFolderId }) => ({
+            body: Object.fromEntries(
+                Object.entries(genrePiles(data, genre, musicFolderId?.[0] ?? '')).map(
+                    ([name, albums]) => [name, albums.map((album) => toAlbum(data, album))],
+                ),
+            ),
+        }),
         getAlbum: (data, { id }) => {
             const album = data.tables.albums.get(id?.[0] ?? '');
             if (!album) return null;
