@@ -4,8 +4,9 @@ import { Genre } from '/@/shared/types/domain-types';
 
 // The genres of Rate Your Music. The file has the parents of each one, and an empty name if it is one of
 // the main genres. It is made from the hierarchy in https://github.com/azuline/music (Apache-2.0), without
-// its groups for genres that have no parent, and with the hip hop of each region also under Hip Hop. The
-// server adds all parents of a genre to an album, so what a genre has is what is tagged with its name.
+// its groups for genres that have no parent, with the hip hop of each region also under Hip Hop, and with
+// Punk as the name of Punk / Post-Punk / Hardcore. The server adds all parents of a genre to an album, so
+// what a genre has is what is tagged with its name.
 const PARENTS = parentsByGenre as Record<string, string[] | undefined>;
 
 // Main genres that say where music is from, not what it sounds like. They have pages but no tiles, and an

@@ -1059,7 +1059,7 @@ export const GENRE_ICONS: Record<string, string[] | undefined> = {
         'M21 43C20 49 13 46 12 53',
         'M27 34C29 38 35 38 37 34',
     ],
-    'Punk / Post-Punk / Hardcore': [
+    Punk: [
         '#M14 7H30C35 7 35 20 30 20H14C9 20 9 7 14 7Z',
         'M15 20V50',
         'M29 20L31 24',

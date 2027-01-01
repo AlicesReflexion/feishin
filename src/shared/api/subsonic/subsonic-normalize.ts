@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { coerceYear, parsePartialIsoDate } from '/@/shared/api/partial-iso-date';
+import { toGenreName } from '/@/shared/api/subsonic/subsonic-genre-names';
 import { ssType } from '/@/shared/api/subsonic/subsonic-types';
 import {
     Album,
@@ -113,10 +114,10 @@ const getGenres = (
               _serverId: server?.id || 'unknown',
               _serverType: ServerType.SUBSONIC,
               albumCount: null,
-              id: genre.name,
+              id: toGenreName(genre.name),
               imageId: null,
               imageUrl: null,
-              name: genre.name,
+              name: toGenreName(genre.name),
               songCount: null,
           }))
         : item.genre
@@ -126,10 +127,10 @@ const getGenres = (
                     _serverId: server?.id || 'unknown',
                     _serverType: ServerType.SUBSONIC,
                     albumCount: null,
-                    id: item.genre,
+                    id: toGenreName(item.genre),
                     imageId: null,
                     imageUrl: null,
-                    name: item.genre,
+                    name: toGenreName(item.genre),
                     songCount: null,
                 },
             ]
@@ -495,10 +496,10 @@ const normalizeGenre = (
         _serverId: server?.id || 'unknown',
         _serverType: ServerType.SUBSONIC,
         albumCount: item.albumCount,
-        id: item.value,
+        id: toGenreName(item.value),
         imageId: null,
         imageUrl: null,
-        name: item.value,
+        name: toGenreName(item.value),
         songCount: item.songCount,
     };
 };

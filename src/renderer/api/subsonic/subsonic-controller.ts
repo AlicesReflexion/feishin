@@ -18,6 +18,7 @@ import { queryClient } from '/@/renderer/lib/react-query';
 import { randomString } from '/@/renderer/utils';
 import { logger } from '/@/renderer/utils/logger';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
+import { toGenreName, toServerGenreName } from '/@/shared/api/subsonic/subsonic-genre-names';
 import { ssNormalize } from '/@/shared/api/subsonic/subsonic-normalize';
 import { AlbumListSortType, SubsonicExtensions } from '/@/shared/api/subsonic/subsonic-types';
 import {
@@ -812,7 +813,7 @@ export const SubsonicController: InternalControllerEndpoint = {
                 const folder = getLibraryId(query.musicFolderId);
                 const answer = await askLibrary(apiClientProps.server, 'genreAlbums', {
                     first: query.firstIds,
-                    genre: query.genreIds.slice(0, 1),
+                    genre: [toServerGenreName(query.genreIds[0])],
                     musicFolderId: folder ? [folder] : undefined,
                     offset: [String(query.startIndex)],
                     size: [String(query.limit ?? MAX_SUBSONIC_ITEMS)],
@@ -865,7 +866,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         const res = await ssApiClient(apiClientProps).getAlbumList2({
             query: {
                 fromYear,
-                genre: query.genreIds?.length ? query.genreIds[0] : undefined,
+                genre: query.genreIds?.length ? toServerGenreName(query.genreIds[0]) : undefined,
                 musicFolderId: getLibraryId(query.musicFolderId),
                 offset: query.startIndex,
                 size: query.limit,
@@ -995,7 +996,9 @@ export const SubsonicController: InternalControllerEndpoint = {
             const res = await ssApiClient(apiClientProps).getAlbumList2({
                 query: {
                     fromYear,
-                    genre: query.genreIds?.length ? query.genreIds[0] : undefined,
+                    genre: query.genreIds?.length
+                        ? toServerGenreName(query.genreIds[0])
+                        : undefined,
                     musicFolderId: getLibraryId(query.musicFolderId),
                     offset: startIndex,
                     size,
@@ -1335,7 +1338,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         const answer =
             server &&
             (await askLibrary(server, 'genrePiles', {
-                genre: query.genreIds,
+                genre: query.genreIds.map(toServerGenreName),
                 musicFolderId: folder ? [folder] : undefined,
             }));
         const piles = (answer?.body ?? {}) as Record<
@@ -1344,7 +1347,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         >;
         return Object.fromEntries(
             Object.entries(piles).map(([genre, albums]) => [
-                genre,
+                toGenreName(genre),
                 albums.map((album) => ssNormalize.album(album, server)),
             ]),
         );
@@ -1539,7 +1542,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         const res = await ssApiClient(apiClientProps).getRandomSongList({
             query: {
                 fromYear: query.minYear,
-                genre: query.genre?.name,
+                genre: query.genre && toServerGenreName(query.genre.name),
                 musicFolderId: getLibraryId(query.musicFolderId),
                 size: query.limit,
                 toYear: query.maxYear,
@@ -1795,7 +1798,7 @@ export const SubsonicController: InternalControllerEndpoint = {
             const res = await ssApiClient(apiClientProps).getSongsByGenre({
                 query: {
                     count: query.limit,
-                    genre: query.genreIds[0],
+                    genre: toServerGenreName(query.genreIds[0]),
                     musicFolderId: getLibraryId(query.musicFolderId),
                     offset: query.startIndex,
                 },
@@ -1943,7 +1946,7 @@ export const SubsonicController: InternalControllerEndpoint = {
                 const res = await ssApiClient(apiClientProps).getSongsByGenre({
                     query: {
                         count: 1,
-                        genre: query.genreIds[0],
+                        genre: toServerGenreName(query.genreIds[0]),
                         musicFolderId: getLibraryId(query.musicFolderId),
                         offset: sectionIndex,
                     },
@@ -1968,7 +1971,7 @@ export const SubsonicController: InternalControllerEndpoint = {
                 const res = await ssApiClient(apiClientProps).getSongsByGenre({
                     query: {
                         count: MAX_SUBSONIC_ITEMS,
-                        genre: query.genreIds[0],
+                        genre: toServerGenreName(query.genreIds[0]),
                         musicFolderId: getLibraryId(query.musicFolderId),
                         offset: startIndex,
                     },

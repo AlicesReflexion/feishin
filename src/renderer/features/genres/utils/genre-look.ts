@@ -18,7 +18,7 @@ const TONES: Record<string, string | undefined> = {
     'New Age': '#3e6462',
     Pop: '#7a4350',
     Psychedelia: '#75466f',
-    'Punk / Post-Punk / Hardcore': '#6d3630',
+    Punk: '#6d3630',
     'R&B / Soul / Funk': '#524158',
     'Reggae / Ska / Dancehall': '#4e5a35',
     'Regional Music': '#4a6148',
