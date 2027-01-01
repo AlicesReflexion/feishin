@@ -42,6 +42,7 @@
 .portrait {
     position: relative;
     flex: none;
+    align-self: flex-start;
     width: 178px;
     aspect-ratio: 1;
     overflow: hidden;
@@ -57,6 +58,16 @@
 .head {
     min-width: 0;
     max-width: 52%;
+}
+
+/* Keeps its two lines until the names are there */
+.scene {
+    min-height: 2.9em;
+    margin: 6px 0 12px;
+    font-size: 25px;
+    line-height: 1.45;
+    transform-origin: left;
+    rotate: -1.2deg;
 }
 
 /* Holds its line while the records load */

@@ -8,7 +8,7 @@ import styles from './genre-list-route.module.css';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { genresQueries } from '/@/renderer/features/genres/api/genres-api';
 import { GenreTile } from '/@/renderer/features/genres/components/genre-tile';
-import { isMainGenre } from '/@/renderer/features/genres/utils/genre-tree';
+import { hasTile } from '/@/renderer/features/genres/utils/genre-tree';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
@@ -51,11 +51,7 @@ const GenreListRoute = () => {
     useSavedPageScroll(scrollRef);
 
     const genresQuery = useQuery(genresQueries.all(serverId));
-    // Those below them are on their pages
-    const items = useMemo(
-        () => genresQuery.data?.items.filter(({ name }) => isMainGenre(name)),
-        [genresQuery.data?.items],
-    );
+    const items = useMemo(() => genresQuery.data?.items.filter(hasTile), [genresQuery.data?.items]);
     const { data: piles } = useQuery({
         ...genresQueries.piles(serverId, items?.map(({ id }) => id).sort() ?? []),
         enabled: !!items?.length,

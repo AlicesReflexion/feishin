@@ -105,15 +105,28 @@
     border-radius: 0;
 }
 
-.facts {
+/* What is written beside the cover */
+.margin {
     display: flex;
     flex-direction: column;
     grid-area: facts;
-    align-self: end;
-    margin-bottom: 40px;
-    font-family: var(--theme-font-heading);
+    gap: 20px;
+    justify-content: space-between;
+    min-width: 0;
     font-size: clamp(18px, 4cqi, 30px);
     line-height: 1.35;
+}
+
+.scene {
+    margin-top: 26px;
+    rotate: -3deg;
+}
+
+.facts {
+    display: flex;
+    flex-direction: column;
+    margin: auto 0 40px;
+    font-family: var(--theme-font-heading);
     color: var(--theme-colors-foreground-muted);
     white-space: nowrap;
     -webkit-text-stroke: 0.45px currentcolor;
@@ -334,11 +347,21 @@
         padding-block: 0;
     }
 
+    .margin {
+        gap: 0;
+        margin-top: 10px;
+        font-size: 24px;
+    }
+
+    .scene {
+        margin: 0;
+        rotate: none;
+    }
+
     .facts {
         flex-flow: row wrap;
         gap: 0 22px;
-        margin: 10px 0 0;
-        font-size: 24px;
+        margin: 0;
         rotate: none;
     }
 

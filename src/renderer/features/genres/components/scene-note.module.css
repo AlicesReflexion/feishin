@@ -1,0 +1,34 @@
+.note {
+    font-family: var(--theme-font-heading);
+    color: var(--theme-colors-foreground-muted);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    -webkit-text-stroke: 0.45px currentcolor;
+}
+
+.note a {
+    color: inherit;
+    text-decoration: none;
+    border-radius: 3px;
+}
+
+.note a:hover {
+    color: var(--theme-colors-primary);
+}
+
+.note a:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
+/* Underlined by hand on every line, in one slightly bent stroke */
+.note .marked {
+    color: var(--theme-colors-primary);
+    border-bottom: 1.6px solid currentcolor;
+    border-radius: 0 0 60% 40% / 0 0 4px 3px;
+    box-decoration-break: clone;
+}
+
+.note .marked:hover {
+    color: var(--theme-colors-foreground);
+}

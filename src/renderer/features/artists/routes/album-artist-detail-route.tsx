@@ -18,6 +18,7 @@ import {
     newestFirst,
     recordYear,
 } from '/@/renderer/features/artists/utils/discography';
+import { SceneNote } from '/@/renderer/features/genres/components/scene-note';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -191,6 +192,15 @@ const AlbumArtistDetailRoute = () => {
                                 <div className={styles.head}>
                                     <p className={styles.facts}>{own && <Facts records={own} />}</p>
                                     <h1 className={styles.name}>{typeset(artist.name)}</h1>
+                                    {own && (
+                                        <SceneNote
+                                            albums={own}
+                                            artists={[artist]}
+                                            className={styles.scene}
+                                            kind="artist"
+                                            serverId={artist._serverId}
+                                        />
+                                    )}
                                     <div className={styles.actions}>
                                         <DetailActions
                                             favoriteDisabled={detailQuery.isPlaceholderData}

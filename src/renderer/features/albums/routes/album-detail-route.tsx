@@ -16,6 +16,7 @@ import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album
 import { sortTracks } from '/@/renderer/features/albums/utils/sort-tracks';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { prefetchArtist } from '/@/renderer/features/artists/api/prefetch-artist';
+import { SceneNote } from '/@/renderer/features/genres/components/scene-note';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -253,10 +254,19 @@ const AlbumDetailRoute = () => {
                                         />
                                     </div>
                                 </header>
-                                <div className={styles.facts}>
-                                    {facts.map((fact) => (
-                                        <span key={String(fact)}>{fact}</span>
-                                    ))}
+                                <div className={styles.margin}>
+                                    <SceneNote
+                                        albums={[album]}
+                                        artists={album.albumArtists}
+                                        className={styles.scene}
+                                        kind="album"
+                                        serverId={album._serverId}
+                                    />
+                                    <div className={styles.facts}>
+                                        {facts.map((fact) => (
+                                            <span key={String(fact)}>{fact}</span>
+                                        ))}
+                                    </div>
                                 </div>
                                 {/* The pose without the class, which would straighten it on hover */}
                                 <div
