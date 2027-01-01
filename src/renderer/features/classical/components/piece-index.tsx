@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import styles from './piece-index.module.css';
 
+import { getOpus } from '/@/renderer/features/classical/utils/piece-facts';
 import { getPieceLabels } from '/@/renderer/features/classical/utils/piece-labels';
 import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
 import { getPieceTitle } from '/@/renderer/features/classical/utils/piece-titles';
@@ -52,7 +53,9 @@ export const PieceIndex = ({ currentId, hasPreview, isCollection, pieces }: Piec
             {shown.map(({ label, piece }) => {
                 const { recordingCount: count } = piece;
                 const { quoted, title } = getPieceTitle(piece);
-                const name = typeset(quoted ? `${title} "${quoted}"` : title);
+                const name = [quoted ? `${title} "${quoted}"` : title, getOpus(piece)]
+                    .filter(Boolean)
+                    .join(', ');
                 return (
                     <li key={piece.id}>
                         <Link
@@ -61,7 +64,7 @@ export const PieceIndex = ({ currentId, hasPreview, isCollection, pieces }: Piec
                             data-missing={count === 0 || undefined}
                             data-number={label.isNumber || undefined}
                             data-piece={piece.id}
-                            title={hasPreview ? undefined : name}
+                            title={hasPreview ? undefined : typeset(name)}
                             to={piecePath(piece.id)}
                         >
                             {typeset(label.text)}

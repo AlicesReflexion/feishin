@@ -26,7 +26,7 @@ export const getPieceLabels = (pieces: Piece[], isCollection = false): PieceLabe
         own.filter((number) => number !== null).length >= most ||
         new Set(names).size <= names.length / 2;
     const isSeries = isPlain && new Set(numbers.filter((number) => number !== null)).size >= most;
-    return titles.map(({ quoted, title }, i) => {
+    const labels = titles.map(({ quoted, title }, i) => {
         const isNumber = isSeries && numbers[i] !== null && numbers.indexOf(numbers[i]) === i;
         if (isNumber) return { isNumber, text: String(numbers[i]) };
         // Of a hundred pieces called "Concerto", only the catalogue tells which is which
@@ -34,5 +34,13 @@ export const getPieceLabels = (pieces: Piece[], isCollection = false): PieceLabe
         const kind = pieces[i].set ?? pieces[i].form ?? '';
         const isCommon = count > 3 || (count > 1 && title.toLowerCase() === kind.toLowerCase());
         return { isNumber, text: (isCommon && (quoted ?? getOpus(pieces[i]))) || title };
+    });
+    // Two books can both have a "Prelude and Fugue No. 1"
+    return labels.map((label, i) => {
+        const opus = getOpus(pieces[i]);
+        const isTwice = labels.some(({ text }, j) => j !== i && text === label.text);
+        return isTwice && opus && label.text !== opus
+            ? { ...label, text: `${label.text}, ${opus}` }
+            : label;
     });
 };

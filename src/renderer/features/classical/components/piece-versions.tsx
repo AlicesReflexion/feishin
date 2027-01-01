@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import formatDuration from 'format-duration';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -8,13 +8,15 @@ import styles from './piece-versions.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { TrackUnderline } from '/@/renderer/features/albums/components/track-underline';
+import { useCastLabels } from '/@/renderer/features/classical/hooks/use-cast-labels';
 import { PieceVersion } from '/@/renderer/features/classical/utils/piece-recordings';
+import { CastMember } from '/@/renderer/features/classical/utils/programme';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { albumPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
-import { usePlayerSong } from '/@/renderer/store';
+import { usePlayerSong, usePlayerStoreBase } from '/@/renderer/store';
 import { typeset } from '/@/renderer/utils/typeset';
 import { Icon } from '/@/shared/components/icon/icon';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -29,9 +31,13 @@ const SORTS: Record<Sort, (a: PieceVersion, b: PieceVersion) => number> = {
     year: (a, b) => (a.year ?? Infinity) - (b.year ?? Infinity),
 };
 
+// An orchestra is called one already
+const hasRole = ({ role }: CastMember) => ['conductor', 'instrument', 'voice'].includes(role);
+
 const Version = ({ version }: { version: PieceVersion }) => {
     const { t } = useTranslation();
     const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
+    const getLabel = useCastLabels();
     const setFavorite = useSetFavorite();
     const currentSong = usePlayerSong();
     const { album, arrangement, duration, main, movement, others, songs, year } = version;
@@ -39,12 +45,30 @@ const Version = ({ version }: { version: PieceVersion }) => {
         ({ _serverId, id }) => id === currentSong?.id && _serverId === currentSong._serverId,
     );
     const isLiked = songs.every(({ userFavorite }) => userFavorite);
-    const title = typeset(main);
+    const title = typeset(main.map(({ name }) => name).join(', '));
+    const play = () => {
+        // While only one of the movements is in the queue, this is for the others
+        const queued = new Set(
+            usePlayerStoreBase
+                .getState()
+                .getQueue()
+                .items.map(({ id }) => id),
+        );
+        if (current && songs.every(({ id }) => queued.has(id))) mediaTogglePlayPause();
+        else addToQueueByData(songs, Play.NOW);
+    };
     const notes = [
         movement && typeset(movement),
         arrangement !== null &&
             (arrangement ? typeset(arrangement) : t('page.classical.arrangement')),
-        typeset(others.slice(0, MAX_OTHERS).join(', ')),
+        typeset(
+            others
+                .slice(0, MAX_OTHERS)
+                .map((member) =>
+                    hasRole(member) ? `${member.name} (${getLabel(member.labels)})` : member.name,
+                )
+                .join(', '),
+        ),
         others.length > MAX_OTHERS &&
             t('page.classical.andMore', { count: others.length - MAX_OTHERS }),
     ].filter(Boolean);
@@ -65,9 +89,7 @@ const Version = ({ version }: { version: PieceVersion }) => {
                 aria-current={!!current || undefined}
                 aria-label={t('page.classical.playVersion', { album: album.name, name: title })}
                 className={styles.play}
-                onClick={() =>
-                    current ? mediaTogglePlayPause() : addToQueueByData(songs, Play.NOW)
-                }
+                onClick={play}
                 type="button"
             />
             <span className={styles.sleeve}>
@@ -85,7 +107,15 @@ const Version = ({ version }: { version: PieceVersion }) => {
             <span className={styles.text}>
                 <span className={styles.line}>
                     <span className={styles.name}>
-                        {title}
+                        {main.map((member, i) => (
+                            <Fragment key={member.name}>
+                                {i > 0 && ', '}
+                                {typeset(member.name)}
+                                {main.length + others.length > 1 && hasRole(member) && (
+                                    <small>{getLabel(member.labels)}</small>
+                                )}
+                            </Fragment>
+                        ))}
                         {current && (
                             <TrackUnderline trackKey={`${current._serverId}:${current.id}`} />
                         )}

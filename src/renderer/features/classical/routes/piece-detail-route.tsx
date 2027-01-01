@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
@@ -71,6 +71,7 @@ const PiecePage = ({ detail, serverId }: { detail: PieceDetail; serverId: string
     const { data: description } = useQuery(classicalQueries.pieceDescription(serverId, piece.id));
     const openings = openingsQuery.data;
     const [chosenId, setChosenId] = useState<string>();
+    const sheetRef = useRef<HTMLElement>(null);
     const opening = openings?.find(({ id }) => id === chosenId) ?? openings?.[0];
     // The bars of the piece are mostly those of its first movement
     const shownId = opening?.id === piece.id ? undefined : opening?.id;
@@ -83,7 +84,7 @@ const PiecePage = ({ detail, serverId }: { detail: PieceDetail; serverId: string
     const isCurrent = versions.some(({ songs }) =>
         songs.some(({ _serverId, id }) => id === currentSong?.id && _serverId === serverId),
     );
-    const minutes = getUsualMinutes(versions);
+    const minutes = getUsualMinutes(versions, movements);
     const { quoted, title } = getPieceTitle(piece);
     const facts = [
         getYears(piece),
@@ -105,7 +106,11 @@ const PiecePage = ({ detail, serverId }: { detail: PieceDetail; serverId: string
                     <section className={gatefold.notes} ref={notesRef}>
                         <div className={styles.piece}>
                             {(openingsQuery.isPending || opening) && (
-                                <PieceSheet isPlaying={isCurrent && isPlaying} opening={opening} />
+                                <PieceSheet
+                                    isPlaying={isCurrent && isPlaying}
+                                    opening={opening}
+                                    ref={sheetRef}
+                                />
                             )}
                             {facts.length > 0 && (
                                 <div className={styles.facts}>
@@ -134,7 +139,11 @@ const PiecePage = ({ detail, serverId }: { detail: PieceDetail; serverId: string
                             {movements && movements.length > 0 && (
                                 <PieceMovements
                                     movements={movements}
-                                    onShow={setChosenId}
+                                    onShow={(id) => {
+                                        setChosenId(id);
+                                        // The movements of an opera are far below it
+                                        sheetRef.current?.scrollIntoView({ block: 'nearest' });
+                                    }}
                                     shownId={shownId}
                                     withOpening={withOpening}
                                 />

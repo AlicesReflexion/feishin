@@ -36,12 +36,13 @@ const album = { albumArtistName: 'Chopin', albumArtists: [], name: 'Album', rele
 const composer = { artist: { id: 'ar-c' }, name: 'Chopin' };
 const versionOf = (songs, values) =>
     toVersions([{ album: { ...album, ...values }, songs }], 'wo-1', composer)[0];
+const nameOf = ({ main }) => main.map(({ name }) => name).join(', ');
 
 test('a version is known by its conductor, unless few people play it', () => {
     const orchestra = player('orchestra', 'Orchestra');
     const conductor = player('conductor', 'Conductor');
     const singers = ['A', 'B', 'C'].map((name) => player('voice', name));
-    const main = (...performers) => versionOf([song('1', { performers })]).main;
+    const main = (...performers) => nameOf(versionOf([song('1', { performers })]));
     assert.equal(main(orchestra, conductor), 'Conductor');
     assert.equal(main(orchestra, conductor, player('instrument', 'Pianist')), 'Pianist');
     assert.equal(main(...singers, orchestra, conductor), 'Conductor');
@@ -54,8 +55,8 @@ test('without performers, the album tells who plays', () => {
         { id: 'ar-c', name: 'Chopin' },
         { id: 'ar-1', name: 'Martha Argerich' },
     ];
-    assert.equal(versionOf([song('1')], { albumArtists }).main, 'Martha Argerich');
-    assert.equal(versionOf([song('1')], { albumArtists: [albumArtists[0]] }).main, 'Chopin');
+    assert.equal(nameOf(versionOf([song('1')], { albumArtists })), 'Martha Argerich');
+    assert.equal(nameOf(versionOf([song('1')], { albumArtists: [albumArtists[0]] })), 'Chopin');
 });
 
 test('a version knows its year, its length and what it is a part of', () => {
@@ -87,15 +88,46 @@ test('the usual length is that of whole versions', () => {
     const version = (minutes, values) => ({
         arrangement: null,
         duration: minutes * 60_000,
-        movement: null,
+        movementIds: [null],
         ...values,
     });
     assert.equal(getUsualMinutes([]), null);
-    assert.equal(getUsualMinutes([version(4, { movement: 'Adagio' })]), null);
+    assert.equal(getUsualMinutes([version(4, { movementIds: ['mo-1'] })]), null);
     assert.equal(getUsualMinutes([version(0.3)]), 1);
     assert.equal(getUsualMinutes([version(14, { arrangement: '' }), version(10)]), 10);
     assert.equal(getUsualMinutes([version(14, { arrangement: '' })]), 14);
     assert.equal(getUsualMinutes([version(128.5)]), 130);
+});
+
+test('excerpts tell nothing about the usual length', () => {
+    const movement = (id, depth = 0) => ({ depth, id });
+    const minutes = (movements, ...versions) =>
+        getUsualMinutes(
+            versions.map(([length, ...movementIds]) => ({
+                arrangement: null,
+                duration: length * 60_000,
+                movementIds,
+            })),
+            movements,
+        );
+    const sonata = ['1', '2', '3'].map((id) => movement(id));
+    assert.equal(minutes(sonata, [10, '1', '2'], [15, '1', '2', '3'], [4, '1']), 10);
+    assert.equal(minutes([...sonata, movement('4')], [10, '1', '2'], [28, null]), 28);
+    const opera = [
+        movement('I'),
+        movement('1', 1),
+        movement('2', 1),
+        movement('II'),
+        movement('3', 1),
+        movement('4', 1),
+        movement('5', 1),
+        movement('6', 1),
+    ];
+    assert.equal(minutes(opera, [12, '1', '3']), null);
+    assert.equal(minutes(opera, [25, 'I', '3', '4']), 25);
+    assert.equal(minutes(undefined, [25, '1', '2']), null);
+    // Those of another version
+    assert.equal(minutes(sonata, [50, 'a', 'b', 'c'], [20, 'a']), 50);
 });
 
 test('periods have short names', () => {
@@ -142,8 +174,10 @@ test('pieces are numbers where their names tell nothing else', () => {
         piece(i === 1 ? 'Invention no. 1 (variante)' : `Invention no. ${n}`, n),
     );
     assert.deepEqual(labels(inventions), ['1', 'Invention No. 1 (variante)', '2', '3', '4']);
-    const books = [1, 2, 1, 2].map((n) => piece(`Prelude and Fugue no. ${n}`, n));
-    assert.equal(labels(books)[0], 'Prelude and Fugue No. 1');
+    const books = [1, 2, 1, 2].map((n, i) =>
+        piece(`Prelude and Fugue no. ${n}`, n, { catalogue: `BWV ${846 + i}` }),
+    );
+    assert.equal(labels(books)[2], 'Prelude and Fugue No. 1, BWV 848');
 });
 
 test('a collection is named with its opus', () => {

@@ -1,4 +1,4 @@
-import type { Composer, PieceRecording } from '/@/shared/types/classical-types';
+import type { Composer, PieceMovement, PieceRecording } from '/@/shared/types/classical-types';
 import type { Album, Song } from '/@/shared/types/domain-types';
 
 import { CastMember, getCast } from '/@/renderer/features/classical/utils/programme';
@@ -12,15 +12,19 @@ export interface PieceVersion {
     duration: number;
     id: string;
     // Whose version it is
-    main: string;
+    main: CastMember[];
     // If it is only one of the movements
     movement: null | string;
-    others: string[];
+    // Those that are played, with null for all of it
+    movementIds: (null | string)[];
+    others: CastMember[];
     songs: Song[];
     year: null | number;
 }
 
 const MAX_SOLOISTS = 2;
+// Less than this of a piece tells nothing about its length
+const MIN_SHARE = 0.6;
 
 const getNames = (people: { name: string }[]) => people.map(({ name }) => name);
 
@@ -69,6 +73,7 @@ export const toVersions = (
             ({ role }) => role !== 'chorusmaster' && role !== 'concertmaster',
         );
         const main = getMain(cast, composer?.artist?.id);
+        const albumArtist = getAlbumArtist(album, composer?.artist?.id);
         const recorded = songs.flatMap(
             ({ recordedFrom, recordedTo }) => recordedFrom ?? recordedTo ?? [],
         );
@@ -77,18 +82,43 @@ export const toVersions = (
             arrangement: getArrangement(parts),
             duration: songs.reduce((sum, { song }) => sum + song.duration, 0),
             id: songs[0].song.id,
-            main: getNames(main).join(', ') || getAlbumArtist(album, composer?.artist?.id),
+            main: main.length
+                ? main
+                : [{ artistId: null, labels: [], name: albumArtist, role: 'performer' }],
             movement: movements.size === 1 ? [...movements.values()][0] : null,
-            others: getNames(cast.filter((member) => !main.includes(member))),
+            movementIds: [...movements.keys()],
+            others: cast.filter((member) => !main.includes(member)),
             songs: songs.map(({ song }) => song),
             year: Number(recorded.sort()[0]?.slice(0, 4)) || album.releaseYear || null,
         };
     });
 
-// How many minutes it usually takes. Parts of it don't count, and arrangements only if there is
+// How much of them is played. An act is played if it is, or as far as its parts are.
+const getShare = (movements: PieceMovement[], played: PieceVersion['movementIds']): number => {
+    const starts = movements.flatMap(({ depth }, i) => (depth === movements[0].depth ? i : []));
+    const shares = starts.map((start, i) => {
+        const [movement, ...parts] = movements.slice(start, starts[i + 1]);
+        if (played.includes(movement.id)) return 1;
+        return parts.length ? getShare(parts, played) : 0;
+    });
+    return shares.reduce((sum, share) => sum + share, 0) / shares.length;
+};
+
+const getPlayedShare = (movements: PieceMovement[], played: PieceVersion['movementIds']) => {
+    if (!movements.length) return 0;
+    // Another version, like Süßmayr's of the Requiem, can have movements of its own
+    const own = played.filter((id) => !movements.some((movement) => movement.id === id));
+    const count = movements.filter(({ depth }) => depth === movements[0].depth).length;
+    return getShare(movements, played) + own.length / count;
+};
+
+// How many minutes it usually takes. Excerpts don't count, and arrangements only if there is
 // nothing else.
-export const getUsualMinutes = (versions: PieceVersion[]) => {
-    const whole = versions.filter(({ movement }) => movement === null);
+export const getUsualMinutes = (versions: PieceVersion[], movements: PieceMovement[] = []) => {
+    const whole = versions.filter(
+        ({ movementIds }) =>
+            movementIds.includes(null) || getPlayedShare(movements, movementIds) >= MIN_SHARE,
+    );
     const original = whole.filter(({ arrangement }) => arrangement === null);
     const durations = (original.length ? original : whole)
         .map(({ duration }) => duration)

@@ -1,3 +1,4 @@
+import { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './piece-sheet.module.css';
@@ -10,17 +11,18 @@ interface PieceSheetProps {
     isPlaying: boolean;
     // Undefined until the server has answered
     opening?: PieceOpening;
+    ref?: Ref<HTMLElement>;
 }
 
 // The opening bars in the place of a cover. Most licenses want to be named.
-export const PieceSheet = ({ isPlaying, opening }: PieceSheetProps) => {
+export const PieceSheet = ({ isPlaying, opening, ref }: PieceSheetProps) => {
     const { t } = useTranslation();
     const voice = opening && getVoiceName(opening.voice);
     const notes = opening && [voice, opening.isOther && t('page.classical.otherVersion')];
     const credit = opening && [opening.source, opening.license].filter(Boolean).join(', ');
 
     return (
-        <figure className={styles.sheet}>
+        <figure className={styles.sheet} ref={ref}>
             <div className={styles.paper}>
                 {opening && (
                     <OpeningBars
