@@ -29,7 +29,8 @@
     position: sticky;
     top: 0;
     max-height: calc(100vh - 122px);
-    padding-bottom: 32px;
+    padding: 0 0 32px 8px;
+    margin-left: -8px;
     overflow: hidden auto;
     scrollbar-width: none;
 }
@@ -43,6 +44,28 @@
     color: var(--theme-colors-foreground);
     letter-spacing: -0.01em;
     overflow-wrap: break-word;
+}
+
+.quote {
+    max-width: 44ch;
+    margin: 14px 0 0;
+    font-family: 'Print Ellipsis', var(--theme-font-print);
+    font-size: 19px;
+    line-height: 1.4;
+    color: var(--theme-colors-foreground);
+    text-wrap: pretty;
+}
+
+/* The opening mark hangs in the space beside the notes, so that the lines start below the title */
+.quote blockquote {
+    margin: 0;
+    text-indent: -0.42em;
+}
+
+.quote figcaption {
+    margin-top: 6px;
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
 }
 
 .play {

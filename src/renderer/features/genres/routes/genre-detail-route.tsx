@@ -21,6 +21,7 @@ import {
     GenreRecord,
     GenreRecordSkeleton,
 } from '/@/renderer/features/genres/components/genre-record';
+import genreQuotes from '/@/renderer/features/genres/utils/genre-quotes.json';
 import {
     getGenrePath,
     getSubgenres,
@@ -44,9 +45,12 @@ const PLAY_COUNT = 100;
 // More would make the list too long for large drawings
 const MAX_LARGE = 8;
 
+const quotes = new Map<string, { by: string; quote: string }>(Object.entries(genreQuotes));
+
 const GenreDetailRoute = () => {
     const { t } = useTranslation();
     const { genreId } = useParams() as { genreId: string };
+    const quote = quotes.get(genreId);
     const { state } = useLocation();
     const serverId = useCurrentServerId() ?? '';
     const player = usePlayer();
@@ -128,6 +132,12 @@ const GenreDetailRoute = () => {
                         <div className={styles.spread}>
                             <section className={styles.notes}>
                                 <h1 className={styles.title}>{genreId}</h1>
+                                {quote && (
+                                    <figure className={styles.quote}>
+                                        <blockquote>“{quote.quote}”</blockquote>
+                                        <figcaption>{quote.by}</figcaption>
+                                    </figure>
+                                )}
                                 <button
                                     className={clsx(walnut.primaryButton, styles.play)}
                                     disabled={play.isPending}
