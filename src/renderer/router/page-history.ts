@@ -21,6 +21,7 @@ const labels = {
     [AppRoute.LIBRARY_ARTISTS_DETAIL_TOP_SONGS]: 'page.albumArtistDetail.topSongs',
     [AppRoute.LIBRARY_COMPILATIONS]: 'page.sidebar.compilations',
     [AppRoute.LIBRARY_GENRES]: 'page.sidebar.genres',
+    [AppRoute.LIBRARY_PIECES]: 'page.sidebar.pieces',
     [AppRoute.LIBRARY_SONGS]: 'page.sidebar.tracks',
     [AppRoute.LIBRARY_TRACKS]: 'page.sidebar.tracks',
     [AppRoute.NOW_PLAYING]: 'page.sidebar.nowPlaying',
@@ -31,7 +32,10 @@ const labels = {
 };
 
 export type DetailFallback =
-    AppRoute.LIBRARY_ALBUM_ARTISTS | AppRoute.LIBRARY_ALBUMS | AppRoute.LIBRARY_ARTISTS;
+    | AppRoute.LIBRARY_ALBUM_ARTISTS
+    | AppRoute.LIBRARY_ALBUMS
+    | AppRoute.LIBRARY_ARTISTS
+    | AppRoute.LIBRARY_PIECES;
 type Page = { key: string; pathname: string; title?: string };
 
 // HashRouter's index follows Back, Forward and replace. Cache only labels, never scroll

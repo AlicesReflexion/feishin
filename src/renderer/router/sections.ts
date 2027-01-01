@@ -1,4 +1,5 @@
 import { AppRoute } from '/@/renderer/router/routes';
+import { ServerFeature } from '/@/shared/types/features-types';
 
 // The main views, from top to bottom in the sidebar
 export const SECTIONS = [
@@ -11,8 +12,7 @@ export const SECTIONS = [
     {
         icon: 'sidebarArtists',
         label: 'page.sidebar.artists',
-        // Pieces belong to their composer
-        match: [AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS, AppRoute.LIBRARY_PIECES],
+        match: [AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS],
         to: AppRoute.LIBRARY_ALBUM_ARTISTS,
     },
     {
@@ -20,6 +20,14 @@ export const SECTIONS = [
         label: 'page.sidebar.albums',
         match: [AppRoute.LIBRARY_ALBUMS],
         to: AppRoute.LIBRARY_ALBUMS,
+    },
+    {
+        // Only servers with a copy of the library know about them
+        feature: ServerFeature.LIBRARY_SYNC,
+        icon: 'sidebarPieces',
+        label: 'page.sidebar.pieces',
+        match: [AppRoute.LIBRARY_PIECES],
+        to: AppRoute.LIBRARY_PIECES,
     },
     {
         icon: 'sidebarCompilations',

@@ -178,6 +178,7 @@ import {
     SidebarCompilationsIcon,
     SidebarGenresIcon,
     SidebarHomeIcon,
+    SidebarPiecesIcon,
     SidebarTracksIcon,
 } from './library-icons';
 import musicbrainzLogoIcon from './musicbrainz_logo_icon.svg';
@@ -384,6 +385,7 @@ export const AppIcon = {
     sidebarCompilations: SidebarCompilationsIcon,
     sidebarGenres: SidebarGenresIcon,
     sidebarHome: SidebarHomeIcon,
+    sidebarPieces: SidebarPiecesIcon,
     sidebarTracks: SidebarTracksIcon,
     signIn: LuLogIn,
     signOut: LuLogOut,

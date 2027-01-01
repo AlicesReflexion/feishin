@@ -140,6 +140,17 @@ export const SidebarAlbumsIcon = sketch((draw) => (
     </>
 ));
 
+// A clef is a line, so it stays one where the others are filled
+export const SidebarPiecesIcon = sketch((draw) => (
+    <path
+        d={draw(
+            'M7.6 19.6C7 23 13.4 23.6 12.9 19.2L10.9 5.4C10.6 1.4 14 .6 14.5 3.4C15 6.6 12 8.6 9.6 10.8C5.6 14.4 7.4 18.8 12 18.6C17.4 18.3 17.4 11.8 12.9 11.6C9.4 11.5 9 15.2 11.4 15.9',
+        )}
+        fill="none"
+        strokeWidth="1.85"
+    />
+));
+
 export const SidebarCompilationsIcon = sketch((draw) => (
     <path
         d={draw('M2 5L6 4.6L6.2 20H2ZM9.5 4H13L13.3 19.7H9.4ZM15 6L18.4 5L22.5 19L19 20Z')}

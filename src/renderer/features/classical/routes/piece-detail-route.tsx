@@ -100,7 +100,7 @@ const PiecePage = ({ detail, serverId }: { detail: PieceDetail; serverId: string
     return (
         <div className={gatefold.layout}>
             <div className={gatefold.back}>
-                <DetailBackButton fallback={AppRoute.LIBRARY_ALBUM_ARTISTS} title={title} />
+                <DetailBackButton fallback={AppRoute.LIBRARY_PIECES} title={title} />
             </div>
             <NativeScrollArea noHeader style={{ flex: 1, height: 'auto', minHeight: 0 }}>
                 <div className={clsx(gatefold.spread, styles.spread)}>
@@ -209,7 +209,7 @@ const PieceDetailRoute = () => {
                 <Spinner container />
             ) : (
                 <div className={styles.unknown}>
-                    <DetailBackButton fallback={AppRoute.LIBRARY_ALBUM_ARTISTS} title="" />
+                    <DetailBackButton fallback={AppRoute.LIBRARY_PIECES} title="" />
                     <p>{t('page.classical.unknownPiece')}</p>
                 </div>
             )}

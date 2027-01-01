@@ -75,6 +75,10 @@ const AlbumDetailRoute = lazyAhead(
     () => import('/@/renderer/features/albums/routes/album-detail-route'),
 );
 
+const PieceListRoute = lazyAhead(
+    () => import('/@/renderer/features/classical/routes/piece-list-route'),
+);
+
 const PieceDetailRoute = lazyAhead(
     () => import('/@/renderer/features/classical/routes/piece-detail-route'),
 );
@@ -120,6 +124,7 @@ export const ContentRoutes = () => (
         </Route>
         <Route element={<AlbumListRoute />} path={AppRoute.LIBRARY_ALBUMS} />
         <Route element={<AlbumDetailRoute />} path={AppRoute.LIBRARY_ALBUMS_DETAIL} />
+        <Route element={<PieceListRoute />} path={AppRoute.LIBRARY_PIECES} />
         <Route element={<PieceDetailRoute />} path={AppRoute.LIBRARY_PIECES_DETAIL} />
         <Route element={<ArtistListRoute />} path={AppRoute.LIBRARY_ARTISTS} />
         <Route path={AppRoute.LIBRARY_ARTISTS_DETAIL}>

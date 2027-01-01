@@ -15,17 +15,22 @@ import {
     useCurrentServerId,
     useHotkeyBindings,
 } from '/@/renderer/store';
+import { hasFeature } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 
 const Nav = () => {
     const { t } = useTranslation();
     const location = useLocation();
+    const server = useCurrentServer();
     const serverId = useCurrentServerId();
-    const section = getSection(location.pathname);
+    const sections = SECTIONS.filter(
+        (section) => !('feature' in section) || hasFeature(server, section.feature),
+    );
+    const section = sections.indexOf(SECTIONS[getSection(location.pathname)]);
 
     // The genres stay open where they were left. From there, the link leads to all of them.
-    const isInGenres = SECTIONS[section]?.to === AppRoute.LIBRARY_GENRES;
+    const isInGenres = sections[section]?.to === AppRoute.LIBRARY_GENRES;
     const [lastGenres, setLastGenres] = useState<Location>();
     if (isInGenres && lastGenres !== location) setLastGenres(location);
 
@@ -41,7 +46,7 @@ const Nav = () => {
 
     return (
         <nav className={styles.nav}>
-            {SECTIONS.map(({ icon, label, to }, index) => {
+            {sections.map(({ icon, label, to }, index) => {
                 const left = to === AppRoute.LIBRARY_GENRES && !isInGenres && lastGenres;
                 return (
                     <Link
@@ -71,7 +76,7 @@ const Nav = () => {
                 style={{ '--place': pill.place } as CSSProperties}
             >
                 <div className={styles.activeItems}>
-                    {SECTIONS.map(({ icon, label, to }, index) => (
+                    {sections.map(({ icon, label, to }, index) => (
                         <div
                             className={styles.navItem}
                             data-active={index === section || undefined}
