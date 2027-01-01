@@ -15,7 +15,7 @@ export interface PieceVersion {
     main: CastMember[];
     // If it is only one of the movements
     movement: null | string;
-    // Those that are played, with null for all of it
+    // Those that are played, with null for all of it. None if it is a collection, whose pieces are played.
     movementIds: (null | string)[];
     others: CastMember[];
     songs: Song[];
@@ -117,7 +117,9 @@ const getPlayedShare = (movements: PieceMovement[], played: PieceVersion['moveme
 export const getUsualMinutes = (versions: PieceVersion[], movements: PieceMovement[] = []) => {
     const whole = versions.filter(
         ({ movementIds }) =>
-            movementIds.includes(null) || getPlayedShare(movements, movementIds) >= MIN_SHARE,
+            !movementIds.length ||
+            movementIds.includes(null) ||
+            getPlayedShare(movements, movementIds) >= MIN_SHARE,
     );
     const original = whole.filter(({ arrangement }) => arrangement === null);
     const durations = (original.length ? original : whole)

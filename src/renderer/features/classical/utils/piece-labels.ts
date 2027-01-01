@@ -12,6 +12,24 @@ const NUMBERED = /(?:\b(?:N[or]\.|Op\.) ?|^)(\d+)$/i;
 // How many of them need a number. The odd one without it keeps its name.
 const MOST = 0.6;
 
+// Two books can both have a "Prelude and Fugue No. 1"
+const withOpus = (names: string[], pieces: Piece[]) =>
+    names.map((name, i) => {
+        const opus = getOpus(pieces[i]);
+        const isTwice = names.some((other, j) => j !== i && other === name);
+        return isTwice && opus && name !== opus ? `${name}, ${opus}` : name;
+    });
+
+// Their titles, with the opus where it takes that to tell them apart
+export const getPieceNames = (pieces: Piece[]) =>
+    withOpus(
+        pieces.map((piece) => {
+            const { quoted, title } = getPieceTitle(piece);
+            return quoted ? `${title} "${quoted}"` : title;
+        }),
+        pieces,
+    );
+
 // "1" to "24" where a number is all that the names tell, or else the names. In a collection, they are
 // counted if they have no number of their own.
 export const getPieceLabels = (pieces: Piece[], isCollection = false): PieceLabel[] => {
@@ -35,12 +53,9 @@ export const getPieceLabels = (pieces: Piece[], isCollection = false): PieceLabe
         const isCommon = count > 3 || (count > 1 && title.toLowerCase() === kind.toLowerCase());
         return { isNumber, text: (isCommon && (quoted ?? getOpus(pieces[i]))) || title };
     });
-    // Two books can both have a "Prelude and Fugue No. 1"
-    return labels.map((label, i) => {
-        const opus = getOpus(pieces[i]);
-        const isTwice = labels.some(({ text }, j) => j !== i && text === label.text);
-        return isTwice && opus && label.text !== opus
-            ? { ...label, text: `${label.text}, ${opus}` }
-            : label;
-    });
+    const texts = withOpus(
+        labels.map(({ text }) => text),
+        pieces,
+    );
+    return labels.map(({ isNumber }, i) => ({ isNumber, text: texts[i] }));
 };

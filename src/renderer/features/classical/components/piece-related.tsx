@@ -8,8 +8,8 @@ import { classicalQueries } from '/@/renderer/features/classical/api/classical-a
 import { PieceIndex } from '/@/renderer/features/classical/components/piece-index';
 import { OpeningBars } from '/@/renderer/features/classical/engraving/opening-bars';
 import { getNameWithOpus } from '/@/renderer/features/classical/utils/piece-facts';
+import { getPieceNames } from '/@/renderer/features/classical/utils/piece-labels';
 import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
-import { getPieceTitle } from '/@/renderer/features/classical/utils/piece-titles';
 import { getSetName } from '/@/renderer/features/classical/utils/set-names';
 import { typeset } from '/@/renderer/utils/typeset';
 import { Piece, PieceDetail } from '/@/shared/types/classical-types';
@@ -17,10 +17,15 @@ import { Piece, PieceDetail } from '/@/shared/types/classical-types';
 // With more of them, their opening bars would be a wall of notes
 const MAX_CARDS = 6;
 
-const PieceCard = ({ piece, serverId }: { piece: Piece; serverId: string }) => {
+interface PieceCardProps {
+    name: string;
+    piece: Piece;
+    serverId: string;
+}
+
+const PieceCard = ({ name, piece, serverId }: PieceCardProps) => {
     const { t } = useTranslation();
     const { data: openings } = useQuery(classicalQueries.pieceOpenings(serverId, piece.id));
-    const { quoted, title } = getPieceTitle(piece);
     const { recordingCount: count } = piece;
 
     return (
@@ -30,7 +35,7 @@ const PieceCard = ({ piece, serverId }: { piece: Piece; serverId: string }) => {
             to={piecePath(piece.id)}
         >
             {openings?.[0] && <OpeningBars maxHeight={64} maxScale={0.6} opening={openings[0]} />}
-            <span className={styles.name}>{typeset(quoted ? `${title} "${quoted}"` : title)}</span>
+            <span className={styles.name}>{typeset(name)}</span>
             <small>
                 {count
                     ? t('page.classical.versionWithCount', { count })
@@ -51,6 +56,7 @@ export const PieceRelated = ({ detail, serverId }: PieceRelatedProps) => {
     const { parent, piece, related } = detail;
     const others = related.filter(({ id }) => id !== piece.id);
     if (!others.length) return null;
+    const names = getPieceNames(others);
     const heading = piece.isCollection
         ? t('page.classical.inCollection')
         : parent
@@ -71,8 +77,13 @@ export const PieceRelated = ({ detail, serverId }: PieceRelatedProps) => {
                 />
             ) : (
                 <div className={styles.cards}>
-                    {others.map((other) => (
-                        <PieceCard key={other.id} piece={other} serverId={serverId} />
+                    {others.map((other, i) => (
+                        <PieceCard
+                            key={other.id}
+                            name={names[i]}
+                            piece={other}
+                            serverId={serverId}
+                        />
                     ))}
                 </div>
             )}

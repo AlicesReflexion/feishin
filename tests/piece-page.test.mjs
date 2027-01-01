@@ -14,7 +14,7 @@ const utils = 'features/classical/utils';
 const { getUsualMinutes, toVersions } = await load(`${utils}/piece-recordings`);
 const { getNameWithOpus, getPeriods, getVoiceName } = await load(`${utils}/piece-facts`);
 const { getSetName, toPlural } = await load(`${utils}/set-names`);
-const { getPieceLabels } = await load(`${utils}/piece-labels`);
+const { getPieceLabels, getPieceNames } = await load(`${utils}/piece-labels`);
 
 const part = (values) => ({
     movementId: null,
@@ -126,6 +126,9 @@ test('excerpts tell nothing about the usual length', () => {
     assert.equal(minutes(opera, [12, '1', '3']), null);
     assert.equal(minutes(opera, [25, 'I', '3', '4']), 25);
     assert.equal(minutes(undefined, [25, '1', '2']), null);
+    // Of a collection, its pieces are played, and not its movements
+    const nocturnes = ['1', '2'].map((id) => song(id, { parts: [part({ pieceId: `wo-${id}a` })] }));
+    assert.equal(getUsualMinutes([versionOf(nocturnes)], []), 2);
     // Those of another version
     assert.equal(minutes(sonata, [50, 'a', 'b', 'c'], [20, 'a']), 50);
 });
@@ -178,6 +181,11 @@ test('pieces are numbers where their names tell nothing else', () => {
         piece(`Prelude and Fugue no. ${n}`, n, { catalogue: `BWV ${846 + i}` }),
     );
     assert.equal(labels(books)[2], 'Prelude and Fugue No. 1, BWV 848');
+    assert.deepEqual(getPieceNames(books.slice(1, 3)), [
+        'Prelude and Fugue No. 2',
+        'Prelude and Fugue No. 1',
+    ]);
+    assert.equal(getPieceNames(books)[0], 'Prelude and Fugue No. 1, BWV 846');
 });
 
 test('a collection is named with its opus', () => {
