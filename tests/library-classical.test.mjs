@@ -322,6 +322,34 @@ test('a collection is recorded by who plays most of it', () => {
     );
 });
 
+test('a piece that only its name puts in a series is one of it', () => {
+    const symphony = (number, values) => ({
+        id: `s${number}`,
+        name: `Symfonie č. ${number}`,
+        nameEnglish: `Symphony no. ${number} in D major`,
+        ...values,
+    });
+    const data = library(
+        { 'al-1': [[['s9']]] },
+        {
+            pieces: pieces([
+                symphony(8, { number: 8, set: 'Symphony' }),
+                symphony(9),
+                symphony(1, { composerId: 'co-2' }),
+                { id: 'r1', name: 'Romance no. 1' },
+            ]),
+        },
+    );
+    const { piece, related } = ask(data, 'piece', { id: 's9' });
+    assert.deepEqual([piece.set, piece.number], ['Symphony', 9]);
+    assert.deepEqual(
+        related.map(({ id }) => id),
+        ['s8', 's9'],
+    );
+    assert.equal(ask(data, 'piece', { id: 's1' }).piece.set, null);
+    assert.equal(ask(data, 'piece', { id: 'r1' }).piece.set, null);
+});
+
 test('a composer has all of their works, and who plays them', () => {
     const data = library({ 'al-1': [[['n1']]], 'al-2': [[['n1']]] }, { pieces: NOCTURNES });
     const works = ask(data, 'composerWorks', { id: 'ar-1' });

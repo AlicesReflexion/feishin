@@ -245,18 +245,43 @@
     transition: opacity 0.15s;
 }
 
+.link {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 36px;
+    margin: 0 -8px 0 -10px;
+    color: var(--theme-colors-foreground-muted);
+    border-radius: 6px;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.link:hover {
+    color: var(--theme-colors-primary);
+}
+
+.link:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: -2px;
+}
+
 .row .like.liked {
     color: var(--theme-colors-primary);
     opacity: 1;
 }
 
 .row:hover .like,
-.like:focus-visible {
+.like:focus-visible,
+.row:hover .link,
+.link:focus-visible {
     opacity: 1;
 }
 
 @media (hover: none) {
-    .like {
+    .like,
+    .link {
         opacity: 1;
     }
 }

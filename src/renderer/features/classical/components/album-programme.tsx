@@ -14,6 +14,7 @@ import { CastName } from '/@/renderer/features/classical/components/programme-ca
 import { useCastLabels } from '/@/renderer/features/classical/hooks/use-cast-labels';
 import { usePieceDetails } from '/@/renderer/features/classical/hooks/use-piece-details';
 import { getYears } from '/@/renderer/features/classical/utils/piece-facts';
+import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
 import { getPieceTitle } from '/@/renderer/features/classical/utils/piece-titles';
 import {
     CastMember,
@@ -24,7 +25,8 @@ import {
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { artistPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { typeset } from '/@/renderer/utils/typeset';
-import { Composer } from '/@/shared/types/classical-types';
+import { Icon } from '/@/shared/components/icon/icon';
+import { Composer, Piece } from '/@/shared/types/classical-types';
 import { Album, LibraryItem, Song } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
@@ -99,6 +101,11 @@ export const AlbumProgramme = ({ album, programme, songs }: AlbumProgrammeProps)
     const getRow = useTrackRows(songs);
     const { blocks, isOwnMusic } = programme;
 
+    const getLinkTitle = ({ recordingCount: count }: Piece) =>
+        count > 1
+            ? t('page.classical.versionWithCount', { count })
+            : t('page.classical.aboutPiece');
+
     const renderRow = ({ cast, piece, type }: ProgrammeBlock, row: ProgrammeRow) => {
         const { numeral, piece: own, song, title } = row;
         if (type === 'songs') {
@@ -111,13 +118,17 @@ export const AlbumProgramme = ({ album, programme, songs }: AlbumProgrammeProps)
             );
         }
         const isSingle = type === 'piece';
-        const names = cast.map((member) =>
-            hasLabel(member) ? `${member.name} (${getLabel(member.labels)})` : member.name,
-        );
+        const names = isSingle
+            ? cast.map((member) =>
+                  hasLabel(member) ? `${member.name} (${getLabel(member.labels)})` : member.name,
+              )
+            : [];
         return (
             <AlbumTrackRow
                 detail={own ? getDetails(own, isSingle ? null : piece) : undefined}
-                note={isSingle ? names.join(', ') : null}
+                linkTitle={own ? getLinkTitle(own) : undefined}
+                linkTo={own ? piecePath(own.id) : undefined}
+                note={names.join(', ')}
                 numeral={isSingle ? undefined : numeral}
                 title={title}
                 year={isSingle && own && !isOwnMusic ? getYears(own) : null}
@@ -176,6 +187,10 @@ export const AlbumProgramme = ({ album, programme, songs }: AlbumProgrammeProps)
                                     </span>
                                 )}
                                 {details && <span className={styles.details}>{details}</span>}
+                                <Link className={styles.about} to={piecePath(piece.id)}>
+                                    {getLinkTitle(piece)}
+                                    <Icon icon="arrowRightS" size={16} />
+                                </Link>
                             </div>
                             {!isOwnMusic && <span className={styles.year}>{getYears(piece)}</span>}
                         </div>

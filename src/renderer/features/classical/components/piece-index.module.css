@@ -1,0 +1,76 @@
+.index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 22px;
+    align-items: baseline;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.index[data-series] {
+    gap: 4px 6px;
+}
+
+.piece {
+    position: relative;
+    font-family: var(--theme-font-print);
+    font-size: 20px;
+    line-height: 1.6;
+    color: var(--theme-colors-foreground);
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+button.piece {
+    padding: 0;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.index[data-series] .piece {
+    display: block;
+    width: fit-content;
+    min-width: 42px;
+    padding: 0 6px;
+}
+
+.piece[data-number] {
+    font-size: 26px;
+    line-height: 1.5;
+}
+
+.piece[data-missing] {
+    font-family: var(--theme-font-heading);
+    color: color-mix(in srgb, var(--theme-colors-foreground-muted) 72%, transparent);
+    -webkit-text-stroke: 0.4px currentcolor;
+}
+
+.piece[data-number][data-missing] {
+    font-size: 24px;
+}
+
+.piece:hover,
+.piece[aria-current] {
+    color: var(--theme-colors-primary);
+}
+
+.piece:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
+.count {
+    margin-left: 3px;
+    font-family: var(--theme-font-heading);
+    font-size: 17px;
+    line-height: 1;
+    color: var(--theme-colors-primary);
+    -webkit-text-stroke: 0.3px currentcolor;
+}
+
+/* So it doesn't push the next ones out of line */
+.piece[data-number] .count {
+    margin-right: -14px;
+}

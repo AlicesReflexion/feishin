@@ -1,0 +1,172 @@
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.sorts {
+    display: flex;
+    gap: 22px;
+}
+
+.sorts button {
+    padding: 6px 0;
+    font-family: var(--theme-font-print);
+    font-size: 18px;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+}
+
+.sorts button:hover,
+.sorts button[aria-pressed='true'] {
+    color: var(--theme-colors-foreground);
+}
+
+.sorts button:focus-visible,
+.version button:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
+.versions {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.version {
+    position: relative;
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    padding: 13px 14px;
+    margin: 0 -14px;
+    border-radius: 9px;
+    transition: background 0.14s ease-out;
+}
+
+.version:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 5%, transparent);
+}
+
+/* The whole row plays it, except for what is above this */
+.play {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 9px;
+}
+
+.sleeve {
+    flex: none;
+    width: 88px;
+    height: 88px;
+    pointer-events: none;
+}
+
+.text {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--theme-font-print);
+    pointer-events: none;
+}
+
+.line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+    align-items: baseline;
+}
+
+.name {
+    --underline-top: calc(100% - 4px);
+
+    position: relative;
+    font-size: 25px;
+    line-height: 1.3;
+}
+
+.year,
+.duration {
+    font-family: var(--theme-font-heading);
+    font-size: 24px;
+    line-height: 1;
+    color: var(--theme-colors-foreground-muted);
+    -webkit-text-stroke: 0.45px currentcolor;
+}
+
+.duration {
+    flex: none;
+    pointer-events: none;
+}
+
+.notes,
+.album {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    font-size: 16.5px;
+    line-height: 1.4;
+}
+
+.album {
+    position: relative;
+    margin-top: 3px;
+    color: var(--theme-colors-foreground-muted);
+    text-decoration: none;
+    pointer-events: auto;
+}
+
+.album:hover,
+.album:focus-visible {
+    color: var(--theme-colors-foreground);
+    text-decoration: underline;
+}
+
+.version[data-current] .name,
+.version[data-current] .year,
+.version[data-current] .duration {
+    color: var(--theme-colors-primary);
+}
+
+.like {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+}
+
+.like:hover {
+    color: var(--theme-colors-foreground);
+}
+
+.liked {
+    color: var(--theme-colors-primary);
+}
+
+@container (width < 520px) {
+    .version {
+        gap: 14px;
+    }
+
+    .sleeve {
+        width: 64px;
+        height: 64px;
+    }
+}

@@ -11,7 +11,8 @@ export const SECTIONS = [
     {
         icon: 'sidebarArtists',
         label: 'page.sidebar.artists',
-        match: [AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS],
+        // Pieces belong to their composer
+        match: [AppRoute.LIBRARY_ALBUM_ARTISTS, AppRoute.LIBRARY_ARTISTS, AppRoute.LIBRARY_PIECES],
         to: AppRoute.LIBRARY_ALBUM_ARTISTS,
     },
     {

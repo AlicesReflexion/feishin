@@ -21,6 +21,8 @@ export enum AppRoute {
     LIBRARY_COMPILATIONS = '/library/compilations',
     LIBRARY_GENRES = '/library/genres',
     LIBRARY_GENRES_DETAIL = '/library/genres/:genreId',
+    LIBRARY_PIECES = '/library/pieces',
+    LIBRARY_PIECES_DETAIL = '/library/pieces/:pieceId',
     LIBRARY_SONGS = '/library/songs',
     LIBRARY_TRACKS = '/library/tracks',
     LOGIN = '/login',

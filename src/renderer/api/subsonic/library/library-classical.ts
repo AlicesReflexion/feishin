@@ -35,6 +35,9 @@ const MAX_NAMES = 3;
 // Composers could make records from then on
 const FIRST_RECORDS = 1930;
 
+const SOLOISTS = ['instrument', 'voice', 'performer'];
+const LEADERS = ['ensemble', 'conductor'];
+
 // One part for each movement. If a song is there as the original and as an arrangement of it, it is the
 // arrangement, and the whole piece isn't there next to one of its movements.
 const getParts = (data: LibraryData, songId: string): PerformanceRow['pieces'] => {
@@ -195,6 +198,32 @@ const recordings = (data: LibraryData) =>
         return all;
     });
 
+// A few pieces only say in their name that they are the ninth of the symphonies next to them
+const unmarked = (data: LibraryData) =>
+    data.view('unmarked piece', ['pieces'], () => {
+        const pieces = [...data.tables.pieces.values()];
+        const toKey = ({ composerId }: PieceRow, set: string, number?: string) =>
+            [composerId, set.toLowerCase(), number].join();
+        const sets = new Map<string, string>();
+        const taken = new Set<string>();
+        for (const row of pieces) {
+            if (!row.set) continue;
+            sets.set(toKey(row, row.set), row.set);
+            taken.add(toKey(row, row.set, String(row.number)));
+        }
+        return new Map(
+            pieces.flatMap((row) => {
+                const match = !row.set && /^(.+?) no\. (\d+)\b/i.exec(row.nameEnglish ?? row.name);
+                const set = match && sets.get(toKey(row, match[1]));
+                if (!set || taken.has(toKey(row, set, match[2]))) return [];
+                return [[row.id, { number: Number(match[2]), set }] as const];
+            }),
+        );
+    });
+
+const getSeries = (data: LibraryData, { id, number, set }: PieceRow) =>
+    unmarked(data).get(id) ?? { number, set };
+
 const toPiece = (data: LibraryData, row: PieceRow): Piece => ({
     arrangers: row.arrangers,
     catalogue: row.catalogue,
@@ -212,7 +241,6 @@ const toPiece = (data: LibraryData, row: PieceRow): Piece => ({
     nameEnglish: row.nameEnglish,
     nickname: row.nickname,
     note: row.note,
-    number: row.number,
     opus: row.opus,
     parentId: row.parentId,
     position: row.position,
@@ -220,11 +248,11 @@ const toPiece = (data: LibraryData, row: PieceRow): Piece => ({
     published: row.published,
     recordingCount: recordings(data).get(row.id)?.length ?? 0,
     scoring: row.scoring,
-    set: row.set,
     status: row.status,
     type: row.type,
     version: row.version,
     versionOf: row.versionOf,
+    ...getSeries(data, row),
 });
 
 const toComposer = (data: LibraryData, { artists, ...row }: ComposerRow) => {
@@ -262,18 +290,15 @@ const getRelated = (data: LibraryData, piece: PieceRow): PieceRow[] => {
     const isShown = ({ inLibrary, listed }: PieceRow) => inLibrary || listed;
     const children = childrenOf(data).get(piece.isCollection ? piece.id : (piece.parentId ?? ''));
     if (children) return children.filter(isShown);
-    if (!piece.set || piece.number === null) return [];
+    const { number, set } = getSeries(data, piece);
+    if (!set || number === null) return [];
     return sorted(
-        data.tables.pieces
-            .values()
-            .filter(
-                (other) =>
-                    other.composerId === piece.composerId &&
-                    other.set === piece.set &&
-                    other.number !== null &&
-                    isShown(other),
-            ),
-        (a, b) => a.number! - b.number!,
+        data.tables.pieces.values().filter((other) => {
+            if (other.composerId !== piece.composerId || !isShown(other)) return false;
+            const series = getSeries(data, other);
+            return series.set === set && series.number !== null;
+        }),
+        (a, b) => getSeries(data, a).number! - getSeries(data, b).number!,
     );
 };
 
@@ -305,11 +330,18 @@ export const getPiece = (data: LibraryData, id: string) => {
 // Who to know a recording by: soloists, then ensembles and the conductor
 const summarize = (data: LibraryData, { albumId, songs }: Recording): RecordingSummary => {
     const rows = songs.flatMap(({ id }) => data.tables.performances.get(id) ?? []);
+    const performers = rows
+        .flatMap(({ performers }) => performers)
+        .filter(({ role }) => role !== 'chorusmaster' && role !== 'concertmaster');
+    const soloists = new Set(
+        performers.filter(({ role }) => SOLOISTS.includes(role)).map(({ name }) => name),
+    );
+    // An opera has too many
+    const order = soloists.size > 2 ? [...LEADERS, ...SOLOISTS] : [...SOLOISTS, ...LEADERS];
+    const getRank = ({ role }: { role: string }) =>
+        order.includes(role) ? order.indexOf(role) : order.length;
     const names = new Set(
-        rows
-            .flatMap(({ performers }) => performers)
-            .filter(({ role }) => role !== 'chorusmaster' && role !== 'concertmaster')
-            .map(({ name }) => name),
+        performers.toSorted((a, b) => getRank(a) - getRank(b)).map(({ name }) => name),
     );
     const recorded = rows.flatMap(({ recordedFrom }) => recordedFrom ?? []).sort();
     return {

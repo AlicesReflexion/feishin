@@ -99,6 +99,27 @@ a.composer:focus-visible {
     color: var(--theme-colors-foreground-muted);
 }
 
+.about {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+    font-size: 17px;
+    line-height: 1.3;
+    color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+.about:hover {
+    color: var(--theme-colors-primary);
+}
+
+.about:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 2px;
+}
+
 .year {
     flex: none;
     font-family: var(--theme-font-heading);

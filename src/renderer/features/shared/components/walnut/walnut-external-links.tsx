@@ -1,3 +1,4 @@
+import { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import styles from './walnut.module.css';
@@ -20,17 +21,21 @@ type WalnutExternalLinksProps =
           mbzId?: null | string;
           mbzReleaseGroupId?: null | string;
       }
-    | { artistName?: string; kind: 'artist'; mbzId?: null | string };
+    | { artistName?: string; kind: 'artist'; mbzId?: null | string }
+    // Recordings of a piece of classical music
+    | { kind: 'piece'; search: string };
 
 const enc = encodeURIComponent;
 
+type Links = (false | null | OutLink | undefined)[];
+type Settings = ReturnType<typeof useExternalLinks>;
+
 // Same URL patterns as the classic album / artist detail pages
-export const WalnutExternalLinks = (props: WalnutExternalLinksProps) => {
-    const { t } = useTranslation();
-    const settings = useExternalLinks();
-
-    if (!settings.externalLinks) return null;
-
+const getLinks = (
+    props: Exclude<WalnutExternalLinksProps, { kind: 'piece' }>,
+    settings: Settings,
+    t: TFunction,
+): Links => {
     const isAlbum = props.kind === 'album';
     const artist = (isAlbum ? props.albumArtist : props.artistName) || '';
     const album = isAlbum ? props.albumName || '' : '';
@@ -38,7 +43,7 @@ export const WalnutExternalLinks = (props: WalnutExternalLinksProps) => {
     const searchKind = isAlbum ? 'albums' : 'artists';
     const listenBrainzId = isAlbum ? props.mbzReleaseGroupId : props.mbzId;
 
-    const links: (false | null | OutLink | undefined)[] = [
+    return [
         settings.albumOfTheYear &&
             !!search && {
                 href: `https://www.albumoftheyear.org/search/${searchKind}/?q=${enc(search)}`,
@@ -73,7 +78,36 @@ export const WalnutExternalLinks = (props: WalnutExternalLinksProps) => {
                 label: t('action.openIn.rateyourmusic'),
             },
     ];
+};
 
+const getPieceLinks = (search: string, settings: Settings, t: TFunction): Links => [
+    settings.lastFM && {
+        href: `https://www.last.fm/search/albums?q=${enc(search)}`,
+        icon: 'brandLastfm',
+        label: t('action.openIn.lastfm'),
+    },
+    settings.musicBrainz && {
+        href: `https://musicbrainz.org/search?type=release&query=${enc(search)}`,
+        icon: 'brandMusicBrainz',
+        label: t('action.openIn.musicbrainz'),
+    },
+    settings.rateYourMusic && {
+        href: `https://rateyourmusic.com/search?searchterm=${enc(search)}&searchtype=l`,
+        icon: 'brandRateYourMusic',
+        label: t('action.openIn.rateyourmusic'),
+    },
+];
+
+export const WalnutExternalLinks = (props: WalnutExternalLinksProps) => {
+    const { t } = useTranslation();
+    const settings = useExternalLinks();
+
+    if (!settings.externalLinks) return null;
+
+    const links =
+        props.kind === 'piece'
+            ? getPieceLinks(props.search, settings, t)
+            : getLinks(props, settings, t);
     const enabled = links.filter((link): link is OutLink => !!link);
     if (!enabled.length) return null;
 

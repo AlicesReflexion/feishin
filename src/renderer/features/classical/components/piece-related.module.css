@@ -1,0 +1,72 @@
+.related {
+    margin-top: 30px;
+}
+
+.related h2 {
+    margin: 0 0 16px;
+    font-family: var(--theme-font-print);
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.rule {
+    display: block;
+    width: 100%;
+    height: 5px;
+    margin-bottom: 24px;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--theme-colors-border);
+    stroke-width: 1.2px;
+}
+
+.rule path {
+    vector-effect: non-scaling-stroke;
+}
+
+.cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px 40px;
+    align-items: flex-end;
+}
+
+.card {
+    display: block;
+    max-width: 100%;
+    font-family: var(--theme-font-print);
+    color: var(--theme-colors-foreground);
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+.name {
+    font-size: 18px;
+    line-height: 1.5;
+}
+
+.card small {
+    margin-left: 10px;
+    font-size: 16px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.card[data-missing] {
+    color: color-mix(in srgb, var(--theme-colors-foreground-muted) 80%, transparent);
+}
+
+.card[data-missing] small {
+    font-family: var(--theme-font-heading);
+    font-size: 18px;
+    color: inherit;
+}
+
+.card:hover {
+    color: var(--theme-colors-primary);
+}
+
+.card:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 6px;
+}

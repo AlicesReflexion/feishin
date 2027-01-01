@@ -15,7 +15,7 @@ const KEY =
     /,?\s+(?:(?:in|en|i|v) )?(?:[A-Ha-h](?:[- ](?:flat|sharp)|is|es|s|b|#|[♭♯])?[- ](?:[Mm]ajor|[Mm]inor|[Dd]ur|[Mm]oll)|(?:ut|ré|mi|fa|sol|la|si)(?: (?:bémol|dièse))? (?:majeur|mineur))(?![\p{L}])/u;
 // Catalogues are in capitals, or end with a period
 const CATALOGUE = (() => {
-    const number = String.raw`(?:[IVXLC]+[a-z]?[:/])?[A-Z]?\d[\w.:/]*`;
+    const number = String.raw`(?:[IVXLC]+[a-z]?[:/])?[A-Z]?\d[\w.:/]*(?:[-–]\d+)?`;
     const names = String.raw`(?:[A-Z][A-Za-z]{0,3}\.?\s)?(?!N[or]\b)(?:[A-Z]{1,4}[a-z]{0,2}|KK(?: ?Anh\.)?|Illy|Wotq|WoO)`;
     const inSet = String.raw`(?:[,/]? ?[Nn](?:o|r|°)\.? ?\d+\w*)?`;
     return new RegExp(

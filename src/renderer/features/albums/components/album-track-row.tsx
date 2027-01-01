@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import formatDuration from 'format-duration';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import styles from './album-track-row.module.css';
 
@@ -81,6 +82,9 @@ interface AlbumTrackRowProps {
     isCurrent: boolean;
     // True only for the current row while audio plays, so other rows skip re-renders
     isPlaying: boolean;
+    // At the end of the row, to the page of what it plays
+    linkTitle?: string;
+    linkTo?: string;
     // Below the title, in place of the guests. Null for nothing.
     note?: null | string;
     // The one within a piece, in place of the track number. Null for none.
@@ -100,6 +104,8 @@ export const AlbumTrackRow = memo(function AlbumTrackRow({
     detail,
     isCurrent,
     isPlaying,
+    linkTitle,
+    linkTo,
     note,
     numeral,
     onPlay,
@@ -181,6 +187,11 @@ export const AlbumTrackRow = memo(function AlbumTrackRow({
             >
                 <Icon fill={liked ? 'primary' : undefined} icon="favorite" size={17} />
             </button>
+            {linkTo && (
+                <Link aria-label={linkTitle} className={styles.link} title={linkTitle} to={linkTo}>
+                    <Icon icon="arrowRightS" size={18} />
+                </Link>
+            )}
         </div>
     );
 });
