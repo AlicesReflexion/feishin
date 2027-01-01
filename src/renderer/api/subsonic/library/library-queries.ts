@@ -19,7 +19,7 @@ const RESOURCES = new Set([
 // These come from the server, and Last.fm behind it
 const REMOTE = new Set(['albumRadio', 'artistRadio', 'info', 'randomSongList', 'topSongs']);
 // Shown on a page about one thing, so nothing in there changes its place
-const DETAILS = new Set(['detail', 'favoriteSongs', 'piece']);
+const DETAILS = new Set(['composer', 'detail', 'favoriteSongs', 'piece']);
 // Only the pages about classical music show what is in them
 const CLASSICAL = new Set<ChangeName>(['composers', 'performances', 'pieces']);
 const BY_PLAYS = new Set<unknown>([AlbumListSort.PLAY_COUNT, AlbumListSort.RECENTLY_PLAYED]);

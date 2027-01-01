@@ -66,6 +66,21 @@ test('only what can have changed is loaded again', () => {
     assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'piece', 'songs']);
 });
 
+test('a star shows at once on an open page, and lists stay as they are', async () => {
+    const queryClient = globalThis.testQueryClient;
+    queryClient.clear();
+    const asked = [];
+    const stops = ['albums', 'composer', 'piece'].map((name) => {
+        const queryFn = () => asked.push(name);
+        const options = { initialData: 0, queryFn, queryKey: QUERIES[name], staleTime: Infinity };
+        return new QueryObserver(queryClient, options).subscribe(() => undefined);
+    });
+    refreshQueries('id', ['userAlbums', 'userArtists'], false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(asked, ['composer', 'piece']);
+    stops.forEach((stop) => stop());
+});
+
 test('without a network, what failed is asked for again, and stars keep their order', async () => {
     const queryClient = globalThis.testQueryClient;
     queryClient.clear();
