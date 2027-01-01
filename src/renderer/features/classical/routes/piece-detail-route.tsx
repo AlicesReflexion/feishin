@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
@@ -102,58 +103,67 @@ const PiecePage = ({ detail, serverId }: { detail: PieceDetail; serverId: string
                 <DetailBackButton fallback={AppRoute.LIBRARY_ALBUM_ARTISTS} title={title} />
             </div>
             <NativeScrollArea noHeader style={{ flex: 1, height: 'auto', minHeight: 0 }}>
-                <div className={gatefold.spread}>
-                    <section className={gatefold.notes} ref={notesRef}>
+                <div className={clsx(gatefold.spread, styles.spread)}>
+                    <section className={clsx(gatefold.notes, styles.notes)} ref={notesRef}>
                         <div className={styles.piece}>
-                            {(openingsQuery.isPending || opening) && (
-                                <PieceSheet
-                                    isPlaying={isCurrent && isPlaying}
-                                    opening={opening}
-                                    ref={sheetRef}
-                                />
-                            )}
-                            {facts.length > 0 && (
-                                <div className={styles.facts}>
-                                    {facts.map((fact) => (
-                                        <span key={fact}>{fact}</span>
-                                    ))}
+                            <div className={styles.front}>
+                                {(openingsQuery.isPending || opening) && (
+                                    <PieceSheet
+                                        isPlaying={isCurrent && isPlaying}
+                                        opening={opening}
+                                        ref={sheetRef}
+                                    />
+                                )}
+                                {facts.length > 0 && (
+                                    <div className={styles.facts}>
+                                        {facts.map((fact) => (
+                                            <span key={fact}>{fact}</span>
+                                        ))}
+                                    </div>
+                                )}
+                                <h1
+                                    className={styles.title}
+                                    data-long={title.length > 30 || undefined}
+                                >
+                                    {typeset(title)}
+                                    {quoted && (
+                                        <span className={styles.quoted}>
+                                            {typeset(`"${quoted}"`)}
+                                        </span>
+                                    )}
+                                </h1>
+                                <div className={styles.composer}>
+                                    {composer?.artist ? (
+                                        <Link to={artistPath(composer.artist.id)}>
+                                            {typeset(composer.name)}
+                                        </Link>
+                                    ) : (
+                                        composer && typeset(composer.name)
+                                    )}
+                                    {opus && <span className={styles.opus}>{opus}</span>}
                                 </div>
-                            )}
-                            <h1 className={styles.title} data-long={title.length > 30 || undefined}>
-                                {typeset(title)}
-                                {quoted && (
-                                    <span className={styles.quoted}>{typeset(`"${quoted}"`)}</span>
-                                )}
-                            </h1>
-                            <div className={styles.composer}>
-                                {composer?.artist ? (
-                                    <Link to={artistPath(composer.artist.id)}>
-                                        {typeset(composer.name)}
-                                    </Link>
-                                ) : (
-                                    composer && typeset(composer.name)
-                                )}
-                                {opus && <span className={styles.opus}>{opus}</span>}
+                                <PieceAbout detail={detail} />
                             </div>
-                            <PieceAbout detail={detail} />
-                            {movements && movements.length > 0 && (
-                                <PieceMovements
-                                    movements={movements}
-                                    onShow={(id) => {
-                                        setChosenId(id);
-                                        // The movements of an opera are far below it
-                                        sheetRef.current?.scrollIntoView({ block: 'nearest' });
-                                    }}
-                                    shownId={shownId}
-                                    withOpening={withOpening}
-                                />
-                            )}
-                            {description && <Description description={description} />}
-                            {versions.length > 0 && (
-                                <div className={styles.links}>
-                                    <WalnutExternalLinks kind="piece" search={search} />
-                                </div>
-                            )}
+                            <div className={styles.more}>
+                                {movements && movements.length > 0 && (
+                                    <PieceMovements
+                                        movements={movements}
+                                        onShow={(id) => {
+                                            setChosenId(id);
+                                            // The movements of an opera are far below it
+                                            sheetRef.current?.scrollIntoView({ block: 'nearest' });
+                                        }}
+                                        shownId={shownId}
+                                        withOpening={withOpening}
+                                    />
+                                )}
+                                {description && <Description description={description} />}
+                                {versions.length > 0 && (
+                                    <div className={styles.links}>
+                                        <WalnutExternalLinks kind="piece" search={search} />
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </section>
                     <svg
@@ -164,7 +174,7 @@ const PiecePage = ({ detail, serverId }: { detail: PieceDetail; serverId: string
                     >
                         <path d="M2.6 0Q1.9 26 2.8 52T2.3 100" />
                     </svg>
-                    <section className={gatefold.tracks} ref={versionsRef}>
+                    <section className={clsx(gatefold.tracks, styles.tracks)} ref={versionsRef}>
                         <div className={styles.versions}>
                             {versions.length > 0 ? (
                                 <PieceVersions versions={versions} />

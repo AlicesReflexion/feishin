@@ -139,8 +139,33 @@
 }
 
 @container page (width < 900px) {
+    /* The versions come first, as the article can take a while and would push them away */
+    .spread.spread {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .notes.notes,
     .piece {
-        max-width: none;
-        padding-block: 0 20px;
+        display: contents;
+    }
+
+    .front,
+    .more {
+        padding-inline: clamp(28px, 6cqi, 72px);
+        container-type: inline-size;
+    }
+
+    .front {
+        padding-bottom: 20px;
+    }
+
+    .tracks {
+        order: 1;
+    }
+
+    .more {
+        order: 2;
+        padding-bottom: 48px;
     }
 }
