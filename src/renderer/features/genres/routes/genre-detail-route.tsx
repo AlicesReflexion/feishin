@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { useLocation, useParams } from 'react-router';
 
 import styles from './genre-detail-route.module.css';
 
+import { api } from '/@/renderer/api';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { ALBUM_PAGE_SIZE } from '/@/renderer/features/albums/api/album-api';
 import {
@@ -20,7 +21,6 @@ import {
     GenreRecord,
     GenreRecordSkeleton,
 } from '/@/renderer/features/genres/components/genre-record';
-import { getOtherGenres } from '/@/renderer/features/genres/utils/genre-record';
 import {
     getGenrePath,
     getSubgenres,
@@ -35,9 +35,12 @@ import { useSavedScroll } from '/@/renderer/features/shared/hooks/use-saved-scro
 import { usePageHistory } from '/@/renderer/router/page-history';
 import { useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
-import { Album, LibraryItem } from '/@/shared/types/domain-types';
+import { toast } from '/@/shared/components/toast/toast';
+import { Album } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
+// Random songs to play
+const PLAY_COUNT = 100;
 // More would make the list too long for large drawings
 const MAX_LARGE = 8;
 
@@ -52,7 +55,7 @@ const GenreDetailRoute = () => {
     // The name of a genre is also its id
     usePageHistory(genreId);
 
-    const { data } = useQuery(genresQueries.all(serverId));
+    const { data, isPending } = useQuery(genresQueries.all(serverId));
     const genres = useMemo(
         () => new Map(data?.items.map((genre) => [genre.id, genre])),
         [data?.items],
@@ -87,14 +90,25 @@ const GenreDetailRoute = () => {
     );
     const render = useCallback(
         (album: Album, isNext: boolean) => (
-            <GenreRecord
-                album={album}
-                loadAhead={isNext}
-                others={getOtherGenres(album, genreId, counts)}
-            />
+            <GenreRecord album={album} counts={counts} genre={genreId} loadAhead={isNext} />
         ),
         [counts, genreId],
     );
+
+    const play = useMutation({
+        mutationFn: async (clickedAt: number) => {
+            const { items } = await api.controller.getRandomSongList({
+                apiClientProps: { serverId },
+                query: { genre: { id: genreId, name: genreId }, limit: PLAY_COUNT },
+            });
+            // None would leave an empty queue
+            if (!items.length) return;
+            player.addToQueueByData(items, Play.NOW, undefined, undefined, undefined, clickedAt);
+        },
+        // The copy of the library has them too
+        networkMode: 'always',
+        onError: (error) => toast.error({ message: error.message, title: t('error.genericError') }),
+    });
 
     return (
         <AnimatedPage className={clsx(walnut.printed, styles.page)}>
@@ -116,14 +130,8 @@ const GenreDetailRoute = () => {
                                 <h1 className={styles.title}>{genreId}</h1>
                                 <button
                                     className={clsx(walnut.primaryButton, styles.play)}
-                                    onClick={() =>
-                                        player.addToQueueByFetch(
-                                            serverId,
-                                            [genreId],
-                                            LibraryItem.GENRE,
-                                            Play.SHUFFLE,
-                                        )
-                                    }
+                                    disabled={play.isPending}
+                                    onClick={() => play.mutate(performance.now())}
                                     type="button"
                                 >
                                     <Icon fill="inherit" icon="mediaPlay" size={15} />
@@ -154,15 +162,18 @@ const GenreDetailRoute = () => {
                                 </div>
                             </section>
                             <section className={walnut.recordList}>
-                                <WalnutGrid<Album>
-                                    empty={t('page.albumList.empty')}
-                                    identity={`${serverId}:${genreId}`}
-                                    pageQuery={pageQuery}
-                                    pageSize={ALBUM_PAGE_SIZE}
-                                    render={render}
-                                    scrollRef={scrollRef}
-                                    skeleton={<GenreRecordSkeleton />}
-                                />
+                                {/* It has to know where it begins, and in a narrow window it is below the genres */}
+                                {!isPending && (
+                                    <WalnutGrid<Album>
+                                        empty={t('page.albumList.empty')}
+                                        identity={`${serverId}:${genreId}`}
+                                        pageQuery={pageQuery}
+                                        pageSize={ALBUM_PAGE_SIZE}
+                                        render={render}
+                                        scrollRef={scrollRef}
+                                        skeleton={<GenreRecordSkeleton />}
+                                    />
+                                )}
                             </section>
                         </div>
                     </div>

@@ -71,6 +71,10 @@
     line-height: 1.45;
 }
 
+.others:has(:focus-visible) {
+    height: auto;
+}
+
 .other {
     color: var(--theme-colors-primary);
     text-decoration: none;

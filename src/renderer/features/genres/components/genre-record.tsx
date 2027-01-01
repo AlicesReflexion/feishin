@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -7,6 +7,8 @@ import styles from './genre-record.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { getOtherGenres } from '/@/renderer/features/genres/utils/genre-record';
+import { GenreCounts } from '/@/renderer/features/genres/utils/genre-tree';
 import { albumPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { typeset } from '/@/renderer/utils/typeset';
@@ -15,17 +17,20 @@ import { Album, LibraryItem } from '/@/shared/types/domain-types';
 
 interface GenreRecordProps {
     album: Album;
+    counts: GenreCounts;
+    // The one whose page it is on
+    genre: string;
     loadAhead?: boolean;
-    // Paths to other genres it has
-    others: string[][];
 }
 
 export const GenreRecord = memo(function GenreRecord({
     album,
+    counts,
+    genre,
     loadAhead,
-    others,
 }: GenreRecordProps) {
     const { t } = useTranslation();
+    const others = useMemo(() => getOtherGenres(album, genre, counts), [album, counts, genre]);
     const link = { state: { item: album }, to: albumPath(album.id) };
     return (
         <div

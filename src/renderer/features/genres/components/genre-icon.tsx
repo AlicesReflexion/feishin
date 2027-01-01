@@ -44,6 +44,10 @@ interface GenreIconProps {
     size: number;
 }
 
+// Paths are made anew whenever something around an icon renders
+const isSame = (a: GenreIconProps, b: GenreIconProps) =>
+    a.size === b.size && a.path.at(-1) === b.path.at(-1) && findIcon(a.path) === findIcon(b.path);
+
 // Trembles while something around it sets `--redraw`
 export const GenreIcon = memo(function GenreIcon({ path, size }: GenreIconProps) {
     const shapes = findIcon(path);
@@ -71,4 +75,4 @@ export const GenreIcon = memo(function GenreIcon({ path, size }: GenreIconProps)
             </Takes>
         </svg>
     );
-});
+}, isSame);
