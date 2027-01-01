@@ -298,7 +298,9 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         !showRecent &&
         (trimmed !== debounced ||
             (isFetching && !data) ||
-            ((loadingArtists || loadingGenres || loadingPieces) && !results.length));
+            // Or they push the others down a moment later
+            loadingPieces ||
+            ((loadingArtists || loadingGenres) && !results.length));
     const items = showRecent ? recent : waiting ? NO_HITS : results;
 
     // Not when only a favorite or rating of a hit changes
