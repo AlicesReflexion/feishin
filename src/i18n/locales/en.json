@@ -631,7 +631,7 @@
         "globalSearch": {
             "noRecent": "Your recent picks will show up here",
             "noResults": "No results found",
-            "placeholder": "Search albums, artists, and songs",
+            "placeholder": "Search albums, artists, genres, and songs",
             "recent": "Recent"
         },
         "home": {

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { CSSProperties, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useNavigate } from 'react-router';
 
@@ -13,9 +13,14 @@ import {
     ContextMenuCommand,
     ContextMenuController,
 } from '/@/renderer/features/context-menu/context-menu-controller';
+import { genresQueries } from '/@/renderer/features/genres/api/genres-api';
+import { GenreIcon } from '/@/renderer/features/genres/components/genre-icon';
+import { getTone } from '/@/renderer/features/genres/utils/genre-look';
+import { GenreCounts, getGenrePath } from '/@/renderer/features/genres/utils/genre-tree';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { searchQueries } from '/@/renderer/features/search/api/search-api';
 import { ARTIST_LIMIT, artistMatches, nameRank } from '/@/renderer/features/search/artist-matches';
+import { genreMatches, genreRank } from '/@/renderer/features/search/genre-matches';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore, useCurrentServerId } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -24,7 +29,7 @@ import { Spinner } from '/@/shared/components/spinner/spinner';
 import { toast } from '/@/shared/components/toast/toast';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
-import { Album, AlbumArtist, LibraryItem, Song } from '/@/shared/types/domain-types';
+import { Album, AlbumArtist, Genre, LibraryItem, Song } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 interface CommandPaletteProps {
@@ -37,20 +42,26 @@ interface Hit {
     id: string;
     imageId: null | string;
     imageUrl: null | string;
-    item?: Album | AlbumArtist | Song;
+    item?: Album | AlbumArtist | Genre | Song;
     itemType: HitType;
     name: string;
     subtitle: string;
 }
 
-type HitType = LibraryItem.ALBUM | LibraryItem.ALBUM_ARTIST | LibraryItem.SONG;
+type HitType = LibraryItem.ALBUM | LibraryItem.ALBUM_ARTIST | LibraryItem.GENRE | LibraryItem.SONG;
 
 const NO_HITS: Hit[] = [];
 const RECENT_LIMIT = 6;
-const TYPE_ORDER = [LibraryItem.ALBUM_ARTIST, LibraryItem.ALBUM, LibraryItem.SONG];
+const TYPE_ORDER = [
+    LibraryItem.ALBUM_ARTIST,
+    LibraryItem.GENRE,
+    LibraryItem.ALBUM,
+    LibraryItem.SONG,
+];
 const TYPE_LABEL = {
     [LibraryItem.ALBUM]: 'entity.album',
     [LibraryItem.ALBUM_ARTIST]: 'entity.artist',
+    [LibraryItem.GENRE]: 'entity.genre',
     [LibraryItem.SONG]: 'entity.song',
 } as const;
 
@@ -95,6 +106,18 @@ const writeRecent = (serverId: string, hits: Hit[]) => {
     } catch {
         // storage unavailable; recents are a convenience
     }
+};
+
+const GenreArt = ({ counts, genre }: { counts: GenreCounts; genre: string }) => {
+    const path = getGenrePath(genre, counts);
+    return (
+        <div
+            className={`${styles.art} ${styles.genre}`}
+            style={{ '--tone': getTone(path, path.length - 1) } as CSSProperties}
+        >
+            <GenreIcon path={path} size={34} />
+        </div>
+    );
 };
 
 export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
@@ -150,6 +173,18 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         throwOnError: false,
     });
 
+    // Before anything is typed, so that they are there with the first results
+    const { data: genres, isLoading: loadingGenres } = useQuery({
+        ...genresQueries.all(serverId),
+        enabled: Boolean(serverId && modalProps.opened),
+        retry: false,
+        throwOnError: false,
+    });
+    const genreCounts = useMemo(
+        () => new Map(genres?.items.map(({ albumCount, id }) => [id, albumCount ?? 0])),
+        [genres],
+    );
+
     const results = useMemo<Hit[]>(() => {
         if (!debounced || (!data && !isError)) return [];
         const q = debounced.toLowerCase();
@@ -165,6 +200,16 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 name: a.name,
                 subtitle:
                     a.albumCount != null ? t('entity.albumWithCount', { count: a.albumCount }) : '',
+            })),
+            ...genreMatches(genres?.items ?? [], q).map((g) => ({
+                id: g.id,
+                imageId: null,
+                imageUrl: null,
+                item: g,
+                itemType: LibraryItem.GENRE as const,
+                name: g.name,
+                subtitle:
+                    g.albumCount != null ? t('entity.albumWithCount', { count: g.albumCount }) : '',
             })),
             ...(data?.albums ?? []).map((a) => ({
                 id: a.id,
@@ -186,18 +231,22 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 subtitle: s.artistName,
             })),
         ];
+        const rank = (hit: (typeof hits)[number]) =>
+            hit.itemType === LibraryItem.GENRE ? genreRank(hit.item, q) : nameRank(hit.item, q);
         return hits.sort(
             (a, b) =>
-                nameRank(a.item, q) - nameRank(b.item, q) ||
+                rank(a) - rank(b) ||
                 TYPE_ORDER.indexOf(a.itemType) - TYPE_ORDER.indexOf(b.itemType),
         );
-    }, [data, debounced, isError, library, t]);
+    }, [data, debounced, genres, isError, library, t]);
 
     const showRecent = !trimmed;
     // Hide the previous query's hits until the new one settles so Enter can't pick them
     const waiting =
         !showRecent &&
-        (trimmed !== debounced || (isFetching && !data) || (loadingArtists && !results.length));
+        (trimmed !== debounced ||
+            (isFetching && !data) ||
+            ((loadingArtists || loadingGenres) && !results.length));
     const items = showRecent ? recent : waiting ? NO_HITS : results;
 
     // Not when only a favorite or rating of a hit changes
@@ -238,6 +287,8 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
             navigate(generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: hit.id }), {
                 state: hit.item ? { item: hit.item } : undefined,
             });
+        } else if (hit.itemType === LibraryItem.GENRE) {
+            navigate(generatePath(AppRoute.LIBRARY_GENRES_DETAIL, { genreId: hit.id }));
         } else {
             const reqId = ++recentSongReqRef.current;
             // addToQueueByFetch has no SONG case, so recent songs are fetched by id
@@ -379,24 +430,28 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                             onMouseMove={() => setSelectedIndex(index)}
                             role="option"
                         >
-                            <div
-                                className={
-                                    hit.itemType === LibraryItem.ALBUM_ARTIST
-                                        ? `${styles.art} ${styles.round}`
-                                        : styles.art
-                                }
-                            >
-                                <ItemImage
-                                    enableDebounce={false}
-                                    enableViewport={false}
-                                    height={48}
-                                    id={hit.imageId}
-                                    itemType={hit.itemType}
-                                    src={hit.imageUrl}
-                                    type="table"
-                                    width={48}
-                                />
-                            </div>
+                            {hit.itemType === LibraryItem.GENRE ? (
+                                <GenreArt counts={genreCounts} genre={hit.id} />
+                            ) : (
+                                <div
+                                    className={
+                                        hit.itemType === LibraryItem.ALBUM_ARTIST
+                                            ? `${styles.art} ${styles.round}`
+                                            : styles.art
+                                    }
+                                >
+                                    <ItemImage
+                                        enableDebounce={false}
+                                        enableViewport={false}
+                                        height={48}
+                                        id={hit.imageId}
+                                        itemType={hit.itemType}
+                                        src={hit.imageUrl}
+                                        type="table"
+                                        width={48}
+                                    />
+                                </div>
+                            )}
                             <div className={styles.text}>
                                 <span className={styles.title}>{hit.name}</span>
                                 {hit.subtitle && (
