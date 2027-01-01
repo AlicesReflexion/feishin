@@ -1,6 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
+import { classicalQueries } from '/@/renderer/features/classical/api/classical-api';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useAuthStore } from '/@/renderer/store';
 
@@ -17,5 +18,6 @@ export async function prefetchArtist(id: string) {
     await Promise.allSettled([
         queryClient.ensureQueryData({ ...detail, retry: retry(detail.queryKey) }),
         queryClient.ensureQueryData({ ...albums, retry: retry(albums.queryKey) }),
+        queryClient.ensureQueryData(classicalQueries.composer(serverId, id)),
     ]);
 }

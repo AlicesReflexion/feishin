@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import partition from 'lodash/partition';
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 
@@ -18,6 +18,12 @@ import {
     newestFirst,
     recordYear,
 } from '/@/renderer/features/artists/utils/discography';
+import { classicalQueries } from '/@/renderer/features/classical/api/classical-api';
+import {
+    ComposerLife,
+    ComposerPeriod,
+} from '/@/renderer/features/classical/components/composer-life';
+import { ComposerWorks } from '/@/renderer/features/classical/components/composer-works';
 import { SceneNote } from '/@/renderer/features/genres/components/scene-note';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -67,6 +73,7 @@ const AlbumArtistDetailRoute = () => {
     const routeId = (artistId || albumArtistId) as string;
     const serverId = useCurrentServerId() ?? '';
     const { addToQueueByFetch } = usePlayer();
+    const [previewNode, setPreviewNode] = useState<HTMLDivElement | null>(null);
     const portraitSize = useDetailCoverSize(PORTRAIT_WIDTH);
 
     // The clicked artist card (router state) is placeholder data so the hero renders on the
@@ -99,6 +106,16 @@ const AlbumArtistDetailRoute = () => {
         retry: 2,
         throwOnError: false,
     });
+    const worksQuery = useQuery({
+        ...classicalQueries.composer(serverId, routeId),
+        throwOnError: false,
+    });
+    // The music of some is only in the library as records of their own, which say nothing of pieces
+    const works = worksQuery.data?.pieces.some(({ recordingCount }) => recordingCount > 0)
+        ? worksQuery.data
+        : null;
+    // Others recorded these, so it says little when their albums came out
+    const composer = works && !works.hasOwnRecords ? works.composer : null;
     const albumItems = albumsQuery.data?.items;
     const artistRecordId = artist?.id;
     // Records credited to someone else (compilations, features) go under "Appears on"
@@ -140,7 +157,7 @@ const AlbumArtistDetailRoute = () => {
             </div>
         </>
     );
-    if (own && appearsOn) {
+    if (own && appearsOn && !worksQuery.isPending) {
         discography = <ArtistDiscography appearsOn={appearsOn} records={own} />;
     } else if (albumsQuery.isError) {
         discography = (
@@ -171,6 +188,7 @@ const AlbumArtistDetailRoute = () => {
                 <div className={styles.scroll}>
                     <NativeScrollArea noHeader style={{ height: '100%' }}>
                         <div className={styles.page}>
+                            <div className={styles.preview} ref={setPreviewNode} />
                             <header className={styles.banner}>
                                 <div
                                     className={styles.portrait}
@@ -190,9 +208,16 @@ const AlbumArtistDetailRoute = () => {
                                     />
                                 </div>
                                 <div className={styles.head}>
-                                    <p className={styles.facts}>{own && <Facts records={own} />}</p>
+                                    <p className={styles.facts}>
+                                        {composer ? (
+                                            <ComposerLife composer={composer} />
+                                        ) : (
+                                            own && !worksQuery.isPending && <Facts records={own} />
+                                        )}
+                                    </p>
                                     <h1 className={styles.name}>{typeset(artist.name)}</h1>
-                                    {own && (
+                                    {composer && <ComposerPeriod composer={composer} />}
+                                    {own && !composer && !worksQuery.isPending && (
                                         <SceneNote
                                             albums={own}
                                             artists={[artist]}
@@ -230,7 +255,18 @@ const AlbumArtistDetailRoute = () => {
                                     </div>
                                 )}
                             </header>
+                            {composer && works && (
+                                <ComposerWorks previewNode={previewNode} works={works} />
+                            )}
                             {discography}
+                            {!composer && works && (
+                                <section className={discographyStyles.section}>
+                                    <h2 className={discographyStyles.heading}>
+                                        {t('page.classical.works')}
+                                    </h2>
+                                    <ComposerWorks previewNode={previewNode} works={works} />
+                                </section>
+                            )}
                             {related.length > 0 && (
                                 <section className={discographyStyles.section}>
                                     <h2 className={discographyStyles.heading}>

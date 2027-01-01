@@ -1,0 +1,15 @@
+.period {
+    margin: 4px 0 12px;
+    font-family: var(--theme-font-heading);
+    font-size: clamp(20px, 1.85cqi, 25px);
+    line-height: 1.35;
+    color: var(--theme-colors-foreground-muted);
+    transform-origin: left;
+    rotate: -1.2deg;
+    -webkit-text-stroke: 0.45px currentcolor;
+}
+
+.period em {
+    font-style: normal;
+    color: var(--theme-colors-primary);
+}

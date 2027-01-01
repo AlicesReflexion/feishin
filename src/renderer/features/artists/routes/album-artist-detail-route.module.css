@@ -30,6 +30,15 @@
     padding: 24px clamp(28px, 3cqi, 72px) 64px;
 }
 
+/* Takes no room, and stays in view while the works scroll */
+.preview {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: 0;
+    pointer-events: none;
+}
+
 /* Portrait, name and biography */
 
 .banner {
