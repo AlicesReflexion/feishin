@@ -112,6 +112,10 @@
     line-height: 40px;
 }
 
+.words {
+    display: contents;
+}
+
 .title {
     position: relative;
     min-width: 0;
@@ -138,6 +142,77 @@
 
 .duration {
     font-size: 24px;
+}
+
+.detail {
+    font-family: var(--theme-font-print);
+    font-size: 17px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+/* What movements are called often only differs at the end */
+.row[data-whole-title] {
+    --underline-top: calc(100% - 3px);
+}
+
+.row[data-whole-title] .line {
+    align-items: last baseline;
+    padding: 5px 0;
+    line-height: 30px;
+}
+
+.row[data-whole-title] .words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    align-items: baseline;
+    min-width: 0;
+}
+
+.row[data-whole-title] .name {
+    overflow: visible;
+    white-space: normal;
+}
+
+.year {
+    flex: none;
+    align-self: flex-start;
+    margin-left: auto;
+    font-family: var(--theme-font-heading);
+    font-size: 23px;
+    line-height: 40px;
+    color: var(--theme-colors-foreground-muted);
+    -webkit-text-stroke: 0.45px currentcolor;
+}
+
+/* The movements of a piece are closer together than songs */
+.row[data-movement] {
+    min-height: 40px;
+    padding: 0 12px 0 0;
+    margin-left: 0;
+}
+
+.row[data-movement] .play {
+    gap: 8px;
+}
+
+.row[data-movement] .number {
+    width: var(--numeral-width);
+    font-size: 22px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.row[data-movement] .glyph {
+    right: calc(50% - 8px);
+}
+
+.row[data-movement] .name {
+    font-size: 20.5px;
+}
+
+.row[data-movement] .duration {
+    font-size: 22px;
 }
 
 .guest {

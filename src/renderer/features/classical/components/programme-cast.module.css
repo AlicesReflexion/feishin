@@ -1,0 +1,44 @@
+.cast {
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    gap: 5px 22px;
+    margin: 14px 0 18px;
+    font-family: var(--theme-font-print);
+    font-size: 21px;
+    line-height: 1.45;
+}
+
+.line {
+    display: contents;
+}
+
+.cast dt {
+    font-size: 18px;
+    line-height: 30px;
+    color: var(--theme-colors-foreground-muted);
+    overflow-wrap: anywhere;
+}
+
+.cast dt::first-letter {
+    text-transform: uppercase;
+}
+
+.cast dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.name:not(:last-child)::after {
+    content: ', ';
+}
+
+.link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.link:hover,
+.link:focus-visible {
+    text-decoration: underline;
+}

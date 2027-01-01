@@ -76,32 +76,50 @@ interface AlbumTrackRowProps {
     // Compared with each track's artist to show guests and compilation artists
     albumArtistName?: string;
     albumArtists?: AlbumArtists;
+    // Small, behind the title
+    detail?: string;
     isCurrent: boolean;
     // True only for the current row while audio plays, so other rows skip re-renders
     isPlaying: boolean;
+    // Below the title, in place of the guests. Null for nothing.
+    note?: null | string;
+    // The one within a piece, in place of the track number. Null for none.
+    numeral?: null | string;
     onPlay: (song: Song) => void;
     // Passed from the list so N rows share one pair of favorite mutations
     onToggleFavorite: (song: Song) => void;
     song: Song;
+    // If the song has a better one than its own
+    title?: string;
+    year?: null | string;
 }
 
 export const AlbumTrackRow = memo(function AlbumTrackRow({
     albumArtistName,
     albumArtists,
+    detail,
     isCurrent,
     isPlaying,
+    note,
+    numeral,
     onPlay,
     onToggleFavorite,
     song,
+    title,
+    year,
 }: AlbumTrackRowProps) {
     const { t } = useTranslation();
     const liked = song.userFavorite;
-    const guest = getDistinctTrackArtist(song, albumArtistName, albumArtists);
+    const guest =
+        note === undefined ? getDistinctTrackArtist(song, albumArtistName, albumArtists) : note;
+    const name = title ?? song.name;
 
     return (
         <div
             className={styles.row}
             data-current={isCurrent || undefined}
+            data-movement={numeral !== undefined || undefined}
+            data-whole-title={title !== undefined || undefined}
             onContextMenu={(event) => {
                 event.preventDefault();
                 ContextMenuController.call({
@@ -117,7 +135,9 @@ export const AlbumTrackRow = memo(function AlbumTrackRow({
                 type="button"
             >
                 <span className={styles.number}>
-                    <span className={styles.numeral}>{song.trackNumber}</span>
+                    <span className={styles.numeral}>
+                        {numeral === undefined ? song.trackNumber : numeral}
+                    </span>
                     <Icon
                         className={styles.glyph}
                         fill="inherit"
@@ -127,26 +147,30 @@ export const AlbumTrackRow = memo(function AlbumTrackRow({
                 </span>
                 <span className={styles.text}>
                     <span className={styles.line}>
-                        <span className={styles.title}>
-                            <span
-                                className={styles.name}
-                                data-caps={isAllCaps(song.name) || undefined}
-                            >
-                                {typeset(song.name)}
-                                {song.trackSubtitle && (
-                                    <span className={styles.subtitle}>
-                                        {typeset(song.trackSubtitle)}
-                                    </span>
+                        <span className={styles.words}>
+                            <span className={styles.title}>
+                                <span
+                                    className={styles.name}
+                                    data-caps={isAllCaps(name) || undefined}
+                                >
+                                    {typeset(name)}
+                                    {title === undefined && song.trackSubtitle && (
+                                        <span className={styles.subtitle}>
+                                            {typeset(song.trackSubtitle)}
+                                        </span>
+                                    )}
+                                </span>
+                                {isCurrent && (
+                                    <TrackUnderline trackKey={`${song._serverId}:${song.id}`} />
                                 )}
                             </span>
-                            {isCurrent && (
-                                <TrackUnderline trackKey={`${song._serverId}:${song.id}`} />
-                            )}
+                            {detail && <span className={styles.detail}>{detail}</span>}
                         </span>
                         <time className={styles.duration}>{formatDuration(song.duration)}</time>
                     </span>
                     {guest && <span className={styles.guest}>{typeset(guest)}</span>}
                 </span>
+                {year && <span className={styles.year}>{year}</span>}
             </button>
             <button
                 aria-label={t(liked ? 'action.removeFromFavorites' : 'action.addToFavorites')}

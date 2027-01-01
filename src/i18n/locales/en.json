@@ -469,6 +469,28 @@
             "zoomIn": "Zoom in",
             "zoomOut": "Zoom out"
         },
+        "classical": {
+            "andMore_one": "and {{count}} more",
+            "andMore_other": "and {{count}} more",
+            "andYear": "and {{year}}",
+            "forForces": "for {{forces}}",
+            "inKey": "in {{key}}",
+            "pieceWithCount_one": "{{count}} piece",
+            "pieceWithCount_other": "{{count}} pieces",
+            "playPiece": "Play {{piece}}",
+            "recorded": "recorded {{year}}",
+            "toYear": "to {{year}}",
+            "role": {
+                "choir": "choir",
+                "chorusmaster": "chorus master",
+                "concertmaster": "concertmaster",
+                "conductor": "conductor",
+                "ensemble": "ensemble",
+                "orchestra": "orchestra",
+                "performer": "performer",
+                "voice": "voice"
+            }
+        },
         "albumList": {
             "artistAlbums": "Albums by {{artist}}",
             "empty": "No albums here yet.",

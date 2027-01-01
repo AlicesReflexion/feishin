@@ -14,6 +14,8 @@ const query = <T>(
     ask: (signal: AbortSignal) => Promise<null | T | undefined> | undefined,
 ) =>
     queryOptions({
+        // Servers without a copy give no answer at once, and no page should wait for that
+        networkMode: 'always',
         queryFn: async ({ client, signal }): Promise<null | T> => {
             const answer = await ask(signal);
             return answer === undefined ? (client.getQueryData<T>(queryKey) ?? null) : answer;

@@ -1,0 +1,30 @@
+.brace {
+    position: relative;
+    flex: none;
+    width: 16px;
+    fill: none;
+    stroke: color-mix(in srgb, var(--theme-colors-foreground-muted) 62%, transparent);
+    stroke-width: 1.8px;
+    stroke-linecap: round;
+}
+
+.brace svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+}
+
+.brace .middle {
+    top: 16px;
+    height: calc(100% - 32px);
+}
+
+.brace .end {
+    top: auto;
+    bottom: 0;
+}
+
+.middle path {
+    vector-effect: non-scaling-stroke;
+}

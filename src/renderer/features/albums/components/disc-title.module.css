@@ -1,0 +1,17 @@
+.disc-title {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    margin: 22px 0 6px;
+    font-family: var(--theme-font-print);
+    font-size: 18px;
+    font-weight: 400;
+}
+
+.disc-number {
+    flex: none;
+    font-family: var(--theme-font-heading);
+    font-size: 26px;
+    color: var(--theme-colors-foreground-muted);
+    -webkit-text-stroke: 0.45px currentcolor;
+}

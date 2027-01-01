@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { TFunction } from 'i18next';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
@@ -11,11 +12,17 @@ import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/nati
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumFiles } from '/@/renderer/features/albums/components/album-files';
 import { AlbumTrackRow } from '/@/renderer/features/albums/components/album-track-row';
+import { DiscTitle } from '/@/renderer/features/albums/components/disc-title';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
 import { useAlbumDetailQuery } from '/@/renderer/features/albums/hooks/use-album-detail-query';
+import { useTrackRows } from '/@/renderer/features/albums/hooks/use-track-rows';
 import { sortTracks } from '/@/renderer/features/albums/utils/sort-tracks';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { prefetchArtist } from '/@/renderer/features/artists/api/prefetch-artist';
+import { classicalQueries } from '/@/renderer/features/classical/api/classical-api';
+import { AlbumProgramme } from '/@/renderer/features/classical/components/album-programme';
+import { ProgrammeCast } from '/@/renderer/features/classical/components/programme-cast';
+import { getProgramme } from '/@/renderer/features/classical/utils/programme';
 import { SceneNote } from '/@/renderer/features/genres/components/scene-note';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -36,10 +43,9 @@ import {
     useDetailCoverSize,
 } from '/@/renderer/features/shared/hooks/use-detail-cover-size';
 import { useSavedScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
-import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useCurrentServerId, usePlayerSong, usePlayerStatus } from '/@/renderer/store';
+import { useCurrentServerId } from '/@/renderer/store';
 import { formatDurationStringShort } from '/@/renderer/utils';
 import { typeset } from '/@/renderer/utils/typeset';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -47,7 +53,7 @@ import { albumArtProps } from '/@/shared/components/image/album-art';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Spinner } from '/@/shared/components/spinner/spinner';
 import { Album, LibraryItem, RelatedArtist, Song } from '/@/shared/types/domain-types';
-import { Play, PlayerStatus } from '/@/shared/types/types';
+import { Play } from '/@/shared/types/types';
 
 const MORE_FROM_ARTIST_COUNT = 4;
 
@@ -62,11 +68,7 @@ interface TrackListProps {
 }
 
 const TrackList = ({ albumArtistName, albumArtists, songs: ordered }: TrackListProps) => {
-    const { t } = useTranslation();
-    const { addToQueueByData, mediaTogglePlayPause } = usePlayer();
-    const setFavorite = useSetFavorite();
-    const currentSong = usePlayerSong();
-    const isPlaying = usePlayerStatus() === PlayerStatus.PLAYING;
+    const getRow = useTrackRows(ordered);
 
     // Only multi-disc albums get disc headers
     const discs = useMemo(() => {
@@ -79,57 +81,32 @@ const TrackList = ({ albumArtistName, albumArtists, songs: ordered }: TrackListP
         return [...byDisc.values()];
     }, [ordered]);
 
-    const isCurrent = (song: Song) =>
-        song.id === currentSong?.id && song._serverId === currentSong?._serverId;
-
-    // Refs keep the callbacks stable so memoized rows skip re-rendering
-    const orderedRef = useRef(ordered);
-    const isCurrentRef = useRef(isCurrent);
-    orderedRef.current = ordered;
-    isCurrentRef.current = isCurrent;
-
-    const play = useCallback(
-        (song: Song) => {
-            if (isCurrentRef.current(song)) return mediaTogglePlayPause();
-            addToQueueByData(orderedRef.current, Play.NOW, song.id);
-        },
-        [addToQueueByData, mediaTogglePlayPause],
-    );
-
-    const toggleFavorite = useCallback(
-        (song: Song) =>
-            setFavorite(song._serverId, [song.id], LibraryItem.SONG, !song.userFavorite),
-        [setFavorite],
-    );
-
     const rows = (discSongs: Song[]) =>
         discSongs.map((song) => (
             <AlbumTrackRow
                 albumArtistName={albumArtistName}
                 albumArtists={albumArtists}
-                isCurrent={isCurrent(song)}
-                isPlaying={isCurrent(song) && isPlaying}
                 key={song.id}
-                onPlay={play}
-                onToggleFavorite={toggleFavorite}
-                song={song}
+                {...getRow(song)}
             />
         ));
 
     if (discs.length < 2) return rows(ordered);
 
     return discs.map((discSongs) => (
-        <section className={styles.disc} key={discSongs[0].discNumber}>
-            <h2 className={styles.discTitle}>
-                <span className={styles.discNumber}>
-                    {t('common.disc')} {discSongs[0].discNumber}
-                </span>
-                {discSongs[0].discSubtitle && typeset(discSongs[0].discSubtitle)}
-            </h2>
+        <section key={discSongs[0].discNumber}>
+            <DiscTitle song={discSongs[0]} />
             {rows(discSongs)}
         </section>
     ));
 };
+
+// "recorded 1967" and "and 1974", each on a line
+const getRecorded = (t: TFunction, years: number[]) => [
+    t('page.classical.recorded', { year: years[0] }),
+    years.length === 2 && t('page.classical.andYear', { year: years[1] }),
+    years.length > 2 && t('page.classical.toYear', { year: years.at(-1) }),
+];
 
 interface MoreFromArtistProps {
     albumId: string;
@@ -205,6 +182,15 @@ const AlbumDetailRoute = () => {
         () => albumSongs && [{ genres: albumSongs.flatMap(({ genres }) => genres) }],
         [albumSongs],
     );
+    const programmeQuery = useQuery(classicalQueries.programme(serverId, albumId));
+    // The list of an album without classical music doesn't wait for a second try
+    const isProgrammeKnown = !programmeQuery.isPending || programmeQuery.failureCount > 0;
+    const programme = useMemo(
+        () => (programmeQuery.data && songs ? getProgramme(programmeQuery.data, songs) : null),
+        [programmeQuery.data, songs],
+    );
+    // A cast takes the place of the artist, and other facts that of these, once the songs are there
+    const isComing = !!programmeQuery.data && !songs;
     // Last.fm wiki via getAlbumInfo2
     const infoQuery = useQuery({
         ...albumQueries.info({ query: { id: albumId }, serverId }),
@@ -219,9 +205,17 @@ const AlbumDetailRoute = () => {
         return <Spinner container />;
     }
 
+    const isInPieces =
+        programme &&
+        programme.pieceCount > 1 &&
+        programme.blocks.every(({ type }) => type !== 'songs');
     const facts = [
-        album.releaseYear || null,
-        album.songCount != null && t('entity.trackWithCount', { count: album.songCount }),
+        ...(programme?.recorded.length
+            ? getRecorded(t, programme.recorded)
+            : [album.releaseYear || null]),
+        isInPieces
+            ? t('page.classical.pieceWithCount', { count: programme.pieceCount })
+            : album.songCount != null && t('entity.trackWithCount', { count: album.songCount }),
         album.duration ? formatDurationStringShort(album.duration) : null,
     ].filter(Boolean);
 
@@ -251,13 +245,20 @@ const AlbumDetailRoute = () => {
                                     >
                                         {typeset(album.name)}
                                     </h1>
-                                    <div className={styles.artist}>
-                                        <JoinedArtists
-                                            artistName={album.albumArtistName}
-                                            artists={album.albumArtists}
-                                            {...ARTIST_LINK_PROPS}
-                                        />
-                                    </div>
+                                    {programme?.cast.length ? (
+                                        <ProgrammeCast cast={programme.cast} />
+                                    ) : (
+                                        <div
+                                            className={styles.artist}
+                                            data-coming={isComing || undefined}
+                                        >
+                                            <JoinedArtists
+                                                artistName={album.albumArtistName}
+                                                artists={album.albumArtists}
+                                                {...ARTIST_LINK_PROPS}
+                                            />
+                                        </div>
+                                    )}
                                 </header>
                                 <div className={styles.margin}>
                                     {tagged && (
@@ -269,7 +270,10 @@ const AlbumDetailRoute = () => {
                                             serverId={album._serverId}
                                         />
                                     )}
-                                    <div className={styles.facts}>
+                                    <div
+                                        className={styles.facts}
+                                        data-coming={isComing || undefined}
+                                    >
                                         {facts.map((fact) => (
                                             <span key={String(fact)}>{fact}</span>
                                         ))}
@@ -339,14 +343,20 @@ const AlbumDetailRoute = () => {
                                     ) : null}
                                 </DetailActions>
                                 <div className={styles.songs}>
-                                    {songs ? (
+                                    {!songs || !isProgrammeKnown ? (
+                                        <Skeleton borderRadius="7px" count={8} height={38} />
+                                    ) : programme ? (
+                                        <AlbumProgramme
+                                            album={album}
+                                            programme={programme}
+                                            songs={songs}
+                                        />
+                                    ) : (
                                         <TrackList
                                             albumArtistName={album.albumArtistName}
                                             albumArtists={album.albumArtists}
                                             songs={songs}
                                         />
-                                    ) : (
-                                        <Skeleton borderRadius="7px" count={8} height={38} />
                                     )}
                                 </div>
                             </div>

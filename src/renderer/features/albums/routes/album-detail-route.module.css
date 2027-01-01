@@ -159,6 +159,11 @@
     line-height: 1.4;
 }
 
+.artist[data-coming],
+.facts[data-coming] {
+    visibility: hidden;
+}
+
 .description {
     grid-area: text;
     max-width: 34em;
@@ -209,24 +214,6 @@
 
 .songs {
     margin-top: 14px;
-}
-
-.disc-title {
-    display: flex;
-    gap: 14px;
-    align-items: baseline;
-    margin: 22px 0 6px;
-    font-family: var(--theme-font-print);
-    font-size: 18px;
-    font-weight: 400;
-}
-
-.disc-number {
-    flex: none;
-    font-family: var(--theme-font-heading);
-    font-size: 26px;
-    color: var(--theme-colors-foreground-muted);
-    -webkit-text-stroke: 0.45px currentcolor;
 }
 
 /* More from this artist */
