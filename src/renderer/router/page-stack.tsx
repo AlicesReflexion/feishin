@@ -91,9 +91,17 @@ const KINDS = 2;
 const hasPortrait = (stack: HTMLElement, page: string) =>
     !!stack.querySelector(`${page} [data-cover-of^="/library/album-artists/"]`);
 
+// Of a tile that can be seen and has its covers, or nothing would fly
 const findGenre = (stack: HTMLElement) => {
-    const link = stack.querySelector('[data-shown] [data-genre-tile]');
-    return link?.getAttribute('href')?.replace(/^#/, '');
+    const { bottom, top } = stack.getBoundingClientRect();
+    const tile = [
+        ...stack.querySelectorAll<HTMLElement>('[data-shown] [data-genre-tile]:has(img)'),
+    ].find((tile) => {
+        const box = tile.getBoundingClientRect();
+        return box.top >= top && box.bottom <= bottom;
+    });
+    const pathname = tile?.getAttribute('href')?.replace(/^#/, '');
+    return pathname ? { id: undefined, pathname } : undefined;
 };
 
 // Shows the current page and keeps the one before it mounted, so that going back is instant and
@@ -200,14 +208,16 @@ function DesktopPages() {
             if (hasPortrait(root.current!, '[data-shown]')) rehearsed.add('artist');
             if (!page) {
                 const artist = !rehearsed.has('artist') && findArtist(root.current!);
-                const pathname = artist
-                    ? artist.pathname
-                    : !rehearsed.has('genre') && findGenre(root.current!);
-                if (!pathname) return;
+                const found =
+                    artist ||
+                    // Without motion, nothing would fly
+                    (!rehearsed.has('genre') && canMovePages() && findGenre(root.current!));
+                if (!found) return;
+                const { id, pathname } = found;
                 const location = { hash: '', key: 'rehearsal', pathname, search: '', state: null };
                 page = createPage(current.idx + 1, location, NavigationType.Push);
-                if (artist) void prefetchArtist(artist.id).then(() => (isLoaded = true));
-                // The page with the tiles has all that it needs
+                if (id) void prefetchArtist(id).then(() => (isLoaded = true));
+                // Tiles only have covers with a copy of the library, which has the albums too
                 else isLoaded = true;
             }
             if (!isLoaded) return;
@@ -223,15 +233,15 @@ function DesktopPages() {
         if (hasPortrait(root.current!, `.${styles.rehearsal}`)) rehearsed.add('artist');
         void (async () => {
             const shownView = onScreen.current?.view;
-            if (view && shownView && findGenre(root.current!)) {
-                rehearsed.add('genre');
+            if (view?.querySelector('[data-genre-band]') && shownView) {
                 for (const [from, to] of [
                     [shownView, view],
                     [view, shownView],
                 ]) {
                     await sleep(REHEARSAL_MS / 3);
                     if (!view.isConnected || onScreen.current?.view !== shownView) break;
-                    flyBetweenGenres(root.current!, from, to, true);
+                    // Otherwise the tile has been scrolled away. The next page tries again.
+                    if (flyBetweenGenres(root.current!, from, to, true)) rehearsed.add('genre');
                 }
             }
             window.setTimeout(() => setRehearsal(undefined), REHEARSAL_MS);

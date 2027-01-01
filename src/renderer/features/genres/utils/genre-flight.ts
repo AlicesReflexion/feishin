@@ -28,7 +28,8 @@ interface Box {
 
 let end: (() => void) | undefined;
 
-// Once `to` has taken the place of `from` on screen, with both still in the document
+// Once `to` has taken the place of `from` on screen, with both still in the document. Returns whether
+// anything flies.
 export function flyBetweenGenres(
     stack: HTMLElement,
     from: HTMLElement | undefined,
@@ -36,9 +37,9 @@ export function flyBetweenGenres(
     isRehearsal = false,
 ) {
     end?.();
-    if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     const [oldBands, newBands] = [findBands(from), findBands(to)];
-    if (!oldBands.length && !newBands.length) return;
+    if (!oldBands.length && !newBands.length) return false;
 
     const frame = stack.getBoundingClientRect();
     const boxOf = (node: Element): Box => {
@@ -102,7 +103,7 @@ export function flyBetweenGenres(
         const band = oldBands[0] ?? newBands[0];
         const isOpening = !oldBands.length;
         const tileBox = tile && boxOf(tile);
-        if (!tile || !tileBox || !isInView(tileBox)) return;
+        if (!tile || !tileBox || !isInView(tileBox)) return false;
         const bandBox = boxOf(band);
         const inset = ({ height, width, x, y }: Box, radius: string) => ({
             clipPath: `inset(${y}px ${frame.width - x - width}px ${frame.height - y - height}px ${x}px round ${radius})`,
@@ -221,7 +222,7 @@ export function flyBetweenGenres(
             same++;
         }
         // Another main genre, which only fades
-        if (!same) return;
+        if (!same) return false;
         const isDeeper = newBands.length > same;
         // Those that are left behind go back behind the others, unless new ones take their place
         const moving = (isDeeper ? newBands : oldBands)
@@ -303,6 +304,7 @@ export function flyBetweenGenres(
         if (end === finish) for (const animation of animations) animation.play();
     });
     void Promise.allSettled(animations.map(({ finished }) => finished)).then(finish);
+    return true;
 }
 
 // Once the graphics card keeps up, which holds back the frames until then
