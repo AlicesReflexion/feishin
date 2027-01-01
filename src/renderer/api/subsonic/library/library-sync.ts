@@ -54,6 +54,9 @@ const WRITE_DELAY_MS = 10 * 60_000;
 const MANY_ROWS = 1000;
 const WRITE_DELAY_AFTER_MANY_MS = 30_000;
 
+// Added after the first version
+const NEWER_TABLES: TableName[] = ['composers', 'performances', 'pieces', 'relations'];
+
 // Keeps a copy of the library of one server up to date
 export class LibrarySync {
     // The stored copy is there, or it is clear that there is none
@@ -271,7 +274,7 @@ export class LibrarySync {
         // The next connection loads its own, and that can already be here
         if (signal.aborted) return;
         // Older servers don't have them
-        file.tables.relations ??= { id: [] };
+        for (const name of NEWER_TABLES) file.tables[name] ??= { id: [] };
         this.data = new LibraryData(file);
         // It answers once it has caught up, or the server is gone
         this.isBehind = true;
@@ -285,8 +288,8 @@ export class LibrarySync {
         this.queue.actions = (await this.host.readActions().catch(() => undefined)) ?? [];
         try {
             const file = await this.host.read();
-            // One from before there were relations would never get those the server has already
-            if (!file?.tables.relations) return;
+            // One from before there were these would never get those the server has already
+            if (!file || NEWER_TABLES.some((name) => !file.tables[name])) return;
             this.data = new LibraryData(file);
             this.takeOver();
             this.showActions(this.data);

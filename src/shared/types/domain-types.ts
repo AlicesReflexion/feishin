@@ -1,3 +1,9 @@
+import {
+    AlbumProgramme,
+    ComposerWorks,
+    PieceDetail,
+    PiecesResponse,
+} from '/@/shared/types/classical-types';
 import { ServerFeatures } from '/@/shared/types/features-types';
 import { PlayerStatus } from '/@/shared/types/types';
 
@@ -737,6 +743,10 @@ export type MusicFolderListQuery = null;
 // Music Folder List
 export type MusicFolderListResponse = BasePaginatedResponse<MusicFolder[]>;
 
+export type PieceSearchArgs = BaseEndpointArgs & { query: PieceSearchQuery };
+
+export type PieceSearchQuery = { limit: number; query: string };
+
 export type PlaylistDetailArgs = BaseEndpointArgs & { query: PlaylistDetailQuery };
 
 export type PlaylistDetailQuery = {
@@ -1105,6 +1115,9 @@ export type ArtistRadioQuery = {
     count?: number;
 };
 
+// Null if the server doesn't know about classical music, or that this has nothing to do with it
+export type ClassicalArgs = BaseEndpointArgs & { query: { id: string } };
+
 export type ControllerEndpoint = {
     addToPlaylist: (args: AddToPlaylistArgs) => Promise<AddToPlaylistResponse>;
     authenticate: (url: string, body: Record<string, any>) => Promise<any>;
@@ -1128,10 +1141,12 @@ export type ControllerEndpoint = {
     getAlbumInfo?: (args: AlbumDetailArgs) => Promise<AlbumInfo>;
     getAlbumList: (args: AlbumListArgs) => Promise<AlbumListResponse>;
     getAlbumListCount: (args: AlbumListCountArgs) => Promise<number>;
+    getAlbumProgramme?: (args: ClassicalArgs) => Promise<AlbumProgramme | null>;
     getAlbumRadio: (args: AlbumRadioArgs) => Promise<Song[]>;
     getArtistList: (args: ArtistListArgs) => Promise<ArtistListResponse>;
     getArtistListCount: (args: ArtistListCountArgs) => Promise<number>;
     getArtistRadio: (args: ArtistRadioArgs) => Promise<Song[]>;
+    getComposerWorks?: (args: ClassicalArgs) => Promise<ComposerWorks | null>;
     getDownloadUrl: (args: DownloadArgs) => string;
     getFavoriteSongs: (args: FavoriteSongListArgs) => Promise<FavoriteSongListResponse>;
     getFolder: (args: FolderArgs) => Promise<FolderResponse>;
@@ -1143,6 +1158,8 @@ export type ControllerEndpoint = {
         args: GetInternetRadioStationsArgs,
     ) => Promise<GetInternetRadioStationsResponse>;
     getMusicFolderList: (args: MusicFolderListArgs) => Promise<MusicFolderListResponse>;
+    getPiece?: (args: ClassicalArgs) => Promise<null | PieceDetail>;
+    getPieceSearch?: (args: PieceSearchArgs) => Promise<null | PiecesResponse>;
     getPlaylistDetail: (args: PlaylistDetailArgs) => Promise<PlaylistDetailResponse>;
     getPlaylistList: (args: PlaylistListArgs) => Promise<PlaylistListResponse>;
     getPlaylistListCount: (args: PlaylistListCountArgs) => Promise<number>;
@@ -1158,6 +1175,7 @@ export type ControllerEndpoint = {
     getSongDetail: (args: SongDetailArgs) => Promise<SongDetailResponse>;
     getSongList: (args: SongListArgs) => Promise<SongListResponse>;
     getSongListCount: (args: SongListCountArgs) => Promise<number>;
+    getSongPieces?: (args: ClassicalArgs) => Promise<null | PiecesResponse>;
     getStreamUrl: (args: StreamArgs) => Promise<string>;
     getStructuredLyrics?: (args: StructuredLyricsArgs) => Promise<StructuredLyric[]>;
     getTopSongs: (args: TopSongListArgs) => Promise<TopSongListResponse>;
@@ -1262,11 +1280,17 @@ export type InternalControllerEndpoint = {
     getAlbumInfo?: (args: ReplaceApiClientProps<AlbumDetailArgs>) => Promise<AlbumInfo>;
     getAlbumList: (args: ReplaceApiClientProps<AlbumListArgs>) => Promise<AlbumListResponse>;
     getAlbumListCount: (args: ReplaceApiClientProps<AlbumListCountArgs>) => Promise<number>;
+    getAlbumProgramme?: (
+        args: ReplaceApiClientProps<ClassicalArgs>,
+    ) => Promise<AlbumProgramme | null>;
     getAlbumRadio: (args: ReplaceApiClientProps<AlbumRadioArgs>) => Promise<Song[]>;
     // getArtistInfo?: (args: any) => void;
     getArtistList: (args: ReplaceApiClientProps<ArtistListArgs>) => Promise<ArtistListResponse>;
     getArtistListCount: (args: ReplaceApiClientProps<ArtistListCountArgs>) => Promise<number>;
     getArtistRadio: (args: ReplaceApiClientProps<ArtistRadioArgs>) => Promise<Song[]>;
+    getComposerWorks?: (
+        args: ReplaceApiClientProps<ClassicalArgs>,
+    ) => Promise<ComposerWorks | null>;
     getDownloadUrl: (args: ReplaceApiClientProps<DownloadArgs>) => string;
     getFavoriteSongs: (
         args: ReplaceApiClientProps<FavoriteSongListArgs>,
@@ -1282,6 +1306,10 @@ export type InternalControllerEndpoint = {
     getMusicFolderList: (
         args: ReplaceApiClientProps<MusicFolderListArgs>,
     ) => Promise<MusicFolderListResponse>;
+    getPiece?: (args: ReplaceApiClientProps<ClassicalArgs>) => Promise<null | PieceDetail>;
+    getPieceSearch?: (
+        args: ReplaceApiClientProps<PieceSearchArgs>,
+    ) => Promise<null | PiecesResponse>;
     getPlaylistDetail: (
         args: ReplaceApiClientProps<PlaylistDetailArgs>,
     ) => Promise<PlaylistDetailResponse>;
@@ -1313,6 +1341,7 @@ export type InternalControllerEndpoint = {
     getSongDetail: (args: ReplaceApiClientProps<SongDetailArgs>) => Promise<SongDetailResponse>;
     getSongList: (args: ReplaceApiClientProps<SongListArgs>) => Promise<SongListResponse>;
     getSongListCount: (args: ReplaceApiClientProps<SongListCountArgs>) => Promise<number>;
+    getSongPieces?: (args: ReplaceApiClientProps<ClassicalArgs>) => Promise<null | PiecesResponse>;
     getStreamUrl: (args: ReplaceApiClientProps<StreamArgs>) => Promise<string>;
     getStructuredLyrics?: (
         args: ReplaceApiClientProps<StructuredLyricsArgs>,

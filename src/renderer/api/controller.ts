@@ -440,6 +440,18 @@ export const controller = {
             }),
         );
     },
+    getAlbumProgramme(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getAlbumProgramme`);
+        }
+
+        return apiController(
+            'getAlbumProgramme',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+    },
     getAlbumRadio(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
@@ -497,6 +509,18 @@ export const controller = {
 
         return apiController(
             'getArtistRadio',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+    },
+    getComposerWorks(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getComposerWorks`);
+        }
+
+        return apiController(
+            'getComposerWorks',
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
@@ -636,6 +660,30 @@ export const controller = {
 
         return apiController(
             'getMusicFolderList',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+    },
+    getPiece(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getPiece`);
+        }
+
+        return apiController(
+            'getPiece',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+    },
+    getPieceSearch(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getPieceSearch`);
+        }
+
+        return apiController(
+            'getPieceSearch',
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
@@ -848,6 +896,18 @@ export const controller = {
                 query: mergeMusicFolderId(args.query, server),
             }),
         );
+    },
+    getSongPieces(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getSongPieces`);
+        }
+
+        return apiController(
+            'getSongPieces',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
     getStreamUrl(args) {
         const server = getServerById(args.apiClientProps.serverId);

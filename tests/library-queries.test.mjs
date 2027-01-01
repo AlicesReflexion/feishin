@@ -25,8 +25,10 @@ const QUERIES = {
     album: ['id', 'albums', 'detail', { id: 'al-1' }],
     albumInfo: ['id', 'albums', 'info', { id: 'al-1' }],
     albums: ['id', 'albums', 'list', { sortBy: 'name' }, { startIndex: 0 }],
+    composer: ['id', 'classical', 'composer', 'ar-1'],
     favoriteCount: ['id', 'songs', 'count', { favorite: true }],
     otherServer: ['id2', 'albums', 'list', { sortBy: 'name' }],
+    piece: ['id', 'classical', 'piece', 'wo-1'],
     playlist: ['id', 'playlists', 'songList', 'pl-1'],
     playlists: ['id', 'playlists', 'list'],
     randomAlbums: ['id', 'albums', 'list', { sortBy: 'random' }],
@@ -47,17 +49,21 @@ test('only what can have changed is loaded again', () => {
     assert.deepEqual(refresh(['songs']), [
         'album',
         'albums',
+        'composer',
         'favoriteCount',
+        'piece',
         'songCount',
         'songs',
     ]);
     // This happens at every start, and playlists come from the server
-    assert.deepEqual(refresh(['order']), ['albums', 'songs']);
+    assert.deepEqual(refresh(['order']), ['albums', 'composer', 'piece', 'songs']);
     // New ones come in for days, and no list shows them
     assert.deepEqual(refresh(['relations']), []);
+    // They come in for hours after a scan, and only some pages show them
+    assert.deepEqual(refresh(['performances', 'pieces']), ['composer', 'piece']);
     assert.deepEqual(refresh(['actions']), ['playlist']);
-    assert.deepEqual(refresh(['userAlbums'], false), ['album', 'albums']);
-    assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'songs']);
+    assert.deepEqual(refresh(['userAlbums'], false), ['album', 'albums', 'piece']);
+    assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'piece', 'songs']);
 });
 
 test('without a network, what failed is asked for again, and stars keep their order', async () => {

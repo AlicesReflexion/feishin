@@ -13,7 +13,10 @@ const { LibrarySync } = (
 const TABLES = [
     'albums',
     'artists',
+    'composers',
     'genres',
+    'performances',
+    'pieces',
     'relations',
     'songs',
     'userAlbums',
@@ -151,9 +154,9 @@ test('the stored copy answers at once and gets what it missed', async () => {
     assert.deepEqual(written, []);
 });
 
-test('a stored copy from before there were relations is loaded again', async () => {
+test('a stored copy from before there was classical music is loaded again', async () => {
     const stored = file('r1', 'Old');
-    delete stored.tables.relations;
+    delete stored.tables.pieces;
     const { names, sockets } = await start({ files: [file('r1', 'New')], stored });
     assert.equal(await names(), null);
     await sockets[0].open();
@@ -161,9 +164,10 @@ test('a stored copy from before there were relations is loaded again', async () 
     assert.deepEqual(await names(), ['New']);
 });
 
-test('an older server has no relations', async () => {
+test('an older server has no relations or classical music', async () => {
     const old = file('r1', 'Rock');
-    delete old.tables.relations;
+    for (const name of ['composers', 'performances', 'pieces', 'relations'])
+        delete old.tables[name];
     const { names, sockets } = await start({ files: [old] });
     await sockets[0].open();
     await sockets[0].say({ more: false, revision: 'r1', type: 'changes' });

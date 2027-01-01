@@ -8,6 +8,13 @@ import md5 from 'md5';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { askLibrary } from '/@/renderer/api/subsonic/library/local-library';
 import { isExpectedSubsonicError, ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
+import {
+    getSubsonicComposerWorks,
+    getSubsonicPiece,
+    getSubsonicProgramme,
+    getSubsonicSongPieces,
+    searchSubsonicPieces,
+} from '/@/renderer/api/subsonic/subsonic-classical';
 import { getSubsonicImageRequest } from '/@/renderer/api/subsonic/subsonic-image-request';
 import { mapStructuredLyric } from '/@/renderer/api/subsonic/subsonic-structured-lyrics';
 import {
@@ -1031,6 +1038,7 @@ export const SubsonicController: InternalControllerEndpoint = {
 
         return totalRecordCount;
     },
+    getAlbumProgramme: getSubsonicProgramme,
     getAlbumRadio: async (args) => {
         const { apiClientProps, query } = args;
 
@@ -1117,6 +1125,7 @@ export const SubsonicController: InternalControllerEndpoint = {
             ssNormalize.song(song, apiClientProps.server),
         );
     },
+    getComposerWorks: getSubsonicComposerWorks,
     getDownloadUrl: (args) => {
         const { apiClientProps, query } = args;
 
@@ -1386,6 +1395,8 @@ export const SubsonicController: InternalControllerEndpoint = {
         };
     },
 
+    getPiece: getSubsonicPiece,
+    getPieceSearch: searchSubsonicPieces,
     getPlaylistDetail: async (args) => {
         const { apiClientProps, query } = args;
 
@@ -2080,6 +2091,7 @@ export const SubsonicController: InternalControllerEndpoint = {
 
         return totalRecordCount;
     },
+    getSongPieces: getSubsonicSongPieces,
     getStreamUrl: async ({ apiClientProps, query }) => {
         const { server } = apiClientProps;
         const { bitrate, format, id, mediaType = 'song', skipAutoTranscode, transcode } = query;

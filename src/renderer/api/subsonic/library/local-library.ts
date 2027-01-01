@@ -20,7 +20,16 @@ import { ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
 // What only the copy knows
-const LOCAL = new Set(['genreAlbums', 'genrePiles', 'relatedSong']);
+const LOCAL = new Set([
+    'composerWorks',
+    'genreAlbums',
+    'genrePiles',
+    'piece',
+    'pieceSearch',
+    'programme',
+    'relatedSong',
+    'songPieces',
+]);
 
 // By server, aborted once its copy answers instead of it. There can be requests before there is a copy.
 const takeOvers = new Map<string, AbortController>();

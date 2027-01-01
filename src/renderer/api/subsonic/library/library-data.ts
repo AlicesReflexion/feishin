@@ -1,3 +1,11 @@
+import {
+    Composer,
+    Performance,
+    Performer,
+    Piece,
+    PiecePart,
+} from '/@/shared/types/classical-types';
+
 // The librarySync extension: a copy of the whole library, and rows that replace those in it.
 // The README of package library in Gonic describes all of it.
 
@@ -33,6 +41,9 @@ export interface ArtistRow {
     sortName: null | string;
     sortNameLatin: null | string;
 }
+export interface ComposerRow extends Omit<Composer, 'artist'> {
+    artists: string[];
+}
 export interface GenreRow {
     albumCount: number;
     id: string;
@@ -51,6 +62,15 @@ export interface LibraryFile {
     tables: Record<string, Columns>;
     version: number;
 }
+// How a song performs classical pieces. Its ID is that of the song.
+export interface PerformanceRow extends Omit<Performance, 'parts' | 'performers'> {
+    performers: (Omit<Performer, 'artistId'> & { artist: null | string })[];
+    pieces: (Omit<PiecePart, 'movementId' | 'pieceId'> & {
+        movement: null | string;
+        piece: string;
+    })[];
+}
+export type PieceRow = Omit<Piece, 'recordingCount'>;
 // A song that is made from another one: `from` samples `to`, or covers it, and so on
 export interface RelationRow {
     from: string;
@@ -102,7 +122,10 @@ type Columns = Record<string, unknown[]>;
 interface Rows {
     albums: AlbumRow;
     artists: ArtistRow;
+    composers: ComposerRow;
     genres: GenreRow;
+    performances: PerformanceRow;
+    pieces: PieceRow;
     relations: RelationRow;
     songs: SongRow;
     userAlbums: UserRow;
@@ -113,7 +136,10 @@ interface Rows {
 const TABLE_NAMES: TableName[] = [
     'albums',
     'artists',
+    'composers',
     'genres',
+    'performances',
+    'pieces',
     'relations',
     'songs',
     'userAlbums',

@@ -3,6 +3,13 @@ import shuffle from 'lodash/shuffle';
 import uniqBy from 'lodash/uniqBy';
 
 import {
+    getComposerWorks,
+    getPiece,
+    getProgramme,
+    getSongPieces,
+    searchPieces,
+} from '/@/renderer/api/subsonic/library/library-classical';
+import {
     AlbumRow,
     ArtistRef,
     ArtistRow,
@@ -11,6 +18,19 @@ import {
     TableName,
     UserRow,
 } from '/@/renderer/api/subsonic/library/library-data';
+import {
+    byId,
+    compare,
+    getComplete,
+    IncompleteError,
+    refId,
+    songsByAlbum,
+    sorted,
+    toAlbum,
+    toArtist,
+    toSong,
+    toUserFields,
+} from '/@/renderer/api/subsonic/library/library-items';
 import { SongLink } from '/@/shared/types/domain-types';
 
 // Answers Subsonic requests like the server would, from a copy of its library
@@ -21,134 +41,10 @@ export interface LibraryAnswer {
 }
 export type LibraryParams = Record<string, string[] | undefined>;
 
-type Compare<T> = (a: T, b: T) => number;
-
-const compare = (a: null | number | string, b: null | number | string) =>
-    a === b ? 0 : (a ?? '') < (b ?? '') ? -1 : 1;
-// al-9 comes before al-10
-const byId: Compare<{ id: string }> = (a, b) => a.id.length - b.id.length || compare(a.id, b.id);
-
-const sorted = <T extends { id: string }>(rows: Iterable<T>, ...by: Compare<T>[]) =>
-    [...rows].sort((a, b) => {
-        for (const compareRows of by) {
-            const order = compareRows(a, b);
-            if (order) return order;
-        }
-        return byId(a, b);
-    });
-
 // Everything if the count is negative
 const getPage = <T>(items: T[], offset: string[] | undefined, count: number) => {
     const start = Number(offset?.[0] ?? 0);
     return items.slice(start, count < 0 ? undefined : start + count);
-};
-
-const toIso = (time: null | number | undefined) =>
-    time == null ? undefined : new Date(time).toISOString();
-
-const refId = (ref: ArtistRef) => (typeof ref === 'string' ? ref : ref[0]);
-
-// During a scan, a song can be here before its album and artists. The server has the whole answer.
-class IncompleteError extends Error {}
-
-const getComplete = <T>(rows: Map<string, T>, id: string) => {
-    const row = rows.get(id);
-    if (!row) throw new IncompleteError();
-    return row;
-};
-
-const toArtistRef = (data: LibraryData, ref: ArtistRef) =>
-    typeof ref === 'string'
-        ? { id: ref, name: getComplete(data.tables.artists, ref).name }
-        : { id: ref[0], name: ref[1] };
-
-const toUserFields = (row: undefined | UserRow) => ({
-    starred: toIso(row?.starred),
-    userRating: row?.rating || undefined,
-});
-
-const toAnimatedCoverArt = (id: null | string | undefined) =>
-    id ? [{ contentType: 'video/mp4', id }] : undefined;
-
-const toArtist = (data: LibraryData, row: ArtistRow) => ({
-    albumCount: row.albumCount,
-    coverArt: row.coverArt ?? undefined,
-    id: row.id,
-    name: row.name,
-    roles: row.roles,
-    sortName: row.sortName ?? undefined,
-    ...toUserFields(data.tables.userArtists.get(row.id)),
-});
-
-const toAlbum = (data: LibraryData, row: AlbumRow) => {
-    const artists = row.artists.map((ref) => toArtistRef(data, ref));
-    return {
-        animatedCoverArt: toAnimatedCoverArt(row.animatedCoverArt),
-        artist: artists[0]?.name,
-        artistId: artists[0]?.id,
-        artists,
-        coverArt: row.coverArt ?? undefined,
-        created: toIso(row.created),
-        discTitles: row.discTitles.map(([disc, title]) => ({ disc, title })),
-        duration: row.duration,
-        genres: row.genres.map((name) => ({ name })),
-        id: row.id,
-        name: row.name,
-        recordLabels: row.recordLabels.map((name) => ({ name })),
-        releaseTypes: row.releaseTypes,
-        songCount: row.songCount,
-        version: row.version ?? undefined,
-        year: row.year ?? undefined,
-        ...toUserFields(data.tables.userAlbums.get(row.id)),
-    };
-};
-
-const toSong = (data: LibraryData, row: SongRow) => {
-    const album = getComplete(data.tables.albums, row.albumId);
-    const user = data.tables.userSongs.get(row.id);
-    const artists = row.artists.map((ref) => toArtistRef(data, ref));
-    const albumArtists = album.artists.map((ref) => toArtistRef(data, ref));
-    const artist = artists[0] ?? albumArtists[0];
-    return {
-        album: album.name,
-        albumArtists,
-        albumId: row.albumId,
-        animatedCoverArt: toAnimatedCoverArt(album.animatedCoverArt),
-        artist: artist?.name,
-        artistId: artist?.id,
-        artists,
-        bitRate: row.bitRate,
-        contentType: row.contentType,
-        contributors: row.contributors.map(([role, ref]) => ({
-            artist: toArtistRef(data, ref),
-            role,
-        })),
-        coverArt: row.ownCoverArt ? row.id : (album.coverArt ?? undefined),
-        created: toIso(row.created),
-        discNumber: row.discNumber ?? undefined,
-        duration: row.duration,
-        genres: row.genres.map((name) => ({ name })),
-        id: row.id,
-        isDir: false,
-        parent: row.albumId,
-        path: album.path === '.' ? row.filename : `${album.path}/${row.filename}`,
-        playCount: Math.ceil(user?.playCount ?? 0),
-        replayGain:
-            row.trackGain === null && row.albumGain === null
-                ? undefined
-                : {
-                      albumGain: row.albumGain,
-                      albumPeak: row.albumPeak,
-                      trackGain: row.trackGain,
-                      trackPeak: row.trackPeak,
-                  },
-        size: row.size,
-        title: row.title,
-        track: row.track ?? undefined,
-        type: 'music',
-        year: row.year ?? undefined,
-        ...toUserFields(user),
-    };
 };
 
 // How a song leads to another one that it is made from, and the other way around. Karaoke versions
@@ -347,20 +243,6 @@ const allSongs = (data: LibraryData, folder = '') =>
                 ? songs.values().filter((song) => isIn(getComplete(albums, song.albumId)))
                 : songs.values(),
         );
-    });
-
-const songsByAlbum = (data: LibraryData) =>
-    data.view('songsByAlbum', ['songs'], () => {
-        const albums = Map.groupBy(data.tables.songs.values(), (song) => song.albumId);
-        for (const songs of albums.values()) {
-            songs.sort(
-                (a, b) =>
-                    (a.discNumber ?? 0) - (b.discNumber ?? 0) ||
-                    (a.track ?? 0) - (b.track ?? 0) ||
-                    byId(a, b),
-            );
-        }
-        return albums;
     });
 
 const artistOrder = (artist: ArtistRow) =>
@@ -601,10 +483,14 @@ const getStarred = (data: LibraryData, params: LibraryParams) => {
     };
 };
 
+const toAnswer = (body: null | object) => body && { body: body as LibraryAnswer['body'] };
+
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 const answers: Record<string, (data: LibraryData, params: LibraryParams) => LibraryAnswer | null> =
     {
+        // None of the server: who composed what, and where it is played. It only has the rows.
+        composerWorks: (data, { id }) => toAnswer(getComposerWorks(data, id?.[0] ?? '')),
         // Not one of the server, which has them by name
         genreAlbums: (data, { first = [], genre, musicFolderId, offset, size }) => {
             const name = genre?.[0] ?? '';
@@ -745,6 +631,10 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         },
         getStarred: (data, params) => ({ body: { starred: getStarred(data, params) } }),
         getStarred2: (data, params) => ({ body: { starred2: getStarred(data, params) } }),
+        piece: (data, { id }) => toAnswer(getPiece(data, id?.[0] ?? '')),
+        pieceSearch: (data, { count, query }) =>
+            toAnswer(searchPieces(data, query?.[0] ?? '', Number(count?.[0] ?? 20))),
+        programme: (data, { id }) => toAnswer(getProgramme(data, id?.[0] ?? '')),
         // Not one of the server
         relatedSong: (data, { exclude = [], id, musicFolderId }) => {
             const next = pickRelatedSong(data, id?.[0], exclude, musicFolderId?.[0] ?? '');
@@ -754,6 +644,7 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
             isSpecialSearch(params.query?.[0] ?? '')
                 ? null
                 : { body: { searchResult3: searchLibrary(data, params) } },
+        songPieces: (data, { id }) => toAnswer(getSongPieces(data, id?.[0] ?? '')),
         // Not one of the server, but for its answers about songs
         userSongs: ({ tables }, { id = [] }) => ({
             body: Object.fromEntries(

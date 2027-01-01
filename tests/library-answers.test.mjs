@@ -121,12 +121,15 @@ const library = () =>
                 { id: 'ar-2', name: 'The Middle', sortName: 'Middle, The' },
                 { albumCount: 0, id: 'ar-3', name: 'Guest' },
             ),
+            composers: { id: [] },
             genres: {
                 albumCount: [1, 1],
                 id: ['g-2', 'g-1'],
                 name: ['Rock', 'Jazz'],
                 songCount: [1, 0],
             },
+            performances: { id: [] },
+            pieces: { id: [] },
             relations: relations(),
             songs: songs(
                 { albumId: 'al-10', id: 'tr-1', title: 'Second', track: 2 },
@@ -342,7 +345,10 @@ test('an empty library has empty answers', () => {
     const names = [
         'albums',
         'artists',
+        'composers',
         'genres',
+        'performances',
+        'pieces',
         'relations',
         'songs',
         'userAlbums',

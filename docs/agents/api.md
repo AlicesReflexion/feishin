@@ -39,6 +39,7 @@ If the server has the `librarySync` extension (Gonic fork), `src/renderer/api/su
 
 - Controllers and features don't need to know about it. The normal request has to keep working for other servers.
 - `library-answers.ts` lists the endpoints it answers. When you use a new parameter or response field of one of them, add it there too, or return `null` for it.
+- Some answers only exist there, like what the songs of an album perform (`library-classical.ts`). The controller asks with `askLibrary`, and gets `null` on other servers. List such an endpoint in `LOCAL` of `local-library.ts`.
 - The worker reports what changed, and `library-queries.ts` refreshes the queries. A new resource in `query-keys.ts` that comes from the library belongs in its list.
 
 ## Upstream OpenAPI (last resort)

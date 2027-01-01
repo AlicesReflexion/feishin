@@ -9,6 +9,7 @@ const RESOURCES = new Set([
     'albumArtists',
     'albums',
     'artists',
+    'classical',
     'genres',
     'home',
     'roles',
@@ -18,7 +19,9 @@ const RESOURCES = new Set([
 // These come from the server, and Last.fm behind it
 const REMOTE = new Set(['albumRadio', 'artistRadio', 'info', 'randomSongList', 'topSongs']);
 // Shown on a page about one thing, so nothing in there changes its place
-const DETAILS = new Set(['detail', 'favoriteSongs']);
+const DETAILS = new Set(['detail', 'favoriteSongs', 'piece']);
+// Only the pages about classical music show what is in them
+const CLASSICAL = new Set<ChangeName>(['composers', 'performances', 'pieces']);
 const BY_PLAYS = new Set<unknown>([AlbumListSort.PLAY_COUNT, AlbumListSort.RECENTLY_PLAYED]);
 
 const MAX_RETRY_MS = 5000;
@@ -29,15 +32,22 @@ const isOfFavorites = (part: unknown) =>
 // They come from the server. Not worth a request after every song.
 const isPlaylist = ([, resource, kind]: QueryKey) =>
     resource === 'playlists' && kind === 'songList';
+const isClassical = ([, resource]: QueryKey) => resource === 'classical';
 const isRandom = (part: unknown) => part === 'random' || getSort(part) === 'random';
 
 // Where something shows up. What the other tables change can be anywhere.
 const AFFECTED: Partial<Record<ChangeName, (queryKey: QueryKey) => boolean>> = {
     actions: isPlaylist,
+    composers: isClassical,
+    // The server has no answer at all for classical music
     order: (queryKey) =>
-        queryKey[2] !== 'count' && !DETAILS.has(queryKey[2] as string) && !isPlaylist(queryKey),
+        isClassical(queryKey) ||
+        (queryKey[2] !== 'count' && !DETAILS.has(queryKey[2] as string) && !isPlaylist(queryKey)),
+    performances: isClassical,
+    pieces: isClassical,
     userAlbums: ([, resource, kind]) =>
         ['albums', 'home', 'search'].includes(resource as string) ||
+        kind === 'piece' ||
         (resource === 'albumArtists' && kind === 'detail'),
     userArtists: ([, resource]) =>
         ['albumArtists', 'artists', 'search'].includes(resource as string),
@@ -46,6 +56,7 @@ const AFFECTED: Partial<Record<ChangeName, (queryKey: QueryKey) => boolean>> = {
         // How many there are only changes for favorites, and is a lot to count
         (resource === 'songs' && (kind !== 'count' || rest.some(isOfFavorites))) ||
         kind === 'favoriteSongs' ||
+        kind === 'piece' ||
         (resource === 'albums' &&
             (kind === 'detail' ||
                 kind === 'songs' ||
@@ -105,5 +116,6 @@ export const refreshQueries = (serverId: string, all: ChangeName[], isLate: bool
         { cancelRefetch: !names.includes('order') },
     );
     // Tables put their pages together themselves
-    if (!isOnlyUser) eventEmitter.emit('LIBRARY_CHANGE', { serverId });
+    const isInTables = !isOnlyUser && !names.every((name) => CLASSICAL.has(name));
+    if (isInTables) eventEmitter.emit('LIBRARY_CHANGE', { serverId });
 };

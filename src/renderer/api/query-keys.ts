@@ -12,6 +12,7 @@ import type {
     GenreListQuery,
     LyricSearchQuery,
     LyricsQuery,
+    PieceSearchQuery,
     PlaylistDetailQuery,
     PlaylistListQuery,
     RandomSongListQuery,
@@ -236,6 +237,18 @@ export const queryKeys: Record<
             return [serverId, 'artists', 'list'] as const;
         },
         root: (serverId: string) => [serverId, 'artists'] as const,
+    },
+    classical: {
+        composer: (serverId: string, artistId: string) =>
+            [serverId, 'classical', 'composer', artistId] as const,
+        piece: (serverId: string, pieceId: string) =>
+            [serverId, 'classical', 'piece', pieceId] as const,
+        programme: (serverId: string, albumId: string) =>
+            [serverId, 'classical', 'programme', albumId] as const,
+        search: (serverId: string, query: PieceSearchQuery) =>
+            [serverId, 'classical', 'search', query] as const,
+        song: (serverId: string, songId: string) =>
+            [serverId, 'classical', 'song', songId] as const,
     },
     folders: {
         albumFiles: (serverId: string, id: string) =>
