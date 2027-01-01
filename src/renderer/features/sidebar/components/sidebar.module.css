@@ -142,9 +142,9 @@
     }
 }
 
-/* The icon trembles, and the one of the active link is a copy on the pill */
-.nav-item:hover,
-.nav:has(.nav-item[aria-current]:hover) .pill {
+/* The icon trembles, or the one on the pill if that covers it */
+.nav-item:not([aria-current]):hover,
+.nav:has(.nav-item[aria-current]:hover) [data-active] {
     --redraw: redraw;
 }
 

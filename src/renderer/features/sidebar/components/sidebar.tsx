@@ -62,8 +62,12 @@ const Nav = () => {
                 style={{ '--place': pill.place } as CSSProperties}
             >
                 <div className={styles.activeItems}>
-                    {SECTIONS.map(({ icon, label, to }) => (
-                        <div className={styles.navItem} key={to}>
+                    {SECTIONS.map(({ icon, label, to }, index) => (
+                        <div
+                            className={styles.navItem}
+                            data-active={index === section || undefined}
+                            key={to}
+                        >
                             <Icon fill="inherit" icon={icon} size={20} />
                             <span className={styles.label}>{t(label)}</span>
                         </div>
