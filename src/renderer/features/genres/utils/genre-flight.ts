@@ -1,6 +1,6 @@
 import styles from './genre-flight.module.css';
 
-import { whenStarted } from '/@/renderer/router/page-pane';
+import { borrowCover } from '/@/renderer/components/item-image/cover-playback';
 
 // Turns the tile of a genre into the first band on its page, and back: its color, its icon and the
 // records that can be seen on both pages move to their new places, everything else fades. On the way
@@ -15,6 +15,9 @@ const FADE_IN = { delay: FLIGHT_MS * 0.4, duration: FLIGHT_MS * 0.6, easing: 'ea
 // Each record takes off a little later than the one before
 const STAGGER_MS = 20;
 const MAX_STAGGERED = 8;
+// Until the movement starts, see whenSteady
+const STEADY_FRAMES = 3;
+const MAX_HOLD_MS = 90;
 
 interface Box {
     height: number;
@@ -30,6 +33,7 @@ export function flyBetweenGenres(
     stack: HTMLElement,
     from: HTMLElement | undefined,
     to: HTMLElement,
+    isRehearsal = false,
 ) {
     end?.();
     if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -75,19 +79,20 @@ export function flyBetweenGenres(
     // Every change to the pages waits until everything is measured
     const starts: (() => void)[] = [];
 
-    const flyIcon = (old: HTMLElement | null, next: HTMLElement | null) => {
-        if (!old || !next) return;
+    // What lets it go, if both can be seen
+    const readyIcon = (old: HTMLElement | null, next: HTMLElement | null) => {
+        if (!old || !next) return undefined;
         const [start, stop] = [boxOf(old), boxOf(next)];
-        if (!isInView(start) || !isInView(stop)) return;
+        if (!isInView(start) || !isInView(stop)) return undefined;
         const colors = [old, next].map((icon) => getComputedStyle(icon).color);
-        starts.push(() => {
+        return () => {
             hidden.push(old, next);
             const icon = place(copy(next), stop);
             animate(icon, [
                 { ...moveTo(stop, start), color: colors[0], transformOrigin: '0 0' },
                 { color: colors[1], transform: 'none', transformOrigin: '0 0' },
             ]);
-        });
+        };
     };
 
     const tile = (oldBands.length ? to : from).querySelector<HTMLElement>(
@@ -130,6 +135,7 @@ export function flyBetweenGenres(
         const image = tile.querySelector('[data-genre-sleeve] img');
         const isLit = !!image && Number(getComputedStyle(image).opacity) > 0.86;
         const tone = getComputedStyle(tile).backgroundColor;
+        const flyIcon = readyIcon(iconOf(isOpening ? tile : band), iconOf(isOpening ? band : tile));
 
         starts.push(() => {
             hidden.push(tile, band);
@@ -155,12 +161,17 @@ export function flyBetweenGenres(
                 ghost.classList.add(...record.cover.classList);
                 ghost.style.transformOrigin = '0 0';
                 const art = copy(record.cover.firstElementChild as HTMLElement);
-                // The tile has it in the tone of the genre
-                const toned = copy(sleeve);
-                toned.removeAttribute('style');
-                toned.style.setProperty('--tone', tone);
-                toned.style.boxShadow = 'none';
-                ghost.append(art, toned);
+                ghost.append(art);
+                const sides = [art];
+                if (!isLit) {
+                    // The tile has it in the tone of the genre
+                    const toned = copy(sleeve);
+                    toned.removeAttribute('style');
+                    toned.style.setProperty('--tone', tone);
+                    toned.style.boxShadow = 'none';
+                    ghost.append(toned);
+                    sides.push(toned);
+                }
                 const options = {
                     delay: Math.min(MAX_STAGGERED, flying++) * STAGGER_MS,
                 };
@@ -172,10 +183,10 @@ export function flyBetweenGenres(
                     ]),
                     options,
                 );
-                for (const side of [art, toned]) {
+                for (const side of sides) {
                     animate(side, inOrder([{ transform: 'none' }, { transform: pose }]), options);
                 }
-                animate(toned, inOrder([{ opacity: isLit ? 0 : 1 }, { opacity: 0 }]), options);
+                if (sides[1]) animate(sides[1], inOrder([{ opacity: 1 }, { opacity: 0 }]), options);
             }
 
             layer.append(front);
@@ -192,8 +203,7 @@ export function flyBetweenGenres(
                         `[data-genre-sleeve="${CSS.escape(sleeve.dataset.genreSleeve!)}"]`,
                     )?.remove();
                 }
-                const icon = iconOf(face);
-                if (icon) icon.style.visibility = 'hidden';
+                if (flyIcon) iconOf(face)!.style.visibility = 'hidden';
                 fade(face, node === tile);
                 // Along with the corner of the plate
                 const away = `translate(${other.x - box.x}px, ${other.y - box.y}px)`;
@@ -201,7 +211,7 @@ export function flyBetweenGenres(
                 animate(face, (node === tile) === isOpening ? frames : frames.toReversed());
             }
         });
-        flyIcon(iconOf(isOpening ? tile : band), iconOf(isOpening ? band : tile));
+        if (flyIcon) starts.push(flyIcon);
     } else {
         let same = 0;
         while (
@@ -219,6 +229,17 @@ export function flyBetweenGenres(
             .map((band) => ({ band, box: boxOf(band) }));
         const staying = newBands.slice(0, same).map((band) => ({ band, box: boxOf(band) }));
         const edge = staying.at(-1)!.box;
+        // From the list of genres to the band, and back
+        const last = moving.at(-1)?.band;
+        const row = [
+            ...(isDeeper ? from : to).querySelectorAll<HTMLElement>('[data-genre-icon]'),
+        ].find(
+            (icon) =>
+                icon.dataset.genreIcon === last?.dataset.genreBand &&
+                !icon.closest('[data-genre-band]'),
+        );
+        const icons = [row, last && iconOf(last)].map((icon) => icon ?? null);
+        const flyIcon = readyIcon(icons[isDeeper ? 0 : 1], icons[isDeeper ? 1 : 0]);
         starts.push(() => {
             for (const { band, box } of moving.toReversed()) {
                 hidden.push(band);
@@ -229,7 +250,7 @@ export function flyBetweenGenres(
                 const ghost = place(copy(band), box);
                 ghost.style.zIndex = '';
                 animate(ghost, isDeeper ? frames : frames.toReversed());
-                if (band === moving.at(-1)!.band && isIconFlying) {
+                if (band === last && flyIcon) {
                     iconOf(ghost)!.style.visibility = 'hidden';
                 }
             }
@@ -237,46 +258,87 @@ export function flyBetweenGenres(
                 place(copy(band), box).style.zIndex = '';
             }
         });
-        // From the list of genres to the band, and back
-        const last = moving.at(-1)?.band;
-        const name = last?.dataset.genreBand;
-        const row =
-            name &&
-            [...(isDeeper ? from : to).querySelectorAll<HTMLElement>('[data-genre-icon]')].find(
-                (icon) => icon.dataset.genreIcon === name && !icon.closest('[data-genre-band]'),
-            );
-        const isIconFlying = !!row && isInView(boxOf(row));
-        if (last && row) {
-            const icon = iconOf(last);
-            flyIcon(isDeeper ? row : icon, isDeeper ? icon : row);
-        }
+        if (flyIcon) starts.push(flyIcon);
     }
 
     for (const start of starts) start();
     stack.append(layer);
-    for (const node of hidden) node.style.visibility = 'hidden';
+    layer.inert = true;
+    // Animated covers stand still meanwhile
+    const loan = isRehearsal ? undefined : borrowCover(null, layer);
+    const watching = new AbortController();
+    const resizing = new ResizeObserver(() => landIfMoved());
     const finish = () => {
         if (end !== finish) return;
         end = undefined;
+        watching.abort();
+        resizing.disconnect();
         layer.remove();
-        for (const node of hidden) node.style.visibility = '';
+        for (const node of hidden) node.style.opacity = '';
+        loan?.end();
     };
     end = finish;
+    // Scrolled away under what flies there. Going back to where the page was scrolled to is no reason.
+    const goals = hidden
+        .filter((node) => to.contains(node))
+        .map((node) => ({ box: boxOf(node), node }));
+    const landIfMoved = () => {
+        const isMoved = goals.some(({ box, node }) => {
+            const { x, y } = boxOf(node);
+            return Math.abs(x - box.x) + Math.abs(y - box.y) > 1;
+        });
+        if (isMoved) finish();
+    };
+    if (isRehearsal) layer.classList.add(styles.rehearsal);
+    else {
+        // They can be clicked already
+        for (const node of hidden) node.style.opacity = '0';
+        stack.addEventListener('scroll', landIfMoved, { capture: true, signal: watching.signal });
+        resizing.observe(stack);
+    }
     // Nothing moves until the first picture is drawn. That can take several frames, and the flight is the
     // fastest in those.
     for (const animation of animations) animation.pause();
-    const { ready } = layer.animate([{ opacity: 1 }, { opacity: 1 }], FLIGHT_MS);
-    void whenStarted(ready).then(() => {
+    void whenSteady().then(() => {
         if (end === finish) for (const animation of animations) animation.play();
     });
     void Promise.allSettled(animations.map(({ finished }) => finished)).then(finish);
 }
 
+// Once the graphics card keeps up, which holds back the frames until then
+const whenSteady = async () => {
+    const end = performance.now() + MAX_HOLD_MS;
+    let last = await nextFrame();
+    let before = Infinity;
+    for (let steady = 0; steady < STEADY_FRAMES && last < end;) {
+        const now = await nextFrame();
+        const gap = now - last;
+        steady = gap < before * 1.5 ? steady + 1 : 0;
+        before = gap;
+        last = now;
+    }
+};
+
+const nextFrame = () =>
+    new Promise<number>((resolve) => {
+        requestAnimationFrame(resolve);
+        // A hidden window has none
+        window.setTimeout(() => resolve(Infinity), MAX_HOLD_MS);
+    });
+
 const copy = <T extends Element>(node: T) => {
-    const clone = node.cloneNode(true) as T;
-    // Videos are only ever in one place
-    clone.querySelectorAll('[data-cover-slot]').forEach((slot) => slot.remove());
+    const clone = copyNode(node) as T;
     clone.querySelectorAll('img').forEach((image) => (image.decoding = 'sync'));
+    return clone;
+};
+
+// Without the video of a cover, which would load a second time
+const copyNode = (node: Node) => {
+    const clone = node.cloneNode();
+    for (const child of node.childNodes) {
+        if (child instanceof Element && child.matches('[data-cover-slot]')) continue;
+        clone.appendChild(copyNode(child));
+    }
     return clone;
 };
 

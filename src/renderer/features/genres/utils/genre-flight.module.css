@@ -7,6 +7,11 @@
     pointer-events: none;
 }
 
+/* Too faint to change any pixel, but not left out like something at zero */
+.rehearsal {
+    opacity: 0.002;
+}
+
 .layer > * {
     margin: 0;
 }

@@ -84,10 +84,17 @@ const visited = new Map<number, Location>();
 const MAX_VISITED = 50;
 // The link keyboard focus was on, by the key of its page's location, for a page that is rebuilt
 const focusedLinks = new Map<string, { href: string; occurrence: number }>();
-let isRehearsed = false;
+// Kinds of pages that were drawn in advance, or have been shown
+const rehearsed = new Set<'artist' | 'genre'>();
+const KINDS = 2;
 
 const hasPortrait = (stack: HTMLElement, page: string) =>
     !!stack.querySelector(`${page} [data-cover-of^="/library/album-artists/"]`);
+
+const findGenre = (stack: HTMLElement) => {
+    const link = stack.querySelector('[data-shown] [data-genre-tile]');
+    return link?.getAttribute('href')?.replace(/^#/, '');
+};
 
 // Shows the current page and keeps the one before it mounted, so that going back is instant and
 // the two can fade into each other
@@ -178,43 +185,57 @@ function DesktopPages() {
     // If this fails, the route itself reports it
     useEffect(() => whenIdle(() => void loadRoutes().catch(() => undefined)), []);
 
-    // The first page of an artist costs the graphics card about ten frames, for shaders that nothing else
-    // needs. So one is drawn in advance where nobody sees it, once per session.
+    // The first page of an artist or a genre costs the graphics card about ten frames, for shaders that
+    // nothing else needs. So one is drawn in advance where nobody sees it, once per session.
     const [rehearsal, setRehearsal] = useState<{ behind: number; page: Page }>();
     const isSettled = isShown && !leaving;
     useEffect(() => {
-        if (isRehearsed || !isSettled) return undefined;
+        if (rehearsed.size === KINDS || !isSettled) return undefined;
         let page: Page | undefined;
         let isLoaded = false;
         // One step at a time, whenever nothing is moving. The links may only come with the data.
         const timer = window.setInterval(() => {
             if (isFlying() || imageQueue.isScrolling() || imageQueue.isBusy()) return;
             // The real one has been drawn
-            if (hasPortrait(root.current!, '[data-shown]')) {
-                isRehearsed = true;
-                window.clearInterval(timer);
-                return;
+            if (hasPortrait(root.current!, '[data-shown]')) rehearsed.add('artist');
+            if (!page) {
+                const artist = !rehearsed.has('artist') && findArtist(root.current!);
+                const pathname = artist
+                    ? artist.pathname
+                    : !rehearsed.has('genre') && findGenre(root.current!);
+                if (!pathname) return;
+                const location = { hash: '', key: 'rehearsal', pathname, search: '', state: null };
+                page = createPage(current.idx + 1, location, NavigationType.Push);
+                if (artist) void prefetchArtist(artist.id).then(() => (isLoaded = true));
+                // The page with the tiles has all that it needs
+                else isLoaded = true;
             }
-            if (page) {
-                if (!isLoaded) return;
-                window.clearInterval(timer);
-                const next = { behind: current.id, page };
-                startTransition(() => setRehearsal(next));
-                return;
-            }
-            const artist = findArtist(root.current!);
-            if (!artist) return;
-            const { id, pathname } = artist;
-            const location = { hash: '', key: 'rehearsal', pathname, search: '', state: null };
-            page = createPage(current.idx + 1, location, NavigationType.Push);
-            void prefetchArtist(id).then(() => (isLoaded = true));
+            if (!isLoaded) return;
+            window.clearInterval(timer);
+            const next = { behind: current.id, page };
+            startTransition(() => setRehearsal(next));
         }, REHEARSAL_STEP_MS);
         return () => window.clearInterval(timer);
     }, [current, isSettled]);
     const endRehearsal = useCallback(() => {
+        const view = root.current!.querySelector<HTMLElement>(`.${styles.rehearsal} > *`);
         // Without the portrait it was an error, or the way to the compilations. The next page tries again.
-        if (hasPortrait(root.current!, `.${styles.rehearsal}`)) isRehearsed = true;
-        window.setTimeout(() => setRehearsal(undefined), REHEARSAL_MS);
+        if (hasPortrait(root.current!, `.${styles.rehearsal}`)) rehearsed.add('artist');
+        void (async () => {
+            const shownView = onScreen.current?.view;
+            if (view && shownView && findGenre(root.current!)) {
+                rehearsed.add('genre');
+                for (const [from, to] of [
+                    [shownView, view],
+                    [view, shownView],
+                ]) {
+                    await sleep(REHEARSAL_MS / 3);
+                    if (!view.isConnected || onScreen.current?.view !== shownView) break;
+                    flyBetweenGenres(root.current!, from, to, true);
+                }
+            }
+            window.setTimeout(() => setRehearsal(undefined), REHEARSAL_MS);
+        })();
     }, []);
 
     const lastIdx = useRef(current.idx);

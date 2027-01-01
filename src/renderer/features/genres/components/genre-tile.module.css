@@ -12,6 +12,9 @@
     background: var(--tone);
     border-radius: 13px;
     isolation: isolate;
+
+    /* Or a change to one of them draws the covers of its neighbors again */
+    will-change: transform;
 }
 
 .tile:hover {
