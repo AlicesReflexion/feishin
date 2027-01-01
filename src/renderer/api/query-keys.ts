@@ -274,6 +274,8 @@ export const queryKeys: Record<
 
             return [serverId, 'genres', 'list'] as const;
         },
+        piles: (serverId: string, genreIds?: string[]) =>
+            [serverId, 'genres', 'piles', ...(genreIds ? [genreIds] : [])] as const,
         root: (serverId: string) => [serverId, 'genres'] as const,
     },
     musicFolders: {

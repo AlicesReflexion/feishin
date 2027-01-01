@@ -1,0 +1,15 @@
+.icon {
+    display: block;
+    flex: none;
+    overflow: visible;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.wash {
+    fill: currentcolor;
+    fill-opacity: 0.27;
+    stroke: none;
+}

@@ -835,6 +835,11 @@
         0 0 / 100% 100% no-repeat;
 }
 
+.record-list .album-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 24px 40px;
+}
+
 /* Long titles take a second line. The virtual grid needs even rows, so every cell holds room for it. */
 .wrap-titles .album-grid {
     row-gap: 24px;

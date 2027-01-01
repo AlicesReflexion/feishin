@@ -1,0 +1,112 @@
+/* Offscreen tiles skip layout and paint */
+.tile {
+    position: relative;
+    display: block;
+    height: 184px;
+    contain-intrinsic-size: auto 184px;
+    content-visibility: auto;
+    overflow: hidden;
+    color: #fff3dd;
+    text-decoration: none;
+    outline: none;
+    background: var(--tone);
+    border-radius: 13px;
+    isolation: isolate;
+}
+
+.tile:hover {
+    --redraw: redraw;
+}
+
+.tile:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 3px;
+}
+
+/* In the tone of its genre, until someone takes a closer look */
+.sleeve {
+    position: absolute;
+    overflow: hidden;
+    background: var(--tone);
+    border-radius: 3px;
+    box-shadow: 0 4px 14px rgb(11 6 5 / 50%);
+    isolation: isolate;
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.sleeve img {
+    border-radius: 0;
+    mix-blend-mode: luminosity;
+    opacity: 0.72;
+    filter: grayscale(1) contrast(1.08);
+    transition:
+        opacity 0.3s,
+        filter 0.3s;
+}
+
+.tile:hover .sleeve :not([data-censored]) > img {
+    mix-blend-mode: normal;
+    opacity: 1;
+    filter: none;
+}
+
+.shade {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(
+            90deg,
+            var(--tone) calc(100% - 233px),
+            color-mix(in srgb, var(--tone) 62%, transparent) calc(100% - 190px),
+            transparent calc(100% - 135px)
+        ),
+        radial-gradient(
+            ellipse 78% 66% at 12% 100%,
+            var(--tone) 38%,
+            color-mix(in srgb, var(--tone) 78%, transparent) 66%,
+            transparent 100%
+        );
+}
+
+.icon {
+    position: absolute;
+    top: 20px;
+    left: 21px;
+}
+
+.name,
+.count {
+    position: absolute;
+    right: 22px;
+    left: 22px;
+    overflow: hidden;
+}
+
+.name {
+    bottom: 37px;
+    display: -webkit-box;
+    padding-bottom: 5px;
+    -webkit-line-clamp: 2;
+    font-family: 'Print Ellipsis', var(--theme-font-print);
+    font-size: 27px;
+    font-weight: 400;
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+    -webkit-box-orient: vertical;
+}
+
+.count {
+    bottom: 15px;
+    font-family: var(--theme-font-heading);
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+    opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .tile:is(:hover, :focus-visible) .sleeve {
+        transform: translate(var(--spread-x), var(--spread-y)) scale(1.04);
+    }
+}

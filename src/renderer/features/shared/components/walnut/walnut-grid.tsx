@@ -45,6 +45,8 @@ interface GridProps<T> {
     round?: boolean;
     scrollRef: RefObject<HTMLDivElement | null>;
     single?: boolean;
+    // As high as what `render` returns
+    skeleton?: ReactNode;
 }
 
 export function WalnutGrid<T extends { id: string }>(props: GridProps<T>) {
@@ -64,6 +66,7 @@ function GridBody<T extends { id: string }>({
     round,
     scrollRef,
     single,
+    skeleton,
 }: GridProps<T>) {
     const { t } = useTranslation();
     const { gridRef, layout, pages, range, setPages, setSkipped, skipped } = useGridWindow(
@@ -138,11 +141,11 @@ function GridBody<T extends { id: string }>({
                     const item = local?.[index] ?? tiles.get(index);
                     return (
                         <div data-grid-index={index} key={item?.id ?? 'loading-' + index}>
-                            {item ? (
-                                render(item, index >= nextFrom)
-                            ) : retry && !loading ? null : (
-                                <WalnutTileSkeleton round={round} />
-                            )}
+                            {item
+                                ? render(item, index >= nextFrom)
+                                : retry && !loading
+                                  ? null
+                                  : (skeleton ?? <WalnutTileSkeleton round={round} />)}
                         </div>
                     );
                 })}

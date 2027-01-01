@@ -1,7 +1,22 @@
-import { useCallback } from 'react';
+import { RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 const offsets = new Map<string, number>();
+
+// Brings a whole page back to where it was, by the ref of its NativeScrollArea
+export function useSavedPageScroll(scrollRef: RefObject<HTMLElement | null>) {
+    const attach = useSavedScroll('page');
+    const save = useRef<() => void>(undefined);
+    useEffect(() => {
+        // Made in an effect of NativeScrollArea
+        const viewport = scrollRef.current?.querySelector<HTMLElement>(
+            '[data-overlayscrollbars-viewport]',
+        );
+        save.current = attach(viewport ?? null);
+    }, [attach, scrollRef]);
+    // While it is still in the document
+    useLayoutEffect(() => () => save.current?.(), [attach]);
+}
 
 // Ref for a scroll container that should come back to where it was when its page is rebuilt
 export function useSavedScroll(name: string) {

@@ -83,7 +83,7 @@ const GenreListRoute = lazyAhead(
     () => import('/@/renderer/features/genres/routes/genre-list-route'),
 );
 
-const GenreDetailRoute = lazy(
+const GenreDetailRoute = lazyAhead(
     () => import('/@/renderer/features/genres/routes/genre-detail-route'),
 );
 

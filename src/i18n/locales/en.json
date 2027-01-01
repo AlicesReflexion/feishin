@@ -602,6 +602,11 @@
             "upNext": "Up next",
             "noLyrics": "No lyrics found"
         },
+        "genreDetail": {
+            "also": "also {{genre}}",
+            "close": "Close {{genre}}",
+            "play": "Play something"
+        },
         "genreList": {
             "empty": "No genres here yet.",
             "showAlbums": "Show $t(entity.genre, {\"count\": 1}) $t(entity.album, {\"count\": 2})",

@@ -1,0 +1,65 @@
+.band {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: center;
+    width: 76px;
+    min-width: 0;
+    height: 100%;
+    padding: 24px 0 22px;
+    overflow: hidden;
+    color: #fff3dd;
+    text-decoration: none;
+    outline: none;
+    background: var(--tone);
+    box-shadow:
+        1px 0 0 rgb(0 0 0 / 28%),
+        8px 0 20px rgb(0 0 0 / 14%);
+    -webkit-app-region: no-drag;
+}
+
+/* A light on top, as a filter would have to draw the band again */
+.band::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    background: #fff3dd;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.band:hover {
+    --redraw: redraw;
+}
+
+.band:hover::after {
+    opacity: 0.07;
+}
+
+.band:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: -3px;
+}
+
+.name {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: 'Print Ellipsis', var(--theme-font-print);
+    font-size: 31px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+}
+
+.count {
+    flex: none;
+    font-family: var(--theme-font-heading);
+    font-size: 24px;
+    line-height: 1;
+    opacity: 0.85;
+}

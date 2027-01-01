@@ -55,6 +55,9 @@ export function getBackAction(
     return { goBack: () => navigate(-1), label: previous?.title || t(label ?? 'common.back') };
 }
 
+// Encoded, like in a link
+export const getPreviousPath = (index: number) => pages.get(index - 1)?.pathname;
+
 export function rememberPage(index: number, page: Page) {
     if (!page.title && pages.get(index)?.key === page.key) return;
     pages.delete(index);
