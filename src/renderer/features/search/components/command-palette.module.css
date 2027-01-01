@@ -131,6 +131,27 @@
     background: var(--tone);
 }
 
+/* Of paper, like the opening bars on its page */
+.art.sheet {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--theme-colors-foreground);
+    background: color-mix(in srgb, var(--theme-colors-surface) 86%, var(--theme-colors-primary));
+    rotate: -2deg;
+}
+
+/* Pencilled in, as the library doesn't have it */
+.hit[data-missing] .sheet {
+    color: var(--theme-colors-foreground-muted);
+    background: none;
+    border: 1px dashed color-mix(in srgb, var(--theme-colors-foreground) 28%, transparent);
+}
+
+.hit[data-missing] .title {
+    color: var(--theme-colors-foreground-muted);
+}
+
 .hit:hover {
     --redraw: redraw;
 }

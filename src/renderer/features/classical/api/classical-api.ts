@@ -84,13 +84,16 @@ export const classicalQueries = {
                 query: { id: albumId },
             }),
         ),
-    search: (serverId: string, search: PieceSearchQuery) =>
-        query(queryKeys.classical.search(serverId, search), (signal) =>
+    search: (serverId: string, search: PieceSearchQuery) => ({
+        ...query(queryKeys.classical.search(serverId, search), (signal) =>
             api.controller.getPieceSearch?.({
                 apiClientProps: { serverId, signal },
                 query: search,
             }),
         ),
+        // There is one for everything that was typed
+        gcTime: 1000 * 60,
+    }),
     song: (serverId: string, songId: string) =>
         query(queryKeys.classical.song(serverId, songId), (signal) =>
             api.controller.getSongPieces?.({

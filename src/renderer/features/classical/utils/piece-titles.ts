@@ -55,9 +55,9 @@ export const getPieceTitle = (
 ): PieceTitle => {
     const name = (piece.nameEnglish ?? piece.name).replace(/[\u2010\u2011]/g, '-');
     const kept = withoutTempo(name);
-    // Not a colon within quotes
+    // Not a colon within quotes or brackets
     const at = kept
-        .replace(/["“„][^"“”„]+["“”]/g, (text) => text.replaceAll(':', ' '))
+        .replace(/["“„][^"“”„]+["“”]|\([^()]+\)/g, (text) => text.replaceAll(':', ' '))
         .lastIndexOf(': ');
     const last = at < 0 ? '' : clean(kept.slice(at + 2).replace(NUMERAL, ''));
     const from = last ? clean(kept.slice(0, at)) || null : null;

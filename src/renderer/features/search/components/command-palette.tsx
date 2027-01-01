@@ -9,6 +9,10 @@ import styles from './command-palette.module.css';
 import { api } from '/@/renderer/api';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { artistPageQuery, artistsQueries } from '/@/renderer/features/artists/api/artists-api';
+import { classicalQueries } from '/@/renderer/features/classical/api/classical-api';
+import { getOpus } from '/@/renderer/features/classical/utils/piece-facts';
+import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
+import { getPieceTitle } from '/@/renderer/features/classical/utils/piece-titles';
 import {
     ContextMenuCommand,
     ContextMenuController,
@@ -21,8 +25,10 @@ import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { searchQueries } from '/@/renderer/features/search/api/search-api';
 import { ARTIST_LIMIT, artistMatches, nameRank } from '/@/renderer/features/search/artist-matches';
 import { genreMatches, genreRank } from '/@/renderer/features/search/genre-matches';
+import { PIECE_LIMIT, pieceRank } from '/@/renderer/features/search/piece-matches';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore, useCurrentServerId } from '/@/renderer/store';
+import { typeset } from '/@/renderer/utils/typeset';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Modal } from '/@/shared/components/modal/modal';
 import { Spinner } from '/@/shared/components/spinner/spinner';
@@ -42,19 +48,29 @@ interface Hit {
     id: string;
     imageId: null | string;
     imageUrl: null | string;
+    // A piece that the library doesn't have
+    isMissing?: boolean;
     item?: Album | AlbumArtist | Genre | Song;
     itemType: HitType;
     name: string;
     subtitle: string;
 }
 
-type HitType = LibraryItem.ALBUM | LibraryItem.ALBUM_ARTIST | LibraryItem.GENRE | LibraryItem.SONG;
+type HitType =
+    | LibraryItem.ALBUM
+    | LibraryItem.ALBUM_ARTIST
+    | LibraryItem.GENRE
+    | LibraryItem.SONG
+    | typeof PIECE;
+
+const PIECE = 'piece';
 
 const NO_HITS: Hit[] = [];
 const RECENT_LIMIT = 6;
-const TYPE_ORDER = [
+const TYPE_ORDER: HitType[] = [
     LibraryItem.ALBUM_ARTIST,
     LibraryItem.GENRE,
+    PIECE,
     LibraryItem.ALBUM,
     LibraryItem.SONG,
 ];
@@ -63,6 +79,7 @@ const TYPE_LABEL = {
     [LibraryItem.ALBUM_ARTIST]: 'entity.artist',
     [LibraryItem.GENRE]: 'entity.genre',
     [LibraryItem.SONG]: 'entity.song',
+    [PIECE]: 'entity.piece',
 } as const;
 
 // All the way out of the window: its own height, the 8vh gap above it and its shadow
@@ -82,7 +99,7 @@ const isHit = (v: null | Partial<Hit>): v is Hit =>
     typeof v?.id === 'string' &&
     typeof v.name === 'string' &&
     typeof v.subtitle === 'string' &&
-    TYPE_ORDER.includes(v.itemType as HitType);
+    TYPE_ORDER.some((type) => type === v.itemType);
 
 const sameHit = (a: Hit, b: Hit) => a.itemType === b.itemType && a.id === b.id;
 
@@ -159,6 +176,14 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         retry: 1,
     });
 
+    // Null if the server knows nothing about classical music
+    const { data: classical, isLoading: loadingPieces } = useQuery({
+        ...classicalQueries.search(serverId, { limit: PIECE_LIMIT, query: debounced ?? '' }),
+        enabled: Boolean(serverId && debounced),
+        retry: false,
+        throwOnError: false,
+    });
+
     // Share the unfiltered Artists grid query across searches.
     const searchAliases = Boolean(serverId && modalProps.opened && debounced);
     const { data: library, isLoading: loadingArtists } = useQuery({
@@ -211,6 +236,29 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 subtitle:
                     g.albumCount != null ? t('entity.albumWithCount', { count: g.albumCount }) : '',
             })),
+            ...(classical?.pieces ?? []).map((piece) => {
+                const { quoted, title } = getPieceTitle(piece);
+                const { composerId, id, recordingCount: count } = piece;
+                const composer = classical?.composers.find((c) => c.id === composerId);
+                return {
+                    id,
+                    imageId: null,
+                    imageUrl: null,
+                    isMissing: !count,
+                    itemType: PIECE as typeof PIECE,
+                    name: typeset(quoted ? `${title} "${quoted}"` : title),
+                    piece,
+                    subtitle: [
+                        composer?.name,
+                        getOpus(piece),
+                        count
+                            ? t('page.classical.versionWithCount', { count })
+                            : t('page.classical.notHere'),
+                    ]
+                        .filter(Boolean)
+                        .join(', '),
+                };
+            }),
             ...(data?.albums ?? []).map((a) => ({
                 id: a.id,
                 imageId: a.imageId,
@@ -231,14 +279,18 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                 subtitle: s.artistName,
             })),
         ];
-        const rank = (hit: (typeof hits)[number]) =>
-            hit.itemType === LibraryItem.GENRE ? genreRank(hit.item, q) : nameRank(hit.item, q);
+        const rank = (hit: (typeof hits)[number]) => {
+            if (hit.itemType === PIECE) return pieceRank(hit.piece, q);
+            return hit.itemType === LibraryItem.GENRE
+                ? genreRank(hit.item, q)
+                : nameRank(hit.item, q);
+        };
         return hits.sort(
             (a, b) =>
                 rank(a) - rank(b) ||
                 TYPE_ORDER.indexOf(a.itemType) - TYPE_ORDER.indexOf(b.itemType),
         );
-    }, [data, debounced, genres, isError, library, t]);
+    }, [classical, data, debounced, genres, isError, library, t]);
 
     const showRecent = !trimmed;
     // Hide the previous query's hits until the new one settles so Enter can't pick them
@@ -246,7 +298,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
         !showRecent &&
         (trimmed !== debounced ||
             (isFetching && !data) ||
-            ((loadingArtists || loadingGenres) && !results.length));
+            ((loadingArtists || loadingGenres || loadingPieces) && !results.length));
     const items = showRecent ? recent : waiting ? NO_HITS : results;
 
     // Not when only a favorite or rating of a hit changes
@@ -272,7 +324,8 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
     const activate = async (hit: Hit) => {
         const clickedAt = performance.now();
         close();
-        const stored = { ...hit, item: undefined };
+        const { albumId, id, imageId, imageUrl, isMissing, itemType, name, subtitle } = hit;
+        const stored = { albumId, id, imageId, imageUrl, isMissing, itemType, name, subtitle };
         const next = [stored, ...recent.filter((r) => !sameHit(r, hit))].slice(0, RECENT_LIMIT);
         saveRecent(next);
 
@@ -289,6 +342,8 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
             });
         } else if (hit.itemType === LibraryItem.GENRE) {
             navigate(generatePath(AppRoute.LIBRARY_GENRES_DETAIL, { genreId: hit.id }));
+        } else if (hit.itemType === PIECE) {
+            navigate(piecePath(hit.id));
         } else {
             const reqId = ++recentSongReqRef.current;
             // addToQueueByFetch has no SONG case, so recent songs are fetched by id
@@ -413,6 +468,7 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                         <div
                             aria-selected={index === selectedIndex}
                             className={styles.hit}
+                            data-missing={hit.isMissing || undefined}
                             id={`${listId}-${index}`}
                             key={`${hit.itemType}-${hit.id}`}
                             onClick={() => activate(hit)}
@@ -432,6 +488,10 @@ export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
                         >
                             {hit.itemType === LibraryItem.GENRE ? (
                                 <GenreArt counts={genreCounts} genre={hit.id} />
+                            ) : hit.itemType === PIECE ? (
+                                <div className={`${styles.art} ${styles.sheet}`}>
+                                    <Icon icon="track" size={22} />
+                                </div>
                             ) : (
                                 <div
                                     className={

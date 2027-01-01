@@ -207,6 +207,8 @@
         "genre_other": "Genres",
         "genreWithCount_one": "{{count}} genre",
         "genreWithCount_other": "{{count}} genres",
+        "piece_one": "Piece",
+        "piece_other": "Pieces",
         "playlist_one": "Playlist",
         "playlist_other": "Playlists",
         "play_one": "{{count}} play",
@@ -611,6 +613,7 @@
             "playShuffled": "$t(player.shuffle)",
             "goTo": "Go to",
             "goToAlbum": "Go to $t(entity.album, {\"count\": 1})",
+            "goToPiece": "Go to $t(entity.piece, {\"count\": 1})",
             "goToAlbumArtist": "Go to $t(entity.albumArtist, {\"count\": 1})",
             "showDetails": "Get info"
         },

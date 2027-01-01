@@ -3,7 +3,7 @@ import { Genre } from '/@/shared/types/domain-types';
 const GENRE_LIMIT = 5;
 
 // "post punk" finds Post-Punk, and "musique concrete" finds Musique concrète
-const simplify = (text: string) =>
+export const simplify = (text: string) =>
     text
         .normalize('NFD')
         .replace(/\p{M}/gu, '')
