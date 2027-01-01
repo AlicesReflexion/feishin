@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { CSSProperties, useState } from 'react';
+import { CSSProperties, Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -19,6 +19,7 @@ import {
     CastMember,
     Programme,
     ProgrammeBlock,
+    ProgrammeRow,
 } from '/@/renderer/features/classical/utils/programme';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { artistPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
@@ -98,62 +99,56 @@ export const AlbumProgramme = ({ album, programme, songs }: AlbumProgrammeProps)
     const getRow = useTrackRows(songs);
     const { blocks, isOwnMusic } = programme;
 
-    const renderRows = ({ cast, piece, rows, type }: ProgrammeBlock) =>
-        rows.map(({ heading, numeral, piece: own, song, title }) => {
-            if (type === 'songs') {
-                return (
-                    <AlbumTrackRow
-                        albumArtistName={album.albumArtistName}
-                        albumArtists={album.albumArtists}
-                        key={song.id}
-                        {...getRow(song)}
-                    />
-                );
-            }
-            const isSingle = type === 'piece';
-            const note =
-                isSingle && cast.length
-                    ? cast
-                          .map((member) =>
-                              hasLabel(member)
-                                  ? `${member.name} (${getLabel(member.labels)})`
-                                  : member.name,
-                          )
-                          .join(', ')
-                    : null;
-            const row = (
+    const renderRow = ({ cast, piece, type }: ProgrammeBlock, row: ProgrammeRow) => {
+        const { numeral, piece: own, song, title } = row;
+        if (type === 'songs') {
+            return (
                 <AlbumTrackRow
-                    detail={own ? getDetails(own, isSingle ? null : piece) : undefined}
-                    key={song.id}
-                    note={note}
-                    numeral={isSingle ? undefined : numeral}
-                    title={title}
-                    year={isSingle && own && !isOwnMusic ? getYears(own) : null}
+                    albumArtistName={album.albumArtistName}
+                    albumArtists={album.albumArtists}
                     {...getRow(song)}
                 />
             );
-            if (!heading) return row;
-            return (
-                <div key={song.id}>
-                    <h3 className={styles.heading}>{typeset(heading)}</h3>
-                    {row}
-                </div>
-            );
-        });
+        }
+        const isSingle = type === 'piece';
+        const names = cast.map((member) =>
+            hasLabel(member) ? `${member.name} (${getLabel(member.labels)})` : member.name,
+        );
+        return (
+            <AlbumTrackRow
+                detail={own ? getDetails(own, isSingle ? null : piece) : undefined}
+                note={isSingle ? names.join(', ') : null}
+                numeral={isSingle ? undefined : numeral}
+                title={title}
+                year={isSingle && own && !isOwnMusic ? getYears(own) : null}
+                {...getRow(song)}
+            />
+        );
+    };
+
+    const renderRows = (block: ProgrammeBlock) =>
+        block.rows.map((row, i) => (
+            <Fragment key={row.song.id}>
+                {/* That of the first one is above the composer */}
+                {row.isNewDisc && i > 0 && <DiscTitle song={row.song} />}
+                {row.heading && <h3 className={styles.heading}>{typeset(row.heading)}</h3>}
+                {renderRow(block, row)}
+            </Fragment>
+        ));
 
     return blocks.map((block, index) => {
-        const { cast, composer, disc, key, piece, rows, type } = block;
+        const { cast, composer, key, piece, rows, type } = block;
+        const [{ isNewDisc, song: firstSong }] = rows;
         const shownComposer = isOwnMusic ? null : composer;
         const isGroup = type === 'movements' || type === 'collection';
         const before = blocks[index - 1];
-        const isApart =
-            isGroup || shownComposer || (before && before.type !== type) || disc !== null;
+        const isApart = isGroup || shownComposer || (before && before.type !== type) || isNewDisc;
         const title = isGroup && piece ? getPieceTitle(piece) : null;
         const details = isGroup && piece ? getDetails(piece) : '';
 
         return (
             <section className={clsx({ [styles.apart]: isApart })} key={key}>
-                {disc !== null && <DiscTitle song={rows[0].song} />}
+                {isNewDisc && <DiscTitle song={firstSong} />}
                 {shownComposer && <ComposerLine composer={shownComposer} />}
                 {piece && title && (
                     <>

@@ -27,8 +27,6 @@ export interface ProgrammeBlock {
     cast: CastMember[];
     // Only where it is another one than before
     composer: Composer | null;
-    // Only where a new one starts
-    disc: null | number;
     key: string;
     // Null for songs that aren't classical
     piece: null | Piece;
@@ -39,6 +37,8 @@ export interface ProgrammeBlock {
 export interface ProgrammeRow {
     // The part it is in, if that is a new one
     heading: null | string;
+    // Whether a new disc starts here
+    isNewDisc: boolean;
     numeral: null | string;
     // Of a row that is a piece
     piece: null | Piece;
@@ -126,7 +126,7 @@ const toRows = ({ pieceId, songs }: ProgrammeSection, byId: Map<string, Song>): 
         const part = own[0]?.within.join(', ') ?? '';
         const heading = part && part !== within ? part : null;
         within = part;
-        return [{ heading, ...movement, piece: null, song }];
+        return [{ heading, isNewDisc: false, ...movement, piece: null, song }];
     });
 };
 
@@ -184,7 +184,7 @@ export const getProgramme = (
     const played = classical.flatMap((section) =>
         section.songs.map(({ performers }) => performers),
     );
-    const front = getFront(played.filter((performers) => performers.length));
+    const front = getFront(played);
     const isFront = ({ artistId, name }: { artistId: null | string; name: string }) =>
         front.has(artistId ?? name);
 
@@ -199,7 +199,14 @@ export const getProgramme = (
             : section.songs.flatMap(({ id }) => {
                   const song = byId.get(id);
                   return song
-                      ? { heading: null, numeral: null, piece: null, song, title: song.name }
+                      ? {
+                            heading: null,
+                            isNewDisc: false,
+                            numeral: null,
+                            piece: null,
+                            song,
+                            title: song.name,
+                        }
                       : [];
               });
         if (!rows.length) continue;
@@ -211,7 +218,6 @@ export const getProgramme = (
                 (member) => !isFront(member),
             ),
             composer: composerById.get(piece?.composerId ?? '') ?? null,
-            disc: null,
             key: rows[0].song.id,
             piece,
             rows,
@@ -252,9 +258,10 @@ export const getProgramme = (
     let disc: null | number = null;
     const isMultiDisc = new Set(songs.map(({ discNumber }) => discNumber)).size > 1;
     for (const block of grouped) {
-        const { discNumber } = block.rows[0].song;
-        if (isMultiDisc && discNumber !== disc) block.disc = discNumber;
-        disc = block.rows.at(-1)!.song.discNumber;
+        for (const row of block.rows) {
+            row.isNewDisc = isMultiDisc && row.song.discNumber !== disc;
+            disc = row.song.discNumber;
+        }
         const own = block.composer;
         if (own && own.id === composer?.id) block.composer = null;
         composer = own;

@@ -228,3 +228,44 @@ test('who plays in most of it is at the front, and the others where they play', 
     assert.deepEqual(programme.recorded, [1967, 1974]);
     assert.equal(programme.isOwnMusic, true);
 });
+
+test('a new disc is announced where it starts, also within a piece', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    const sections = [
+        {
+            pieceId: 'wo-1',
+            songs: ['a', 'b', 'c'].map((id) =>
+                performance(id, [movement('wo-1', `mo-${id}`, { title: id })]),
+            ),
+        },
+        { pieceId: 'wo-2', songs: [performance('d', [movement('wo-2', null)])] },
+    ];
+    const pieces = [piece(), piece({ id: 'wo-2', name: 'Pavane' })];
+    const getDiscs = (...discs) =>
+        getProgramme(
+            { composers: [composer], pieces, sections },
+            songs(...ids).map((song, i) => ({ ...song, discNumber: discs[i] })),
+        ).blocks.map(({ rows }) => rows.map(({ isNewDisc }) => isNewDisc));
+    assert.deepEqual(getDiscs(1, 1, 2, 2), [[true, false, true], [false]]);
+    assert.deepEqual(getDiscs(1, 1, 1, 1), [[false, false, false], [false]]);
+});
+
+test('a player who is only known for one of the songs is not at the front', () => {
+    const ids = ['a', 'b', 'c'];
+    const { blocks, cast } = getProgramme(
+        {
+            composers: [composer],
+            pieces: ids.map((id) => piece({ id, name: `Piece ${id}` })),
+            sections: ids.map((id) => ({
+                pieceId: id,
+                songs: [performance(id, [movement(id, null)], id === 'b' ? [pianist] : [])],
+            })),
+        },
+        songs(...ids),
+    );
+    assert.deepEqual(cast, []);
+    assert.deepEqual(
+        blocks.map((block) => block.cast.length),
+        [0, 1, 0],
+    );
+});
