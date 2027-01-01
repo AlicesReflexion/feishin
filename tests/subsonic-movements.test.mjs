@@ -11,12 +11,12 @@ const { toMovements } = (
 
 test('movements are as deep as what they are in, and not there twice', () => {
     const rows = {
-        id: ['a1', 's1', 's1b', 'a2'],
-        key: [null, null, null, null],
-        numeral: ['I', null, null, 'II'],
-        parentId: [null, 'a1', 'a1', null],
-        position: [1, 1, null, 2],
-        title: ['Act I', 'Scene 1', 'Scene 1', 'Act II'],
+        id: ['a1', 's1b', 's1', 's1c', 'a2'],
+        key: [null, null, null, null, null],
+        numeral: ['I', null, null, null, 'II'],
+        parentId: [null, 'a1', 'a1', 'a1', null],
+        position: [1, null, 1, null, 2],
+        title: ['Act I', 'Scene 1', 'Scene 1', 'Scene 1', 'Act II'],
     };
     assert.deepEqual(
         toMovements(rows).map(({ depth, id }) => [id, depth]),

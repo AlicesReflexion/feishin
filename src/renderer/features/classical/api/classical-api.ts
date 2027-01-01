@@ -48,8 +48,10 @@ export const classicalQueries = {
                 }),
             queryKey: queryKeys.classical.pieceDescription(serverId, pieceId),
             // The server looks for it on the internet the first time
-            refetchInterval: ({ state: { data } }) =>
-                data?.retryAfter && !data.text ? data.retryAfter * 1000 : false,
+            refetchInterval: ({ state: { data, status } }) =>
+                data?.retryAfter && !data.text && status !== 'error'
+                    ? data.retryAfter * 1000
+                    : false,
             retry: 1,
             staleTime: STALE_TIME,
         }),
