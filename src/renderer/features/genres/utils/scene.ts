@@ -1,18 +1,28 @@
-import { GenreCounts, isScene } from '/@/renderer/features/genres/utils/genre-tree';
+import sceneNames from './genre-scenes.json';
+
+import { GenreCounts } from '/@/renderer/features/genres/utils/genre-tree';
 import { isVariousArtists } from '/@/renderer/features/shared/utils';
 import { Album, RelatedArtist } from '/@/shared/types/domain-types';
 
+// What goes between "the" and "scene" in a sentence. Only genres for which that sounds natural, which
+// leaves out movements like Romanticism.
+const SCENE_NAMES = new Map(Object.entries(sceneNames));
+
+export const getSceneName = (genre: string) => SCENE_NAMES.get(genre);
+
 // The scene that most of these albums are part of, and of several the smallest one, which says the most.
-// Only one that has other albums too.
+// Only one that has other albums too, as far as the counts are known.
 export const findScene = (
     albums: Pick<Album, 'genres'>[],
-    counts: GenreCounts,
+    counts: GenreCounts | undefined,
 ): string | undefined => {
     const own = new Map<string, number>();
     for (const { genres } of albums) {
-        for (const { name } of genres) if (isScene(name)) own.set(name, (own.get(name) ?? 0) + 1);
+        for (const name of new Set(genres.map((genre) => genre.name))) {
+            if (SCENE_NAMES.has(name)) own.set(name, (own.get(name) ?? 0) + 1);
+        }
     }
-    const size = (scene: string) => counts.get(scene) ?? 0;
+    const size = (scene: string) => (counts ? (counts.get(scene) ?? 0) : Infinity);
     return [...own.keys()]
         .filter((scene) => size(scene) > own.get(scene)!)
         .sort((a, b) => own.get(b)! - own.get(a)! || size(a) - size(b) || a.localeCompare(b))[0];

@@ -20,8 +20,6 @@ const parentsOf = (genre: string) =>
 
 const isMainGenre = (genre: string) => parentsOf(genre).includes('');
 
-export const isScene = (genre: string) => parentsOf(genre).includes(SCENES);
-
 // Not worth one for a single album. Those below a genre are listed on its page in any case.
 export const hasTile = ({ albumCount, name }: Pick<Genre, 'albumCount' | 'name'>) =>
     isMainGenre(name) && !PLACES.has(name) && (albumCount ?? Infinity) > 1;

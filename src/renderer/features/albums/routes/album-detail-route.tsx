@@ -200,6 +200,11 @@ const AlbumDetailRoute = () => {
     // Shared by Play and the track list so both queue the same order
     const albumSongs = album?.songs;
     const songs = useMemo(() => albumSongs && sortTracks(albumSongs), [albumSongs]);
+    // The album itself also has the genres of Last.fm
+    const tagged = useMemo(
+        () => [{ genres: albumSongs?.flatMap(({ genres }) => genres) ?? [] }],
+        [albumSongs],
+    );
     // Last.fm wiki via getAlbumInfo2
     const infoQuery = useQuery({
         ...albumQueries.info({ query: { id: albumId }, serverId }),
@@ -256,7 +261,7 @@ const AlbumDetailRoute = () => {
                                 </header>
                                 <div className={styles.margin}>
                                     <SceneNote
-                                        albums={[album]}
+                                        albums={tagged}
                                         artists={album.albumArtists}
                                         className={styles.scene}
                                         kind="album"
