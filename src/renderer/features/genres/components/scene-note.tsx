@@ -60,10 +60,9 @@ export const SceneNote = ({ albums, artists, className, kind, serverId }: SceneN
     const scene = useMemo(() => findScene(albums, counts), [albums, counts]);
     const sceneQuery = useQuery({
         ...genreAlbumsQuery(serverId, scene ?? '', undefined, 0),
-        enabled: !!counts && !!scene,
-        // Every song that is played makes the list outdated, which doesn't matter here
+        // Only once. Every song that is played makes the list outdated, which doesn't matter here.
+        enabled: ({ state }) => !!counts && !!scene && !state.data,
         retry: 2,
-        staleTime: 'static',
         throwOnError: false,
     });
     const sceneAlbums = sceneQuery.data?.items;

@@ -26,7 +26,7 @@ export const useNextSong = ({ canMove, isLoaded, note, trail }: NextSongOptions)
     const isTold = isNew && told?.id === next;
 
     useEffect(() => {
-        if (note) void prepareLetters(note);
+        if (note) prepareLetters(note);
     }, [note]);
 
     useEffect(() => {

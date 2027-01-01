@@ -9,27 +9,17 @@ import {
     NoteLayout,
 } from '/@/renderer/features/shared/components/handwriting/note-layout';
 import {
+    findNewLetter,
+    getStrokes,
     loadPenFont,
-    prepareLetters,
 } from '/@/renderer/features/shared/components/handwriting/pen';
 import { isFlying } from '/@/renderer/features/shared/cover-flight/cover-flight';
+import { imageQueue } from '/@/shared/components/image/image-queue';
 
 // Until the page stands still
 const PAUSE_MS = 150;
 // A longer text is written faster, so that it doesn't take longer than this many letters
 const MAX_LETTERS = 45;
-
-// Pages are also built ahead or kept in the background, see page-stack.tsx
-const whenShown = (element: Element) =>
-    new Promise<void>((resolve) => {
-        const page = element.closest('[data-page]');
-        if (!page || page.hasAttribute('data-shown')) return resolve();
-        const watching = new MutationObserver(() => {
-            watching.disconnect();
-            resolve();
-        });
-        watching.observe(page, { attributeFilter: ['data-shown'] });
-    });
 
 interface WrittenTextProps {
     children: ReactNode;
@@ -48,31 +38,63 @@ export const WrittenText = ({ children, className }: WrittenTextProps) => {
     useEffect(() => {
         const element = ref.current;
         if (isWritten || !element) return undefined;
-        let isOver = false;
+        // Pages are also built ahead or kept in the background, see page-stack.tsx
+        const page = element.closest('[data-page]');
+        const isShown = () => !page || page.hasAttribute('data-shown');
+        const isMoving = () =>
+            isFlying() || imageQueue.isScrolling() || !!page?.hasAttribute('data-moving');
+        let idle = 0;
+        let timer = 0;
         let width: number | undefined;
+
+        // One step at a time, whenever nothing is moving
+        const prepare = () => {
+            if (!isShown()) return;
+            if (isMoving()) {
+                wait();
+                return;
+            }
+            const letter = findNewLetter(element.textContent);
+            if (letter) {
+                idle = window.requestIdleCallback(() => {
+                    if (!isMoving()) getStrokes(letter);
+                    prepare();
+                });
+                return;
+            }
+            const measured = measureNote(element);
+            width = measured.width;
+            resizing.observe(element);
+            setNote(measured);
+        };
+        const wait = () => {
+            timer = window.setTimeout(prepare, PAUSE_MS);
+        };
+        const stop = () => {
+            window.clearTimeout(timer);
+            window.cancelIdleCallback(idle);
+        };
+
         // The letters have another place then
         const resizing = new ResizeObserver(() => {
             if (element.offsetWidth !== width) setIsWritten(true);
         });
-        const write = async () => {
-            do {
-                await whenShown(element);
-                await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
-            } while (isFlying());
-            await loadPenFont();
-            await prepareLetters(element.textContent);
+        const watching = new MutationObserver(() => {
+            stop();
+            if (width !== undefined) setIsWritten(true);
+            else if (isShown()) wait();
+        });
+        let isOver = false;
+        void loadPenFont().then(() => {
             if (isOver) return;
-            const measured = measureNote(element);
-            width = measured.width;
-            resizing.observe(element);
-            // None if it has no size anymore
-            if (measured.letters.length) setNote(measured);
-            else setIsWritten(true);
-        };
-        write().catch(() => setIsWritten(true));
+            if (page) watching.observe(page, { attributeFilter: ['data-shown'] });
+            wait();
+        });
         return () => {
             isOver = true;
+            stop();
             resizing.disconnect();
+            watching.disconnect();
         };
     }, [isWritten]);
 
@@ -80,6 +102,10 @@ export const WrittenText = ({ children, className }: WrittenTextProps) => {
         <p
             className={clsx(styles.text, className)}
             data-writing={!isWritten || undefined}
+            // The outline of a link would be hidden along with the text
+            onFocus={({ target }) => {
+                if (target.matches(':focus-visible')) setIsWritten(true);
+            }}
             ref={ref}
         >
             <span>{children}</span>

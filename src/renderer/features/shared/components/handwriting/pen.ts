@@ -258,15 +258,20 @@ export const getStrokes = (letter: string): PenStroke[] => {
     return strokes;
 };
 
+// The first letter of a text whose strokes have yet to be found
+export const findNewLetter = (text: string) =>
+    isInstalled
+        ? [...text].find((letter) => PEN_STROKES[letter] && !letters.has(letter))
+        : undefined;
+
 // Finding the strokes of a letter takes longer than a frame, so this does it before they are needed
-export const prepareLetters = (text: string) =>
-    new Promise<void>((resolve) => {
-        const waiting = [...new Set(text)];
-        const next = () => {
-            const letter = waiting.pop();
-            if (!letter) return resolve();
-            getStrokes(letter);
-            window.requestIdleCallback(next);
-        };
-        window.requestIdleCallback(next);
-    });
+export const prepareLetters = (text: string) => {
+    const waiting = [...new Set(text)];
+    const next = () => {
+        const letter = waiting.pop();
+        if (!letter) return;
+        getStrokes(letter);
+        window.requestIdleCallback?.(next);
+    };
+    window.requestIdleCallback?.(next);
+};
