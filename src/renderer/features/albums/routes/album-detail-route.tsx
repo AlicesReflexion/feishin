@@ -202,7 +202,7 @@ const AlbumDetailRoute = () => {
     const songs = useMemo(() => albumSongs && sortTracks(albumSongs), [albumSongs]);
     // The album itself also has the genres of Last.fm
     const tagged = useMemo(
-        () => [{ genres: albumSongs?.flatMap(({ genres }) => genres) ?? [] }],
+        () => albumSongs && [{ genres: albumSongs.flatMap(({ genres }) => genres) }],
         [albumSongs],
     );
     // Last.fm wiki via getAlbumInfo2
@@ -260,13 +260,15 @@ const AlbumDetailRoute = () => {
                                     </div>
                                 </header>
                                 <div className={styles.margin}>
-                                    <SceneNote
-                                        albums={tagged}
-                                        artists={album.albumArtists}
-                                        className={styles.scene}
-                                        kind="album"
-                                        serverId={album._serverId}
-                                    />
+                                    {tagged && (
+                                        <SceneNote
+                                            albums={tagged}
+                                            artists={album.albumArtists}
+                                            className={styles.scene}
+                                            kind="album"
+                                            serverId={album._serverId}
+                                        />
+                                    )}
                                     <div className={styles.facts}>
                                         {facts.map((fact) => (
                                             <span key={String(fact)}>{fact}</span>

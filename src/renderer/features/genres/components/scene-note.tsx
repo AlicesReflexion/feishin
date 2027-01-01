@@ -61,8 +61,8 @@ export const SceneNote = ({ albums, artists, className, kind, serverId }: SceneN
         ...genreAlbumsQuery(serverId, scene ?? '', undefined, 0),
         enabled: !!counts && !!scene,
         // Every song that is played makes the list outdated, which doesn't matter here
-        refetchOnMount: false,
         retry: 2,
+        staleTime: 'static',
         throwOnError: false,
     });
     const sceneAlbums = sceneQuery.data?.items;
