@@ -594,6 +594,14 @@ test('the albums of a genre come in the order of their plays', () => {
         5,
     ]);
     assert.deepEqual(list({ genre: ['Polka'] }), [0]);
+
+    // The next page follows the one before, even after other genres and another song
+    data.apply({
+        more: false,
+        revision: '5',
+        tables: { userSongs: user({ id: 'tr-11', playDuration: 99 }) },
+    });
+    assert.deepEqual(list({ genre, offset: ['3'] }), ['al-11', 'al-13', 5]);
 });
 
 test('no album is in the piles of two genres, and the small ones choose first', () => {
