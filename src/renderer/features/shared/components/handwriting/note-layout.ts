@@ -11,6 +11,8 @@ export interface NoteLayout {
 
 interface NoteLetter {
     character: string;
+    // Of the note if there is none
+    color?: string;
     isEndOfWord: boolean;
     // Of the letter itself, in thousandths of an em
     width: number;
@@ -88,4 +90,57 @@ export const layoutNote = (text: string, size: number, maxWidth: number): NoteLa
     // A word can be too long by itself
     const scale = Math.min(1, (maxWidth / note.width) * 0.99);
     return scale < 1 ? layLines(text, size * scale, maxWidth) : note;
+};
+
+// Where the letters of an element are that is on screen already. They can have several colors, and the element
+// can be turned.
+export const measureNote = (element: HTMLElement): NoteLayout => {
+    const { color, fontSize, rotate } = getComputedStyle(element);
+    const [size, angle] = [parseFloat(fontSize), -((parseFloat(rotate) || 0) * Math.PI) / 180];
+    const { offsetHeight: height, offsetWidth: width, textContent: text } = element;
+    // The middle of a box is the same point whether the box is turned or not
+    const middleOf = (box: DOMRect) => [box.x + box.width / 2, box.y + box.height / 2];
+    const [centerX, centerY] = middleOf(element.getBoundingClientRect());
+
+    canvas ??= document.createElement('canvas').getContext('2d')!;
+    canvas.font = `1000px ${PEN_FONT}`;
+    const { fontBoundingBoxAscent, fontBoundingBoxDescent } = canvas.measureText('x');
+    const baseline = ((fontBoundingBoxAscent - fontBoundingBoxDescent) / 2000) * size;
+
+    const letters: NoteLetter[] = [];
+    const range = document.createRange();
+    const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+        const node = nodes.currentNode as Text;
+        const own = getComputedStyle(node.parentElement!).color;
+        let at = 0;
+        for (const character of node.data) {
+            range.setStart(node, at);
+            at += character.length;
+            range.setEnd(node, at);
+            const box = range.getBoundingClientRect();
+            if (!character.trim()) {
+                if (letters.length) letters[letters.length - 1].isEndOfWord = true;
+                continue;
+            }
+            if (!box.width) continue;
+            const [x, y] = middleOf(box);
+            const [fromX, fromY] = [x - centerX, y - centerY];
+            const letterWidth = measure(character);
+            letters.push({
+                character,
+                color: own === color ? undefined : own,
+                isEndOfWord: false,
+                width: letterWidth,
+                x:
+                    width / 2 +
+                    fromX * Math.cos(angle) -
+                    fromY * Math.sin(angle) -
+                    (letterWidth * size) / 2000,
+                y: height / 2 + fromX * Math.sin(angle) + fromY * Math.cos(angle) + baseline,
+            });
+        }
+    }
+    if (letters.length) letters[letters.length - 1].isEndOfWord = true;
+    return { height, letters, size, text, width };
 };

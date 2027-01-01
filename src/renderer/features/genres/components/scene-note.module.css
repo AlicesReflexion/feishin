@@ -27,6 +27,12 @@
     border-bottom: 1.6px solid currentcolor;
     border-radius: 0 0 60% 40% / 0 0 4px 3px;
     box-decoration-break: clone;
+    transition: border-color 0.3s;
+}
+
+/* Comes once the pen is done */
+.note[data-writing] .marked {
+    border-color: transparent;
 }
 
 .note .marked:hover {

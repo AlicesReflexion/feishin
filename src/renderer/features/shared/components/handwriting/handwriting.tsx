@@ -14,6 +14,8 @@ interface HandwritingProps {
     isWriting?: boolean;
     note: NoteLayout;
     onWritten?: () => void;
+    // How much faster than usual
+    speed?: number;
 }
 
 // When the pen starts and ends each stroke of a note
@@ -34,7 +36,13 @@ const planStrokes = ({ letters }: NoteLayout) => {
 
 // Text in the handwriting of IZUMOJI Rangai. The pen goes along the lines of each letter, and
 // uncovers it.
-export const Handwriting = ({ className, isWriting, note, onWritten }: HandwritingProps) => {
+export const Handwriting = ({
+    className,
+    isWriting,
+    note,
+    onWritten,
+    speed = 1,
+}: HandwritingProps) => {
     const id = useId();
     const ref = useRef<SVGSVGElement>(null);
     const onWrittenRef = useRef(onWritten);
@@ -68,6 +76,7 @@ export const Handwriting = ({ className, isWriting, note, onWritten }: Handwriti
                     ),
             );
         });
+        for (const animation of animations) animation.playbackRate = speed;
         let isOver = false;
         void Promise.all(animations.map(({ finished }) => finished))
             .then(() => !isOver && onWrittenRef.current?.())
@@ -77,7 +86,7 @@ export const Handwriting = ({ className, isWriting, note, onWritten }: Handwriti
             isOver = true;
             animations.forEach((animation) => animation.cancel());
         };
-    }, [isWriting, letters]);
+    }, [isWriting, letters, speed]);
 
     return (
         <svg
@@ -88,8 +97,12 @@ export const Handwriting = ({ className, isWriting, note, onWritten }: Handwriti
             role="img"
             width={note.width}
         >
-            {letters.map(({ character, strokes, width, x, y }, i) => (
-                <g key={i} transform={`translate(${x} ${y}) scale(${note.size / 1000})`}>
+            {letters.map(({ character, color, strokes, width, x, y }, i) => (
+                <g
+                    color={color}
+                    key={i}
+                    transform={`translate(${x} ${y}) scale(${note.size / 1000})`}
+                >
                     {strokes.length > 0 && (
                         <mask
                             height={1700}

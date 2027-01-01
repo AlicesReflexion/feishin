@@ -10,6 +10,7 @@ import { genreAlbumsQuery, genresQueries } from '/@/renderer/features/genres/api
 import { GenreLink } from '/@/renderer/features/genres/components/genre-link';
 import { getGenrePath } from '/@/renderer/features/genres/utils/genre-tree';
 import { findScene, getSceneName, pickArtists } from '/@/renderer/features/genres/utils/scene';
+import { WrittenText } from '/@/renderer/features/shared/components/handwriting/written-text';
 import { artistPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
 import { typeset } from '/@/renderer/utils/typeset';
 import { Album, RelatedArtist } from '/@/shared/types/domain-types';
@@ -79,9 +80,9 @@ export const SceneNote = ({ albums, artists, className, kind, serverId }: SceneN
     if (!names.length) return null;
 
     return (
-        <p className={clsx(styles.note, className)}>
+        <WrittenText className={clsx(styles.note, className)}>
             <SceneText kind={kind} names={names} path={getGenrePath(scene, counts)} />
-        </p>
+        </WrittenText>
     );
 };
 
