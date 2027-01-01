@@ -24,6 +24,7 @@ import styles from './page-stack.module.css';
 
 import { updateCovers } from '/@/renderer/components/item-image/cover-playback';
 import { prefetchArtist } from '/@/renderer/features/artists/api/prefetch-artist';
+import { flyBetweenGenres } from '/@/renderer/features/genres/utils/genre-flight';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import {
     beforeArtist,
@@ -246,6 +247,7 @@ function DesktopPages() {
         }
         const isMoving = !!from && canMovePages() && !isFlying();
         movePages(from?.view, view, isMoving ? getDirection(from.pathname, pathname) : 0);
+        flyBetweenGenres(root.current!, from?.view, view);
         // The stack changes with every navigation, even one that ends where it started
     }, [current, isShown, stack]);
     useEffect(() => onStackUnmount, []);

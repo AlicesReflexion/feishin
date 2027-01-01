@@ -44,7 +44,7 @@
         filter 0.3s;
 }
 
-.tile:hover .sleeve :not([data-censored]) > img {
+.tile:is(:hover, [data-lit]) .sleeve :not([data-censored]) > img {
     mix-blend-mode: normal;
     opacity: 1;
     filter: none;
@@ -106,7 +106,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .tile:is(:hover, :focus-visible) .sleeve {
+    .tile:is(:hover, :focus-visible, [data-lit]) .sleeve {
         transform: translate(var(--spread-x), var(--spread-y)) scale(1.04);
     }
 }

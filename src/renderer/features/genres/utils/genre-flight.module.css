@@ -1,0 +1,33 @@
+/* Above the pages, cut off where they are */
+.layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    contain: strict;
+    pointer-events: none;
+}
+
+.layer > * {
+    margin: 0;
+}
+
+.plate {
+    position: absolute;
+    inset: 0;
+}
+
+/* Of a tile or a band, whose color is that of the plate */
+.plate > .face {
+    content-visibility: visible;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.sleeve > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: none;
+}
