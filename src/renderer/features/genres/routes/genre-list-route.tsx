@@ -13,11 +13,13 @@ import { AnimatedPage } from '/@/renderer/features/shared/components/animated-pa
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import walnut from '/@/renderer/features/shared/components/walnut/walnut.module.css';
 import { useSavedPageScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
-import { useCurrentServerId } from '/@/renderer/store';
+import { useCurrentServer, useCurrentServerId } from '/@/renderer/store';
+import { hasFeature } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Skeleton } from '/@/shared/components/skeleton/skeleton';
 import { Genre } from '/@/shared/types/domain-types';
+import { ServerFeature } from '/@/shared/types/features-types';
 
 const TILE_HEIGHT = 184;
 
@@ -51,7 +53,15 @@ const GenreListRoute = () => {
     useSavedPageScroll(scrollRef);
 
     const genresQuery = useQuery(genresQueries.all(serverId));
-    const items = useMemo(() => genresQuery.data?.items.filter(hasTile), [genresQuery.data?.items]);
+    // Those have a page of their own if the server knows the pieces
+    const hasPieces = hasFeature(useCurrentServer(), ServerFeature.LIBRARY_SYNC);
+    const items = useMemo(
+        () =>
+            genresQuery.data?.items.filter(
+                (genre) => hasTile(genre) && !(hasPieces && genre.name === 'Classical Music'),
+            ),
+        [genresQuery.data?.items, hasPieces],
+    );
     const { data: piles } = useQuery({
         ...genresQueries.piles(serverId, items?.map(({ id }) => id).sort() ?? []),
         enabled: !!items?.length,
