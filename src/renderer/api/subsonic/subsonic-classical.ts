@@ -6,6 +6,7 @@ import {
     AlbumProgramme,
     Composer,
     ComposerWorks,
+    OwnedPieces,
     Performance,
     PieceDescription,
     PieceDetail,
@@ -65,6 +66,10 @@ export const getSubsonicSongPieces: InternalControllerEndpoint['getSongPieces'] 
         server,
         await ask<WithRawComposers<PiecesResponse>>(server, 'songPieces', { id: [query.id] }),
     );
+
+export const getSubsonicOwnedPieces: InternalControllerEndpoint['getOwnedPieces'] = async ({
+    apiClientProps: { server },
+}) => withComposers(server, await ask<WithRawComposers<OwnedPieces>>(server, 'ownedPieces', {}));
 
 export const searchSubsonicPieces: InternalControllerEndpoint['getPieceSearch'] = async ({
     apiClientProps: { server },

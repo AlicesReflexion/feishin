@@ -1,6 +1,7 @@
 import {
     AlbumProgramme,
     ComposerWorks,
+    OwnedPieces,
     PieceDescription,
     PieceDetail,
     PieceMovement,
@@ -1161,6 +1162,7 @@ export type ControllerEndpoint = {
         args: GetInternetRadioStationsArgs,
     ) => Promise<GetInternetRadioStationsResponse>;
     getMusicFolderList: (args: MusicFolderListArgs) => Promise<MusicFolderListResponse>;
+    getOwnedPieces?: (args: BaseEndpointArgs) => Promise<null | OwnedPieces | undefined>;
     getPiece?: (args: ClassicalArgs) => Promise<null | PieceDetail | undefined>;
     getPieceDescription?: (args: ClassicalArgs) => Promise<PieceDescription>;
     getPieceMovements?: (args: ClassicalArgs) => Promise<PieceMovement[]>;
@@ -1312,6 +1314,9 @@ export type InternalControllerEndpoint = {
     getMusicFolderList: (
         args: ReplaceApiClientProps<MusicFolderListArgs>,
     ) => Promise<MusicFolderListResponse>;
+    getOwnedPieces?: (
+        args: ReplaceApiClientProps<BaseEndpointArgs>,
+    ) => Promise<null | OwnedPieces | undefined>;
     getPiece?: (
         args: ReplaceApiClientProps<ClassicalArgs>,
     ) => Promise<null | PieceDetail | undefined>;

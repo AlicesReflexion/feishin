@@ -31,6 +31,17 @@ export interface ComposerWorks {
     pieces: Piece[];
     recordings: Record<string, RecordingSummary[] | undefined>;
 }
+// What the library has, with what it takes to sort it by who it is for and how long it is
+export interface OwnedPiece extends Piece {
+    // Those of the longest recording, each only once
+    performers: Pick<Performer, 'plays' | 'role'>[];
+    // Of the longest recording in seconds, as another one can be a single movement
+    seconds: number;
+}
+export interface OwnedPieces {
+    composers: Composer[];
+    pieces: OwnedPiece[];
+}
 export interface Performance {
     // Of the song
     id: string;

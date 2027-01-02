@@ -4,6 +4,7 @@ import uniqBy from 'lodash/uniqBy';
 
 import {
     getComposerWorks,
+    getOwnedPieces,
     getPiece,
     getProgramme,
     getSongPieces,
@@ -632,6 +633,7 @@ const answers: Record<string, (data: LibraryData, params: LibraryParams) => Libr
         },
         getStarred: (data, params) => ({ body: { starred: getStarred(data, params) } }),
         getStarred2: (data, params) => ({ body: { starred2: getStarred(data, params) } }),
+        ownedPieces: (data) => toAnswer(getOwnedPieces(data)),
         piece: (data, { id }) => toAnswer(getPiece(data, id?.[0] ?? '')),
         pieceSearch: (data, { count, query }) =>
             toAnswer(searchPieces(data, query?.[0] ?? '', Number(count?.[0] ?? 20))),

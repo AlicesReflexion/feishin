@@ -133,6 +133,7 @@ const library = (albumSongs, tables = {}) => {
                     contributors: [],
                     created: 0,
                     discNumber: null,
+                    duration: 60,
                     genres: [],
                     id: '',
                     title: '',
@@ -402,6 +403,39 @@ test('a composer has all of their works, and who plays them', () => {
     assert.equal(own(null), true);
     // A tag that only names the composer doesn't mean that they play
     assert.equal(own('1849-10-17'), false);
+});
+
+test('what the library has is there once, with its length and players', () => {
+    const data = library(
+        // The first song plays two nocturnes
+        { 'al-1': [[['n1'], ['n2']]], 'al-2': [[['n1']]], 'al-3': [[['op27']]] },
+        {
+            pieces: pieces([
+                { id: 'op9', isCollection: true, name: 'Nocturnes' },
+                { id: 'n1', name: 'Nocturne 1', parentId: 'op9' },
+                { id: 'n2', name: 'Nocturne 2', parentId: 'op9' },
+                { id: 'n3', name: 'Nocturne 3', parentId: 'op9' },
+                { id: 'op27', isCollection: true, name: 'Nocturnes' },
+                { id: 'n7', name: 'Nocturne 7', parentId: 'op27' },
+            ]),
+        },
+    );
+    const owned = ask(data, 'ownedPieces', {});
+    assert.deepEqual(
+        owned.pieces.map(({ id, recordingCount, seconds }) => [id, recordingCount, seconds]),
+        // Most of Op. 9 is there too, but as its nocturnes. Op. 27 is only there as a whole.
+        [
+            ['n1', 2, 60],
+            ['n2', 1, 30],
+            ['op27', 1, 60],
+        ],
+    );
+    assert.deepEqual(owned.pieces[0].performers, [{ plays: ['piano'], role: 'instrument' }]);
+    assert.deepEqual(
+        owned.composers.map(({ artist, id }) => [id, artist.id]),
+        [['co-1', 'ar-1']],
+    );
+    assert.equal(ask(library({ 'al-1': [[]] }), 'ownedPieces', {}), null);
 });
 
 test('pieces are found by all that they are called', () => {

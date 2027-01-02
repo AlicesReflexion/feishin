@@ -10,6 +10,7 @@ import { askLibrary } from '/@/renderer/api/subsonic/library/local-library';
 import { isExpectedSubsonicError, ssApiClient } from '/@/renderer/api/subsonic/subsonic-api';
 import {
     getSubsonicComposerWorks,
+    getSubsonicOwnedPieces,
     getSubsonicPiece,
     getSubsonicPieceDescription,
     getSubsonicPieceMovements,
@@ -1398,6 +1399,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         };
     },
 
+    getOwnedPieces: getSubsonicOwnedPieces,
     getPiece: getSubsonicPiece,
     getPieceDescription: getSubsonicPieceDescription,
     getPieceMovements: getSubsonicPieceMovements,

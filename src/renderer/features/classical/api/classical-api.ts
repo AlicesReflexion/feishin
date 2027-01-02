@@ -32,6 +32,10 @@ export const classicalQueries = {
                 query: { id: artistId },
             }),
         ),
+    owned: (serverId: string) =>
+        query(queryKeys.classical.owned(serverId), (signal) =>
+            api.controller.getOwnedPieces?.({ apiClientProps: { serverId, signal } }),
+        ),
     piece: (serverId: string, pieceId: string) =>
         query(queryKeys.classical.piece(serverId, pieceId), (signal) =>
             api.controller.getPiece?.({

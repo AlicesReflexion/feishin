@@ -24,6 +24,7 @@ const LOCAL = new Set([
     'composerWorks',
     'genreAlbums',
     'genrePiles',
+    'ownedPieces',
     'piece',
     'pieceSearch',
     'programme',

@@ -1,3 +1,5 @@
+import maxBy from 'lodash/maxBy';
+import sum from 'lodash/sum';
 import uniqBy from 'lodash/uniqBy';
 
 import {
@@ -381,6 +383,52 @@ export const getComposerWorks = (data: LibraryData, artistId: string) => {
             albums.values().some(({ artists }) => isOwn(artists.map(refId))),
         pieces: works.map((row) => toPiece(data, row)),
         recordings: Object.fromEntries(byPiece),
+    };
+};
+
+// How much of its songs is the piece, as one song can play several
+const getSeconds = (data: LibraryData, pieceId: string, { songs }: Recording) =>
+    sum(
+        songs.map(({ duration, id }) => {
+            const parts = getParts(data, id);
+            const own = parts.filter(
+                ({ piece }) =>
+                    piece === pieceId || data.tables.pieces.get(piece)!.parentId === pieceId,
+            );
+            return (duration * own.length) / parts.length;
+        }),
+    );
+
+// All that the library has something of. A collection only counts if none of what is in it does.
+export const getOwnedPieces = (data: LibraryData) => {
+    const { performances, pieces } = data.tables;
+    const recorded = recordings(data);
+    const rows = [...recorded.keys()]
+        .filter(
+            (id) =>
+                !childrenOf(data)
+                    .get(id)
+                    ?.some((child) => recorded.has(child.id)),
+        )
+        .map((id) => pieces.get(id)!);
+    if (!rows.length) return null;
+    return {
+        composers: composersOf(data, rows),
+        pieces: rows.map((row) => {
+            const all = recorded.get(row.id)!.map((recording) => ({
+                recording,
+                seconds: getSeconds(data, row.id, recording),
+            }));
+            const { recording, seconds } = maxBy(all, 'seconds')!;
+            const performers = recording.songs
+                .flatMap(({ id }) => performances.get(id)?.performers ?? [])
+                .map(({ plays, role }) => ({ plays, role }));
+            return {
+                ...toPiece(data, row),
+                performers: uniqBy(performers, ({ plays, role }) => [role, ...plays].join()),
+                seconds: Math.round(seconds),
+            };
+        }),
     };
 };
 

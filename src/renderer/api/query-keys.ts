@@ -241,6 +241,7 @@ export const queryKeys: Record<
     classical: {
         composer: (serverId: string, artistId: string) =>
             [serverId, 'classical', 'composer', artistId] as const,
+        owned: (serverId: string) => [serverId, 'classical', 'owned'] as const,
         piece: (serverId: string, pieceId: string) =>
             [serverId, 'classical', 'piece', pieceId] as const,
         pieceDescription: (serverId: string, pieceId: string) =>

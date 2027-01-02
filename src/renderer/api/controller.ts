@@ -663,6 +663,18 @@ export const controller = {
             server.type,
         )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
     },
+    getOwnedPieces(args) {
+        const server = getServerById(args.apiClientProps.serverId);
+
+        if (!server) {
+            throw new Error(`${i18n.t('error.apiRouteError')}: getOwnedPieces`);
+        }
+
+        return apiController(
+            'getOwnedPieces',
+            server.type,
+        )?.(addContext({ ...args, apiClientProps: { ...args.apiClientProps, server } }));
+    },
     getPiece(args) {
         const server = getServerById(args.apiClientProps.serverId);
 
