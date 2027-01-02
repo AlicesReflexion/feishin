@@ -6,13 +6,16 @@ import { Link } from 'react-router';
 
 import styles from './composer-works.module.css';
 
+import { FormIcon } from '/@/renderer/features/classical/components/form-icon';
 import { PieceIndex } from '/@/renderer/features/classical/components/piece-index';
 import { PiecePreview } from '/@/renderer/features/classical/components/piece-preview';
+import { useMarkedPieces } from '/@/renderer/features/classical/hooks/use-marked-pieces';
+import { getMainForm } from '/@/renderer/features/classical/utils/piece-kinds';
 import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
 import { getWorkRows, WorkRow } from '/@/renderer/features/classical/utils/work-rows';
 import { typeset } from '/@/renderer/utils/typeset';
 import { whenStill } from '/@/renderer/utils/when-still';
-import { ComposerWorks as Works } from '/@/shared/types/classical-types';
+import { Composer, ComposerWorks as Works } from '/@/shared/types/classical-types';
 
 // So much of the top of the page is under the preview
 const PREVIEW_HEIGHT = 230;
@@ -20,8 +23,15 @@ const PREVIEW_HEIGHT = 230;
 // while the pointer is between two pieces.
 const HOVER_MS = 80;
 
+interface RowProps {
+    composer: Composer;
+    isOnly: boolean;
+    marked?: Set<string>;
+    row: WorkRow;
+}
+
 // There can be a thousand pieces, and none of them changes with the one under the pointer
-const Row = memo(({ isOnly, row }: { isOnly: boolean; row: WorkRow }) => {
+const Row = memo(({ composer, isOnly, marked, row }: RowProps) => {
     const { t } = useTranslation();
     const { collection, name, ownedCount, pieces } = row;
     const title = name
@@ -32,17 +42,24 @@ const Row = memo(({ isOnly, row }: { isOnly: boolean; row: WorkRow }) => {
     return (
         <section className={styles.row}>
             <h3 className={styles.name}>
-                {collection ? <Link to={piecePath(collection.id)}>{title}</Link> : title}
-                <small>
-                    {isComplete
-                        ? t('page.classical.allOf', { count: ownedCount })
-                        : t('page.classical.someOf', { count: ownedCount, total: pieces.length })}
-                </small>
+                <FormIcon form={getMainForm(pieces, composer)} size={36} />
+                <span>
+                    {collection ? <Link to={piecePath(collection.id)}>{title}</Link> : title}
+                    <small>
+                        {isComplete
+                            ? t('page.classical.allOf', { count: ownedCount })
+                            : t('page.classical.someOf', {
+                                  count: ownedCount,
+                                  total: pieces.length,
+                              })}
+                    </small>
+                </span>
             </h3>
             <PieceIndex
                 hasPreview
                 isCollection={!!collection}
                 isMixed={name === null}
+                marked={marked}
                 pieces={pieces}
             />
         </section>
@@ -67,10 +84,16 @@ interface Shown {
 // Everything a composer wrote: printed if the library has it, or else pencilled in
 export const ComposerWorks = ({ previewRef, works }: ComposerWorksProps) => {
     const { t } = useTranslation();
-    const [owned, missing] = useMemo(
-        () => partition(getWorkRows(works.pieces), ({ ownedCount }) => ownedCount > 0),
-        [works.pieces],
-    );
+    const marked = useMarkedPieces(works.composer.id);
+    const [owned, missing] = useMemo(() => {
+        const [owned, missing] = partition(
+            getWorkRows(works.pieces),
+            ({ ownedCount }) => ownedCount > 0,
+        );
+        // What the link was about is at the top
+        const byMark = partition(owned, ({ pieces }) => pieces.some(({ id }) => marked?.has(id)));
+        return [byMark.flat(), missing];
+    }, [marked, works.pieces]);
     const [openKeys, setOpenKeys] = useState<string[]>([]);
     const [shown, setShown] = useState<null | Shown>(null);
 
@@ -110,7 +133,13 @@ export const ComposerWorks = ({ previewRef, works }: ComposerWorksProps) => {
                 onPointerOver={show}
             >
                 {owned.map((row) => (
-                    <Row isOnly={owned.length === 1 && !missing.length} key={row.key} row={row} />
+                    <Row
+                        composer={works.composer}
+                        isOnly={owned.length === 1 && !missing.length}
+                        key={row.key}
+                        marked={marked}
+                        row={row}
+                    />
                 ))}
                 {missing.length > 0 && (
                     <section className={styles.row}>
@@ -142,7 +171,7 @@ export const ComposerWorks = ({ previewRef, works }: ComposerWorksProps) => {
                 {missing
                     .filter(({ key }) => openKeys.includes(key))
                     .map((row) => (
-                        <Row isOnly={false} key={row.key} row={row} />
+                        <Row composer={works.composer} isOnly={false} key={row.key} row={row} />
                     ))}
             </div>
         </>

@@ -4,13 +4,15 @@
 
 .row {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 264px minmax(0, 1fr);
     gap: 4px 28px;
     align-items: start;
     padding: 9px 0;
 }
 
 .name {
+    display: flex;
+    gap: 12px;
     padding-top: 5px;
     margin: 0;
     font-family: var(--theme-font-print);
@@ -18,6 +20,15 @@
     font-weight: 500;
     line-height: 1.25;
     overflow-wrap: anywhere;
+}
+
+.name svg {
+    margin-top: 2px;
+    color: color-mix(in srgb, var(--theme-colors-foreground) 80%, var(--theme-colors-background));
+}
+
+.row:hover .name {
+    --redraw: redraw;
 }
 
 .name a {

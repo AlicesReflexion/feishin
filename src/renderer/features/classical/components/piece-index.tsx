@@ -24,6 +24,8 @@ interface PieceIndexProps {
     isCollection?: boolean;
     // Of all kinds, where a number wouldn't say of what
     isMixed?: boolean;
+    // Those to look at
+    marked?: Set<string>;
     pieces: Piece[];
 }
 
@@ -34,6 +36,7 @@ export const PieceIndex = ({
     hasPreview,
     isCollection,
     isMixed,
+    marked,
     pieces,
 }: PieceIndexProps) => {
     const { t } = useTranslation();
@@ -71,6 +74,7 @@ export const PieceIndex = ({
                         <Link
                             aria-current={piece.id === currentId ? 'page' : undefined}
                             className={styles.piece}
+                            data-marked={marked?.has(piece.id) || undefined}
                             data-missing={count === 0 || undefined}
                             data-number={label.isNumber || undefined}
                             data-piece={piece.id}

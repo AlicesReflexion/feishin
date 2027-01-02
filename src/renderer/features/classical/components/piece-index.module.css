@@ -51,6 +51,25 @@ button.piece {
     font-size: 24px;
 }
 
+/* With a felt pen, in one stroke through those next to each other */
+.piece[data-marked] {
+    z-index: 0;
+}
+
+.piece[data-marked]::before {
+    position: absolute;
+    inset: 54% -6px 12%;
+    z-index: -1;
+    content: '';
+    background: color-mix(in srgb, var(--theme-colors-primary) 42%, transparent);
+    border-radius: 3px 5px 4px 2px;
+}
+
+.index[data-series] .piece[data-marked]::before {
+    inset: 58% -3px 14%;
+    border-radius: 0;
+}
+
 .piece:hover,
 .piece[aria-current] {
     color: var(--theme-colors-primary);

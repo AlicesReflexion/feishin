@@ -202,6 +202,12 @@ const getPlayers = (piece: OwnedPiece, form: Form, period: Period): null | Playe
     return played ?? (has('ensemble') ? 'chamber' : null);
 };
 
+// What was asked for, if anything
+export interface PieceChoice {
+    form?: Form;
+    players?: Players;
+}
+
 export interface SortedPiece {
     composer: Composer;
     form: Form;
@@ -209,6 +215,17 @@ export interface SortedPiece {
     piece: OwnedPiece;
     players: Players;
 }
+
+export const isChosen = (entry: SortedPiece, { form, players }: PieceChoice) =>
+    (!form || entry.form === form) && (!players || entry.players === players);
+
+// What most of them are, like the pieces of a row
+export const getMainForm = (pieces: Piece[], composer: Composer) => {
+    const years = pieces.flatMap(({ firstYear }) => firstYear ?? []);
+    const period = getPeriod(composer, years);
+    const forms = groupBy(pieces.map((piece) => getForm(piece, period)));
+    return maxBy(Object.values(forms), 'length')![0];
+};
 
 // Sorts all that the library has. What nobody has written down about a piece is most likely the same
 // as for the others of its composer.
