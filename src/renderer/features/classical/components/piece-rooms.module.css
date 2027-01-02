@@ -57,7 +57,7 @@
     pointer-events: none;
 }
 
-.header:disabled span {
+.header[data-empty]:not(:hover, :focus-visible) .spine {
     opacity: 0.45;
 }
 
@@ -214,6 +214,21 @@
 .more:is(:hover, :focus-visible) {
     color: var(--theme-colors-primary);
     outline: none;
+}
+
+/* While the window is resized */
+[data-still] :is(.room, .header, .face) {
+    transition: none;
+}
+
+[data-still] .composer {
+    transition:
+        opacity 0.2s,
+        visibility 0.2s;
+}
+
+[data-still] .name {
+    transition: color 0.2s;
 }
 
 @container page (width < 1000px) {

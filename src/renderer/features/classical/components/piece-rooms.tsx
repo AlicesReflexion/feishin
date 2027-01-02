@@ -37,6 +37,7 @@ const Face = memo(({ person }: { person: Person }) => {
         <span className={styles.face} data-portrait={(artist?.imageId && !hasFailed) || undefined}>
             {artist?.imageId && !hasFailed ? (
                 <ItemImage
+                    enableViewport={false}
                     id={artist.imageId}
                     includeLoader={false}
                     itemType={LibraryItem.ALBUM_ARTIST}
@@ -111,122 +112,117 @@ interface PieceRoomsProps {
 }
 
 // Six rooms, one for each period, with everybody in the one of their time
-export const PieceRooms = ({
-    choice,
-    counts,
-    height,
-    lit,
-    onChoose,
-    people,
-    width,
-}: PieceRoomsProps) => {
-    const { t } = useTranslation();
-    const { form, period: open, players } = choice;
+export const PieceRooms = memo(
+    ({ choice, counts, height, lit, onChoose, people, width }: PieceRoomsProps) => {
+        const { t } = useTranslation();
+        const { form, period: open, players } = choice;
 
-    const { places, rooms } = useMemo(() => {
-        const inRooms = PERIODS.map(({ id }) =>
-            people.filter(({ composer, period }) => period === id && counts.has(composer.id)),
-        );
-        const widths = getRoomWidths(
-            inRooms.map((all, i) => (open && PERIODS[i].id !== open ? 0 : all.length)),
-            width,
-        );
-        const places = new Map<string, Place>();
-        const rooms = PERIODS.map((period, i) => {
-            const left = sum(widths.slice(0, i));
-            const room = { ...period, left, width: widths[i] };
-            const isSlim = (!!open && period.id !== open) || !inRooms[i].length;
-            const name = t(`page.classical.periods.${period.id}`);
-            const space = room.width - HEADER_PADDING * 2;
-            const nameSize = Math.min(
-                HEADER_FONT_SIZE,
-                (space / measurePrint(name, 1)) * (isSlim ? Infinity : 1),
+        const { places, rooms } = useMemo(() => {
+            const inRooms = PERIODS.map(({ id }) =>
+                people.filter(({ composer, period }) => period === id && counts.has(composer.id)),
             );
-            const about = { ...room, isEmpty: !inRooms[i].length, isSlim, name, nameSize };
-            if (isSlim) return { ...about, hiddenCount: 0, moreY: 0 };
-            const seating = seatPeople(
-                inRooms[i].map((person) => ({
-                    count: counts.get(person.composer.id)!,
-                    id: person.composer.id,
-                    name: person.name,
-                })),
-                { height: height - HEADER_HEIGHT - TOP - BOTTOM, width: room.width - SIDE * 2 },
-                measurePrint,
+            const widths = getRoomWidths(
+                inRooms.map((all, i) => (open && PERIODS[i].id !== open ? 0 : all.length)),
+                width,
             );
-            const box = {
-                left: room.left + SIDE,
-                top: HEADER_HEIGHT + TOP,
-                width: room.width - SIDE * 2,
-            };
-            const seats = placeSeats(seating, box, measurePrint);
-            for (const { person, place } of seats.places) places.set(person.id, place);
-            return { ...about, hiddenCount: seating.hidden.length, moreY: seats.bottom };
-        });
-        return { places, rooms };
-    }, [counts, height, open, people, t, width]);
+            const places = new Map<string, Place>();
+            const rooms = PERIODS.map((period, i) => {
+                const left = sum(widths.slice(0, i));
+                const room = { ...period, left, width: widths[i] };
+                const isSlim = (!!open && period.id !== open) || !inRooms[i].length;
+                const name = t(`page.classical.periods.${period.id}`);
+                const space = room.width - HEADER_PADDING * 2;
+                const nameSize = Math.min(
+                    HEADER_FONT_SIZE,
+                    (space / measurePrint(name, 1)) * (isSlim ? Infinity : 1),
+                );
+                const about = { ...room, isEmpty: !inRooms[i].length, isSlim, name, nameSize };
+                if (isSlim) return { ...about, hiddenCount: 0, moreY: 0 };
+                const seating = seatPeople(
+                    inRooms[i].map((person) => ({
+                        count: counts.get(person.composer.id)!,
+                        id: person.composer.id,
+                        name: person.name,
+                    })),
+                    { height: height - HEADER_HEIGHT - TOP - BOTTOM, width: room.width - SIDE * 2 },
+                    measurePrint,
+                );
+                const box = {
+                    left: room.left + SIDE,
+                    top: HEADER_HEIGHT + TOP,
+                    width: room.width - SIDE * 2,
+                };
+                const seats = placeSeats(seating, box, measurePrint);
+                for (const { person, place } of seats.places) places.set(person.id, place);
+                return { ...about, hiddenCount: seating.hidden.length, moreY: seats.bottom };
+            });
+            return { places, rooms };
+        }, [counts, height, open, people, t, width]);
 
-    // Only what they have to know, as there can be hundreds of them
-    const pieceChoice = useMemo(() => ({ form, players }), [form, players]);
-    const scroller = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        scroller.current?.scrollTo({ top: 0 });
-    }, [choice]);
+        // Only what they have to know, as there can be hundreds of them
+        const pieceChoice = useMemo(() => ({ form, players }), [form, players]);
+        const scroller = useRef<HTMLDivElement>(null);
+        useEffect(() => {
+            scroller.current?.scrollTo({ top: 0 });
+        }, [choice]);
 
-    return (
-        <div className={styles.scroller} data-dim={!!lit || undefined} ref={scroller}>
-            {rooms.map((room) => {
-                const { from, id, isEmpty, isSlim, left, name, nameSize, to, width } = room;
-                const years = to
-                    ? t('page.classical.life', { born: from, died: to })
-                    : t('page.classical.toThisDay');
-                return (
-                    <section
-                        className={styles.room}
-                        data-slim={isSlim || undefined}
-                        key={id}
-                        style={{ '--tone': `var(--tone-${id})`, left, width } as CSSProperties}
-                    >
-                        <button
-                            aria-pressed={id === open}
-                            className={styles.header}
-                            disabled={isEmpty}
-                            onClick={() => onChoose(id)}
-                            style={{ height: isSlim ? height : HEADER_HEIGHT }}
-                            type="button"
+        return (
+            <div className={styles.scroller} data-dim={!!lit || undefined} ref={scroller}>
+                {rooms.map((room) => {
+                    const { from, id, isEmpty, isSlim, left, name, nameSize, to, width } = room;
+                    const years = to
+                        ? t('page.classical.life', { born: from, died: to })
+                        : t('page.classical.toThisDay');
+                    return (
+                        <section
+                            className={styles.room}
+                            data-slim={isSlim || undefined}
+                            key={id}
+                            style={{ '--tone': `var(--tone-${id})`, left, width } as CSSProperties}
                         >
-                            <span className={styles.title}>
-                                <span style={{ fontSize: nameSize }}>{name}</span>
-                                <small>{years}</small>
-                            </span>
-                            <span aria-hidden className={styles.spine}>
-                                {name}
-                            </span>
-                        </button>
-                        {room.hiddenCount > 0 && (
                             <button
-                                className={styles.more}
-                                key={`${form} ${players} ${open}`}
+                                aria-pressed={id === open}
+                                className={styles.header}
+                                data-empty={isEmpty || undefined}
+                                disabled={!people.some(({ period }) => period === id)}
                                 onClick={() => onChoose(id)}
-                                style={{ top: room.moreY }}
+                                style={{ height: isSlim ? height : HEADER_HEIGHT }}
                                 type="button"
                             >
-                                {t('page.classical.andMore', { count: room.hiddenCount })}
+                                <span className={styles.title}>
+                                    <span style={{ fontSize: nameSize }}>{name}</span>
+                                    <small>{years}</small>
+                                </span>
+                                <span aria-hidden className={styles.spine}>
+                                    {name}
+                                </span>
                             </button>
-                        )}
-                    </section>
-                );
-            })}
-            <div className={styles.people}>
-                {people.map((person) => (
-                    <Composer
-                        choice={pieceChoice}
-                        isLit={!!lit?.has(person.composer.id)}
-                        key={person.composer.id}
-                        person={person}
-                        place={places.get(person.composer.id)}
-                    />
-                ))}
+                            {room.hiddenCount > 0 && (
+                                <button
+                                    className={styles.more}
+                                    key={`${form} ${players} ${open}`}
+                                    onClick={() => onChoose(id)}
+                                    style={{ top: room.moreY }}
+                                    type="button"
+                                >
+                                    {t('page.classical.andMore', { count: room.hiddenCount })}
+                                </button>
+                            )}
+                        </section>
+                    );
+                })}
+                <div className={styles.people}>
+                    {people.map((person) => (
+                        <Composer
+                            choice={pieceChoice}
+                            isLit={!!lit?.has(person.composer.id)}
+                            key={person.composer.id}
+                            person={person}
+                            place={places.get(person.composer.id)}
+                        />
+                    ))}
+                </div>
             </div>
-        </div>
-    );
-};
+        );
+    },
+);

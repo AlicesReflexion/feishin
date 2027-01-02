@@ -26,8 +26,12 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     const { form, period, players } = choice;
     // What the pointer is on, like "form:nocturnes"
     const [hovered, setHovered] = useState<string>();
-    const board = useElementSize();
     const rooms = useElementSize();
+    const { height, width } = rooms;
+    const [layout, setLayout] = useState({ choice, height, isStill: true, width });
+    if (layout.choice !== choice || layout.height !== height || layout.width !== width) {
+        setLayout({ choice, height, isStill: layout.choice === choice, width });
+    }
 
     const people = useMemo(() => getPeople(entries), [entries]);
     const allForms = useMemo(() => [...new Set(entries.map((entry) => entry.form))], [entries]);
@@ -103,6 +107,8 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
         if (!kind || id === form || id === players) return {};
         const next = { ...choice, [kind]: id };
         const found = entries.filter((entry) => matches(entry, next));
+        // It would start over
+        if (!found.length) return {};
         return { litPeople: new Set(found.map(({ composer }) => composer.id)) };
     }, [choice, entries, form, hovered, players]);
 
@@ -112,11 +118,12 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     return (
         <div
             className={styles.board}
+            // Whoever moves does so at once while the window is resized
+            data-still={layout.isStill || undefined}
             onBlur={() => setHovered(undefined)}
             onFocus={onHover}
             onPointerLeave={() => setHovered(undefined)}
             onPointerOver={onHover}
-            ref={board.ref}
         >
             <h1 className={styles.heading}>{t('page.sidebar.pieces')}</h1>
             <PieceStages
@@ -126,7 +133,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                 possible={possiblePlayers}
             />
             <div className={styles.forms} style={{ height: FORMS_HEIGHT }}>
-                {isReady && board.width > 0 && (
+                {isReady && rooms.width > 0 && (
                     <PieceForms
                         all={allForms}
                         chosen={form}
@@ -135,7 +142,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                         onChoose={chooseForm}
                         onEverything={chooseEverything}
                         possible={possibleForms}
-                        width={board.width - WORDS_MARGIN * 2}
+                        width={rooms.width - WORDS_MARGIN * 2}
                     />
                 )}
             </div>

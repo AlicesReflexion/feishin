@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import { Period, PieceChoice } from '/@/renderer/features/classical/utils/piece-kinds';
@@ -15,9 +15,12 @@ export const usePieceChoice = () => {
     const { key } = useLocation();
     const returnKey = useReturnKey();
     const [choice, setChoice] = useState<BoardChoice>(() => choices.get(returnKey ?? '') ?? {});
-    const choose = (next: BoardChoice) => {
-        choices.set(key, next);
-        setChoice(next);
-    };
+    const choose = useCallback(
+        (next: BoardChoice) => {
+            choices.set(key, next);
+            setChoice(next);
+        },
+        [key],
+    );
     return [choice, choose] as const;
 };

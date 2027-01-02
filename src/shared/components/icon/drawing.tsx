@@ -37,8 +37,14 @@ const draw = (shapes: string[], take: number): Take => {
     return takes[take];
 };
 
-// Ahead of time, as it takes a millisecond
-export const prepareDrawing = (shapes: string[]) => [0, 1, 2].forEach((take) => draw(shapes, take));
+// Ahead of time, one after the other while nothing else happens. Each takes a few milliseconds.
+export const prepareDrawings = ([shapes, ...rest]: string[][]) => {
+    if (!shapes) return;
+    window.requestIdleCallback?.(() => {
+        [0, 1, 2].forEach((take) => draw(shapes, take));
+        prepareDrawings(rest);
+    });
+};
 
 interface DrawingProps extends Omit<ComponentProps<'svg'>, 'height' | 'width'> {
     height?: number;

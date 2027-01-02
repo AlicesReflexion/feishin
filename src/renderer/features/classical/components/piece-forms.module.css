@@ -55,6 +55,14 @@
     --underline-top: 24px;
 }
 
+/* While the window is resized */
+[data-still] :is(.word, .more) {
+    transition:
+        opacity 0.2s,
+        visibility 0.2s,
+        color 0.2s;
+}
+
 .word:hover {
     background: color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent);
 }

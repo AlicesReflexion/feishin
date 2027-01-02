@@ -40,8 +40,7 @@
     color: var(--theme-colors-primary);
 }
 
-.stage:disabled {
-    pointer-events: none;
+.stage[data-other]:not(:hover, :focus-visible) {
     opacity: 0.28;
 }
 

@@ -70,8 +70,10 @@ export const seatPeople = <T extends Person>(
         let isNarrow = false;
         let rowHeight = 0;
         for (const person of shown) {
-            const size = Math.round(
-                scale * (MIN_FACE + MAX_GROWTH * Math.sqrt(person.count / most)),
+            const share = Math.sqrt(person.count / most);
+            const size = Math.min(
+                Math.round(scale * (MIN_FACE + MAX_GROWTH * share)),
+                width - PADDING,
             );
             const nameWidth = measure(person.name, fontSize);
             const shrink = Math.min(1, (width - PADDING) / nameWidth);

@@ -6,14 +6,16 @@ import styles from './piece-stages.module.css';
 import { PenUnderline } from '/@/renderer/features/albums/components/track-underline';
 import { Players, PLAYERS } from '/@/renderer/features/classical/utils/piece-kinds';
 import { STAGES } from '/@/renderer/features/classical/utils/stages';
-import { Drawing } from '/@/shared/components/icon/drawing';
+import { Drawing, prepareDrawings } from '/@/shared/components/icon/drawing';
+
+prepareDrawings(Object.values(STAGES).map(({ shapes }) => shapes));
 
 interface PieceStagesProps {
     chosen?: Players;
     // Those the person under the pointer wrote for
     lit?: Set<string>;
     onChoose: (players: Players) => void;
-    // Those that would leave something
+    // Those that would leave something. The others start over.
     possible: Set<Players>;
 }
 
@@ -31,7 +33,7 @@ export const PieceStages = memo(({ chosen, lit, onChoose, possible }: PieceStage
                         className={styles.stage}
                         data-hover={`players:${players}`}
                         data-lit={lit?.has(players) || undefined}
-                        disabled={!possible.has(players)}
+                        data-other={!possible.has(players) || undefined}
                         key={players}
                         onClick={() => onChoose(players)}
                         type="button"

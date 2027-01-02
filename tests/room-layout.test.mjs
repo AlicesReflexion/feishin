@@ -68,6 +68,13 @@ test('a name that is wider than the room is smaller, and nobody has to leave for
     assert.deepEqual(hidden, []);
     const [{ fontSize, person, width }] = rows[0];
     assert.ok(measure(person.name, fontSize) <= 192 && width <= 200);
+    // Neither is a face wider, where there are few people and much height
+    const [[alone]] = seatPeople(
+        [{ count: 1, name: 'Bach' }],
+        { height: 600, width: 110 },
+        measure,
+    ).rows;
+    assert.ok(alone.size <= 110 && alone.width <= 110);
 });
 
 test('words that do not fit are counted', () => {
