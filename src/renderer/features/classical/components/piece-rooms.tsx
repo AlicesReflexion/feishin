@@ -22,6 +22,7 @@ import { getPersonLink } from '/@/renderer/features/classical/utils/person-link'
 import { getLife } from '/@/renderer/features/classical/utils/piece-facts';
 import { Period, PieceChoice, SortedPiece } from '/@/renderer/features/classical/utils/piece-kinds';
 import { Place } from '/@/renderer/features/classical/utils/room-layout';
+import { useSavedScroll } from '/@/renderer/features/shared/hooks/use-saved-scroll';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 // What faces and names are drawn at, before they are scaled to their place
@@ -157,6 +158,14 @@ export const PieceRooms = memo(
             [people, pieceChoice],
         );
         const scroller = useRef<HTMLDivElement>(null);
+        const saveScroll = useSavedScroll('rooms');
+        const attach = useCallback(
+            (node: HTMLDivElement | null) => {
+                scroller.current = node;
+                return saveScroll(node);
+            },
+            [saveScroll],
+        );
         const scrollTop = useRef(0);
         const layer = useRef<HTMLDivElement>(null);
         useLayoutEffect(() => {
@@ -181,7 +190,7 @@ export const PieceRooms = memo(
                 onScroll={({ currentTarget }) => {
                     scrollTop.current = currentTarget.scrollTop;
                 }}
-                ref={scroller}
+                ref={attach}
             >
                 <div className={styles.headers}>
                     {rooms.map(({ from, id, isEmpty, isSlim, left, name, nameSize, to, width }) => (
