@@ -2,12 +2,10 @@ import type { Players } from '/@/renderer/features/classical/utils/piece-kinds';
 
 // Who plays, as a seating plan seen from above. Shapes with a # are filled.
 interface Stage {
+    // Around the shapes, without any margin, so that they can be lined up
+    box: [x: number, y: number, width: number, height: number];
     shapes: string[];
-    sheet: [width: number, height: number];
 }
-
-const SMALL: Stage['sheet'] = [150, 83];
-const LARGE: Stage['sheet'] = [264, 146];
 
 const round = (value: number) => Number(value.toFixed(1));
 
@@ -62,13 +60,17 @@ const loudspeaker = (side: -1 | 1) => {
 };
 
 export const STAGES: Record<Players, Stage> = {
-    chamber: { shapes: quartet, sheet: SMALL },
-    choir: { shapes: [...choir(132, 125, 52, 13), podium(132, 107)], sheet: LARGE },
+    chamber: { box: [33.9, 30.4, 82.2, 35.9], shapes: quartet },
+    choir: {
+        box: [59.4, 43.2, 145.2, 69.8],
+        shapes: [...choir(132, 125, 52, 13), podium(132, 107)],
+    },
     keyboard: {
+        box: [40.5, 25.5, 78.5, 30],
         shapes: ['#M55 25.5H63V55.5H55Z', 'M63 25.5H119L105 39.5L71 55.5H63Z', seat(45, 41.5, 4.5)],
-        sheet: SMALL,
     },
     orchestra: {
+        box: [30.6, 21.8, 202.8, 109.2],
         shapes: [
             podium(132, 125),
             ...orchestra(132, 135, [
@@ -80,12 +82,15 @@ export const STAGES: Record<Players, Stage> = {
                 [110, 20, 207, 333],
             ]),
         ],
-        sheet: LARGE,
     },
-    piano: { shapes: grandPiano(61, 19.5, 1.25), sheet: SMALL },
-    tape: { shapes: [...loudspeaker(-1), ...loudspeaker(1)], sheet: SMALL },
-    voice: { shapes: [...grandPiano(79, 21.5, 0.82), seat(43, 45.5, 5.5)], sheet: SMALL },
+    piano: { box: [45.4, 19.5, 75.2, 42.5], shapes: grandPiano(61, 19.5, 1.25) },
+    tape: { box: [13, 13.5, 124, 52], shapes: [...loudspeaker(-1), ...loudspeaker(1)] },
+    voice: {
+        box: [37.5, 21.5, 80.6, 29.5],
+        shapes: [...grandPiano(79, 21.5, 0.82), seat(43, 45.5, 5.5)],
+    },
     voicesAndOrchestra: {
+        box: [18.8, 19.2, 226.4, 119.8],
         shapes: [
             podium(132, 133),
             ...[-26, -12, 14, 28].map((dx) => seat(132 + dx, 119, 4)),
@@ -96,6 +101,5 @@ export const STAGES: Record<Players, Stage> = {
             ]),
             ...choir(132, 147, 98, 21),
         ],
-        sheet: LARGE,
     },
 };

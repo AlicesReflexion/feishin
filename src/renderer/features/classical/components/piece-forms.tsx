@@ -10,9 +10,6 @@ import { centerWords, fitWords } from '/@/renderer/features/classical/utils/room
 import { hashName } from '/@/renderer/features/genres/utils/genre-look';
 
 const FONT_SIZE = 16.5;
-const LINE_HEIGHT = 31;
-const LINES = 2;
-export const FORMS_HEIGHT = LINES * LINE_HEIGHT;
 const PADDING = 8;
 // "and 12 more" by hand
 const MORE_WIDTH = 116;
@@ -23,6 +20,9 @@ interface PieceFormsProps {
     chosen?: Form;
     // Nothing at all is chosen
     isEverything: boolean;
+    lineHeight: number;
+    // How many there are until all are asked for
+    lines: number;
     // Those the person under the pointer wrote
     lit?: Set<string>;
     onChoose: (form: Form) => void;
@@ -35,7 +35,8 @@ interface PieceFormsProps {
 // The forms as words, as many as there is space for. They go to their places by themselves, so that
 // one can be followed to where it is now.
 export const PieceForms = memo((props: PieceFormsProps) => {
-    const { all, chosen, isEverything, lit, onChoose, onEverything, possible, width } = props;
+    const { all, chosen, isEverything, lineHeight, lines, lit, onChoose, onEverything } = props;
+    const { possible, width } = props;
     const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
 
@@ -46,7 +47,7 @@ export const PieceForms = memo((props: PieceFormsProps) => {
         const fit = (forms: Form[]) =>
             fitWords(
                 forms.map((form) => getWidth(t(`page.classical.forms.${form}`))),
-                { first, lines: LINES, more: MORE_WIDTH, width },
+                { first, lines, more: MORE_WIDTH, width },
             );
         // The chosen one is always there
         const isLate = !!chosen && possible.indexOf(chosen) >= fit(possible);
@@ -64,12 +65,12 @@ export const PieceForms = memo((props: PieceFormsProps) => {
                 ids.map((id, i) => [
                     id,
                     {
-                        transform: `translate(${centered[i].x}px, ${centered[i].line * LINE_HEIGHT}px)`,
+                        transform: `translate(${centered[i].x}px, ${centered[i].line * lineHeight}px)`,
                     },
                 ]),
             ),
         };
-    }, [chosen, isOpen, possible, t, width]);
+    }, [chosen, isOpen, lineHeight, lines, possible, t, width]);
 
     const close = (then: () => void) => () => {
         setIsOpen(false);
@@ -84,7 +85,7 @@ export const PieceForms = memo((props: PieceFormsProps) => {
         >
             <div
                 className={styles.sheet}
-                style={{ height: Math.max(LINES, lineCount) * LINE_HEIGHT + 10 }}
+                style={{ height: Math.max(lines, lineCount) * lineHeight + 10 }}
             />
             <div className={styles.words} style={{ width }}>
                 <button

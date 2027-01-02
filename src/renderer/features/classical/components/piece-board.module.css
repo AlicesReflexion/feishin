@@ -25,15 +25,17 @@
 }
 
 .board[data-keys] {
-    --keys-width: 160px;
-    --stages-left: 220px;
+    --forms-top: 9px;
+    --keys-width: 212px;
+    --stages-left: 244px;
+    --stages-top: 5px;
 }
 
 .forms {
     position: relative;
     z-index: 3;
     flex: none;
-    margin: 5px 0 7px var(--keys-width, 0);
+    margin: var(--forms-top, 5px) 0 7px var(--keys-width, 0);
 }
 
 .rooms {

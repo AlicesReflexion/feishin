@@ -17,12 +17,12 @@ const SAME: Record<string, string | undefined> = {
 // Like "C-sharp minor"
 export type KeyId = string;
 
-export const CIRCLE_SIZE = 148;
+export const CIRCLE_SIZE = 204;
 const CENTER = CIRCLE_SIZE / 2;
 // The radius of the inner and outer edge: what is drawn, and what the pointer can be on
 const RINGS = {
-    major: { band: [63, 72], target: [57, 74] },
-    minor: { band: [47, 54], target: [32, 57] },
+    major: { band: [87, 100], target: [69, 102] },
+    minor: { band: [53, 64], target: [32, 69] },
 };
 const TAKES = [0, 1, 2];
 
@@ -43,10 +43,13 @@ const getPart = (i: number, [inner, outer]: number[], gap: number) => {
 const getKeys = (tonics: string[], mode: 'major' | 'minor') =>
     tonics.map((tonic, i) => {
         const { band, target } = RINGS[mode];
-        const clean = getPart(i, band, 1.6);
+        const clean = getPart(i, band, 1.7);
         return {
             id: `${tonic} ${mode}` as KeyId,
-            mode,
+            // Like "C\u266fm", as on a sheet with chords
+            label:
+                tonic.replace('-sharp', '\u266f').replace('-flat', '\u266d') +
+                (mode === 'minor' ? 'm' : ''),
             takes: TAKES.map((take) => redraw(clean, take, 64, 0.5)),
             target: getPart(i, target, 0),
             tonic,

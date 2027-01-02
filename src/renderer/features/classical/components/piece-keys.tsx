@@ -1,5 +1,4 @@
 import { memo } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import styles from './piece-keys.module.css';
 
@@ -21,7 +20,6 @@ interface PieceKeysProps {
 // The circle of fifths: the major keys, and inside of them the minor ones with the same notes
 export const PieceKeys = memo((props: PieceKeysProps) => {
     const { all, chosen, counts, hovered, lit, onChoose } = props;
-    const { t } = useTranslation();
     const most = Math.max(1, ...KEYS.map(({ id }) => counts[id] ?? 0));
     const shown = KEYS.find(({ id }) => id === (hovered ?? chosen));
 
@@ -75,13 +73,7 @@ export const PieceKeys = memo((props: PieceKeysProps) => {
             </svg>
             {shown && (
                 <span aria-hidden className={styles.middle}>
-                    <span>{shown.tonic}</span>
-                    <span>{shown.mode}</span>
-                    {!!counts[shown.id] && (
-                        <small>
-                            {t('page.classical.pieceWithCount', { count: counts[shown.id] })}
-                        </small>
-                    )}
+                    {shown.label}
                 </span>
             )}
         </div>

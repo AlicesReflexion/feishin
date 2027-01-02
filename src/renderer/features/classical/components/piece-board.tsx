@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import styles from './piece-board.module.css';
 
 import { PieceCard } from '/@/renderer/features/classical/components/piece-card';
-import { FORMS_HEIGHT, PieceForms } from '/@/renderer/features/classical/components/piece-forms';
+import { PieceForms } from '/@/renderer/features/classical/components/piece-forms';
 import { PieceKeys } from '/@/renderer/features/classical/components/piece-keys';
 import { PieceRooms } from '/@/renderer/features/classical/components/piece-rooms';
 import { PieceStages } from '/@/renderer/features/classical/components/piece-stages';
@@ -22,8 +22,11 @@ import { useElementSize } from '/@/shared/hooks/use-element-size';
 
 const WORDS_MARGIN = 36;
 // The keys are only there if there is space for them beside the stages and the words
-const MIN_WIDTH_WITH_KEYS = 1350;
-const KEYS_WIDTH = 160;
+const MIN_SIZE_WITH_KEYS = { height: 740, width: 1350 };
+const KEYS_WIDTH = 212;
+// The top is higher with them, which the words make use of
+const WORDS = { lineHeight: 31, lines: 2 };
+const WORDS_WITH_KEYS = { lineHeight: 37, lines: 3 };
 const CARD_HEIGHT = 112;
 // On the way to the card, the pointer passes other pieces
 const CARD_DELAY_MS = 80;
@@ -48,7 +51,9 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
         setLayout({ choice, height, isStill: layout.choice === choice, width });
     }
 
-    const hasKeys = width >= MIN_WIDTH_WITH_KEYS;
+    const board = useElementSize();
+    const hasKeys = width >= MIN_SIZE_WITH_KEYS.width && board.height >= MIN_SIZE_WITH_KEYS.height;
+    const words = hasKeys ? WORDS_WITH_KEYS : WORDS;
     const wordsWidth = width - WORDS_MARGIN * 2 - (hasKeys ? KEYS_WIDTH : 0);
 
     const people = useMemo(() => getPeople(entries), [entries]);
@@ -182,6 +187,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
             onFocus={onHover}
             onPointerLeave={() => setHovered(undefined)}
             onPointerOver={onHover}
+            ref={board.ref}
         >
             <h1 className={styles.heading}>{t('page.sidebar.pieces')}</h1>
             {hasKeys && (
@@ -197,13 +203,15 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
             <PieceStages
                 all={allPlayers}
                 chosen={players}
+                isLarge={hasKeys}
                 lit={litPlayers}
                 onChoose={choosePlayers}
                 possible={possiblePlayers}
             />
-            <div className={styles.forms} style={{ height: FORMS_HEIGHT }}>
+            <div className={styles.forms} style={{ height: words.lineHeight * words.lines }}>
                 {isReady && rooms.width > 0 && (
                     <PieceForms
+                        {...words}
                         all={allForms}
                         chosen={form}
                         isEverything={!form && !key && !period && !players}

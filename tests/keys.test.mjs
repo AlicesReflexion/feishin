@@ -28,6 +28,13 @@ test('every key is on the circle once, each a fifth above the one before it', ()
     for (let i = 0; i < 12; i++) assert.equal((pitches[i] - pitches[i + 12] + 24) % 12, 3);
 });
 
+test('a key has the name of its chord', () => {
+    const labels = new Map(KEYS.map(({ id, label }) => [id, label]));
+    assert.equal(labels.get('C major'), 'C');
+    assert.equal(labels.get('C-sharp minor'), 'C\u266fm');
+    assert.equal(labels.get('B-flat major'), 'B\u266d');
+});
+
 test('a key with two names is one, and what is not a key is none', () => {
     assert.equal(getKeyId('C-sharp minor'), 'C-sharp minor');
     assert.equal(getKeyId('D-sharp minor'), 'E-flat minor');
