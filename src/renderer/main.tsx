@@ -11,7 +11,12 @@ import { queryClient } from '/@/renderer/lib/react-query';
 
 const getVersion = ({ clientState: { mutations, queries } }: PersistedClient) =>
     JSON.stringify([
-        queries.map(({ queryHash, state }) => [queryHash, state.dataUpdatedAt]),
+        queries.map(({ queryHash, state }) => [
+            queryHash,
+            state.dataUpdatedAt,
+            // They are loaded again after the next start, if that was not done before
+            state.isInvalidated,
+        ]),
         mutations.map(({ mutationKey, state }) => [mutationKey, state.submittedAt]),
     ]);
 
