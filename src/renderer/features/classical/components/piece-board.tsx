@@ -37,19 +37,24 @@ const matches = (entry: SortedPiece, choice: BoardChoice) =>
 // Who wrote what the library has, by when they lived. Who plays, the forms and the keys narrow it down.
 export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     const { t } = useTranslation();
-    const [choice, setChoice] = usePieceChoice();
-    const { form, key, period, players } = choice;
     // What the pointer is on, like "form:nocturnes"
     const [hovered, setHovered] = useState<string>();
     const rooms = useElementSize();
     const { height, width } = rooms;
+    const board = useElementSize();
+    const hasKeys = width >= MIN_SIZE_WITH_KEYS.width && board.height >= MIN_SIZE_WITH_KEYS.height;
+    const [saved, setChoice] = usePieceChoice();
+    // A key only counts while the circle is there to show it
+    const choice = useMemo(
+        () => (hasKeys || !saved.key ? saved : { ...saved, key: undefined }),
+        [hasKeys, saved],
+    );
+    const { form, key, period, players } = choice;
     const [layout, setLayout] = useState({ choice, height, isStill: true, width });
     if (layout.choice !== choice || layout.height !== height || layout.width !== width) {
         setLayout({ choice, height, isStill: layout.choice === choice, width });
     }
 
-    const board = useElementSize();
-    const hasKeys = width >= MIN_SIZE_WITH_KEYS.width && board.height >= MIN_SIZE_WITH_KEYS.height;
     // The top is higher with them, which the words make use of
     const lines = hasKeys ? 3 : 2;
     const wordsWidth = width - WORDS_MARGIN * 2 - (hasKeys ? KEYS_WIDTH : 0);
