@@ -77,11 +77,12 @@ export const layOutBoard = (space: BoardSpace) => {
         return placed;
     };
     let placed: ReturnType<typeof placeAll> = null;
-    for (const cap of hasPieces && !open ? PIECE_CAPS : []) placed ??= placeAll(cap);
+    for (const cap of hasPieces ? PIECE_CAPS : []) placed ??= placeAll(cap);
 
     const places = new Map<string, Place>(
         placed?.flatMap(({ places }) => places.map(({ id, place }) => [id, place])),
     );
+    let bottom = 0;
     const texts: PieceText[] = placed?.flatMap(({ texts }) => texts) ?? [];
     const rooms = PERIODS.map((period, i) => {
         const room = { ...period, left: lefts[i], width: widths[i] };
@@ -99,18 +100,20 @@ export const layOutBoard = (space: BoardSpace) => {
             top: HEADER_HEIGHT + TOP,
             width: room.width - SIDE * 2,
         };
-        const seating = seatPeople(
-            inRooms[i].map(({ composer: { id }, name }) => ({
-                count: chosen.get(id)!.length,
-                id,
-                name,
-            })),
-            box,
-            measure,
-        );
+        const all = inRooms[i].map(({ composer: { id }, name }) => ({
+            count: chosen.get(id)!.length,
+            id,
+            name,
+        }));
+        let seating = seatPeople(all, box, measure);
+        // An opened room scrolls instead of leaving somebody out
+        if (open && seating.hidden.length) {
+            seating = seatPeople(all, { ...box, height: Infinity }, measure);
+        }
         const seats = placeSeats(seating, box, measure);
+        bottom = Math.max(bottom, seats.bottom + BOTTOM);
         for (const { person, place } of seats.places) places.set(person.id, place);
         return { ...about, hiddenCount: seating.hidden.length, moreY: seats.bottom };
     });
-    return { places, rooms, texts };
+    return { bottom, places, rooms, texts };
 };

@@ -7,12 +7,15 @@
     --tone-modern: #3d4a70;
     --tone-recent: #305551;
 
-    position: relative;
     flex: 1;
     min-height: 0;
     overflow: hidden auto;
     isolation: isolate;
     animation: appear 0.3s ease-out;
+}
+
+.scroller > :last-child {
+    position: relative;
 }
 
 .room {
@@ -28,13 +31,19 @@
         width 0.45s var(--ease);
 }
 
-.header {
+/* They stay while the room below them scrolls */
+.headers {
     position: sticky;
     top: 0;
     z-index: 2;
-    display: block;
-    width: 100%;
+    height: 0;
+}
+
+.header {
+    position: absolute;
+    top: 0;
     padding: 0;
+    contain: strict;
     overflow: hidden;
     font-family: var(--theme-font-print);
     font-size: 19px;
@@ -46,7 +55,10 @@
     cursor: pointer;
     background: var(--tone);
     border: 0;
-    transition: height 0.45s var(--ease);
+    transition:
+        left 0.45s var(--ease),
+        width 0.45s var(--ease),
+        height 0.45s var(--ease);
 }
 
 .header:hover {
@@ -98,8 +110,8 @@
     writing-mode: vertical-rl;
 }
 
-.room:not([data-slim]) .spine,
-.room[data-slim] .title {
+.header:not([data-slim]) .spine,
+.header[data-slim] .title {
     opacity: 0;
 }
 

@@ -54,7 +54,8 @@ interface Person {
 }
 
 // People in their order, in rows from left to right. Those with more pieces are larger, and all are as
-// large as they can be. If there are too many, those with the most are there.
+// large as they can be. If there are too many, those with the most are there. Without an end to the
+// height, everybody is.
 export const seatPeople = <T extends Person>(
     people: T[],
     { height, width }: { height: number; width: number },
@@ -93,7 +94,7 @@ export const seatPeople = <T extends Person>(
         const total = used + rowHeight + (hidden.length ? MORE_HEIGHT : 0);
         return { fits: total <= height, isNarrow, seating: { fontSize, gap, hidden, rows } };
     };
-    for (const scale of SCALES) {
+    for (const scale of height < Infinity ? SCALES : []) {
         const { fits, isNarrow, seating } = seat(people, scale);
         if (fits && !isNarrow) return seating;
     }

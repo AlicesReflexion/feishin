@@ -13,6 +13,7 @@ const load = async (name) =>
 const { centerWords, fitWords, getRoomWidths, placeSeats, seatPeople, SLIM_WIDTH } =
     await load('room-layout');
 const { getShortNames } = await load('composer-names');
+const { layOutBoard } = await load('board-layout');
 
 // Every letter is half as wide as it is high
 const measure = (text, fontSize) => (text.length * fontSize) / 2;
@@ -128,4 +129,32 @@ test('only those who share a name need more than that', () => {
             'Schumann',
         ].concat('Shostakovich'),
     );
+});
+
+test('an opened room has everybody, and is as high as that takes', () => {
+    const everybody = Array.from({ length: 90 }, (_, i) => ({
+        composer: { id: `${i}` },
+        name: `Person ${i}`,
+        period: i < 80 ? 'romantic' : 'modern',
+    }));
+    const board = (open, height) =>
+        layOutBoard({
+            chosen: new Map(everybody.map(({ composer }) => [composer.id, [{}]])),
+            getLife: () => '',
+            getTitle: (period) => period,
+            hasPieces: false,
+            height,
+            measure,
+            open,
+            people: everybody,
+            width: 900,
+        });
+    const overview = board(undefined, 500);
+    assert.ok(overview.bottom <= 500 && overview.places.size < 90);
+    const { bottom, places, rooms } = board('romantic', 500);
+    assert.equal(places.size, 80);
+    assert.ok(rooms.every(({ hiddenCount }) => hiddenCount === 0));
+    assert.ok(bottom > 500);
+    for (const { fontSize, nameY, y } of places.values()) assert.ok(y + nameY + fontSize < bottom);
+    assert.ok(board('modern', 500).bottom <= 500);
 });

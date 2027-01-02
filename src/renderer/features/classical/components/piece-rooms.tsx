@@ -1,4 +1,12 @@
-import { CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    CSSProperties,
+    memo,
+    useCallback,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -91,9 +99,10 @@ interface PieceRoomsProps {
     choice: BoardChoice;
     // The pieces of each composer that match the form and the players
     chosen: Map<string, SortedPiece[]>;
+    // How much of the height the card takes
+    covered: number;
     // The piece on the card below
     currentId?: string;
-    // What the card leaves free
     height: number;
     // The composers to look at, while the pointer is on something that they wrote
     lit?: Set<string>;
@@ -104,25 +113,35 @@ interface PieceRoomsProps {
 
 // Six rooms, one for each period, with everybody in the one of their time
 export const PieceRooms = memo(
-    ({ choice, chosen, currentId, height, lit, onChoose, people, width }: PieceRoomsProps) => {
+    ({
+        choice,
+        chosen,
+        covered,
+        currentId,
+        height,
+        lit,
+        onChoose,
+        people,
+        width,
+    }: PieceRoomsProps) => {
         const { t } = useTranslation();
         const { form, period: open, players } = choice;
         const hasChoice = !!form || !!players;
 
-        const { places, rooms, texts } = useMemo(
+        const { bottom, places, rooms, texts } = useMemo(
             () =>
                 layOutBoard({
                     chosen,
                     getLife: ({ composer }) => getLife(composer, t) ?? '',
                     getTitle: (period) => t(`page.classical.periods.${period}`),
                     hasPieces: hasChoice,
-                    height,
+                    height: height - covered,
                     measure: measurePrint,
                     open,
                     people,
                     width,
                 }),
-            [chosen, hasChoice, height, open, people, t, width],
+            [chosen, covered, hasChoice, height, open, people, t, width],
         );
 
         // Only what they have to know, as there can be hundreds of them
@@ -136,72 +155,104 @@ export const PieceRooms = memo(
             [people, pieceChoice],
         );
         const scroller = useRef<HTMLDivElement>(null);
-        useEffect(() => {
-            scroller.current?.scrollTo({ top: 0 });
+        const scrollTop = useRef(0);
+        const layer = useRef<HTMLDivElement>(null);
+        useLayoutEffect(() => {
+            const top = scrollTop.current;
+            if (!top) return;
+            // Everybody walks from where they were on the screen
+            scroller.current!.scrollTop = scrollTop.current = 0;
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            layer.current!.animate(
+                [{ transform: `translateY(${-top}px)` }, { transform: 'none' }],
+                {
+                    duration: 450,
+                    easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+                },
+            );
         }, [choice]);
 
         return (
-            <div className={styles.scroller} data-dim={!!lit || undefined} ref={scroller}>
-                {rooms.map((room) => {
-                    const { from, id, isEmpty, isSlim, left, name, nameSize, to, width } = room;
-                    const years = to
-                        ? t('page.classical.life', { born: from, died: to })
-                        : t('page.classical.toThisDay');
-                    return (
-                        <section
-                            className={styles.room}
+            <div
+                className={styles.scroller}
+                data-dim={!!lit || undefined}
+                onScroll={({ currentTarget }) => {
+                    scrollTop.current = currentTarget.scrollTop;
+                }}
+                ref={scroller}
+            >
+                <div className={styles.headers}>
+                    {rooms.map(({ from, id, isEmpty, isSlim, left, name, nameSize, to, width }) => (
+                        <button
+                            aria-pressed={id === open}
+                            className={styles.header}
+                            data-empty={isEmpty || undefined}
                             data-slim={isSlim || undefined}
+                            disabled={!people.some(({ period }) => period === id)}
+                            key={id}
+                            onClick={() => onChoose(id)}
+                            style={
+                                {
+                                    '--tone': `var(--tone-${id})`,
+                                    height: isSlim ? height : HEADER_HEIGHT,
+                                    left,
+                                    width,
+                                } as CSSProperties
+                            }
+                            type="button"
+                        >
+                            <span className={styles.title}>
+                                <span style={{ fontSize: nameSize }}>{name}</span>
+                                <small>
+                                    {to
+                                        ? t('page.classical.life', { born: from, died: to })
+                                        : t('page.classical.toThisDay')}
+                                </small>
+                            </span>
+                            <span aria-hidden className={styles.spine}>
+                                {name}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+                <div style={{ height: Math.max(height, bottom + covered) }}>
+                    {rooms.map(({ hiddenCount, id, left, moreY, width }) => (
+                        <div
+                            className={styles.room}
                             key={id}
                             style={{ '--tone': `var(--tone-${id})`, left, width } as CSSProperties}
                         >
-                            <button
-                                aria-pressed={id === open}
-                                className={styles.header}
-                                data-empty={isEmpty || undefined}
-                                disabled={!people.some(({ period }) => period === id)}
-                                onClick={() => onChoose(id)}
-                                style={{ height: isSlim ? height : HEADER_HEIGHT }}
-                                type="button"
-                            >
-                                <span className={styles.title}>
-                                    <span style={{ fontSize: nameSize }}>{name}</span>
-                                    <small>{years}</small>
-                                </span>
-                                <span aria-hidden className={styles.spine}>
-                                    {name}
-                                </span>
-                            </button>
-                            {room.hiddenCount > 0 && (
+                            {hiddenCount > 0 && (
                                 <button
                                     className={styles.more}
                                     key={`${form} ${players} ${open}`}
                                     onClick={() => onChoose(id)}
-                                    style={{ top: room.moreY }}
+                                    style={{ top: moreY }}
                                     type="button"
                                 >
-                                    {t('page.classical.andMore', { count: room.hiddenCount })}
+                                    {t('page.classical.andMore', { count: hiddenCount })}
                                 </button>
                             )}
-                        </section>
-                    );
-                })}
-                <div className={styles.people}>
-                    {people.map((person) => (
-                        <Composer
-                            choice={pieceChoice}
-                            isLit={!!lit?.has(person.composer.id)}
-                            key={person.composer.id}
-                            person={person}
-                            place={places.get(person.composer.id)}
-                        />
+                        </div>
                     ))}
-                    <RoomPieces
-                        choiceKey={`${form} ${players} ${open}`}
-                        currentId={currentId}
-                        getLink={getLink}
-                        lit={lit}
-                        texts={texts}
-                    />
+                    <div className={styles.people} ref={layer}>
+                        {people.map((person) => (
+                            <Composer
+                                choice={pieceChoice}
+                                isLit={!!lit?.has(person.composer.id)}
+                                key={person.composer.id}
+                                person={person}
+                                place={places.get(person.composer.id)}
+                            />
+                        ))}
+                        <RoomPieces
+                            choiceKey={`${form} ${players} ${open}`}
+                            currentId={currentId}
+                            getLink={getLink}
+                            lit={lit}
+                            texts={texts}
+                        />
+                    </div>
                 </div>
             </div>
         );

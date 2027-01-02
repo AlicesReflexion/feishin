@@ -184,8 +184,9 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                     <PieceRooms
                         choice={choice}
                         chosen={chosen}
+                        covered={hasCard ? CARD_HEIGHT : 0}
                         currentId={entry?.piece.id}
-                        height={rooms.height - (hasCard ? CARD_HEIGHT : 0)}
+                        height={height}
                         lit={litPeople}
                         onChoose={choosePeriod}
                         people={people}
