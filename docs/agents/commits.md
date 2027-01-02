@@ -1,6 +1,6 @@
 # Commits
 
-Conventional Commits for history that can feed release notes and scoped changelogs. Enforced by commitlint (`commitlint.config.mjs`) and the Test workflow.
+Conventional Commits for history that can feed release notes and scoped changelogs. The rules are in `commitlint.config.mjs`. CI does not run on this fork, so check locally.
 
 Automatic Weblate translation commits (subject `Translated using Weblate`) are skipped via the config's `ignores` list, since they do not follow the conventional format.
 
@@ -76,5 +76,3 @@ pnpm exec commitlint --last
 # or
 echo "feat(player): your subject" | pnpm exec commitlint
 ```
-
-CI runs commitlint over the PR or push range (see `.github/workflows/test.yml`).
