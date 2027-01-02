@@ -135,3 +135,31 @@ test('no word is broken, and a number stays with what it is of', () => {
     assert.equal(text, 'Resurrectionists No.\u00a02');
     assert.ok(measure('Resurrectionists', fontSize) <= 144);
 });
+
+test('columns are as even as they can be', () => {
+    const counts = [1, 1, 1, 1, 1, 6];
+    const all = counts.map((count, i) => person(`${i}`, some(i, count)));
+    const box = { height: 2000, left: 0, top: 0, width: 440 };
+    const { places } = placePieces(all, 99, box, measure);
+    const heights = (first) =>
+        [all.slice(0, first), all.slice(first)].map((column) => {
+            const room = placePieces(column, 99, { ...box, width: 210 }, measure);
+            return Math.max(0, ...room.texts.map(({ height, y }) => y + height));
+        });
+    const longest = [1, 2, 3, 4, 5].map((first) => Math.max(...heights(first)));
+    const first = places.filter(({ place }) => place.x === 0).length;
+    assert.equal(longest[first - 1], Math.min(...longest));
+});
+
+test('the name of a series that is wider than the room has more lines', () => {
+    const entries = [1, 2, 3].map((number) =>
+        piece(`b${number}`, {
+            name: 'Concerto',
+            number,
+            set: 'Brandenburg Concertos for Everybody',
+        }),
+    );
+    const box = { height: 600, left: 0, top: 0, width: 150 };
+    const [set] = of(placePieces([person('a', entries)], 99, box, measure).texts, 'set');
+    assert.ok(set.width <= 150 && set.height > 15 * 1.16 * 2);
+});

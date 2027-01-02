@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import uniqBy from 'lodash/uniqBy';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -27,7 +28,10 @@ export const PieceCard = ({ entry }: { entry: SortedPiece }) => {
     const { data: openings } = useQuery(classicalQueries.pieceOpenings(serverId, piece.id));
     const { quoted, title } = getPieceTitle(piece);
     const facts = [composer.name, getOpus(piece), getYears(piece), piece.key].filter(Boolean);
-    const albums = data?.recordings.slice(0, MAX_SLEEVES).map(({ album }) => album) ?? [];
+    const albums = uniqBy(
+        data?.recordings.map(({ album }) => album),
+        'id',
+    ).slice(0, MAX_SLEEVES);
 
     return (
         <>

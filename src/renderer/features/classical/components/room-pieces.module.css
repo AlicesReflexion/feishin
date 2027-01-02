@@ -35,10 +35,9 @@ a.text {
 }
 
 .text[data-kind='set'] {
-    padding: 4px 5px 4px 6px;
+    padding: 4px 6px;
     font-weight: 400;
     color: var(--theme-colors-foreground-muted);
-    white-space: nowrap;
 }
 
 .text[data-kind='life'],

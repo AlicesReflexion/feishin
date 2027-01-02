@@ -3,8 +3,8 @@ import type { SortedPiece } from '/@/renderer/features/classical/utils/piece-kin
 import type { Measure, Place } from '/@/renderer/features/classical/utils/room-layout';
 
 import groupBy from 'lodash/groupBy';
+import minBy from 'lodash/minBy';
 import orderBy from 'lodash/orderBy';
-import partition from 'lodash/partition';
 import sumBy from 'lodash/sumBy';
 import uniqBy from 'lodash/uniqBy';
 
@@ -40,7 +40,7 @@ const LINE = 1.16;
 // Above and below a text
 const SPACE = 4;
 // Beside it
-const MARGIN = { life: 0, more: 8, name: 8, number: 6, set: 5 };
+const MARGIN = { life: 0, more: 8, name: 8, number: 6, set: 6 };
 const MIN_NUMBER = 34;
 const MORE_WIDTH = 104;
 // From the top of a line to the foot of its letters
@@ -194,13 +194,13 @@ export const placePieces = (people: PersonPieces[], cap: number, box: Box, measu
         const { height, placed } = flow(getTexts(entries, cap, width, measure), id, width, measure);
         return { height: HEADER + height, life, person, texts: placed };
     });
-    // The first column is the longer one, if there is a difference
+    // Where the longer column is as short as it can be, and the first one if they are the same
     const heightOf = (some: typeof all) => sumBy(some, 'height') + GAP * (some.length - 1);
-    let first = all.length;
-    if (columns > 1) {
-        while (heightOf(all.slice(0, first - 1)) >= heightOf(all.slice(first - 1))) first--;
-    }
-    const split = partition(all, (one) => all.indexOf(one) < first);
+    const splits = columns > 1 ? all.map((_, i) => all.length - i) : [all.length];
+    const first = minBy(splits, (count) =>
+        Math.max(heightOf(all.slice(0, count)), heightOf(all.slice(count))),
+    );
+    const split = [all.slice(0, first), all.slice(first)];
     if (split.some((column) => column.length && heightOf(column) > box.height)) return null;
 
     const places: { id: string; place: Place }[] = [];
