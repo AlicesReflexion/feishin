@@ -55,8 +55,10 @@ const AFFECTED: Partial<Record<ChangeName, (queryKey: QueryKey) => boolean>> = {
     performances: isClassical,
     pieces: isClassical,
     userAlbums: ([, resource, kind]) =>
-        ['albums', 'classical', 'home', 'search'].includes(resource as string) ||
-        (resource === 'albumArtists' && kind === 'detail'),
+        ['albums', 'home', 'search'].includes(resource as string) ||
+        (resource === 'albumArtists' && kind === 'detail') ||
+        kind === 'composer' ||
+        kind === 'piece',
     userArtists: ([, resource]) =>
         ['albumArtists', 'artists', 'classical', 'search'].includes(resource as string),
     userSongs: ([, resource, kind, ...rest]) =>

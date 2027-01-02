@@ -438,6 +438,20 @@ test('what the library has is there once, with its length and players', () => {
     assert.equal(ask(library({ 'al-1': [[]] }), 'ownedPieces', {}), null);
 });
 
+test('a song with two movements of a piece and another piece counts half for each', () => {
+    // In this order, the piece with the movements isn't the one that the song is listed under
+    const songs = [[['b'], ['a', 'i'], ['a', 'ii']]];
+    const data = library({ 'al-1': songs });
+    assert.deepEqual(recordings(data, 'a'), [['al-1', '1']]);
+    assert.deepEqual(
+        ask(data, 'ownedPieces', {}).pieces.map(({ id, seconds }) => [id, seconds]),
+        [
+            ['b', 30],
+            ['a', 30],
+        ],
+    );
+});
+
 test('pieces are found by all that they are called', () => {
     const data = library({ 'al-1': [[['n2']]], 'al-2': [[['n2']]] }, { pieces: NOCTURNES });
     const find = (query) =>

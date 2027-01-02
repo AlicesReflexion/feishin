@@ -175,7 +175,9 @@ const recordings = (data: LibraryData) =>
                 if (!pieceId) continue;
                 addSongs(pieceId, songs);
                 for (const song of songs) {
-                    for (const { piece } of getParts(data, song.id)) {
+                    // It can play more than one movement of a piece
+                    const played = new Set(getParts(data, song.id).map(({ piece }) => piece));
+                    for (const piece of played) {
                         if (piece !== pieceId) addSongs(piece, [song]);
                     }
                 }
@@ -270,7 +272,7 @@ const toComposer = (data: LibraryData, { artists, ...row }: ComposerRow) => {
     return { ...row, artist: artist ? toArtist(data, artist) : null };
 };
 
-const composersOf = (data: LibraryData, pieces: PieceRow[]) =>
+const composersOf = (data: LibraryData, pieces: Pick<PieceRow, 'composerId'>[]) =>
     [...new Set(pieces.map(({ composerId }) => composerId))]
         .flatMap((id) => data.tables.composers.get(id) ?? [])
         .map((composer) => toComposer(data, composer));
@@ -390,46 +392,41 @@ export const getComposerWorks = (data: LibraryData, artistId: string) => {
 const getSeconds = (data: LibraryData, pieceId: string, { songs }: Recording) =>
     sum(
         songs.map(({ duration, id }) => {
-            const parts = getParts(data, id);
-            const own = parts.filter(
+            const played = uniqBy(getParts(data, id), 'piece');
+            const own = played.filter(
                 ({ piece }) =>
                     piece === pieceId || data.tables.pieces.get(piece)!.parentId === pieceId,
             );
-            return (duration * own.length) / parts.length;
+            return (duration * own.length) / played.length;
         }),
     );
 
 // All that the library has something of. A collection only counts if none of what is in it does.
 export const getOwnedPieces = (data: LibraryData) => {
-    const { performances, pieces } = data.tables;
-    const recorded = recordings(data);
-    const rows = [...recorded.keys()]
-        .filter(
-            (id) =>
-                !childrenOf(data)
-                    .get(id)
-                    ?.some((child) => recorded.has(child.id)),
-        )
-        .map((id) => pieces.get(id)!);
-    if (!rows.length) return null;
-    return {
-        composers: composersOf(data, rows),
-        pieces: rows.map((row) => {
-            const all = recorded.get(row.id)!.map((recording) => ({
+    const pieces = data.view('owned pieces', ['performances', 'pieces', 'songs'], () => {
+        const { performances, pieces } = data.tables;
+        const recorded = recordings(data);
+        const children = childrenOf(data);
+        return [...recorded].flatMap(([id, all]) => {
+            if (children.get(id)?.some((child) => recorded.has(child.id))) return [];
+            const timed = all.map((recording) => ({
                 recording,
-                seconds: getSeconds(data, row.id, recording),
+                seconds: getSeconds(data, id, recording),
             }));
-            const { recording, seconds } = maxBy(all, 'seconds')!;
+            const { recording, seconds } = maxBy(timed, 'seconds')!;
             const performers = recording.songs
-                .flatMap(({ id }) => performances.get(id)?.performers ?? [])
+                .flatMap((song) => performances.get(song.id)?.performers ?? [])
                 .map(({ plays, role }) => ({ plays, role }));
-            return {
-                ...toPiece(data, row),
-                performers: uniqBy(performers, ({ plays, role }) => [role, ...plays].join()),
-                seconds: Math.round(seconds),
-            };
-        }),
-    };
+            return [
+                {
+                    ...toPiece(data, pieces.get(id)!),
+                    performers: uniqBy(performers, ({ plays, role }) => [role, ...plays].join()),
+                    seconds: Math.round(seconds),
+                },
+            ];
+        });
+    });
+    return pieces.length ? { composers: composersOf(data, pieces), pieces } : null;
 };
 
 // What a song plays, for links to it

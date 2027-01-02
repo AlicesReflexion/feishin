@@ -27,6 +27,7 @@ const QUERIES = {
     albums: ['id', 'albums', 'list', { sortBy: 'name' }, { startIndex: 0 }],
     composer: ['id', 'classical', 'composer', 'ar-1'],
     favoriteCount: ['id', 'songs', 'count', { favorite: true }],
+    ownedPieces: ['id', 'classical', 'owned'],
     otherServer: ['id2', 'albums', 'list', { sortBy: 'name' }],
     piece: ['id', 'classical', 'piece', 'wo-1'],
     playlist: ['id', 'playlists', 'songList', 'pl-1'],
@@ -51,16 +52,23 @@ test('only what can have changed is loaded again', () => {
         'albums',
         'composer',
         'favoriteCount',
+        'ownedPieces',
         'piece',
         'songCount',
         'songs',
     ]);
     // This happens at every start, and playlists come from the server
-    assert.deepEqual(refresh(['order']), ['albums', 'composer', 'piece', 'songs']);
+    assert.deepEqual(refresh(['order']), [
+        'albums',
+        'composer',
+        'ownedPieces',
+        'piece',
+        'songs',
+    ]);
     // New ones come in for days, and no list shows them
     assert.deepEqual(refresh(['relations']), []);
     // They come in for hours after a scan, and only some pages show them
-    assert.deepEqual(refresh(['performances', 'pieces']), ['composer', 'piece']);
+    assert.deepEqual(refresh(['performances', 'pieces']), ['composer', 'ownedPieces', 'piece']);
     assert.deepEqual(refresh(['actions']), ['playlist']);
     assert.deepEqual(refresh(['userAlbums'], false), ['album', 'albums', 'composer', 'piece']);
     assert.deepEqual(refresh(['userSongs'], false), ['album', 'favoriteCount', 'piece', 'songs']);
