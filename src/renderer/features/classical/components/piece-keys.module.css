@@ -1,0 +1,84 @@
+.keys {
+    position: absolute;
+    top: 11px;
+    left: 24px;
+    z-index: 4;
+    color: color-mix(in srgb, var(--theme-colors-foreground) 88%, var(--theme-colors-background));
+    -webkit-app-region: no-drag;
+}
+
+.key {
+    outline: none;
+    transition:
+        opacity 0.2s,
+        color 0.2s;
+}
+
+.key[role='button'] {
+    cursor: pointer;
+}
+
+.key[role='button']:is(:hover, :focus-visible) {
+    --redraw: redraw;
+
+    color: var(--theme-colors-primary);
+}
+
+.key[aria-pressed='true'] {
+    color: var(--theme-colors-primary);
+}
+
+.key[data-other]:not(:hover, :focus-visible) {
+    opacity: 0.3;
+}
+
+.keys[data-dim] .key:not([data-lit]) {
+    opacity: 0.18;
+}
+
+.band {
+    fill: currentcolor;
+    stroke: currentcolor;
+    stroke-width: 0.9;
+    stroke-linejoin: round;
+    transition: fill-opacity 0.3s;
+}
+
+.key:is([role='button']:hover, [aria-pressed='true'], :focus-visible) .band {
+    /* Whatever there is of it, as the one that is meant */
+    fill-opacity: 0.75 !important;
+}
+
+/* More than what is drawn, as that is thin */
+.target {
+    fill: transparent;
+}
+
+.middle {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--theme-font-print);
+    font-size: 16px;
+    line-height: 1.1;
+    color: var(--theme-colors-primary);
+    pointer-events: none;
+}
+
+.middle small {
+    margin-top: 2px;
+    font-family: var(--theme-font-heading);
+    font-size: 13px;
+    line-height: 1;
+    color: var(--theme-colors-foreground-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .key,
+    .band {
+        transition: none;
+    }
+}

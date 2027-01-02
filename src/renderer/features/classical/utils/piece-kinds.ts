@@ -9,6 +9,8 @@ import type {
 import groupBy from 'lodash/groupBy';
 import maxBy from 'lodash/maxBy';
 
+import { getKeyId, KeyId } from '/@/renderer/features/classical/utils/keys';
+
 // What a piece is, for finding it. The data only says it for some, and rarely in the same words, so the
 // rest is told from the names, and at last from who plays it.
 
@@ -210,6 +212,7 @@ const getPlayers = (piece: OwnedPiece, form: Form, period: Period): null | Playe
 // What was asked for, if anything
 export interface PieceChoice {
     form?: Form;
+    key?: KeyId;
     players?: Players;
 }
 
@@ -221,8 +224,10 @@ export interface SortedPiece {
     players: Players;
 }
 
-export const isChosen = (entry: SortedPiece, { form, players }: PieceChoice) =>
-    (!form || entry.form === form) && (!players || entry.players === players);
+export const isChosen = (entry: SortedPiece, { form, key, players }: PieceChoice) =>
+    (!form || entry.form === form) &&
+    (!players || entry.players === players) &&
+    (!key || getKeyId(entry.piece.key) === key);
 
 // What most of them are, like the pieces of a row
 export const getMainForm = (pieces: Piece[], composer: Composer) => {

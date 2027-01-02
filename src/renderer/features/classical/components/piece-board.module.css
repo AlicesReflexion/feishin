@@ -24,11 +24,16 @@
     clip-path: inset(50%);
 }
 
+.board[data-keys] {
+    --keys-width: 160px;
+    --stages-left: 220px;
+}
+
 .forms {
     position: relative;
     z-index: 3;
     flex: none;
-    margin: 5px 0 7px;
+    margin: 5px 0 7px var(--keys-width, 0);
 }
 
 .rooms {

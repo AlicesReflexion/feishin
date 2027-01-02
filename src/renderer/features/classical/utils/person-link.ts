@@ -10,10 +10,10 @@ export type LinkTarget = Pick<LinkProps, 'state' | 'to'>;
 // To the page of a composer, with what was chosen highlighted
 export const getPersonLink = (
     { composer: { artist }, topPiece }: Person,
-    { form, players }: PieceChoice,
+    { form, key, players }: PieceChoice,
 ): LinkTarget => {
     // Without a page of their own, as they are only in the name of several
     if (!artist) return { to: piecePath(topPiece.id) };
-    const pieces = form || players ? { form, players } : undefined;
+    const pieces = form || key || players ? { form, key, players } : undefined;
     return { state: { item: artist, pieces }, to: artistPath(artist.id) };
 };

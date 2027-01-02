@@ -125,8 +125,10 @@ export const PieceRooms = memo(
         width,
     }: PieceRoomsProps) => {
         const { t } = useTranslation();
-        const { form, period: open, players } = choice;
-        const hasChoice = !!form || !!players;
+        const { form, key, period: open, players } = choice;
+        const hasChoice = !!form || !!key || !!players;
+        // A change of it is what moves everybody
+        const choiceKey = [form, key, players, open].join();
 
         const { bottom, places, rooms, texts } = useMemo(
             () =>
@@ -145,7 +147,7 @@ export const PieceRooms = memo(
         );
 
         // Only what they have to know, as there can be hundreds of them
-        const pieceChoice = useMemo(() => ({ form, players }), [form, players]);
+        const pieceChoice = useMemo(() => ({ form, key, players }), [form, key, players]);
         const getLink = useCallback(
             (id: string) =>
                 getPersonLink(
@@ -225,7 +227,7 @@ export const PieceRooms = memo(
                             {hiddenCount > 0 && (
                                 <button
                                     className={styles.more}
-                                    key={`${form} ${players} ${open}`}
+                                    key={choiceKey}
                                     onClick={() => onChoose(id)}
                                     style={{ top: moreY }}
                                     type="button"
@@ -246,7 +248,7 @@ export const PieceRooms = memo(
                             />
                         ))}
                         <RoomPieces
-                            choiceKey={`${form} ${players} ${open}`}
+                            choiceKey={choiceKey}
                             currentId={currentId}
                             getLink={getLink}
                             lit={lit}

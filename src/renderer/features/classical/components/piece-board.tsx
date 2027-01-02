@@ -9,28 +9,36 @@ import styles from './piece-board.module.css';
 
 import { PieceCard } from '/@/renderer/features/classical/components/piece-card';
 import { FORMS_HEIGHT, PieceForms } from '/@/renderer/features/classical/components/piece-forms';
+import { PieceKeys } from '/@/renderer/features/classical/components/piece-keys';
 import { PieceRooms } from '/@/renderer/features/classical/components/piece-rooms';
 import { PieceStages } from '/@/renderer/features/classical/components/piece-stages';
 import { BoardChoice, usePieceChoice } from '/@/renderer/features/classical/hooks/use-piece-choice';
 import { getPeople } from '/@/renderer/features/classical/utils/board-people';
+import { getKeyId, KeyId } from '/@/renderer/features/classical/utils/keys';
 import { loadPrint } from '/@/renderer/features/classical/utils/measure-print';
 import { Form, isChosen, SortedPiece } from '/@/renderer/features/classical/utils/piece-kinds';
 import { whenStill } from '/@/renderer/utils/when-still';
 import { useElementSize } from '/@/shared/hooks/use-element-size';
 
 const WORDS_MARGIN = 36;
+// The keys are only there if there is space for them beside the stages and the words
+const MIN_WIDTH_WITH_KEYS = 1350;
+const KEYS_WIDTH = 160;
 const CARD_HEIGHT = 112;
 // On the way to the card, the pointer passes other pieces
 const CARD_DELAY_MS = 80;
 
+const getKeys = (entries: SortedPiece[]) =>
+    new Set<KeyId>(entries.flatMap(({ piece }) => getKeyId(piece.key) ?? []));
+
 const matches = (entry: SortedPiece, choice: BoardChoice) =>
     isChosen(entry, choice) && (!choice.period || entry.period === choice.period);
 
-// Who wrote what the library has, by when they lived. Who plays and the forms narrow it down.
+// Who wrote what the library has, by when they lived. Who plays, the forms and the keys narrow it down.
 export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     const { t } = useTranslation();
     const [choice, setChoice] = usePieceChoice();
-    const { form, period, players } = choice;
+    const { form, key, period, players } = choice;
     // What the pointer is on, like "form:nocturnes"
     const [hovered, setHovered] = useState<string>();
     const rooms = useElementSize();
@@ -40,9 +48,13 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
         setLayout({ choice, height, isStill: layout.choice === choice, width });
     }
 
+    const hasKeys = width >= MIN_WIDTH_WITH_KEYS;
+    const wordsWidth = width - WORDS_MARGIN * 2 - (hasKeys ? KEYS_WIDTH : 0);
+
     const people = useMemo(() => getPeople(entries), [entries]);
     const allForms = useMemo(() => [...new Set(entries.map((entry) => entry.form))], [entries]);
     const allPlayers = useMemo(() => new Set(entries.map((entry) => entry.players)), [entries]);
+    const allKeys = useMemo(() => getKeys(entries), [entries]);
 
     // Everything is placed by how wide its text is
     const [isReady, setIsReady] = useState(false);
@@ -71,6 +83,10 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
         (next: Form) => choose({ form: next === form ? undefined : next }),
         [choose, form],
     );
+    const chooseKey = useCallback(
+        (next: KeyId) => choose({ key: next === key ? undefined : next }),
+        [choose, key],
+    );
     const choosePlayers = useCallback(
         (next: SortedPiece['players']) => choose({ players: next === players ? undefined : next }),
         [choose, players],
@@ -85,57 +101,62 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     }, [setChoice]);
 
     const possibleForms = useMemo(() => {
-        const found = entries.filter((entry) => matches(entry, { period, players }));
+        const found = entries.filter((entry) => matches(entry, { key, period, players }));
         const counts = countBy(found, 'form');
         return orderBy(Object.keys(counts) as Form[], (id) => counts[id], 'desc');
-    }, [entries, period, players]);
+    }, [entries, key, period, players]);
     const possiblePlayers = useMemo(
         () =>
             new Set(
                 entries
-                    .filter((entry) => matches(entry, { form, period }))
+                    .filter((entry) => matches(entry, { form, key, period }))
                     .map((entry) => entry.players),
             ),
-        [entries, form, period],
+        [entries, form, key, period],
     );
+    const keyCounts = useMemo(() => {
+        const found = entries.filter((entry) => matches(entry, { form, period, players }));
+        return countBy(found, ({ piece }) => getKeyId(piece.key));
+    }, [entries, form, period, players]);
     const chosen = useMemo(() => {
-        const found = entries.filter((entry) => isChosen(entry, { form, players }));
+        const found = entries.filter((entry) => isChosen(entry, { form, key, players }));
         return new Map(Object.entries(groupBy(found, ({ composer }) => composer.id)));
-    }, [entries, form, players]);
+    }, [entries, form, key, players]);
 
     // The card is about the piece the pointer was on last, or the one with the most recordings
-    const hasCard = !!form || !!players;
+    const hasCard = !!form || !!key || !!players;
     const [pointedId, setPointedId] = useState<string>();
     const entry = useMemo(() => {
         if (!hasCard) return undefined;
-        const found = entries.filter((entry) => matches(entry, { form, period, players }));
+        const found = entries.filter((entry) => matches(entry, { form, key, period, players }));
         return (
             found.find(({ piece }) => piece.id === pointedId) ??
             maxBy(found, ({ piece }) => piece.recordingCount)
         );
-    }, [entries, form, hasCard, period, players, pointedId]);
+    }, [entries, form, hasCard, key, period, players, pointedId]);
     // It leaves with what was on it
     const [lastEntry, setLastEntry] = useState(entry);
     if (entry && entry !== lastEntry) setLastEntry(entry);
     const cancelPoint = useRef<() => void>(undefined);
     useEffect(() => () => cancelPoint.current?.(), []);
 
-    const { litForms, litPeople, litPlayers } = useMemo(() => {
+    const { litForms, litKeys, litPeople, litPlayers } = useMemo(() => {
         const [kind, id] = hovered?.split(':', 2) ?? [];
         if (kind === 'composer') {
             const own = entries.filter(({ composer }) => composer.id === id);
             return {
                 litForms: new Set<string>(own.map((entry) => entry.form)),
+                litKeys: getKeys(own),
                 litPlayers: new Set<string>(own.map((entry) => entry.players)),
             };
         }
-        if (!kind || kind === 'piece' || id === form || id === players) return {};
+        if (!kind || kind === 'piece' || [form, key, players].includes(id)) return {};
         const next = { ...choice, [kind]: id };
         const found = entries.filter((entry) => matches(entry, next));
         // It would start over
         if (!found.length) return {};
         return { litPeople: new Set(found.map(({ composer }) => composer.id)) };
-    }, [choice, entries, form, hovered, players]);
+    }, [choice, entries, form, hovered, key, players]);
 
     const onHover = ({ target }: SyntheticEvent) => {
         const next = (target as Element).closest<HTMLElement>('[data-hover]')?.dataset.hover;
@@ -150,6 +171,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     return (
         <div
             className={styles.board}
+            data-keys={hasKeys || undefined}
             // Whoever moves does so at once while the window is resized
             data-still={layout.isStill || undefined}
             onBlur={() => setHovered(undefined)}
@@ -158,6 +180,16 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
             onPointerOver={onHover}
         >
             <h1 className={styles.heading}>{t('page.sidebar.pieces')}</h1>
+            {hasKeys && (
+                <PieceKeys
+                    all={allKeys}
+                    chosen={key}
+                    counts={keyCounts}
+                    hovered={hovered?.startsWith('key:') ? hovered.slice(4) : undefined}
+                    lit={litKeys}
+                    onChoose={chooseKey}
+                />
+            )}
             <PieceStages
                 all={allPlayers}
                 chosen={players}
@@ -170,12 +202,12 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                     <PieceForms
                         all={allForms}
                         chosen={form}
-                        isEverything={!form && !period && !players}
+                        isEverything={!form && !key && !period && !players}
                         lit={litForms}
                         onChoose={chooseForm}
                         onEverything={chooseEverything}
                         possible={possibleForms}
-                        width={rooms.width - WORDS_MARGIN * 2}
+                        width={wordsWidth}
                     />
                 )}
             </div>
