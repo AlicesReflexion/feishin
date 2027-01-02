@@ -150,7 +150,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                 litPlayers: new Set<string>(own.map((entry) => entry.players)),
             };
         }
-        if (!kind || kind === 'piece' || [form, key, players].includes(id)) return {};
+        if (!kind || [form, key, players].includes(id)) return {};
         const next = { ...choice, [kind]: id };
         const found = entries.filter((entry) => matches(entry, next));
         // It would start over
@@ -160,9 +160,10 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
 
     const onHover = ({ target }: SyntheticEvent) => {
         const next = (target as Element).closest<HTMLElement>('[data-hover]')?.dataset.hover;
-        setHovered(next);
         cancelPoint.current?.();
         const [kind, id] = next?.split(':', 2) ?? [];
+        // A piece only changes the card
+        setHovered(kind === 'piece' ? undefined : next);
         if (kind === 'piece') {
             cancelPoint.current = whenStill(CARD_DELAY_MS, () => setPointedId(id));
         }

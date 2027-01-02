@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import uniqBy from 'lodash/uniqBy';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -20,7 +21,7 @@ import { LibraryItem } from '/@/shared/types/domain-types';
 const MAX_SLEEVES = 4;
 
 // What a piece is, how it begins and who plays it
-export const PieceCard = ({ entry }: { entry: SortedPiece }) => {
+export const PieceCard = memo(({ entry }: { entry: SortedPiece }) => {
     const { t } = useTranslation();
     const serverId = useCurrentServerId() ?? '';
     const { composer, piece } = entry;
@@ -81,4 +82,4 @@ export const PieceCard = ({ entry }: { entry: SortedPiece }) => {
             </div>
         </>
     );
-};
+});

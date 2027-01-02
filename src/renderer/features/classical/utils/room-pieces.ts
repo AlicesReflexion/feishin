@@ -59,6 +59,8 @@ const LEAST = 72;
 
 const MIN_SIZE = 13;
 
+const { compare } = new Intl.Collator(undefined, { numeric: true });
+
 // Something huge can be seen from afar, if no word has to be broken for that
 const getSize = (seconds: number, text: string, width: number, measure: Measure) => {
     const longest = Math.max(...text.split(' ').map((word) => measure(word, 1)));
@@ -119,7 +121,7 @@ const getTexts = (
                 const fontSize = getSize(piece.seconds, text, width, measure);
                 return { fontSize, key: piece.id, kind: 'name', pieceId: piece.id, text };
             })
-            .sort((a, b) => a.text.localeCompare(b.text, undefined, { numeric: true })),
+            .sort((a, b) => compare(a.text, b.text)),
         ...(hiddenCount > 0
             ? [{ fontSize: 18, hiddenCount, key: 'more', kind: 'more' as const, text: '' }]
             : []),
@@ -184,10 +186,15 @@ export interface PersonPieces {
     person: Person;
 }
 
+const getColumns = (count: number, box: Box) => (box.width > MIN_TWO_COLUMNS && count > 3 ? 2 : 1);
+
+// Whether there can be space for so many, whatever their pieces are
+export const canHavePieces = (count: number, box: Box) =>
+    count * LEAST <= box.height * getColumns(count, box);
+
 // Everybody of a room with their pieces, or null if that is more than there is space for
 export const placePieces = (people: PersonPieces[], cap: number, box: Box, measure: Measure) => {
-    const columns = box.width > MIN_TWO_COLUMNS && people.length > 3 ? 2 : 1;
-    if (people.length * LEAST > box.height * columns) return null;
+    const columns = getColumns(people.length, box);
     const width = (box.width - COLUMN_GAP * (columns - 1)) / columns;
     const all = people.map(({ entries, life, person }) => {
         const { id } = person.composer;

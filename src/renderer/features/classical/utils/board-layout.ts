@@ -12,6 +12,7 @@ import {
     seatPeople,
 } from '/@/renderer/features/classical/utils/room-layout';
 import {
+    canHavePieces,
     PIECE_CAPS,
     PieceText,
     placePieces,
@@ -55,6 +56,14 @@ export const layOutBoard = (space: BoardSpace) => {
     const free = height - HEADER_HEIGHT - TOP - BOTTOM;
 
     // All rooms have the same: pieces if there is space for them everywhere, or else only people
+    const boxes = widths.map((roomWidth, i) => ({
+        height: free,
+        left: lefts[i] + PIECES_LEFT,
+        top: HEADER_HEIGHT + TOP,
+        width: roomWidth - PIECES_LEFT - SIDE,
+    }));
+    const canHaveAll =
+        hasPieces && inRooms.every((all, i) => !all.length || canHavePieces(all.length, boxes[i]));
     const placeAll = (cap: number) => {
         const placed: NonNullable<ReturnType<typeof placePieces>>[] = [];
         for (const [i, all] of inRooms.entries()) {
@@ -64,20 +73,14 @@ export const layOutBoard = (space: BoardSpace) => {
                 life: getLife(person),
                 person,
             }));
-            const box = {
-                height: free,
-                left: lefts[i] + PIECES_LEFT,
-                top: HEADER_HEIGHT + TOP,
-                width: widths[i] - PIECES_LEFT - SIDE,
-            };
-            const room = placePieces(withPieces, cap, box, measure);
+            const room = placePieces(withPieces, cap, boxes[i], measure);
             if (!room) return null;
             placed.push(room);
         }
         return placed;
     };
     let placed: ReturnType<typeof placeAll> = null;
-    for (const cap of hasPieces ? PIECE_CAPS : []) placed ??= placeAll(cap);
+    for (const cap of canHaveAll ? PIECE_CAPS : []) placed ??= placeAll(cap);
 
     const places = new Map<string, Place>(
         placed?.flatMap(({ places }) => places.map(({ id, place }) => [id, place])),

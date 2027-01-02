@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -7,6 +7,9 @@ import styles from './room-pieces.module.css';
 import { LinkTarget } from '/@/renderer/features/classical/utils/person-link';
 import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
 import { PieceText } from '/@/renderer/features/classical/utils/room-pieces';
+
+// A little more than they take to fade
+const LEAVE_MS = 200;
 
 const Texts = memo(
     ({
@@ -88,6 +91,11 @@ export const RoomPieces = ({ choiceKey, texts, ...rest }: RoomPiecesProps) => {
         if (shown.id !== choiceKey) setLeaving(shown);
         setShown({ id: choiceKey, texts });
     }
+    useEffect(() => {
+        if (!leaving) return undefined;
+        const timer = setTimeout(() => setLeaving(undefined), LEAVE_MS);
+        return () => clearTimeout(timer);
+    }, [leaving]);
 
     return [leaving, shown].map(
         (one) =>
