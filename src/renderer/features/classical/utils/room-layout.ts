@@ -90,11 +90,13 @@ export const seatPeople = <T extends Person>(
             left -= ownWidth;
             rowHeight = Math.max(rowHeight, size + NAME_GAP + fontSize * NAME_LINE);
         }
-        const hidden = people.filter((person) => !shown.includes(person));
+        const isThere = new Set(shown);
+        const hidden = people.filter((person) => !isThere.has(person));
         const total = used + rowHeight + (hidden.length ? MORE_HEIGHT : 0);
         return { fits: total <= height, isNarrow, seating: { fontSize, gap, hidden, rows } };
     };
-    for (const scale of height < Infinity ? SCALES : []) {
+    if (height === Infinity) return seat(people, CROWDED_SCALE).seating;
+    for (const scale of SCALES) {
         const { fits, isNarrow, seating } = seat(people, scale);
         if (fits && !isNarrow) return seating;
     }
