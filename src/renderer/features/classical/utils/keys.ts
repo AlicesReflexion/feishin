@@ -17,12 +17,12 @@ const SAME: Record<string, string | undefined> = {
 // Like "C-sharp minor"
 export type KeyId = string;
 
-export const CIRCLE_SIZE = 204;
+export const CIRCLE_SIZE = 164;
 const CENTER = CIRCLE_SIZE / 2;
 // The radius of the inner and outer edge: what is drawn, and what the pointer can be on
 const RINGS = {
-    major: { band: [87, 100], target: [69, 102] },
-    minor: { band: [53, 64], target: [32, 69] },
+    major: { band: [70, 80], target: [54, 82] },
+    minor: { band: [43, 52], target: [25, 54] },
 };
 const TAKES = [0, 1, 2];
 

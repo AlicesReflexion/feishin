@@ -3,15 +3,17 @@
     flex: none;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     width: 100%;
-    padding: var(--stages-top, 12px) 130px 0 var(--stages-left, 130px);
+    padding: 12px 130px 0 var(--stages-left, 130px);
 }
 
 .stage {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 3px;
     align-items: center;
-    padding: 9px 0 8px;
+    justify-content: flex-end;
+    height: 84px;
+    padding: 0 0 8px;
     font-family: var(--theme-font-print);
     font-size: 16px;
     line-height: 1.2;
@@ -26,17 +28,6 @@
         color 0.2s,
         background-color 0.2s;
     -webkit-app-region: no-drag;
-}
-
-/* They hang from the same line, as they are next to each other and to the keys */
-.drawing {
-    display: flex;
-    flex: none;
-    align-items: flex-start;
-}
-
-.drawing svg {
-    overflow: visible;
 }
 
 .stage:hover {

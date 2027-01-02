@@ -1,7 +1,9 @@
 .keys {
     position: absolute;
-    top: 12px;
-    left: 24px;
+
+    /* As far down as the drawings of the stages */
+    top: 22px;
+    left: 28px;
     z-index: 4;
     color: color-mix(in srgb, var(--theme-colors-foreground) 88%, var(--theme-colors-background));
     -webkit-app-region: no-drag;
@@ -66,9 +68,9 @@
     display: grid;
     place-items: center;
 
-    /* The other one has a sharp as wide as a Japanese character */
-    font-family: 'EB Garamond', var(--theme-font-print);
-    font-size: 31px;
+    /* Without the print font, as its sharp is as wide as a Japanese character */
+    font-family: 'EB Garamond', serif;
+    font-size: 25px;
     line-height: 1;
     color: var(--theme-colors-primary);
     pointer-events: none;

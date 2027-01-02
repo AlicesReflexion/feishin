@@ -10,14 +10,10 @@ import { Drawing, prepareDrawings } from '/@/shared/components/icon/drawing';
 
 prepareDrawings(Object.values(STAGES).map(({ shapes }) => shapes));
 
-// As large as they can be in this
-const SIZES = { large: [104, 54], small: [84, 42] };
-
 interface PieceStagesProps {
     // Those the library has something for
     all: Set<Players>;
     chosen?: Players;
-    isLarge: boolean;
     // Those the person under the pointer wrote for
     lit?: Set<string>;
     onChoose: (players: Players) => void;
@@ -26,17 +22,13 @@ interface PieceStagesProps {
 }
 
 // Who plays, from one person to a whole stage
-export const PieceStages = memo((props: PieceStagesProps) => {
-    const { all, chosen, isLarge, lit, onChoose, possible } = props;
+export const PieceStages = memo(({ all, chosen, lit, onChoose, possible }: PieceStagesProps) => {
     const { t } = useTranslation();
-    const [maxWidth, maxHeight] = SIZES[isLarge ? 'large' : 'small'];
 
     return (
         <div className={styles.stages} data-dim={!!lit || undefined}>
             {PLAYERS.map((players, i) => {
-                const { box, shapes } = STAGES[players];
-                const [, , width, height] = box;
-                const scale = Math.min(maxWidth / width, maxHeight / height);
+                const { shapes, sheet } = STAGES[players];
                 return (
                     <button
                         aria-pressed={players === chosen}
@@ -49,15 +41,13 @@ export const PieceStages = memo((props: PieceStagesProps) => {
                         onClick={() => onChoose(players)}
                         type="button"
                     >
-                        <span className={styles.drawing} style={{ height: maxHeight }}>
-                            <Drawing
-                                height={height * scale}
-                                shapes={shapes}
-                                strokeWidth={1.1 / scale}
-                                viewBox={box.join(' ')}
-                                width={width * scale}
-                            />
-                        </span>
+                        <Drawing
+                            height={51}
+                            shapes={shapes}
+                            sheet={sheet}
+                            strokeWidth={sheet[0] / 92 + 0.2}
+                            width={92}
+                        />
                         <span className={styles.label}>
                             {t(`page.classical.players.${players}`)}
                             {players === chosen && <PenUnderline index={i * 5} />}
