@@ -1,54 +1,27 @@
-## General guidelines
+# Feishin
 
-- Never use the em dash "—". Use plain dash "-" instead.
-- On an explicit commit request: `git add` the changes, run `pnpm lint:staged`, then commit. It lints only staged TS/TSX/CSS/SCSS via eslint+stylelint and auto-fixes; typecheck runs in CI (`test.yml`), not locally. Do not stage or run it outside a commit request.
+Personal fork. Changes are not meant for upstream.
 
-## Agent skills
+- Use a plain dash "-", never an em dash.
+- `.scratch/` is gitignored. Feature specs (`.scratch/<feature>/spec.md`) and throwaway scripts go there.
+- Run ad-hoc Node scripts from the repo root with `pnpm exec`. pnpm's strict `node_modules` layout breaks module resolution from a temp directory.
 
-### Issue tracker
+## Docs
 
-Issues live as markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+Read the one that covers what you are changing:
 
-### Triage labels
+- `docs/agents/architecture.md`: work across main / preload / renderer / remote / web, `window.api`, import boundaries
+- `docs/agents/api.md`: fetches, mutations, query keys, normalize, the local copy of the library
+- `docs/agents/frontend.md`: UI, styles, theme, i18n, client state
+- `docs/agents/logging.md`: failures, fallbacks, engine and connection lifecycle
 
-Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+## Commits
 
-### Domain docs
+CI does not run on this fork, so check locally. Before a commit, run `pnpm run typecheck` if TypeScript changed, stage the changes and run `pnpm lint:staged`, which fixes what it can.
 
-Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
+Messages are Conventional Commits, and only the scopes in `commitlint.config.mjs` are allowed. `docs/agents/commits.md` says which scope to use for what.
 
-### Architecture
+## Packaging and installing
 
-Process boundaries (main / preload / renderer / remote / web, `window.api`, import rules): read `docs/agents/architecture.md` when crossing processes or builds.
-
-### API
-
-Server library data layer (controller, query keys, normalize): read `docs/agents/api.md` when adding or changing fetches, mutations, or backend mapping. Upstream OpenAPI links inside that doc — fetch only as a last resort when in-repo types/controllers are insufficient.
-
-### Mantine
-
-Wrapped UI lives under `/@/shared/components` and `/@/shared/hooks`. Read `docs/agents/mantine.md` only when debugging those wrappers or adding a new wrapped component/hook.
-
-### Frontend
-
-Renderer UI (imports, composition, CSS Modules, theme, i18n/icons/toasts/modals, Zustand): read `docs/agents/frontend.md` when writing or changing frontend UI, styles, or client state.
-
-### Logging
-
-App logging (renderer `logger` / main `log`): read `docs/agents/logging.md` when adding or changing diagnosable code paths — failures, fallbacks, engine/connection lifecycle.
-
-### Commits
-
-Conventional Commits + allowed scopes: read `docs/agents/commits.md` when writing a commit message. Enforced by commitlint in CI.
-
-## Working mode
-
-Ponytail (lazy senior / YAGNI ladder) on coding tasks. See the `ponytail` skill.
-
-## Local Windows build
-
-- Package manager: use `pnpm` (or `corepack pnpm` if `pnpm` is not on `PATH`).
-- Building `app.asar`: run `pnpm run package:dev` (`pnpm run build && electron-builder --dir`) to produce `dist/win-unpacked/resources/app.asar` instead of an installer `.exe`.
-- Desktop install target: the installed Feishin app reads `C:\Program Files\Feishin\resources\app.asar`. Only overwrite it when explicitly asked to install or deploy a build.
-- Typechecking: run `pnpm run typecheck` (or `pnpm run typecheck:node` / `pnpm run typecheck:web`) when verifying TypeScript changes locally; keep `pnpm lint:staged` for explicit commit requests only.
-- Module resolution: `node_modules` uses strict pnpm layout, so run ad-hoc Node/tooling scripts from the repo root with `pnpm exec` rather than from a temp directory.
+- `pnpm run package:dev` builds an unpacked app in `dist/win-unpacked`. If T3 Code holds `app.asar` open there, packaging fails with EBUSY after it has deleted the rest of the folder. Package to another folder instead: `pnpm run build`, then `pnpm exec electron-builder --dir "-c.directories.output=dist/development"`.
+- The installed app runs from `C:\Program Files\Feishin\resources\app.asar`. Only replace it when asked to install or deploy.

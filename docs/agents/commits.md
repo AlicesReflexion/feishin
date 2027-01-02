@@ -68,7 +68,6 @@ Add a new scope in `commitlint.config.mjs` first, then document it here.
 
 - Imperative, present tense (“add”, not “added”)
 - No trailing period
-- Do not put agent attribution in the message (see `AGENTS.md`)
 
 ## Local check
 
