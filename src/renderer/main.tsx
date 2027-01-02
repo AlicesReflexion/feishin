@@ -4,6 +4,7 @@ import {
     PersistQueryClientProvider,
 } from '@tanstack/react-query-persist-client';
 import { del, get, set } from 'idb-keyval';
+import debounce from 'lodash/debounce';
 import { createRoot } from 'react-dom/client';
 
 import { App } from '/@/renderer/app';
@@ -24,17 +25,26 @@ function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
     // Saving is asked for when any query changes, but only the lyrics are saved. Writing them all takes
     // long enough to drop frames.
     let savedVersion: string | undefined;
-
-    return {
-        persistClient: async (client: PersistedClient) => {
+    // Once for many changes, like when all of them are removed
+    const save = debounce(
+        (client: PersistedClient) => {
             const version = getVersion(client);
             if (version === savedVersion) return;
             savedVersion = version;
-            await set(idbValidKey, client).catch(() => {
+            set(idbValidKey, client).catch(() => {
                 savedVersion = undefined;
             });
         },
+        500,
+        { maxWait: 2000 },
+    );
+
+    return {
+        persistClient: async (client: PersistedClient) => {
+            save(client);
+        },
         removeClient: async () => {
+            save.cancel();
             savedVersion = undefined;
             await del(idbValidKey);
         },
