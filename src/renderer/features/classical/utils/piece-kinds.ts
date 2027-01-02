@@ -129,7 +129,8 @@ export const getForm = (piece: Played, period: Period): Form => {
     const find = (text: string) =>
         FORMS.find(([id, words]) => words.test(text) && (isSong || id !== 'songs'))?.[0];
     const isPoem = type === 'Symphonic poem';
-    for (const text of [isPoem && type, `${set ?? ''} ${form ?? ''}`, type, name]) {
+    const kind = (set || form) && `${set ?? ''} ${form ?? ''}`;
+    for (const text of [isPoem && type, kind, type, name]) {
         const found = text && find(text.toLowerCase());
         if (found) return found;
     }
@@ -231,9 +232,17 @@ export const getMainForm = (pieces: Piece[], composer: Composer) => {
     return maxBy(Object.values(forms), 'length')![0];
 };
 
-// Sorts all that the library has. What nobody has written down about a piece is most likely the same
-// as for the others of its composer.
-export const sortPieces = ({ composers, pieces }: OwnedPieces): SortedPiece[] => {
+const sorted = new WeakMap<OwnedPieces, SortedPiece[]>();
+
+// Sorts all that the library has, once for every page that needs it
+export const sortPieces = (owned: OwnedPieces) => {
+    const entries = sorted.get(owned) ?? sortAll(owned);
+    sorted.set(owned, entries);
+    return entries;
+};
+
+// What nobody has written down about a piece is most likely the same as for the others of its composer
+const sortAll = ({ composers, pieces }: OwnedPieces): SortedPiece[] => {
     const byComposer = groupBy(pieces, 'composerId');
     return composers.flatMap((composer) => {
         const own = byComposer[composer.id] ?? [];

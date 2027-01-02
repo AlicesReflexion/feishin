@@ -37,6 +37,9 @@ const draw = (shapes: string[], take: number): Take => {
     return takes[take];
 };
 
+// Ahead of time, as it takes a millisecond
+export const prepareDrawing = (shapes: string[]) => [0, 1, 2].forEach((take) => draw(shapes, take));
+
 interface DrawingProps extends Omit<ComponentProps<'svg'>, 'height' | 'width'> {
     height?: number;
     // Clean ones: paths, or circles like "O 32 32 20". Those with a # before them are filled. The same

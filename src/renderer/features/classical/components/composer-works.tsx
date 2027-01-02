@@ -85,15 +85,16 @@ interface Shown {
 export const ComposerWorks = ({ previewRef, works }: ComposerWorksProps) => {
     const { t } = useTranslation();
     const marked = useMarkedPieces(works.composer.id);
-    const [owned, missing] = useMemo(() => {
-        const [owned, missing] = partition(
-            getWorkRows(works.pieces),
-            ({ ownedCount }) => ownedCount > 0,
-        );
-        // What the link was about is at the top
-        const byMark = partition(owned, ({ pieces }) => pieces.some(({ id }) => marked?.has(id)));
-        return [byMark.flat(), missing];
-    }, [marked, works.pieces]);
+    const [printed, missing] = useMemo(
+        () => partition(getWorkRows(works.pieces), ({ ownedCount }) => ownedCount > 0),
+        [works.pieces],
+    );
+    // What the link was about is at the top
+    const [lit, unlit] = useMemo(
+        () => partition(printed, ({ pieces }) => pieces.some(({ id }) => marked?.has(id))),
+        [marked, printed],
+    );
+    const owned = [...lit, ...unlit];
     const [openKeys, setOpenKeys] = useState<string[]>([]);
     const [shown, setShown] = useState<null | Shown>(null);
 
@@ -132,12 +133,12 @@ export const ComposerWorks = ({ previewRef, works }: ComposerWorksProps) => {
                 onPointerLeave={hide}
                 onPointerOver={show}
             >
-                {owned.map((row) => (
+                {owned.map((row, i) => (
                     <Row
                         composer={works.composer}
                         isOnly={owned.length === 1 && !missing.length}
                         key={row.key}
-                        marked={marked}
+                        marked={i < lit.length ? marked : undefined}
                         row={row}
                     />
                 ))}

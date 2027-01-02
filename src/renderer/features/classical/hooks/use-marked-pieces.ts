@@ -19,10 +19,9 @@ export const useMarkedPieces = (composerId?: string): Set<string> | undefined =>
         enabled: !!choice && !!composerId,
     });
     return useMemo(() => {
-        const composers = data?.composers.filter(({ id }) => id === composerId);
-        if (!choice || !data || !composers?.length) return undefined;
-        const marked = sortPieces({ composers, pieces: data.pieces }).filter((entry) =>
-            isChosen(entry, choice),
+        if (!choice || !data) return undefined;
+        const marked = sortPieces(data).filter(
+            (entry) => entry.composer.id === composerId && isChosen(entry, choice),
         );
         return new Set(marked.map(({ piece }) => piece.id));
     }, [choice, composerId, data]);
