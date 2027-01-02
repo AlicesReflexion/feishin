@@ -12,17 +12,17 @@ import { LINE_HEIGHT, PieceForms } from '/@/renderer/features/classical/componen
 import { PieceKeys } from '/@/renderer/features/classical/components/piece-keys';
 import { PieceRooms } from '/@/renderer/features/classical/components/piece-rooms';
 import { PieceStages } from '/@/renderer/features/classical/components/piece-stages';
+import { useBoardSize } from '/@/renderer/features/classical/hooks/use-board-size';
 import { BoardChoice, usePieceChoice } from '/@/renderer/features/classical/hooks/use-piece-choice';
 import { getPeople } from '/@/renderer/features/classical/utils/board-people';
 import { getKeyId, KeyId } from '/@/renderer/features/classical/utils/keys';
 import { loadPrint } from '/@/renderer/features/classical/utils/measure-print';
 import { Form, isChosen, SortedPiece } from '/@/renderer/features/classical/utils/piece-kinds';
 import { whenStill } from '/@/renderer/utils/when-still';
-import { useElementSize } from '/@/shared/hooks/use-element-size';
 
 const WORDS_MARGIN = 36;
 // The keys are only there if there is space for them beside the stages and the words
-const MIN_SIZE_WITH_KEYS = { height: 740, width: 1350 };
+const canHaveKeys = (width: number, height: number) => width >= 1350 && height >= 740;
 const KEYS_WIDTH = 180;
 const CARD_HEIGHT = 112;
 // On the way to the card, the pointer passes other pieces
@@ -39,10 +39,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     const { t } = useTranslation();
     // What the pointer is on, like "form:nocturnes"
     const [hovered, setHovered] = useState<string>();
-    const rooms = useElementSize();
-    const { height, width } = rooms;
-    const board = useElementSize();
-    const hasKeys = width >= MIN_SIZE_WITH_KEYS.width && board.height >= MIN_SIZE_WITH_KEYS.height;
+    const { board, hasKeys, height, rooms, width } = useBoardSize(canHaveKeys);
     const [saved, setChoice] = usePieceChoice();
     // A key only counts while the circle is there to show it
     const choice = useMemo(
@@ -190,7 +187,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
             onFocus={onHover}
             onPointerLeave={() => setHovered(undefined)}
             onPointerOver={onHover}
-            ref={board.ref}
+            ref={board}
         >
             <h1 className={styles.heading}>{t('page.sidebar.pieces')}</h1>
             {hasKeys && (
@@ -211,7 +208,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                 possible={possiblePlayers}
             />
             <div className={styles.forms} style={{ height: lines * LINE_HEIGHT }}>
-                {isReady && rooms.width > 0 && (
+                {isReady && width > 0 && (
                     <PieceForms
                         all={allForms}
                         chosen={form}
@@ -225,8 +222,8 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                     />
                 )}
             </div>
-            <div className={styles.rooms} ref={rooms.ref}>
-                {isReady && rooms.width > 0 && (
+            <div className={styles.rooms} ref={rooms}>
+                {isReady && width > 0 && (
                     <PieceRooms
                         choice={choice}
                         chosen={chosen}
@@ -236,7 +233,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                         lit={litPeople}
                         onChoose={choosePeriod}
                         people={people}
-                        width={rooms.width}
+                        width={width}
                     />
                 )}
                 <div
