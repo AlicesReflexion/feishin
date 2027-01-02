@@ -1,30 +1,21 @@
-import sum from 'lodash/sum';
-import { CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import styles from './piece-rooms.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { RoomPieces } from '/@/renderer/features/classical/components/room-pieces';
 import { BoardChoice } from '/@/renderer/features/classical/hooks/use-piece-choice';
+import { HEADER_HEIGHT, layOutBoard } from '/@/renderer/features/classical/utils/board-layout';
 import { Person } from '/@/renderer/features/classical/utils/board-people';
 import { measurePrint } from '/@/renderer/features/classical/utils/measure-print';
-import { Period, PERIODS, PieceChoice } from '/@/renderer/features/classical/utils/piece-kinds';
-import { piecePath } from '/@/renderer/features/classical/utils/piece-path';
-import {
-    getRoomWidths,
-    Place,
-    placeSeats,
-    seatPeople,
-} from '/@/renderer/features/classical/utils/room-layout';
-import { artistPath } from '/@/renderer/features/shared/components/walnut/walnut-components';
+import { getPersonLink } from '/@/renderer/features/classical/utils/person-link';
+import { getLife } from '/@/renderer/features/classical/utils/piece-facts';
+import { Period, PieceChoice, SortedPiece } from '/@/renderer/features/classical/utils/piece-kinds';
+import { Place } from '/@/renderer/features/classical/utils/room-layout';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
-const HEADER_HEIGHT = 54;
-const HEADER_FONT_SIZE = 19;
-const HEADER_PADDING = 14;
-// Around the people in a room
-const [TOP, SIDE, BOTTOM] = [14, 8, 10];
 // What faces and names are drawn at, before they are scaled to their place
 const FACE_SIZE = 100;
 const NAME_SIZE = 16;
@@ -62,21 +53,20 @@ interface ComposerProps {
 }
 
 const Composer = memo(({ choice, isLit, person, place }: ComposerProps) => {
-    const { artist, id } = person.composer;
+    const { id } = person.composer;
     // Whoever leaves does so from where they were
     const [last, setLast] = useState(place);
     if (place && place !== last) setLast(place);
     const at = place ?? last;
     if (!at) return null;
-    const hasChoice = !!choice.form || !!choice.players;
 
     return (
         <Link
+            {...getPersonLink(person, choice)}
             className={styles.composer}
             data-gone={!place || undefined}
             data-hover={`composer:${id}`}
             data-lit={isLit || undefined}
-            state={artist && { item: artist, pieces: hasChoice ? choice : undefined }}
             style={
                 {
                     '--face': at.size / FACE_SIZE,
@@ -85,8 +75,6 @@ const Composer = memo(({ choice, isLit, person, place }: ComposerProps) => {
                     transform: `translate(${at.x}px, ${at.y}px)`,
                 } as CSSProperties
             }
-            // Without a page of their own, as they are only in the name of several
-            to={artist ? artistPath(artist.id) : piecePath(person.topPiece.id)}
         >
             <Face person={person} />
             <span
@@ -101,8 +89,11 @@ const Composer = memo(({ choice, isLit, person, place }: ComposerProps) => {
 
 interface PieceRoomsProps {
     choice: BoardChoice;
-    // How many pieces of a composer match the form and the players
-    counts: Map<string, number>;
+    // The pieces of each composer that match the form and the players
+    chosen: Map<string, SortedPiece[]>;
+    // The piece on the card below
+    currentId?: string;
+    // What the card leaves free
     height: number;
     // The composers to look at, while the pointer is on something that they wrote
     lit?: Set<string>;
@@ -113,54 +104,37 @@ interface PieceRoomsProps {
 
 // Six rooms, one for each period, with everybody in the one of their time
 export const PieceRooms = memo(
-    ({ choice, counts, height, lit, onChoose, people, width }: PieceRoomsProps) => {
+    ({ choice, chosen, currentId, height, lit, onChoose, people, width }: PieceRoomsProps) => {
         const { t } = useTranslation();
         const { form, period: open, players } = choice;
+        const hasChoice = !!form || !!players;
 
-        const { places, rooms } = useMemo(() => {
-            const inRooms = PERIODS.map(({ id }) =>
-                people.filter(({ composer, period }) => period === id && counts.has(composer.id)),
-            );
-            const widths = getRoomWidths(
-                inRooms.map((all, i) => (open && PERIODS[i].id !== open ? 0 : all.length)),
-                width,
-            );
-            const places = new Map<string, Place>();
-            const rooms = PERIODS.map((period, i) => {
-                const left = sum(widths.slice(0, i));
-                const room = { ...period, left, width: widths[i] };
-                const isSlim = (!!open && period.id !== open) || !inRooms[i].length;
-                const name = t(`page.classical.periods.${period.id}`);
-                const space = room.width - HEADER_PADDING * 2;
-                const nameSize = Math.min(
-                    HEADER_FONT_SIZE,
-                    (space / measurePrint(name, 1)) * (isSlim ? Infinity : 1),
-                );
-                const about = { ...room, isEmpty: !inRooms[i].length, isSlim, name, nameSize };
-                if (isSlim) return { ...about, hiddenCount: 0, moreY: 0 };
-                const seating = seatPeople(
-                    inRooms[i].map((person) => ({
-                        count: counts.get(person.composer.id)!,
-                        id: person.composer.id,
-                        name: person.name,
-                    })),
-                    { height: height - HEADER_HEIGHT - TOP - BOTTOM, width: room.width - SIDE * 2 },
-                    measurePrint,
-                );
-                const box = {
-                    left: room.left + SIDE,
-                    top: HEADER_HEIGHT + TOP,
-                    width: room.width - SIDE * 2,
-                };
-                const seats = placeSeats(seating, box, measurePrint);
-                for (const { person, place } of seats.places) places.set(person.id, place);
-                return { ...about, hiddenCount: seating.hidden.length, moreY: seats.bottom };
-            });
-            return { places, rooms };
-        }, [counts, height, open, people, t, width]);
+        const { places, rooms, texts } = useMemo(
+            () =>
+                layOutBoard({
+                    chosen,
+                    getLife: ({ composer }) => getLife(composer, t) ?? '',
+                    getTitle: (period) => t(`page.classical.periods.${period}`),
+                    hasPieces: hasChoice,
+                    height,
+                    measure: measurePrint,
+                    open,
+                    people,
+                    width,
+                }),
+            [chosen, hasChoice, height, open, people, t, width],
+        );
 
         // Only what they have to know, as there can be hundreds of them
         const pieceChoice = useMemo(() => ({ form, players }), [form, players]);
+        const getLink = useCallback(
+            (id: string) =>
+                getPersonLink(
+                    people.find(({ composer }) => composer.id === id)!,
+                    pieceChoice,
+                ),
+            [people, pieceChoice],
+        );
         const scroller = useRef<HTMLDivElement>(null);
         useEffect(() => {
             scroller.current?.scrollTo({ top: 0 });
@@ -221,6 +195,13 @@ export const PieceRooms = memo(
                             place={places.get(person.composer.id)}
                         />
                     ))}
+                    <RoomPieces
+                        choiceKey={`${form} ${players} ${open}`}
+                        currentId={currentId}
+                        getLink={getLink}
+                        lit={lit}
+                        texts={texts}
+                    />
                 </div>
             </div>
         );

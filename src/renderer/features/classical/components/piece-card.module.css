@@ -1,0 +1,113 @@
+.text {
+    flex: none;
+    min-width: 0;
+    max-width: 42%;
+    font-family: var(--theme-font-print);
+    color: var(--theme-colors-foreground);
+    text-decoration: none;
+}
+
+.text strong {
+    display: -webkit-box;
+    padding-bottom: 4px;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.18;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+}
+
+.text:hover strong {
+    color: var(--theme-colors-primary);
+}
+
+.text:focus-visible,
+.sleeve:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: 4px;
+}
+
+.facts {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    margin-top: 1px;
+    font-size: 16.5px;
+    line-height: 1.35;
+    color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+}
+
+.facts span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: 'Print Ellipsis', var(--theme-font-print);
+}
+
+.facts small {
+    flex: none;
+    font-family: var(--theme-font-heading);
+    font-size: 19px;
+    line-height: 1;
+    -webkit-text-stroke: 0.4px currentcolor;
+}
+
+.bars {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    color: color-mix(in srgb, var(--theme-colors-foreground) 86%, var(--theme-colors-background));
+}
+
+.pile {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    min-width: 78px;
+    animation: appear 0.2s ease-out;
+}
+
+.sleeve {
+    width: 78px;
+    height: 78px;
+    transition: translate 0.2s ease-out;
+}
+
+.sleeve + .sleeve {
+    margin-left: -32px;
+}
+
+.sleeve:hover {
+    z-index: 1;
+    translate: 0 -4px;
+}
+
+@container page (width < 900px) {
+    .bars {
+        display: none;
+    }
+
+    .text {
+        flex: 1;
+        max-width: none;
+    }
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pile {
+        animation: none;
+    }
+
+    .sleeve {
+        transition: none;
+    }
+}

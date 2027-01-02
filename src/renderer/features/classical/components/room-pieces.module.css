@@ -1,0 +1,100 @@
+.pieces {
+    animation: appear 0.3s ease-out 0.15s backwards;
+}
+
+.pieces[data-leaving] {
+    pointer-events: none;
+    animation: leave 0.15s ease-out forwards;
+}
+
+.text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 4px 8px;
+    font-family: var(--theme-font-print);
+    font-weight: 500;
+    line-height: 1.16;
+    color: var(--theme-colors-foreground);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+    outline: none;
+    border-radius: 7px;
+    transition:
+        opacity 0.2s,
+        color 0.2s;
+}
+
+a.text {
+    pointer-events: auto;
+}
+
+.text[data-kind='number'] {
+    padding: 4px 0;
+    text-align: center;
+}
+
+.text[data-kind='set'] {
+    padding: 4px 5px 4px 6px;
+    font-weight: 400;
+    color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+}
+
+.text[data-kind='life'],
+.text[data-kind='more'] {
+    font-family: var(--theme-font-heading);
+    font-weight: 400;
+    color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+    -webkit-text-stroke: 0.3px currentcolor;
+}
+
+.text[data-kind='life'] {
+    padding: 0;
+    line-height: 1;
+}
+
+[data-dim] .text:not([data-lit]) {
+    opacity: 0.13;
+}
+
+a.text:hover,
+.text[aria-current] {
+    color: var(--theme-colors-primary);
+}
+
+a.text:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent);
+}
+
+a.text:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: -2px;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes leave {
+    to {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pieces {
+        animation: none;
+    }
+
+    .pieces[data-leaving] {
+        display: none;
+    }
+
+    .text {
+        transition: none;
+    }
+}

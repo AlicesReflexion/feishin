@@ -1,10 +1,13 @@
 import countBy from 'lodash/countBy';
+import groupBy from 'lodash/groupBy';
+import maxBy from 'lodash/maxBy';
 import orderBy from 'lodash/orderBy';
-import { SyntheticEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './piece-board.module.css';
 
+import { PieceCard } from '/@/renderer/features/classical/components/piece-card';
 import { FORMS_HEIGHT, PieceForms } from '/@/renderer/features/classical/components/piece-forms';
 import { PieceRooms } from '/@/renderer/features/classical/components/piece-rooms';
 import { PieceStages } from '/@/renderer/features/classical/components/piece-stages';
@@ -12,9 +15,13 @@ import { BoardChoice, usePieceChoice } from '/@/renderer/features/classical/hook
 import { getPeople } from '/@/renderer/features/classical/utils/board-people';
 import { loadPrint } from '/@/renderer/features/classical/utils/measure-print';
 import { Form, isChosen, SortedPiece } from '/@/renderer/features/classical/utils/piece-kinds';
+import { whenStill } from '/@/renderer/utils/when-still';
 import { useElementSize } from '/@/shared/hooks/use-element-size';
 
 const WORDS_MARGIN = 36;
+const CARD_HEIGHT = 112;
+// On the way to the card, the pointer passes other pieces
+const CARD_DELAY_MS = 80;
 
 const matches = (entry: SortedPiece, choice: BoardChoice) =>
     isChosen(entry, choice) && (!choice.period || entry.period === choice.period);
@@ -90,10 +97,27 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
             ),
         [entries, form, period],
     );
-    const counts = useMemo(() => {
+    const chosen = useMemo(() => {
         const found = entries.filter((entry) => isChosen(entry, { form, players }));
-        return new Map(Object.entries(countBy(found, ({ composer }) => composer.id)));
+        return new Map(Object.entries(groupBy(found, ({ composer }) => composer.id)));
     }, [entries, form, players]);
+
+    // The card is about the piece the pointer was on last, or the one with the most recordings
+    const hasCard = !!form || !!players;
+    const [pointedId, setPointedId] = useState<string>();
+    const entry = useMemo(() => {
+        if (!hasCard) return undefined;
+        const found = entries.filter((entry) => matches(entry, { form, period, players }));
+        return (
+            found.find(({ piece }) => piece.id === pointedId) ??
+            maxBy(found, ({ piece }) => piece.recordingCount)
+        );
+    }, [entries, form, hasCard, period, players, pointedId]);
+    // It leaves with what was on it
+    const [lastEntry, setLastEntry] = useState(entry);
+    if (entry && entry !== lastEntry) setLastEntry(entry);
+    const cancelPoint = useRef<() => void>(undefined);
+    useEffect(() => () => cancelPoint.current?.(), []);
 
     const { litForms, litPeople, litPlayers } = useMemo(() => {
         const [kind, id] = hovered?.split(':', 2) ?? [];
@@ -104,7 +128,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                 litPlayers: new Set<string>(own.map((entry) => entry.players)),
             };
         }
-        if (!kind || id === form || id === players) return {};
+        if (!kind || kind === 'piece' || id === form || id === players) return {};
         const next = { ...choice, [kind]: id };
         const found = entries.filter((entry) => matches(entry, next));
         // It would start over
@@ -112,8 +136,15 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
         return { litPeople: new Set(found.map(({ composer }) => composer.id)) };
     }, [choice, entries, form, hovered, players]);
 
-    const onHover = ({ target }: SyntheticEvent) =>
-        setHovered((target as Element).closest<HTMLElement>('[data-hover]')?.dataset.hover);
+    const onHover = ({ target }: SyntheticEvent) => {
+        const next = (target as Element).closest<HTMLElement>('[data-hover]')?.dataset.hover;
+        setHovered(next);
+        cancelPoint.current?.();
+        const [kind, id] = next?.split(':', 2) ?? [];
+        if (kind === 'piece') {
+            cancelPoint.current = whenStill(CARD_DELAY_MS, () => setPointedId(id));
+        }
+    };
 
     return (
         <div
@@ -150,14 +181,23 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                 {isReady && rooms.width > 0 && (
                     <PieceRooms
                         choice={choice}
-                        counts={counts}
-                        height={rooms.height}
+                        chosen={chosen}
+                        currentId={entry?.piece.id}
+                        height={rooms.height - (hasCard ? CARD_HEIGHT : 0)}
                         lit={litPeople}
                         onChoose={choosePeriod}
                         people={people}
                         width={rooms.width}
                     />
                 )}
+                <div
+                    className={styles.card}
+                    data-away={!hasCard || undefined}
+                    inert={!hasCard}
+                    style={{ height: CARD_HEIGHT }}
+                >
+                    {lastEntry && <PieceCard entry={lastEntry} />}
+                </div>
             </div>
         </div>
     );

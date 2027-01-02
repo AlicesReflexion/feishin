@@ -2,18 +2,13 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import styles from './composer-life.module.css';
 
-import { getPeriods } from '/@/renderer/features/classical/utils/piece-facts';
+import { getLife, getPeriods } from '/@/renderer/features/classical/utils/piece-facts';
 import { Composer } from '/@/shared/types/classical-types';
-
-const getYear = (date: null | string) => date?.slice(0, 4);
 
 // When they lived, in the place of when their albums came out
 export const ComposerLife = ({ composer }: { composer: Composer }) => {
     const { t } = useTranslation();
-    const [born, died] = [getYear(composer.born), getYear(composer.died)];
-    if (born && died) return t('page.classical.life', { born, died });
-    if (born) return t('page.classical.born', { year: born });
-    return died ? t('page.classical.died', { year: died }) : null;
+    return getLife(composer, t);
 };
 
 // "between Classical and Romantic", or from when their music is

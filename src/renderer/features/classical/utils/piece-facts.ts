@@ -1,5 +1,7 @@
 import type { Composer, Piece } from '/@/shared/types/classical-types';
 
+import { TFunction } from 'i18next';
+
 import { getPieceTitle } from '/@/renderer/features/classical/utils/piece-titles';
 
 // "op. 9 no. 2" as it is printed. Without an opus, the number of a catalogue.
@@ -63,4 +65,12 @@ const INSTRUMENTS: Record<string, string> = {
 export const getVoiceName = (voice: null | string) => {
     if (!voice || /[a-z]{5}/.test(voice) || voice === 'harp') return voice;
     return INSTRUMENTS[voice.split(/[\s,]/)[0]] ?? null;
+};
+
+// "1810 to 1849", or null if neither is known
+export const getLife = ({ born, died }: Pick<Composer, 'born' | 'died'>, t: TFunction) => {
+    const [from, to] = [born?.slice(0, 4), died?.slice(0, 4)];
+    if (from && to) return t('page.classical.life', { born: from, died: to });
+    if (from) return t('page.classical.born', { year: from });
+    return to ? t('page.classical.died', { year: to }) : null;
 };

@@ -1,0 +1,116 @@
+import type { Person } from '/@/renderer/features/classical/utils/board-people';
+import type { SortedPiece } from '/@/renderer/features/classical/utils/piece-kinds';
+
+import sum from 'lodash/sum';
+
+import { Period, PERIODS } from '/@/renderer/features/classical/utils/piece-kinds';
+import {
+    getRoomWidths,
+    Measure,
+    Place,
+    placeSeats,
+    seatPeople,
+} from '/@/renderer/features/classical/utils/room-layout';
+import {
+    PIECE_CAPS,
+    PieceText,
+    placePieces,
+} from '/@/renderer/features/classical/utils/room-pieces';
+
+export const HEADER_HEIGHT = 54;
+const HEADER_FONT_SIZE = 19;
+const HEADER_PADDING = 14;
+// Around the people in a room
+const [TOP, SIDE, BOTTOM] = [14, 8, 10];
+// Names of pieces have to be read, from the same line
+const MIN_WIDTH_WITH_PIECES = 168;
+const PIECES_LEFT = 16;
+
+interface BoardSpace {
+    // The pieces of each composer that match the form and the players
+    chosen: Map<string, SortedPiece[]>;
+    getLife: (person: Person) => string;
+    getTitle: (period: Period) => string;
+    // Whether they are shown if there is space
+    hasPieces: boolean;
+    height: number;
+    measure: Measure;
+    open?: Period;
+    people: Person[];
+    width: number;
+}
+
+// Where the rooms are, and everything in them
+export const layOutBoard = (space: BoardSpace) => {
+    const { chosen, getLife, getTitle, hasPieces, height, measure, open, people, width } = space;
+    const inRooms = PERIODS.map(({ id }) =>
+        people.filter(({ composer, period }) => period === id && chosen.has(composer.id)),
+    );
+    const widths = getRoomWidths(
+        inRooms.map((all, i) => (open && PERIODS[i].id !== open ? 0 : all.length)),
+        width,
+        hasPieces ? MIN_WIDTH_WITH_PIECES : undefined,
+    );
+    const lefts = widths.map((_, i) => sum(widths.slice(0, i)));
+    const free = height - HEADER_HEIGHT - TOP - BOTTOM;
+
+    // All rooms have the same: pieces if there is space for them everywhere, or else only people
+    const placeAll = (cap: number) => {
+        const placed: NonNullable<ReturnType<typeof placePieces>>[] = [];
+        for (const [i, all] of inRooms.entries()) {
+            if (!all.length) continue;
+            const withPieces = all.map((person) => ({
+                entries: chosen.get(person.composer.id)!,
+                life: getLife(person),
+                person,
+            }));
+            const box = {
+                height: free,
+                left: lefts[i] + PIECES_LEFT,
+                top: HEADER_HEIGHT + TOP,
+                width: widths[i] - PIECES_LEFT - SIDE,
+            };
+            const room = placePieces(withPieces, cap, box, measure);
+            if (!room) return null;
+            placed.push(room);
+        }
+        return placed;
+    };
+    let placed: ReturnType<typeof placeAll> = null;
+    for (const cap of hasPieces && !open ? PIECE_CAPS : []) placed ??= placeAll(cap);
+
+    const places = new Map<string, Place>(
+        placed?.flatMap(({ places }) => places.map(({ id, place }) => [id, place])),
+    );
+    const texts: PieceText[] = placed?.flatMap(({ texts }) => texts) ?? [];
+    const rooms = PERIODS.map((period, i) => {
+        const room = { ...period, left: lefts[i], width: widths[i] };
+        const isSlim = (!!open && period.id !== open) || !inRooms[i].length;
+        const name = getTitle(period.id);
+        const nameSize = Math.min(
+            HEADER_FONT_SIZE,
+            ((room.width - HEADER_PADDING * 2) / measure(name, 1)) * (isSlim ? Infinity : 1),
+        );
+        const about = { ...room, isEmpty: !inRooms[i].length, isSlim, name, nameSize };
+        if (isSlim || placed) return { ...about, hiddenCount: 0, moreY: 0 };
+        const box = {
+            height: free,
+            left: room.left + SIDE,
+            top: HEADER_HEIGHT + TOP,
+            width: room.width - SIDE * 2,
+        };
+        const seating = seatPeople(
+            inRooms[i].map(({ composer: { id }, name }) => ({
+                count: chosen.get(id)!.length,
+                id,
+                name,
+            })),
+            box,
+            measure,
+        );
+        const seats = placeSeats(seating, box, measure);
+        for (const { person, place } of seats.places) places.set(person.id, place);
+        return { ...about, hiddenCount: seating.hidden.length, moreY: seats.bottom };
+    });
+    return { places, rooms, texts };
+};

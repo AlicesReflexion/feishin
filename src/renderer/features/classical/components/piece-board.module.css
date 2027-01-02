@@ -32,8 +32,38 @@
 }
 
 .rooms {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
     min-height: 0;
+    overflow: clip;
+}
+
+.card {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    gap: 28px;
+    align-items: center;
+    padding: 0 36px;
+    background: var(--theme-colors-surface);
+    border-top: 1px solid var(--theme-colors-border);
+    transition:
+        translate 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+        visibility 0.45s;
+}
+
+.card[data-away] {
+    visibility: hidden;
+    translate: 0 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card {
+        transition: none;
+    }
 }
