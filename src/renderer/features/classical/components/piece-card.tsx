@@ -21,65 +21,67 @@ import { LibraryItem } from '/@/shared/types/domain-types';
 const MAX_SLEEVES = 4;
 
 // What a piece is, how it begins and who plays it
-export const PieceCard = memo(({ entry }: { entry: SortedPiece }) => {
-    const { t } = useTranslation();
-    const serverId = useCurrentServerId() ?? '';
-    const { composer, piece } = entry;
-    const { data } = useQuery(classicalQueries.piece(serverId, piece.id));
-    const { data: openings } = useQuery(classicalQueries.pieceOpenings(serverId, piece.id));
-    const { quoted, title } = getPieceTitle(piece);
-    const facts = [composer.name, getOpus(piece), getYears(piece), piece.key].filter(Boolean);
-    const albums = uniqBy(
-        data?.recordings.map(({ album }) => album),
-        'id',
-    ).slice(0, MAX_SLEEVES);
+export const PieceCard = memo(
+    ({ composerName, entry }: { composerName: string; entry: SortedPiece }) => {
+        const { t } = useTranslation();
+        const serverId = useCurrentServerId() ?? '';
+        const { piece } = entry;
+        const { data } = useQuery(classicalQueries.piece(serverId, piece.id));
+        const { data: openings } = useQuery(classicalQueries.pieceOpenings(serverId, piece.id));
+        const { quoted, title } = getPieceTitle(piece);
+        const facts = [composerName, getOpus(piece), getYears(piece), piece.key].filter(Boolean);
+        const albums = uniqBy(
+            data?.recordings.map(({ album }) => album),
+            'id',
+        ).slice(0, MAX_SLEEVES);
 
-    return (
-        <>
-            <Link className={styles.text} to={piecePath(piece.id)}>
-                <strong>{typeset(quoted ? `${title} "${quoted}"` : title)}</strong>
-                <span className={styles.facts}>
-                    <span>{typeset(facts.join(', '))}</span>
-                    <small>
-                        {t('page.classical.aboutMinutes', {
-                            count: Math.max(1, Math.round(piece.seconds / 60)),
-                        })}
-                    </small>
-                </span>
-            </Link>
-            <div className={styles.bars}>
-                {openings?.[0] && (
-                    <OpeningBars
-                        key={openings[0].id}
-                        maxHeight={88}
-                        maxScale={0.8}
-                        opening={openings[0]}
-                    />
-                )}
-            </div>
-            <div className={styles.pile} key={piece.id}>
-                {albums.map((album) => (
-                    <Link
-                        aria-label={`${typeset(album.name)}, ${typeset(album.albumArtistName)}`}
-                        className={styles.sleeve}
-                        key={album.id}
-                        state={{ item: album }}
-                        title={typeset(album.name)}
-                        to={albumPath(album.id)}
-                    >
-                        <ItemImage
-                            explicitStatus={album.explicitStatus}
-                            id={album.imageId}
-                            itemType={LibraryItem.ALBUM}
-                            poseId={album.id}
-                            serverId={album._serverId}
-                            src={album.imageUrl}
-                            thumbHash={album.thumbHash}
-                            type="itemCard"
+        return (
+            <>
+                <Link className={styles.text} to={piecePath(piece.id)}>
+                    <strong>{typeset(quoted ? `${title} "${quoted}"` : title)}</strong>
+                    <span className={styles.facts}>
+                        <span>{typeset(facts.join(', '))}</span>
+                        <small>
+                            {t('page.classical.aboutMinutes', {
+                                count: Math.max(1, Math.round(piece.seconds / 60)),
+                            })}
+                        </small>
+                    </span>
+                </Link>
+                <div className={styles.bars}>
+                    {openings?.[0] && (
+                        <OpeningBars
+                            key={openings[0].id}
+                            maxHeight={88}
+                            maxScale={0.8}
+                            opening={openings[0]}
                         />
-                    </Link>
-                ))}
-            </div>
-        </>
-    );
-});
+                    )}
+                </div>
+                <div className={styles.pile} key={piece.id}>
+                    {albums.map((album) => (
+                        <Link
+                            aria-label={`${typeset(album.name)}, ${typeset(album.albumArtistName)}`}
+                            className={styles.sleeve}
+                            key={album.id}
+                            state={{ item: album }}
+                            title={typeset(album.name)}
+                            to={albumPath(album.id)}
+                        >
+                            <ItemImage
+                                explicitStatus={album.explicitStatus}
+                                id={album.imageId}
+                                itemType={LibraryItem.ALBUM}
+                                poseId={album.id}
+                                serverId={album._serverId}
+                                src={album.imageUrl}
+                                thumbHash={album.thumbHash}
+                                type="itemCard"
+                            />
+                        </Link>
+                    ))}
+                </div>
+            </>
+        );
+    },
+);

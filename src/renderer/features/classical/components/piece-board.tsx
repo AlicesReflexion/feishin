@@ -137,6 +137,9 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
     // It leaves with what was on it
     const [lastEntry, setLastEntry] = useState(entry);
     if (entry && entry !== lastEntry) setLastEntry(entry);
+    const composerName = people.find(
+        ({ composer }) => composer.id === lastEntry?.composer.id,
+    )?.name;
     const cancelPoint = useRef<() => void>(undefined);
     useEffect(() => () => cancelPoint.current?.(), []);
 
@@ -232,7 +235,9 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
                     inert={!hasCard}
                     style={{ height: CARD_HEIGHT }}
                 >
-                    {lastEntry && <PieceCard entry={lastEntry} />}
+                    {lastEntry && composerName && (
+                        <PieceCard composerName={composerName} entry={lastEntry} />
+                    )}
                 </div>
             </div>
         </div>
