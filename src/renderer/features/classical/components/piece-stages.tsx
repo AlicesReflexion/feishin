@@ -11,6 +11,8 @@ import { Drawing, prepareDrawings } from '/@/shared/components/icon/drawing';
 prepareDrawings(Object.values(STAGES).map(({ shapes }) => shapes));
 
 interface PieceStagesProps {
+    // Those the library has something for
+    all: Set<Players>;
     chosen?: Players;
     // Those the person under the pointer wrote for
     lit?: Set<string>;
@@ -20,7 +22,7 @@ interface PieceStagesProps {
 }
 
 // Who plays, from one person to a whole stage
-export const PieceStages = memo(({ chosen, lit, onChoose, possible }: PieceStagesProps) => {
+export const PieceStages = memo(({ all, chosen, lit, onChoose, possible }: PieceStagesProps) => {
     const { t } = useTranslation();
 
     return (
@@ -34,6 +36,7 @@ export const PieceStages = memo(({ chosen, lit, onChoose, possible }: PieceStage
                         data-hover={`players:${players}`}
                         data-lit={lit?.has(players) || undefined}
                         data-other={!possible.has(players) || undefined}
+                        disabled={!all.has(players)}
                         key={players}
                         onClick={() => onChoose(players)}
                         type="button"

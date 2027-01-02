@@ -42,6 +42,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
 
     const people = useMemo(() => getPeople(entries), [entries]);
     const allForms = useMemo(() => [...new Set(entries.map((entry) => entry.form))], [entries]);
+    const allPlayers = useMemo(() => new Set(entries.map((entry) => entry.players)), [entries]);
 
     // Everything is placed by how wide its text is
     const [isReady, setIsReady] = useState(false);
@@ -158,6 +159,7 @@ export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
         >
             <h1 className={styles.heading}>{t('page.sidebar.pieces')}</h1>
             <PieceStages
+                all={allPlayers}
                 chosen={players}
                 lit={litPlayers}
                 onChoose={choosePlayers}
