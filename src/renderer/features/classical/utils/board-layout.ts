@@ -44,11 +44,14 @@ interface BoardSpace {
 // Where the rooms are, and everything in them
 export const layOutBoard = (space: BoardSpace) => {
     const { chosen, getLife, getTitle, hasPieces, height, measure, open, people, width } = space;
+    const isClosed = (id: Period) => !!open && id !== open;
     const inRooms = PERIODS.map(({ id }) =>
         people.filter(({ composer, period }) => period === id && chosen.has(composer.id)),
     );
+    // Those in a closed room are not there, but it is not empty
+    const shown = inRooms.map((all, i) => (isClosed(PERIODS[i].id) ? [] : all));
     const widths = getRoomWidths(
-        inRooms.map((all, i) => (open && PERIODS[i].id !== open ? 0 : all.length)),
+        shown.map((all) => all.length),
         width,
         hasPieces ? MIN_WIDTH_WITH_PIECES : undefined,
     );
@@ -63,10 +66,10 @@ export const layOutBoard = (space: BoardSpace) => {
         width: roomWidth - PIECES_LEFT - SIDE,
     }));
     const canHaveAll =
-        hasPieces && inRooms.every((all, i) => !all.length || canHavePieces(all.length, boxes[i]));
+        hasPieces && shown.every((all, i) => !all.length || canHavePieces(all.length, boxes[i]));
     const placeAll = (cap: number) => {
         const placed: NonNullable<ReturnType<typeof placePieces>>[] = [];
-        for (const [i, all] of inRooms.entries()) {
+        for (const [i, all] of shown.entries()) {
             if (!all.length) continue;
             const withPieces = all.map((person) => ({
                 entries: chosen.get(person.composer.id)!,
@@ -89,7 +92,7 @@ export const layOutBoard = (space: BoardSpace) => {
     const texts: PieceText[] = placed?.flatMap(({ texts }) => texts) ?? [];
     const rooms = PERIODS.map((period, i) => {
         const room = { ...period, left: lefts[i], width: widths[i] };
-        const isSlim = (!!open && period.id !== open) || !inRooms[i].length;
+        const isSlim = !shown[i].length;
         const name = getTitle(period.id);
         const nameSize = Math.min(
             HEADER_FONT_SIZE,
@@ -103,7 +106,7 @@ export const layOutBoard = (space: BoardSpace) => {
             top: HEADER_HEIGHT + TOP,
             width: room.width - SIDE * 2,
         };
-        const all = inRooms[i].map(({ composer: { id }, name }) => ({
+        const all = shown[i].map(({ composer: { id }, name }) => ({
             count: chosen.get(id)!.length,
             id,
             name,
