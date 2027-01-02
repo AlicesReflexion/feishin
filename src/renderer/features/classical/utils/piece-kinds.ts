@@ -173,7 +173,10 @@ const getPlayers = (piece: OwnedPiece, form: Form, period: Period): null | Playe
     // The data can have the singers, and the recording the orchestra. Not if it is an arrangement.
     const hasOrchestra = has('orchestra') || scored === 'orchestra';
     const hasVoices = has('choir', 'voice') || scoring.some(isVocal);
-    const isArranged = !isLarge && scoring.some((force) => PIANO.test(force) || KEYS.test(force));
+    const isArranged =
+        !isLarge &&
+        scored !== 'orchestra' &&
+        scoring.some((force) => PIANO.test(force) || KEYS.test(force));
     if (scored === 'voicesAndOrchestra' || (hasOrchestra && hasVoices && !isArranged)) {
         return 'voicesAndOrchestra';
     }
@@ -183,9 +186,10 @@ const getPlayers = (piece: OwnedPiece, form: Form, period: Period): null | Playe
     }
     // The data often only has the soloist of a concerto, but a few are for one instrument
     const played = getPlayersOf(plays);
-    const alone = [scored ?? played].find((one) => one === 'keyboard' || one === 'piano');
-    const isSolo = plays.length > 0 && !has('conductor', 'ensemble', 'orchestra');
-    if (isLarge) return (isSolo && alone) || 'orchestra';
+    const isAlone = ['keyboard', 'piano'].includes(scored ?? played ?? '');
+    const isSolo =
+        isAlone && piece.performers.length > 0 && !has('conductor', 'ensemble', 'orchestra');
+    if (isLarge && !isSolo) return 'orchestra';
     // Those of an orchestra or a quartet
     if (scored === 'chamber' && has('orchestra')) return 'orchestra';
     // What is only for a keyboard is for one of its time

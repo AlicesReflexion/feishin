@@ -105,12 +105,16 @@ test('the players are from the scoring, and otherwise from what it is or who pla
     );
     const italian = { ...concerto, performers: [instrument('harpsichord')], scoring: [] };
     assert.equal(players('1685', italian), 'keyboard');
+    const unnamed = { ...concerto, performers: roles('performer'), scoring: ['harpsichord'] };
+    assert.equal(players('1685', unnamed), 'keyboard');
     // The data has the orchestra, and the recording the singer, or the other way around
     const song = { form: 'song', name: 'Lied' };
     const sung = { ...song, performers: roles('voice'), scoring: ['orchestra'] };
     assert.equal(players('1864', sung), 'voicesAndOrchestra');
     const scored = { ...song, performers: roles('orchestra'), scoring: ['soprano'] };
     assert.equal(players('1864', scored), 'voicesAndOrchestra');
+    const anthem = { performers: roles('choir', 'orchestra'), scoring: ['organ', 'orchestra'] };
+    assert.equal(players('1685', { form: 'anthem', ...anthem }), 'voicesAndOrchestra');
     const overture = { form: 'opera overture', performers: roles('orchestra') };
     assert.equal(players('1756', overture), 'orchestra');
     // A recording of something else than the original
