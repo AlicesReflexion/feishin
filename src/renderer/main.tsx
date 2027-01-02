@@ -9,16 +9,34 @@ import { createRoot } from 'react-dom/client';
 import { App } from '/@/renderer/app';
 import { queryClient } from '/@/renderer/lib/react-query';
 
+const getVersion = ({ clientState: { mutations, queries } }: PersistedClient) =>
+    JSON.stringify([
+        queries.map(({ queryHash, state }) => [queryHash, state.dataUpdatedAt]),
+        mutations.map(({ mutationKey, state }) => [mutationKey, state.submittedAt]),
+    ]);
+
 function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
+    // Saving is asked for when any query changes, but only the lyrics are saved. Writing them all takes
+    // long enough to drop frames.
+    let savedVersion: string | undefined;
+
     return {
         persistClient: async (client: PersistedClient) => {
-            set(idbValidKey, client);
+            const version = getVersion(client);
+            if (version === savedVersion) return;
+            savedVersion = version;
+            await set(idbValidKey, client).catch(() => {
+                savedVersion = undefined;
+            });
         },
         removeClient: async () => {
+            savedVersion = undefined;
             await del(idbValidKey);
         },
         restoreClient: async () => {
-            return await get<PersistedClient>(idbValidKey);
+            const client = await get<PersistedClient>(idbValidKey);
+            if (client) savedVersion = getVersion(client);
+            return client;
         },
     } as Persister;
 }
