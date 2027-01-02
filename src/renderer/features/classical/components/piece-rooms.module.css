@@ -16,6 +16,9 @@
 
 .scroller > :last-child {
     position: relative;
+
+    /* Who has left is still somewhere. Not clipped by the people themselves, as they move. */
+    overflow: clip;
 }
 
 .room {
@@ -123,9 +126,6 @@
     z-index: 1;
     width: 100%;
     height: 100%;
-
-    /* Who has left is still somewhere */
-    overflow: clip;
     pointer-events: none;
 }
 
