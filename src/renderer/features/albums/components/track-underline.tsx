@@ -202,14 +202,16 @@ const fit = (path: string, width: number) =>
         String((percent / 100) * width + Number(offset ?? 0)),
     );
 
-export const TrackUnderline = ({ trackKey }: { trackKey: string }) => {
-    const { ref, width } = useElementSize<HTMLSpanElement>();
-    const [{ dry, index }] = useState(() => draw(trackKey));
-    const { ease, strokes, width: strokeWidth } = UNDERLINES[index];
+interface PenUnderlineProps {
+    // Without being drawn while you look
+    dry?: boolean;
+    // Any number. The same one is always the same line.
+    index: number;
+}
 
-    useEffect(() => {
-        last = { index, trackKey };
-    }, [index, trackKey]);
+export const PenUnderline = ({ dry, index }: PenUnderlineProps) => {
+    const { ref, width } = useElementSize<HTMLSpanElement>();
+    const { ease, strokes, width: strokeWidth } = UNDERLINES[index % UNDERLINES.length];
 
     return (
         <span aria-hidden className={styles.underline} data-dry={dry || undefined} ref={ref}>
@@ -233,4 +235,14 @@ export const TrackUnderline = ({ trackKey }: { trackKey: string }) => {
             )}
         </span>
     );
+};
+
+export const TrackUnderline = ({ trackKey }: { trackKey: string }) => {
+    const [{ dry, index }] = useState(() => draw(trackKey));
+
+    useEffect(() => {
+        last = { index, trackKey };
+    }, [index, trackKey]);
+
+    return <PenUnderline dry={dry} index={index} />;
 };

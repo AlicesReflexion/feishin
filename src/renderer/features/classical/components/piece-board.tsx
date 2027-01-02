@@ -1,0 +1,157 @@
+import countBy from 'lodash/countBy';
+import orderBy from 'lodash/orderBy';
+import { SyntheticEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import styles from './piece-board.module.css';
+
+import { FORMS_HEIGHT, PieceForms } from '/@/renderer/features/classical/components/piece-forms';
+import { PieceRooms } from '/@/renderer/features/classical/components/piece-rooms';
+import { PieceStages } from '/@/renderer/features/classical/components/piece-stages';
+import { BoardChoice, usePieceChoice } from '/@/renderer/features/classical/hooks/use-piece-choice';
+import { getPeople } from '/@/renderer/features/classical/utils/board-people';
+import { loadPrint } from '/@/renderer/features/classical/utils/measure-print';
+import { Form, isChosen, SortedPiece } from '/@/renderer/features/classical/utils/piece-kinds';
+import { useElementSize } from '/@/shared/hooks/use-element-size';
+
+const WORDS_MARGIN = 36;
+
+const matches = (entry: SortedPiece, choice: BoardChoice) =>
+    isChosen(entry, choice) && (!choice.period || entry.period === choice.period);
+
+// Who wrote what the library has, by when they lived. Who plays and the forms narrow it down.
+export const PieceBoard = ({ entries }: { entries: SortedPiece[] }) => {
+    const { t } = useTranslation();
+    const [choice, setChoice] = usePieceChoice();
+    const { form, period, players } = choice;
+    // What the pointer is on, like "form:nocturnes"
+    const [hovered, setHovered] = useState<string>();
+    const board = useElementSize();
+    const rooms = useElementSize();
+
+    const people = useMemo(() => getPeople(entries), [entries]);
+    const allForms = useMemo(() => [...new Set(entries.map((entry) => entry.form))], [entries]);
+
+    // Everything is placed by how wide its text is
+    const [isReady, setIsReady] = useState(false);
+    useEffect(() => {
+        let isCurrent = true;
+        const names = people.map(({ name }) => name).join('');
+        // Without the font, the next one is measured
+        void loadPrint(names)
+            .catch(() => undefined)
+            .then(() => isCurrent && setIsReady(true));
+        return () => {
+            isCurrent = false;
+        };
+    }, [people]);
+
+    const choose = useCallback(
+        (change: BoardChoice) => {
+            const next = { ...choice, ...change };
+            // What was asked for last counts, even if there is nothing of it in the rest
+            setChoice(entries.some((entry) => matches(entry, next)) ? next : change);
+            setHovered(undefined);
+        },
+        [choice, entries, setChoice],
+    );
+    const chooseForm = useCallback(
+        (next: Form) => choose({ form: next === form ? undefined : next }),
+        [choose, form],
+    );
+    const choosePlayers = useCallback(
+        (next: SortedPiece['players']) => choose({ players: next === players ? undefined : next }),
+        [choose, players],
+    );
+    const choosePeriod = useCallback(
+        (next: SortedPiece['period']) => choose({ period: next === period ? undefined : next }),
+        [choose, period],
+    );
+    const chooseEverything = useCallback(() => {
+        setChoice({});
+        setHovered(undefined);
+    }, [setChoice]);
+
+    const possibleForms = useMemo(() => {
+        const found = entries.filter((entry) => matches(entry, { period, players }));
+        const counts = countBy(found, 'form');
+        return orderBy(Object.keys(counts) as Form[], (id) => counts[id], 'desc');
+    }, [entries, period, players]);
+    const possiblePlayers = useMemo(
+        () =>
+            new Set(
+                entries
+                    .filter((entry) => matches(entry, { form, period }))
+                    .map((entry) => entry.players),
+            ),
+        [entries, form, period],
+    );
+    const counts = useMemo(() => {
+        const found = entries.filter((entry) => isChosen(entry, { form, players }));
+        return new Map(Object.entries(countBy(found, ({ composer }) => composer.id)));
+    }, [entries, form, players]);
+
+    const { litForms, litPeople, litPlayers } = useMemo(() => {
+        const [kind, id] = hovered?.split(':', 2) ?? [];
+        if (kind === 'composer') {
+            const own = entries.filter(({ composer }) => composer.id === id);
+            return {
+                litForms: new Set<string>(own.map((entry) => entry.form)),
+                litPlayers: new Set<string>(own.map((entry) => entry.players)),
+            };
+        }
+        if (!kind || id === form || id === players) return {};
+        const next = { ...choice, [kind]: id };
+        const found = entries.filter((entry) => matches(entry, next));
+        return { litPeople: new Set(found.map(({ composer }) => composer.id)) };
+    }, [choice, entries, form, hovered, players]);
+
+    const onHover = ({ target }: SyntheticEvent) =>
+        setHovered((target as Element).closest<HTMLElement>('[data-hover]')?.dataset.hover);
+
+    return (
+        <div
+            className={styles.board}
+            onBlur={() => setHovered(undefined)}
+            onFocus={onHover}
+            onPointerLeave={() => setHovered(undefined)}
+            onPointerOver={onHover}
+            ref={board.ref}
+        >
+            <h1 className={styles.heading}>{t('page.sidebar.pieces')}</h1>
+            <PieceStages
+                chosen={players}
+                lit={litPlayers}
+                onChoose={choosePlayers}
+                possible={possiblePlayers}
+            />
+            <div className={styles.forms} style={{ height: FORMS_HEIGHT }}>
+                {isReady && board.width > 0 && (
+                    <PieceForms
+                        all={allForms}
+                        chosen={form}
+                        isEverything={!form && !period && !players}
+                        lit={litForms}
+                        onChoose={chooseForm}
+                        onEverything={chooseEverything}
+                        possible={possibleForms}
+                        width={board.width - WORDS_MARGIN * 2}
+                    />
+                )}
+            </div>
+            <div className={styles.rooms} ref={rooms.ref}>
+                {isReady && rooms.width > 0 && (
+                    <PieceRooms
+                        choice={choice}
+                        counts={counts}
+                        height={rooms.height}
+                        lit={litPeople}
+                        onChoose={choosePeriod}
+                        people={people}
+                        width={rooms.width}
+                    />
+                )}
+            </div>
+        </div>
+    );
+};

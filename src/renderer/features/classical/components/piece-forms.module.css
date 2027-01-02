@@ -1,0 +1,96 @@
+.forms {
+    height: 100%;
+}
+
+/* Under the words while all of them are there, as they reach over the rooms then */
+.sheet {
+    position: absolute;
+    inset: 0 0 auto;
+    visibility: hidden;
+    background: var(--theme-colors-background);
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 20px 30px rgb(11 6 5 / 50%);
+    opacity: 0;
+    transition:
+        opacity 0.2s,
+        visibility 0.2s;
+}
+
+.forms[data-open] .sheet {
+    visibility: visible;
+    opacity: 1;
+}
+
+.words {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50% 0;
+}
+
+.word,
+.more {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 31px;
+    padding: 0 8px;
+    font-family: var(--theme-font-print);
+    font-size: 16.5px;
+    line-height: 31px;
+    color: var(--theme-colors-foreground);
+    white-space: nowrap;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 7px;
+    transition:
+        transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 0.2s,
+        visibility 0.2s,
+        color 0.2s;
+}
+
+.word {
+    --underline-top: 24px;
+}
+
+.word:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent);
+}
+
+.word[aria-pressed='true'],
+.more:hover {
+    color: var(--theme-colors-primary);
+}
+
+.word[data-gone] {
+    visibility: hidden;
+    opacity: 0;
+}
+
+.forms[data-dim] .word:not([data-lit], [data-gone]) {
+    opacity: 0.22;
+}
+
+.more {
+    padding: 0;
+    font-family: var(--theme-font-heading);
+    font-size: 18px;
+    color: var(--theme-colors-foreground-muted);
+    -webkit-text-stroke: 0.4px currentcolor;
+}
+
+.word:focus-visible,
+.more:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet,
+    .word,
+    .more {
+        transition: none;
+    }
+}

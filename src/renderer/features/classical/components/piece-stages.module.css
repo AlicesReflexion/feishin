@@ -1,0 +1,102 @@
+.stages {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    width: 100%;
+    padding: 12px 130px 0;
+}
+
+.stage {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    justify-content: flex-end;
+    height: 84px;
+    padding: 0 0 8px;
+    font-family: var(--theme-font-print);
+    font-size: 16px;
+    line-height: 1.2;
+    color: color-mix(in srgb, var(--theme-colors-foreground) 88%, var(--theme-colors-background));
+    white-space: nowrap;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 10px;
+    transition:
+        opacity 0.2s,
+        color 0.2s,
+        background-color 0.2s;
+    -webkit-app-region: no-drag;
+}
+
+.stage:hover {
+    --redraw: redraw;
+
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+}
+
+.stage[aria-pressed='true'] {
+    color: var(--theme-colors-primary);
+}
+
+.stage:disabled {
+    pointer-events: none;
+    opacity: 0.28;
+}
+
+.stages[data-dim] .stage:not([data-lit]) {
+    opacity: 0.22;
+}
+
+.stage:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: -2px;
+}
+
+.label {
+    --underline-top: 17px;
+
+    position: relative;
+}
+
+/* Beside the buttons of the window, and below them if there is no space for that */
+@container page (width < 1280px) {
+    .stages {
+        padding: 12px 134px 0 20px;
+    }
+
+    .stage {
+        font-size: 13.5px;
+    }
+}
+
+@container page (width < 1120px) {
+    .stages {
+        padding: 56px 20px 0;
+    }
+}
+
+@container page (width < 920px) {
+    .stages {
+        padding-top: 60px;
+    }
+
+    .stage {
+        height: 94px;
+        font-size: 12.5px;
+        white-space: normal;
+    }
+
+    .label {
+        display: flex;
+        align-items: center;
+        min-height: 2.4em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stage {
+        transition: none;
+    }
+}

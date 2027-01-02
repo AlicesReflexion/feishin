@@ -1,0 +1,39 @@
+.board {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* The window is moved by what is free above the stages */
+.board::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: calc(100% - 130px);
+    height: 28px;
+    content: '';
+    -webkit-app-region: drag;
+}
+
+.heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.forms {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    margin: 5px 0 7px;
+}
+
+.rooms {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}

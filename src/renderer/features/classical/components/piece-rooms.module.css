@@ -1,0 +1,244 @@
+.scroller {
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --tone-baroque: #6a5433;
+    --tone-classical: #4f5a49;
+    --tone-romantic: #853b30;
+    --tone-turn: #75466f;
+    --tone-modern: #3d4a70;
+    --tone-recent: #305551;
+
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    isolation: isolate;
+    animation: appear 0.3s ease-out;
+}
+
+.room {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    contain: strict;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--tone) 19%, var(--theme-colors-background));
+    box-shadow: inset 1px 0 0 rgb(0 0 0 / 25%);
+    transition:
+        left 0.45s var(--ease),
+        width 0.45s var(--ease);
+}
+
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--theme-font-print);
+    font-size: 19px;
+    font-weight: 500;
+    line-height: 1.1;
+    color: #fff3dd;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--tone);
+    border: 0;
+    transition: height 0.45s var(--ease);
+}
+
+.header:hover {
+    background: color-mix(in srgb, white 9%, var(--tone));
+}
+
+.header:disabled {
+    pointer-events: none;
+}
+
+.header:disabled span {
+    opacity: 0.45;
+}
+
+.header:focus-visible {
+    outline: 2px solid var(--theme-colors-primary);
+    outline-offset: -3px;
+}
+
+.title,
+.spine {
+    position: absolute;
+    top: 0;
+    transition: opacity 0.25s;
+}
+
+.title {
+    left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: center;
+    height: 54px;
+}
+
+.title small {
+    font-family: var(--theme-font-heading);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1;
+    opacity: 0.85;
+}
+
+.spine {
+    left: 0;
+    width: 56px;
+    padding-top: 16px;
+    line-height: 56px;
+    writing-mode: vertical-rl;
+}
+
+.room:not([data-slim]) .spine,
+.room[data-slim] .title {
+    opacity: 0;
+}
+
+/* Over all rooms, as it is easier to walk without walls */
+.people {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+
+    /* Who has left is still somewhere */
+    overflow: clip;
+    pointer-events: none;
+}
+
+.composer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--theme-colors-foreground);
+    text-decoration: none;
+    pointer-events: auto;
+    outline: none;
+    transition:
+        transform 0.45s var(--ease),
+        opacity 0.2s,
+        visibility 0.2s;
+    animation: appear 0.3s ease-out;
+}
+
+.composer[data-gone] {
+    visibility: hidden;
+    opacity: 0;
+}
+
+.scroller[data-dim] .composer:not([data-lit], [data-gone]) {
+    opacity: 0.13;
+}
+
+.face {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100px;
+    height: 100px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--tone) 75%, #201713);
+    border-radius: 50%;
+    box-shadow: 0 5px 16px rgb(11 6 5 / 40%);
+    transform-origin: 0 0;
+    scale: var(--face);
+    transition: scale 0.45s var(--ease);
+}
+
+.face img {
+    border-radius: 0;
+}
+
+.letter {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-family: var(--theme-font-print);
+    font-size: 42px;
+    color: #e8d3bd;
+}
+
+.name {
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-family: var(--theme-font-print);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.1;
+    white-space: nowrap;
+    transform-origin: 0 0;
+    transition:
+        transform 0.45s var(--ease),
+        color 0.2s;
+}
+
+.composer:is(:hover, :focus-visible) .name {
+    color: var(--theme-colors-primary);
+}
+
+.composer:focus-visible .face {
+    outline: 3px solid var(--theme-colors-primary);
+    outline-offset: 3px;
+}
+
+.more {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 40px;
+    padding: 0;
+    font-family: var(--theme-font-heading);
+    font-size: 20px;
+    color: var(--theme-colors-foreground-muted);
+    text-align: center;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    animation: appear 0.3s ease-out;
+    -webkit-text-stroke: 0.4px currentcolor;
+}
+
+.more:is(:hover, :focus-visible) {
+    color: var(--theme-colors-primary);
+    outline: none;
+}
+
+@container page (width < 1000px) {
+    .more {
+        font-size: 17px;
+    }
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scroller,
+    .room,
+    .header,
+    .title,
+    .spine,
+    .composer,
+    .face,
+    .name,
+    .more {
+        transition: none;
+        animation: none;
+    }
+}
