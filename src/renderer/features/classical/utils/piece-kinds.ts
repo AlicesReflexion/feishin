@@ -104,6 +104,15 @@ const NAMES: [RegExp, Form][] = [
 
 const getText = ({ name, nameEnglish }: Piece) => `${name} ${nameEnglish ?? ''}`.toLowerCase();
 
+const CHOIR = /choir|chorus/;
+const ELECTRONIC = /electronics|\btape\b|^upic$/;
+const KEYS = /harpsichord|organ|clavichord|keyboard|celesta|moog|synthesizer/;
+const ORCHESTRA = /orchestra|^winds$|band$/;
+const PIANO = /piano|steinway/;
+const VOICE = /voice|soprano|\balto$|tenor$|baritone|^bass$|singer|narrator|speaker/;
+
+const isVocal = (force: string) => CHOIR.test(force) || VOICE.test(force);
+
 type Played = Partial<Pick<OwnedPiece, 'performers'>> & Piece;
 
 const isPlayed = ({ performers = [] }: Played, ...roles: PerformerRole[]) =>
@@ -114,9 +123,9 @@ export const getForm = (piece: Played, period: Period): Form => {
     const name = getText(piece);
     const special = NAMES.find(([words]) => words.test(name));
     if (special) return special[1];
-    const isSung = isPlayed(piece, 'choir', 'voice') && !isPlayed(piece, 'instrument');
+    const hasVoice = isPlayed(piece, 'choir', 'voice') || piece.scoring.some(isVocal);
     // To MusicBrainz, anything that somebody wrote lately is a song
-    const isSong = period !== 'recent' || isSung || isPlayed(piece, 'ensemble');
+    const isSong = period !== 'recent' || hasVoice || isPlayed(piece, 'ensemble');
     const find = (text: string) =>
         FORMS.find(([id, words]) => words.test(text) && (isSong || id !== 'songs'))?.[0];
     const isPoem = type === 'Symphonic poem';
@@ -124,22 +133,15 @@ export const getForm = (piece: Played, period: Period): Form => {
         const found = text && find(text.toLowerCase());
         if (found) return found;
     }
-    if (isSung) return 'songs';
+    if (hasVoice && !isPlayed(piece, 'instrument')) return 'songs';
     return period === 'recent' ? 'newMusic' : 'characterPieces';
 };
-
-const CHOIR = /choir|chorus/;
-const ELECTRONIC = /electronics|\btape\b|^upic$/;
-const KEYS = /harpsichord|organ|clavichord|keyboard|celesta|moog|synthesizer/;
-const ORCHESTRA = /orchestra|^winds$|band$/;
-const PIANO = /piano|steinway/;
-const VOICE = /voice|soprano|\balto$|tenor$|baritone|^bass$|singer|narrator|speaker/;
 
 const getPlayersOf = (forces: string[]): null | Players => {
     const has = (test: RegExp) => forces.some((force) => test.test(force));
     if (!forces.length) return null;
     if (has(ELECTRONIC)) return 'tape';
-    if (has(ORCHESTRA)) return has(VOICE) || has(CHOIR) ? 'voicesAndOrchestra' : 'orchestra';
+    if (has(ORCHESTRA)) return forces.some(isVocal) ? 'voicesAndOrchestra' : 'orchestra';
     if (has(CHOIR)) return 'choir';
     if (has(VOICE)) return 'voice';
     if (forces.some((force) => !KEYS.test(force) && !PIANO.test(force))) return 'chamber';
@@ -166,22 +168,24 @@ const getPlayers = (piece: OwnedPiece, form: Form, period: Period): null | Playe
     const has = (...roles: PerformerRole[]) => isPlayed(piece, ...roles);
     const scored = getPlayersOf(scoring);
 
-    const isAlone = scored === 'keyboard' || scored === 'piano';
     const isLarge = LARGE.includes(form);
 
-    if (scored === 'voicesAndOrchestra') return scored;
-    // Not if it is an arrangement
-    if (has('orchestra') && has('choir', 'voice') && (isLarge || !isAlone)) {
+    // The data can have the singers, and the recording the orchestra. Not if it is an arrangement.
+    const hasOrchestra = has('orchestra') || scored === 'orchestra';
+    const hasVoices = has('choir', 'voice') || scoring.some(isVocal);
+    const isArranged = !isLarge && scoring.some((force) => PIANO.test(force) || KEYS.test(force));
+    if (scored === 'voicesAndOrchestra' || (hasOrchestra && hasVoices && !isArranged)) {
         return 'voicesAndOrchestra';
     }
     if (ENSEMBLE.test(text) || DUO.test(text)) return 'chamber';
-    if (SUNG.test(text)) {
+    if (SUNG.test(text) && form !== 'overtures') {
         return scored === 'choir' || (!scored && has('choir')) ? 'choir' : 'voicesAndOrchestra';
     }
     // The data often only has the soloist of a concerto, but a few are for one instrument
-    const isSolo =
-        isAlone && piece.performers.length > 0 && !has('conductor', 'ensemble', 'orchestra');
-    if (isLarge && !isSolo) return 'orchestra';
+    const played = getPlayersOf(plays);
+    const alone = [scored ?? played].find((one) => one === 'keyboard' || one === 'piano');
+    const isSolo = plays.length > 0 && !has('conductor', 'ensemble', 'orchestra');
+    if (isLarge) return (isSolo && alone) || 'orchestra';
     // Those of an orchestra or a quartet
     if (scored === 'chamber' && has('orchestra')) return 'orchestra';
     // What is only for a keyboard is for one of its time
@@ -195,7 +199,7 @@ const getPlayers = (piece: OwnedPiece, form: Form, period: Period): null | Playe
     if (has('voice') && plays.length <= MAX_ACCOMPANISTS) return 'voice';
     if (form === 'songs' && !plays.length) return has('ensemble') ? 'choir' : 'voice';
     if (piece.type === 'Song' && period !== 'recent') return 'voice';
-    return getPlayersOf(plays) ?? (has('ensemble') ? 'chamber' : null);
+    return played ?? (has('ensemble') ? 'chamber' : null);
 };
 
 export interface SortedPiece {
