@@ -60,6 +60,8 @@ export const PieceKeys = memo((props: PieceKeysProps) => {
                             onKeyDown={(event) => {
                                 if (event.key !== 'Enter' && event.key !== ' ') return;
                                 event.preventDefault();
+                                // The space bar plays and pauses otherwise
+                                event.stopPropagation();
                                 onChoose(id);
                             }}
                             role="button"
